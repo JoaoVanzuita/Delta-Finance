@@ -232,7 +232,7 @@ Acesse `http://localhost:5173`.
 As migrações ficam em `server/src/main/resources/db/migration/`.
 
 - `V001__baseline.sql` é a baseline.
-- Migrações novas começam em `V002`; a série atual vai até `V018`.
+- Migrações novas começam em `V002`; a série atual vai até `V019`.
 - Nunca edite uma migração já aplicada em ambiente existente.
 - `MigrationIT` valida banco vazio e banco já migrado.
 - Os testes de integração usam Testcontainers com PostgreSQL real e são

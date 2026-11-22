@@ -35,8 +35,10 @@ dist/
 *.sha256
 *.age
 
-# Revisões locais (não versionadas)
+# Documentações locais (não versionadas)
 docs/reviews/
+docs/plans/
+docs/roadmap
 
 # Logs
 *.log
