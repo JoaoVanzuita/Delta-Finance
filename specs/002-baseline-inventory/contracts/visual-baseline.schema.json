@@ -1,0 +1,370 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://delta-finance.local/schemas/baseline/visual-baseline.schema.json",
+  "title": "Baseline Visual Manifest",
+  "description": "Manifesto da baseline visual da F00, incluindo capturas, problemas e arquivo completo.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "commit",
+    "generatedAt",
+    "environment",
+    "sourceManifest",
+    "run",
+    "captures"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,40}$"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "environment": {
+      "$ref": "#/$defs/environment"
+    },
+    "sourceManifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planned",
+        "generated",
+        "filtered",
+        "viewports",
+        "themes"
+      ],
+      "properties": {
+        "planned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "generated": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "filtered": {
+          "type": "boolean"
+        },
+        "viewports": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "desktop",
+              "desktop-wide",
+              "tablet",
+              "mobile-sm",
+              "mobile"
+            ]
+          }
+        },
+        "themes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "light",
+              "dark"
+            ]
+          }
+        }
+      }
+    },
+    "captures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/capture"
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/issue"
+      }
+    },
+    "archive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "location",
+        "sha256",
+        "retention"
+      ],
+      "properties": {
+        "location": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "retention": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "exceptions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/exception"
+      }
+    }
+  },
+  "$defs": {
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "os",
+        "browser",
+        "playwright",
+        "locale",
+        "timezone"
+      ],
+      "properties": {
+        "os": {
+          "type": "string",
+          "minLength": 1
+        },
+        "browser": {
+          "type": "string",
+          "minLength": 1
+        },
+        "playwright": {
+          "type": "string",
+          "minLength": 1
+        },
+        "locale": {
+          "type": "string",
+          "minLength": 2
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "capture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "route",
+        "commit",
+        "command",
+        "viewport",
+        "width",
+        "height",
+        "theme",
+        "fixture",
+        "state",
+        "file",
+        "sha256",
+        "mode"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "route": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$"
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1
+        },
+        "viewport": {
+          "enum": [
+            "desktop",
+            "desktop-wide",
+            "tablet",
+            "mobile-sm",
+            "mobile"
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "theme": {
+          "enum": [
+            "light",
+            "dark"
+          ]
+        },
+        "fixture": {
+          "enum": [
+            "default",
+            "empty",
+            "error"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "mode": {
+          "enum": [
+            "route",
+            "state"
+          ]
+        },
+        "issueIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "route",
+        "viewport",
+        "theme",
+        "state",
+        "description",
+        "severity",
+        "evidence",
+        "classification",
+        "status",
+        "fixStatus"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^VIS-[0-9]{3,}$"
+        },
+        "route": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "viewport": {
+          "enum": [
+            "desktop",
+            "desktop-wide",
+            "tablet",
+            "mobile-sm",
+            "mobile"
+          ]
+        },
+        "theme": {
+          "enum": [
+            "light",
+            "dark"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "severity": {
+          "enum": [
+            "blocker",
+            "major",
+            "minor",
+            "observation"
+          ]
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1
+        },
+        "classification": {
+          "enum": [
+            "observed",
+            "inferred",
+            "hypothesis"
+          ]
+        },
+        "status": {
+          "enum": [
+            "observed",
+            "confirmed",
+            "dismissed",
+            "accepted_as_risk",
+            "deferred"
+          ]
+        },
+        "fixStatus": {
+          "const": "not_applied"
+        }
+      }
+    },
+    "exception": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "route",
+        "reason",
+        "nextStep"
+      ],
+      "properties": {
+        "route": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "nextStep": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

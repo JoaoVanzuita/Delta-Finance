@@ -1,0 +1,492 @@
+{
+  "schemaVersion": 1,
+  "commit": "a6eef76310483596b8be504a909191811ec31b50",
+  "environment": {
+    "os": "Linux 7.2.9-1-cachyos amd64",
+    "java": "Temurin 25.0.4.1+1",
+    "maven": "3.9.16",
+    "node": "24.21.0",
+    "npm": "11.19.0",
+    "docker": "29.8.0 / 29.9.2",
+    "database": "PostgreSQL 18.6 (Testcontainers)"
+  },
+  "runs": [
+    {
+      "id": "QA-001",
+      "command": "./mvnw -B --no-transfer-progress verify",
+      "cwd": "server",
+      "source": "local",
+      "status": "failed",
+      "startedAt": "2026-11-22T21:26:23-03:00",
+      "durationSeconds": 255,
+      "exitCode": 1,
+      "counts": {
+        "passed": 352,
+        "failed": 3,
+        "skipped": 0,
+        "total": 355
+      },
+      "artifacts": [
+        "server/target/surefire-reports/",
+        "server/target/failsafe-reports/",
+        "server/target/site/jacoco/"
+      ],
+      "limitations": [
+        "3 falhas preexistentes em InvoiceIT (time-sensitive)",
+        "verify para no failsafe:verify; análise estática executada separadamente"
+      ]
+    },
+    {
+      "id": "QA-002",
+      "command": "npm run verify",
+      "cwd": "client",
+      "source": "local",
+      "status": "passed",
+      "startedAt": "2026-11-22T21:31:10-03:00",
+      "durationSeconds": 31,
+      "exitCode": 0,
+      "counts": {
+        "passed": 210,
+        "failed": 0,
+        "skipped": 0,
+        "total": 210
+      },
+      "artifacts": [
+        "client/dist/"
+      ],
+      "limitations": [
+        "Aviso informativo de nova versão do Redocly CLI"
+      ]
+    },
+    {
+      "id": "QA-003",
+      "command": "npm run format:check",
+      "cwd": "client",
+      "source": "local",
+      "status": "passed",
+      "startedAt": "2026-11-22T21:31:45-03:00",
+      "durationSeconds": 3,
+      "exitCode": 0,
+      "artifacts": [],
+      "limitations": []
+    },
+    {
+      "id": "QA-004",
+      "command": "npm run test:e2e",
+      "cwd": "client",
+      "source": "local",
+      "status": "passed",
+      "startedAt": "2026-11-22T21:32:00-03:00",
+      "durationSeconds": 71,
+      "exitCode": 0,
+      "counts": {
+        "passed": 91,
+        "failed": 0,
+        "skipped": 0,
+        "total": 91
+      },
+      "artifacts": [
+        "client/playwright-report/",
+        "client/test-results/"
+      ],
+      "limitations": [
+        "API mockada no navegador; não exercita o backend real"
+      ]
+    },
+    {
+      "id": "QA-005",
+      "command": "npm run openapi:check",
+      "cwd": "client",
+      "source": "local",
+      "status": "passed",
+      "startedAt": "2026-11-22T21:32:50-03:00",
+      "durationSeconds": 2,
+      "exitCode": 0,
+      "artifacts": [],
+      "limitations": []
+    },
+    {
+      "id": "QA-006",
+      "command": "./deploy/scripts/check-version.sh",
+      "cwd": ".",
+      "source": "local",
+      "status": "passed",
+      "startedAt": "2026-11-22T21:32:55-03:00",
+      "durationSeconds": 1,
+      "exitCode": 0,
+      "artifacts": [],
+      "limitations": []
+    },
+    {
+      "id": "QA-007",
+      "command": "docker compose config --quiet",
+      "cwd": ".",
+      "source": "local",
+      "status": "passed",
+      "startedAt": "2026-11-22T21:33:00-03:00",
+      "durationSeconds": 1,
+      "exitCode": 0,
+      "artifacts": [],
+      "limitations": []
+    },
+    {
+      "id": "QA-008",
+      "command": "docker compose --env-file .env.release -f compose.release.yaml config --quiet",
+      "cwd": ".",
+      "source": "local",
+      "status": "passed",
+      "startedAt": "2026-11-22T21:33:01-03:00",
+      "durationSeconds": 1,
+      "exitCode": 0,
+      "artifacts": [],
+      "limitations": [
+        ".env.release removido após a validação"
+      ]
+    },
+    {
+      "id": "QA-009",
+      "command": "./mvnw -B spotless:check checkstyle:check spotbugs:check",
+      "cwd": "server",
+      "source": "local",
+      "status": "passed",
+      "startedAt": "2026-11-22T21:30:45-03:00",
+      "durationSeconds": 14,
+      "exitCode": 0,
+      "artifacts": [],
+      "limitations": [
+        "Executado separadamente porque o verify parou no failsafe"
+      ]
+    },
+    {
+      "id": "QA-010",
+      "command": "./mvnw -B jacoco:report",
+      "cwd": "server",
+      "source": "local",
+      "status": "passed",
+      "startedAt": "2026-11-22T21:31:00-03:00",
+      "durationSeconds": 2,
+      "exitCode": 0,
+      "artifacts": [
+        "server/target/site/jacoco/"
+      ],
+      "limitations": [
+        "Cobertura reflete a execução de QA-001, com 3 falhas"
+      ]
+    },
+    {
+      "id": "QA-011",
+      "command": "npm run verify",
+      "cwd": "client",
+      "source": "local",
+      "status": "passed",
+      "startedAt": "2026-11-22T22:21:00-03:00",
+      "durationSeconds": 27,
+      "exitCode": 0,
+      "counts": {
+        "passed": 210,
+        "failed": 0,
+        "skipped": 0,
+        "total": 210
+      },
+      "artifacts": [
+        "/tmp/opencode/second-verify.log"
+      ],
+      "limitations": [
+        "Segunda execução; 27 s vs 31 s da primeira (cache quente)"
+      ]
+    },
+    {
+      "id": "QA-012",
+      "command": "npm run test:e2e",
+      "cwd": "client",
+      "source": "local",
+      "status": "passed",
+      "startedAt": "2026-11-22T22:21:33-03:00",
+      "durationSeconds": 67,
+      "exitCode": 0,
+      "counts": {
+        "passed": 91,
+        "failed": 0,
+        "skipped": 0,
+        "total": 91
+      },
+      "artifacts": [
+        "/tmp/opencode/second-e2e.log",
+        "client/playwright-report/"
+      ],
+      "limitations": [
+        "Segunda execução; 67 s vs 71 s da primeira (cache quente)"
+      ]
+    },
+    {
+      "id": "QA-013",
+      "command": "npm run screenshots",
+      "cwd": "client",
+      "source": "local",
+      "status": "passed",
+      "startedAt": "2026-11-22T22:22:52-03:00",
+      "durationSeconds": 238,
+      "exitCode": 0,
+      "counts": {
+        "passed": 230,
+        "failed": 0,
+        "skipped": 0,
+        "total": 230
+      },
+      "artifacts": [
+        "/tmp/opencode/second-screenshots.log",
+        "/tmp/opencode/second-run/"
+      ],
+      "limitations": [
+        "Segunda execução; 229/230 PNGs byte-idênticos",
+        "02-login-submitting.png variou por frame de animação (RISK-013)"
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "id": "CI-001",
+      "file": ".github/workflows/ci.yml",
+      "triggers": [
+        "push main",
+        "pull_request",
+        "workflow_dispatch"
+      ],
+      "jobs": [
+        {
+          "name": "versions",
+          "runner": "ubuntu-latest",
+          "commands": [
+            "bash -n .githooks/* deploy/scripts/*.sh",
+            "./deploy/scripts/check-version.sh"
+          ]
+        },
+        {
+          "name": "backend",
+          "runner": "ubuntu-latest",
+          "commands": [
+            "./mvnw -B --no-transfer-progress verify"
+          ],
+          "artifacts": [
+            "server/target/surefire-reports/",
+            "server/target/failsafe-reports/",
+            "server/target/site/jacoco/"
+          ]
+        },
+        {
+          "name": "frontend",
+          "runner": "ubuntu-latest",
+          "commands": [
+            "npm ci --no-audit --no-fund",
+            "npm run openapi:check",
+            "npm run lint",
+            "npm run format:check",
+            "npm run typecheck",
+            "npm run test",
+            "npm run build"
+          ]
+        },
+        {
+          "name": "compose",
+          "runner": "ubuntu-latest",
+          "commands": [
+            "cp .env.example .env",
+            "mkdir -p secrets",
+            "docker compose config --quiet",
+            "cp deploy/release/.env.example .env.release && docker compose --env-file .env.release -f compose.release.yaml config --quiet",
+            "docker run --rm ... caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile",
+            "docker compose build"
+          ]
+        }
+      ],
+      "permissions": [
+        "contents: read"
+      ],
+      "localEquivalent": "check-version.sh; ./mvnw verify; npm run verify; docker compose config",
+      "evidence": "workflow definition; execution history not_available"
+    },
+    {
+      "id": "CI-002",
+      "file": ".github/workflows/security.yml",
+      "triggers": [
+        "push main",
+        "pull_request",
+        "schedule 0 6 * * 1",
+        "workflow_dispatch"
+      ],
+      "jobs": [
+        {
+          "name": "secret-scan",
+          "runner": "ubuntu-latest",
+          "commands": [
+            "gitleaks/gitleaks-action@v2 com .gitleaks.toml (histórico completo)"
+          ]
+        },
+        {
+          "name": "dependency-scan",
+          "runner": "ubuntu-latest",
+          "commands": [
+            "aquasecurity/trivy-action@v0.36.0 scan-type fs, scanners vuln,secret,misconfig, HIGH/CRITICAL, skip server/src/test/resources/crypto-keys-test.json"
+          ]
+        },
+        {
+          "name": "container-scan",
+          "runner": "ubuntu-latest",
+          "commands": [
+            "docker build server",
+            "docker build client",
+            "trivy image server",
+            "trivy image client"
+          ]
+        }
+      ],
+      "permissions": [
+        "contents: read"
+      ],
+      "localEquivalent": "nenhum (gitleaks/trivy ausentes)",
+      "evidence": "workflow definition; execution history not_available"
+    },
+    {
+      "id": "CI-003",
+      "file": ".github/workflows/release.yml",
+      "triggers": [
+        "push tag v*"
+      ],
+      "jobs": [
+        {
+          "name": "version",
+          "runner": "ubuntu-latest",
+          "commands": [
+            "./deploy/scripts/check-version.sh \"${GITHUB_REF_NAME}\"",
+            "docker compose --env-file .env.release -f compose.release.yaml config --quiet"
+          ]
+        },
+        {
+          "name": "backend",
+          "runner": "ubuntu-latest",
+          "commands": [
+            "./mvnw -B --no-transfer-progress verify"
+          ]
+        },
+        {
+          "name": "frontend",
+          "runner": "ubuntu-latest",
+          "commands": [
+            "npm run format:check",
+            "npm run verify"
+          ]
+        },
+        {
+          "name": "e2e",
+          "runner": "ubuntu-latest",
+          "commands": [
+            "npx playwright install --with-deps chromium",
+            "npm run test:e2e"
+          ]
+        },
+        {
+          "name": "container-scan",
+          "runner": "ubuntu-latest",
+          "commands": [
+            "docker build server",
+            "docker build client",
+            "trivy image server",
+            "trivy image client"
+          ]
+        },
+        {
+          "name": "images",
+          "runner": "ubuntu-latest",
+          "commands": [
+            "docker buildx build/push server",
+            "docker buildx build/push client"
+          ]
+        },
+        {
+          "name": "release",
+          "runner": "ubuntu-latest",
+          "commands": [
+            "./deploy/scripts/build-release-kit.sh",
+            "softprops/action-gh-release@v2"
+          ],
+          "artifacts": [
+            "dist/*.zip",
+            "dist/*.zip.sha256",
+            "dist/*.tar.gz",
+            "dist/*.tar.gz.sha256",
+            "dist/*/release.json"
+          ]
+        }
+      ],
+      "permissions": [
+        "contents: write",
+        "packages: write"
+      ],
+      "localEquivalent": "parcial: check-version, backend, frontend e e2e",
+      "evidence": "workflow definition; execution history not_available"
+    }
+  ],
+  "knownFailures": [
+    {
+      "id": "KF-001",
+      "suite": "InvoiceIT",
+      "test": "estornoAutomaticoViraEspelhoSemEfeitoDeRelatorio",
+      "status": "failed",
+      "evidence": "server/target/failsafe-reports; esperado 80.00, obtido 0.00",
+      "preExisting": true
+    },
+    {
+      "id": "KF-002",
+      "suite": "InvoiceIT",
+      "test": "transacaoPendenteSuspendeEEspelhoEReativaAoTornarEfetiva",
+      "status": "failed",
+      "evidence": "server/target/failsafe-reports; esperado 1 item, obtido 0",
+      "preExisting": true
+    },
+    {
+      "id": "KF-003",
+      "suite": "InvoiceIT",
+      "test": "remocaoNaOrigemSuspendeEspelhoAteReativacao",
+      "status": "failed",
+      "evidence": "server/target/failsafe-reports; esperado SOURCE_REMOVED, obtido POSTED",
+      "preExisting": true
+    }
+  ],
+  "blockers": [
+    {
+      "id": "RISK-001",
+      "description": "Reembolso anterior à compra não é revinculado",
+      "impact": "Despesa original permanece integral",
+      "nextStep": "F01/F04 avaliar revinculação por sync",
+      "status": "open"
+    },
+    {
+      "id": "RISK-010",
+      "description": "./mvnw verify falha em 3 testes de InvoiceIT",
+      "impact": "Build local não fica verde; CI reproduz a falha",
+      "nextStep": "Tratar como falha preexistente em F01/F05; não corrigir na F00",
+      "status": "open"
+    },
+    {
+      "id": "RISK-011",
+      "description": "Histórico de execuções do GitHub Actions não consultado",
+      "impact": "CI-only não comprovado por execução",
+      "nextStep": "Consultar histórico quando disponível e registrar URL",
+      "status": "open"
+    },
+    {
+      "id": "RISK-012",
+      "description": "gitleaks, trivy e actionlint ausentes localmente",
+      "impact": "Varreduras de segurança e workflows são CI-only",
+      "nextStep": "Usar CI ou instalar em ambiente separado",
+      "status": "accepted"
+    },
+    {
+      "id": "RISK-013",
+      "description": "02-login-submitting.png varia por frame de animação do spinner",
+      "impact": "229/230 capturas são byte-idênticas; uma captura de estado pode variar entre execuções",
+      "nextStep": "Aceitar como limitação ou estabilizar a animação em F03/F05, sem alterar produto na F00",
+      "status": "accepted"
+    }
+  ]
+}

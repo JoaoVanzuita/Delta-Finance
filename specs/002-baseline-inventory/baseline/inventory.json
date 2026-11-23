@@ -1,0 +1,2287 @@
+{
+  "schemaVersion": 1,
+  "commit": "a6eef76310483596b8be504a909191811ec31b50",
+  "branch": "chore/roadmap-f00-baseline",
+  "worktreeState": "dirty",
+  "createdAt": "2026-11-22T21:13:55-03:00",
+  "environment": {
+    "os": "Linux 7.2.9-1-cachyos amd64",
+    "java": "Temurin 25.0.4.1+1",
+    "maven": "3.9.16",
+    "node": "24.21.0",
+    "npm": "11.19.0",
+    "docker": "29.8.0 / 29.9.2",
+    "playwright": "1.63.0",
+    "database": "PostgreSQL 18.6 (Testcontainers)"
+  },
+  "scope": "F00 baseline: backend modules, frontend areas, API operations, migrations, tests, CI and docs. No product change.",
+  "status": "complete_with_blockers",
+  "entries": [
+    {
+      "id": "INV-001",
+      "capability": "Módulo auth: cadastro, login, sessão, senha e reset assistido",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/auth/",
+          "description": "Entidades, controller, serviços e domínio de autenticação",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/AuthSessionIT.java",
+          "description": "Sessão, login, logout e troca de senha",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/unit/auth/PasswordPolicyTest.java",
+          "description": "Política de senha",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Fluxo identificável em código e testes; 6 operações de API.",
+      "related": {
+        "modules": [
+          "auth"
+        ],
+        "tests": [
+          "AuthSessionIT",
+          "PasswordPolicyTest",
+          "AuthApiTest"
+        ]
+      }
+    },
+    {
+      "id": "INV-002",
+      "capability": "Módulo security: sessão, CSRF, idempotência, headers e IP",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/security/",
+          "description": "Configuração e filtros de segurança",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/SecurityHeadersIT.java",
+          "description": "Headers e respostas de segurança",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/IdempotencyIT.java",
+          "description": "Replay idempotente",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Sem entidade própria; evidência de comportamento em testes de integração.",
+      "related": {
+        "modules": [
+          "security"
+        ],
+        "tests": [
+          "SecurityHeadersIT",
+          "IdempotencyIT",
+          "LanHttpSecurityIT"
+        ]
+      }
+    },
+    {
+      "id": "INV-003",
+      "capability": "Módulo shared: criptografia, auditoria, dinheiro, erros e sync",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/shared/",
+          "description": "CryptoService, KeyRing, AuditService, Money, erros, RecalculationBatch",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/unit/crypto/CryptoServiceTest.java",
+          "description": "AES-GCM e contexto",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/KeyRotationIT.java",
+          "description": "Rotação de chave",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Fundações transversais; sem controller de domínio próprio.",
+      "related": {
+        "modules": [
+          "shared"
+        ],
+        "tests": [
+          "CryptoServiceTest",
+          "KeyRotationIT",
+          "MoneyTest"
+        ]
+      }
+    },
+    {
+      "id": "INV-004",
+      "capability": "Módulo accounts: contas manuais/importadas, cartões e saldos reservados",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/accounts/",
+          "description": "FinancialAccount, CardProfile, ReservedBalance e serviços",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/AccountLifecycleIT.java",
+          "description": "Ciclo de vida de conta",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/ReservedBalanceIT.java",
+          "description": "Saldos reservados",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "12 endpoints; portas evitam dependência circular com connections.",
+      "related": {
+        "modules": [
+          "accounts"
+        ],
+        "routes": [
+          "/accounts",
+          "/accounts/{id}"
+        ],
+        "tests": [
+          "AccountLifecycleIT",
+          "ReservedBalanceIT"
+        ]
+      }
+    },
+    {
+      "id": "INV-005",
+      "capability": "Módulo transactions: importação, consulta, correção e lançamento manual",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/transactions/",
+          "description": "Transaction, TransactionCorrection, ExternalIdentityHistory",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/ImportIntegrityIT.java",
+          "description": "Integridade de importação",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/TransactionCorrectionIT.java",
+          "description": "Correção e histórico external identity",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Deduplicação por ExternalIdentityHistory; idempotência HTTP nas mutações.",
+      "related": {
+        "modules": [
+          "transactions"
+        ],
+        "routes": [
+          "/transactions"
+        ],
+        "tests": [
+          "ImportIntegrityIT",
+          "TransactionCorrectionIT",
+          "ManualEntriesIT"
+        ]
+      }
+    },
+    {
+      "id": "INV-006",
+      "capability": "Módulo categories: CRUD, taxonomia e consolidação",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/categories/",
+          "description": "Category, CategoryService, CategoryTaxonomy",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/unit/categories/CategoryTaxonomyTest.java",
+          "description": "Mapeamento de categorias",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "migration",
+          "reference": "server/src/main/resources/db/migration/V018__category_predefined_key_unique.sql",
+          "description": "Unicidade de chave predefinida",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Categorias padrão versionadas e desativação com reassociação.",
+      "related": {
+        "modules": [
+          "categories"
+        ],
+        "routes": [
+          "/categories"
+        ],
+        "tests": [
+          "CategoryTaxonomyTest"
+        ]
+      }
+    },
+    {
+      "id": "INV-007",
+      "capability": "Módulo connections: conexões, fila durável e sync",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/connections/application/SyncJobService.java",
+          "description": "Claim atômico, retry, watchdog e órfãos",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/connections/application/SyncScheduler.java",
+          "description": "Agendamento diário e reconciliação mensal",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/SyncJobIT.java",
+          "description": "Fila e estados de sync",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Fila em banco; scheduler com jitter; fluxo detalhado em baseline-flows.",
+      "related": {
+        "modules": [
+          "connections"
+        ],
+        "routes": [
+          "/connections",
+          "/sync/status",
+          "/sync/runs"
+        ],
+        "tests": [
+          "SyncJobIT",
+          "SyncRecoveryIT",
+          "SyncCancellationIT"
+        ]
+      }
+    },
+    {
+      "id": "INV-008",
+      "capability": "Módulo integrations: credenciais Pluggy, cache, rate limit e cliente HTTP",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/integrations/",
+          "description": "PluggyIntegration, IntegrationService, clients",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/api/IntegrationApiTest.java",
+          "description": "Contrato de integração",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/unit/integrations/PluggyDataClientTest.java",
+          "description": "Cliente HTTP com MockWebServer",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Nenhuma chamada real à Pluggy em teste.",
+      "related": {
+        "modules": [
+          "integrations"
+        ],
+        "routes": [
+          "/integrations/pluggy"
+        ],
+        "tests": [
+          "IntegrationApiTest",
+          "CredentialLifecycleIT"
+        ]
+      }
+    },
+    {
+      "id": "INV-009",
+      "capability": "Módulo invoices: ciclo, itens, pagamentos, Bills e recálculo de fatura",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/invoices/application/InvoiceBalanceService.java",
+          "description": "Recálculo de total, crédito e status",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/invoices/application/InvoiceGenerationService.java",
+          "description": "Ciclo e geração de fatura",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/InvoiceIT.java",
+          "description": "29 testes de fatura/pagamento",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "RECALCULATE_INVOICE (job) é vestigial; recálculo real ocorre em InvoiceBalanceService.",
+      "related": {
+        "modules": [
+          "invoices"
+        ],
+        "routes": [
+          "/invoices/{id}",
+          "/cards/{accountId}/invoices"
+        ],
+        "tests": [
+          "InvoiceIT",
+          "ProviderBillIT",
+          "FinalInvoiceIT"
+        ]
+      }
+    },
+    {
+      "id": "INV-010",
+      "capability": "Módulo reconciliation: movimentos internos e transferências",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/reconciliation/",
+          "description": "InternalMatchService e decisão",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/InternalMatchIT.java",
+          "description": "Sugestão, confirmação e rejeição",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Sugestões geradas ao fim do sync; porta para transactions.",
+      "related": {
+        "modules": [
+          "reconciliation"
+        ],
+        "routes": [
+          "/internal-matches"
+        ],
+        "tests": [
+          "InternalMatchIT",
+          "TransferCategoryIT"
+        ]
+      }
+    },
+    {
+      "id": "INV-011",
+      "capability": "Módulo reporting: dashboard, relatórios e drill-down",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/reporting/",
+          "description": "ReportingService, DrillDownService, ReportEntryAssembler",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/DashboardIT.java",
+          "description": "Resumo, categorias, série e entradas",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Sem entidade própria; leitura síncrona de transactions/invoices.",
+      "related": {
+        "modules": [
+          "reporting"
+        ],
+        "routes": [
+          "/dashboard/summary",
+          "/reports/entries"
+        ],
+        "tests": [
+          "DashboardIT",
+          "QueryBudgetIT"
+        ]
+      }
+    },
+    {
+      "id": "INV-012",
+      "capability": "Módulo investments: importação, posições, renda e aportes",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/investments/",
+          "description": "ProviderInvestment, Income e serviços",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/InvestmentImportIT.java",
+          "description": "Importação de investimentos",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Sem recomendação de investimento.",
+      "related": {
+        "modules": [
+          "investments"
+        ],
+        "routes": [
+          "/investments/overview"
+        ],
+        "tests": [
+          "InvestmentImportIT",
+          "InvestmentIncomeIT"
+        ]
+      }
+    },
+    {
+      "id": "INV-013",
+      "capability": "Módulo wealth: patrimônio, snapshots e itens manuais",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/wealth/",
+          "description": "WealthService, WealthSnapshotService e jobs",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/WealthSnapshotIT.java",
+          "description": "Captura e histórico",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/RetentionJobIT.java",
+          "description": "Retenção",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Snapshot não calcula rentabilidade/retorno.",
+      "related": {
+        "modules": [
+          "wealth"
+        ],
+        "routes": [
+          "/wealth/overview",
+          "/wealth/history"
+        ],
+        "tests": [
+          "WealthIT",
+          "WealthSnapshotIT"
+        ]
+      }
+    },
+    {
+      "id": "INV-014",
+      "capability": "Módulo goals: metas, alocações e progresso",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/goals/",
+          "description": "FinancialGoal, GoalAllocation, GoalProgressService",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/GoalsIT.java",
+          "description": "CRUD, status e progresso",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Progresso avaliado no backend.",
+      "related": {
+        "modules": [
+          "goals"
+        ],
+        "routes": [
+          "/goals"
+        ],
+        "tests": [
+          "GoalsIT",
+          "GoalProgressServiceTest"
+        ]
+      }
+    },
+    {
+      "id": "INV-015",
+      "capability": "Módulo privacy: exportação, exclusão, desconexão e retenção",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/privacy/",
+          "description": "ExportService, AccountDeletionService, RetentionJob",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/ExportIT.java",
+          "description": "Exportação em ZIP",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/RetentionJobIT.java",
+          "description": "Retenção de dados",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Opera sobre tabelas de outros módulos; sem entidade própria.",
+      "related": {
+        "modules": [
+          "privacy"
+        ],
+        "routes": [
+          "/me/export",
+          "/me/delete"
+        ],
+        "tests": [
+          "ExportIT",
+          "RetentionJobIT"
+        ]
+      }
+    },
+    {
+      "id": "INV-016",
+      "capability": "Módulo maintenance: runners de backfill e reparo",
+      "group": "backend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/maintenance/",
+          "description": "8 runners de manutenção",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/CardPendingReconciliationIT.java",
+          "description": "Backfill de cartão pendente",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Operações administrativas, não feature de usuário.",
+      "related": {
+        "modules": [
+          "maintenance"
+        ],
+        "tests": [
+          "CardPendingReconciliationIT"
+        ]
+      }
+    },
+    {
+      "id": "INV-017",
+      "capability": "Frontend: rotas, layouts, navegação e proteção de sessão",
+      "group": "frontend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/app/router.tsx",
+          "description": "24 rotas e 19 chunks lazy",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/src/app/__tests__/layouts.test.tsx",
+          "description": "Teste de componente da área",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Rota e componentes observados; query keys e chamadas mapeadas no inventário de evidência.",
+      "related": {
+        "routes": [
+          "/",
+          "/login",
+          "/register",
+          "/dashboard",
+          "/accounts",
+          "/accounts/new",
+          "/accounts/:id",
+          "/accounts/:id/edit",
+          "/cards",
+          "/cards/:accountId",
+          "/cards/:accountId/invoices",
+          "/invoices/:id",
+          "/transactions",
+          "/transactions/new",
+          "/categories",
+          "/reconciliation",
+          "/investments",
+          "/wealth",
+          "/goals",
+          "/settings",
+          "/settings/preferences",
+          "/settings/integration",
+          "/settings/privacy",
+          "/account"
+        ],
+        "tests": [
+          "client/src/app/__tests__/App.test.tsx",
+          "client/src/app/__tests__/layouts.test.tsx",
+          "client/src/app/__tests__/HomePage.a11y.test.tsx",
+          "client/src/components/layout/__tests__/AppShell.test.tsx"
+        ]
+      }
+    },
+    {
+      "id": "INV-018",
+      "capability": "Frontend auth: login, cadastro, sessão e conta",
+      "group": "frontend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/features/auth/",
+          "description": "Login, cadastro, sessão e conta",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/src/features/auth/__tests__/AuthFlow.test.tsx",
+          "description": "Teste de componente da área",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Rota e componentes observados; query keys e chamadas mapeadas no inventário de evidência.",
+      "related": {
+        "routes": [
+          "/login",
+          "/register",
+          "/account"
+        ],
+        "tests": [
+          "client/src/features/auth/__tests__/AuthFlow.test.tsx",
+          "client/src/features/auth/__tests__/SessionExpiry.test.tsx"
+        ]
+      }
+    },
+    {
+      "id": "INV-019",
+      "capability": "Frontend accounts: lista, detalhe e conta manual",
+      "group": "frontend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/features/accounts/",
+          "description": "Lista, detalhe e conta manual",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/src/features/accounts/__tests__/AccountsPage.test.tsx",
+          "description": "Teste de componente da área",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Rota e componentes observados; query keys e chamadas mapeadas no inventário de evidência.",
+      "related": {
+        "routes": [
+          "/accounts",
+          "/accounts/new",
+          "/accounts/:id",
+          "/accounts/:id/edit"
+        ],
+        "tests": [
+          "client/src/features/accounts/__tests__/AccountsPage.test.tsx",
+          "client/src/features/accounts/__tests__/AccountDetail.test.tsx"
+        ]
+      }
+    },
+    {
+      "id": "INV-020",
+      "capability": "Frontend cards: lista e detalhe de cartão",
+      "group": "frontend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/features/cards/",
+          "description": "Lista e detalhe de cartão",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/src/features/cards/__tests__/CardsPage.test.tsx",
+          "description": "Teste de componente da área",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Rota e componentes observados; query keys e chamadas mapeadas no inventário de evidência.",
+      "related": {
+        "routes": [
+          "/cards",
+          "/cards/:accountId"
+        ],
+        "tests": [
+          "client/src/features/cards/__tests__/CardsPage.test.tsx",
+          "client/src/features/cards/__tests__/CardDetail.test.tsx"
+        ]
+      }
+    },
+    {
+      "id": "INV-021",
+      "capability": "Frontend invoices: lista, detalhe, itens, pagamento e conciliação",
+      "group": "frontend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/features/invoices/",
+          "description": "Lista, detalhe, itens e pagamento",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/src/features/invoices/__tests__/InvoiceDetail.test.tsx",
+          "description": "Teste de componente da área",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Rota e componentes observados; query keys e chamadas mapeadas no inventário de evidência.",
+      "related": {
+        "routes": [
+          "/cards/:accountId/invoices",
+          "/invoices/:id"
+        ],
+        "tests": [
+          "client/src/features/invoices/__tests__/InvoicesPage.test.tsx",
+          "client/src/features/invoices/__tests__/InvoiceDetail.test.tsx",
+          "client/src/features/invoices/__tests__/CardCycleSettings.test.tsx"
+        ]
+      }
+    },
+    {
+      "id": "INV-022",
+      "capability": "Frontend transactions: lista, filtros, detalhe, correção e entrada manual",
+      "group": "frontend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/features/transactions/",
+          "description": "Lista, filtros, correção e entrada manual",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/src/features/transactions/__tests__/Transactions.test.tsx",
+          "description": "Teste de componente da área",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Rota e componentes observados; query keys e chamadas mapeadas no inventário de evidência.",
+      "related": {
+        "routes": [
+          "/transactions",
+          "/transactions/new"
+        ],
+        "tests": [
+          "client/src/features/transactions/__tests__/Transactions.test.tsx",
+          "client/src/features/transactions/__tests__/ManualEntryForm.test.tsx"
+        ]
+      }
+    },
+    {
+      "id": "INV-023",
+      "capability": "Frontend dashboard: resumo, gráficos, filtros e drill-down",
+      "group": "frontend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/features/dashboard/",
+          "description": "Resumo, gráficos e drill-down",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/src/features/dashboard/__tests__/Dashboard.test.tsx",
+          "description": "Teste de componente da área",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Rota e componentes observados; query keys e chamadas mapeadas no inventário de evidência.",
+      "related": {
+        "routes": [
+          "/dashboard"
+        ],
+        "tests": [
+          "client/src/features/dashboard/__tests__/Dashboard.test.tsx",
+          "client/src/features/dashboard/__tests__/format.test.ts"
+        ]
+      }
+    },
+    {
+      "id": "INV-024",
+      "capability": "Frontend reconciliation: movimentos internos",
+      "group": "frontend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/features/reconciliation/",
+          "description": "Movimentos internos",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/src/features/reconciliation/__tests__/ReconciliationPage.test.tsx",
+          "description": "Teste de componente da área",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Rota e componentes observados; query keys e chamadas mapeadas no inventário de evidência.",
+      "related": {
+        "routes": [
+          "/reconciliation"
+        ],
+        "tests": [
+          "client/src/features/reconciliation/__tests__/ReconciliationPage.test.tsx"
+        ]
+      }
+    },
+    {
+      "id": "INV-025",
+      "capability": "Frontend investments: overview, posições, renda e aportes",
+      "group": "frontend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/features/investments/",
+          "description": "Overview, posições e renda",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/src/features/investments/__tests__/InvestmentsDashboard.test.tsx",
+          "description": "Teste de componente da área",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Rota e componentes observados; query keys e chamadas mapeadas no inventário de evidência.",
+      "related": {
+        "routes": [
+          "/investments"
+        ],
+        "tests": [
+          "client/src/features/investments/__tests__/InvestmentsDashboard.test.tsx",
+          "client/src/features/investments/__tests__/InvestmentIncome.test.tsx",
+          "client/src/features/investments/__tests__/NoAdvice.test.tsx",
+          "client/src/features/investments/__tests__/visuals.test.ts"
+        ]
+      }
+    },
+    {
+      "id": "INV-026",
+      "capability": "Frontend wealth: composição, histórico e itens manuais",
+      "group": "frontend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/features/wealth/",
+          "description": "Composição e histórico",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/src/features/wealth/__tests__/WealthOverview.test.tsx",
+          "description": "Teste de componente da área",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Rota e componentes observados; query keys e chamadas mapeadas no inventário de evidência.",
+      "related": {
+        "routes": [
+          "/wealth"
+        ],
+        "tests": [
+          "client/src/features/wealth/__tests__/WealthOverview.test.tsx"
+        ]
+      }
+    },
+    {
+      "id": "INV-027",
+      "capability": "Frontend goals: metas e progresso",
+      "group": "frontend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/features/goals/",
+          "description": "Metas e progresso",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/src/features/goals/__tests__/GoalProgress.test.tsx",
+          "description": "Teste de componente da área",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Rota e componentes observados; query keys e chamadas mapeadas no inventário de evidência.",
+      "related": {
+        "routes": [
+          "/goals"
+        ],
+        "tests": [
+          "client/src/features/goals/__tests__/GoalProgress.test.tsx"
+        ]
+      }
+    },
+    {
+      "id": "INV-028",
+      "capability": "Frontend privacy: exportação, exclusão e desconexão",
+      "group": "frontend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/features/privacy/",
+          "description": "Exportação e exclusão",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/src/features/privacy/__tests__/PrivacySettings.test.tsx",
+          "description": "Teste de componente da área",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Rota e componentes observados; query keys e chamadas mapeadas no inventário de evidência.",
+      "related": {
+        "routes": [
+          "/settings/privacy"
+        ],
+        "tests": [
+          "client/src/features/privacy/__tests__/PrivacySettings.test.tsx"
+        ]
+      }
+    },
+    {
+      "id": "INV-029",
+      "capability": "Frontend settings: shell e preferências",
+      "group": "frontend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/features/settings/",
+          "description": "Shell e preferências",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/src/features/settings/__tests__/Preferences.test.tsx",
+          "description": "Teste de componente da área",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Rota e componentes observados; query keys e chamadas mapeadas no inventário de evidência.",
+      "related": {
+        "routes": [
+          "/settings",
+          "/settings/preferences"
+        ],
+        "tests": [
+          "client/src/features/settings/__tests__/Preferences.test.tsx"
+        ]
+      }
+    },
+    {
+      "id": "INV-030",
+      "capability": "Frontend integration: credenciais, conexões e status de sync",
+      "group": "frontend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/features/integration/",
+          "description": "Página, componentes de credenciais/conexões e painel de sync",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/src/features/integration/__tests__/ConnectionsList.test.tsx",
+          "description": "Desativação, exclusão de dados importados, saldo reservado e renomeação",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "test",
+          "reference": "client/src/features/integration/__tests__/SyncStatus.test.tsx",
+          "description": "Estado de sync, consentimento expirado, vazio e erro",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Rota /settings/integration, componentes, query keys integration/connections/syncStatus/syncRuns e chamadas integrationsApi/connectionsApi/syncApi mapeados em evidence/inventory/frontend-integration.md.",
+      "related": {
+        "routes": [
+          "/settings/integration"
+        ],
+        "tests": [
+          "client/src/features/integration/__tests__/ConnectionsList.test.tsx",
+          "client/src/features/integration/__tests__/SyncStatus.test.tsx"
+        ]
+      }
+    },
+    {
+      "id": "INV-031",
+      "capability": "API: contrato OpenAPI 3.1 com 64 paths e 87 operações",
+      "group": "api",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "api",
+          "reference": "specs/001-finance/contracts/openapi.yaml",
+          "description": "OpenAPI 3.1.0, Delta Finance API 1.0.0",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/",
+          "description": "21 controllers com 87 handlers sob /api/v1",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Cada operação mapeada em openapi.md; nenhuma lacuna de implementação.",
+      "related": {
+        "apiOperations": [
+          "64 paths / 87 operações"
+        ]
+      }
+    },
+    {
+      "id": "INV-032",
+      "capability": "API: contrato gerado do frontend e cliente tipado",
+      "group": "api",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/lib/api/schema.d.ts",
+          "description": "Tipos gerados por openapi-typescript (5 150 linhas)",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "file",
+          "reference": "client/src/lib/api/client.ts",
+          "description": "Cliente com CSRF, idempotência e Problem Details",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "npm run openapi:check falha se o arquivo gerado divergir.",
+      "related": {
+        "modules": [
+          "client/src/lib/api"
+        ]
+      }
+    },
+    {
+      "id": "INV-033",
+      "capability": "Migrations Flyway V001–V019",
+      "group": "migrations",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "migration",
+          "reference": "server/src/main/resources/db/migration/",
+          "description": "19 migrations; V001 consolida 26 tabelas",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/MigrationIT.java",
+          "description": "Migração em banco vazio e snapshot",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "README diz próxima=V019, mas V019 existe; próxima livre é V020.",
+      "related": {
+        "migrations": [
+          "V001–V019"
+        ]
+      }
+    },
+    {
+      "id": "INV-034",
+      "capability": "Testes backend: 81 arquivos, 347 @Test + 8 @ArchTest",
+      "group": "tests",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/",
+          "description": "Suítes unit, api, security, architecture e integration",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "run",
+          "reference": "cd server && ./mvnw verify",
+          "description": "Execução registrada em qa/backend.md",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Detalhamento em tests-backend.md; 355 testes executados (347 @Test + 8 ArchUnit).",
+      "related": {
+        "tests": [
+          "347 @Test"
+        ]
+      }
+    },
+    {
+      "id": "INV-035",
+      "capability": "Testes frontend: 43 arquivos e 197 declarações",
+      "group": "tests",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "test",
+          "reference": "client/src/**/__tests__",
+          "description": "Vitest + Testing Library + axe",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "run",
+          "reference": "cd client && npm run verify",
+          "description": "Execução registrada em qa/frontend.md",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Detalhamento em tests-frontend.md.",
+      "related": {
+        "tests": [
+          "197 declarações"
+        ]
+      }
+    },
+    {
+      "id": "INV-036",
+      "capability": "Testes E2E Playwright: 15 specs e 27 rotas de auditoria",
+      "group": "tests",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "test",
+          "reference": "client/e2e/",
+          "description": "15 specs Playwright",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/e2e/auditRoutes.ts",
+          "description": "27 rotas de auditoria",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Cobre a11y, responsividade, isolamento e fluxos financeiros.",
+      "related": {
+        "tests": [
+          "15 specs"
+        ]
+      }
+    },
+    {
+      "id": "INV-037",
+      "capability": "Harness visual determinístico com fixtures sintéticas",
+      "group": "tests",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "test",
+          "reference": "client/screenshots/captures.ts",
+          "description": "59 entradas e 230 variantes planejadas",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "client/screenshots/db.ts",
+          "description": "Fixtures sintéticas com datas fixas",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "test",
+          "reference": "client/screenshots/mockApi.ts",
+          "description": "API mockada",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Reutilizado pela baseline visual; nenhum dado real.",
+      "related": {
+        "tests": [
+          "230 variantes"
+        ]
+      }
+    },
+    {
+      "id": "INV-038",
+      "capability": "CI: workflow principal (versões, backend, frontend, Compose)",
+      "group": "ci",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "ci",
+          "reference": ".github/workflows/ci.yml",
+          "description": "4 jobs; ubuntu-latest; permissão contents:read",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "CI-only para gitleaks/trivy/actionlint; execução local equivalente parcial.",
+      "related": {
+        "docs": [
+          "docs/operations.md"
+        ]
+      }
+    },
+    {
+      "id": "INV-039",
+      "capability": "CI: workflow de segurança (gitleaks, Trivy fs e imagens)",
+      "group": "ci",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "ci",
+          "reference": ".github/workflows/security.yml",
+          "description": "3 jobs; schedule semanal",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Ferramentas ausentes localmente; verificações CI-only.",
+      "related": {
+        "docs": [
+          "docs/security.md"
+        ]
+      }
+    },
+    {
+      "id": "INV-040",
+      "capability": "CI: workflow de release (tag v*, imagens GHCR e kit)",
+      "group": "ci",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "ci",
+          "reference": ".github/workflows/release.yml",
+          "description": "7 jobs; contents:write e packages:write",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Só executa em tag; não reproduzível localmente sem simulação.",
+      "related": {
+        "docs": [
+          "docs/runbooks/release.md"
+        ]
+      }
+    },
+    {
+      "id": "INV-041",
+      "capability": "Documentação de arquitetura, operação, segurança e acessibilidade",
+      "group": "docs",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "doc",
+          "reference": "docs/arquitetura-distribuicao-delta-finance-simplificada.md",
+          "description": "Arquitetura de distribuição (774 linhas)",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "doc",
+          "reference": "docs/operations.md",
+          "description": "Operação e sync (486 linhas)",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "doc",
+          "reference": "docs/security.md",
+          "description": "Sessão, criptografia e segredos",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-004",
+          "type": "doc",
+          "reference": "docs/accessibility.md",
+          "description": "Critérios WCAG",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Contém divergências registradas (TLS em implementação vs código).",
+      "related": {
+        "docs": [
+          "docs/"
+        ]
+      }
+    },
+    {
+      "id": "INV-042",
+      "capability": "Documentação de features, telas, checklists e runbooks",
+      "group": "docs",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "doc",
+          "reference": "docs/features.md",
+          "description": "Funcionalidades implementadas (630 linhas)",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "doc",
+          "reference": "docs/screens.md",
+          "description": "Telas e estados (656 linhas)",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "doc",
+          "reference": "docs/runbooks/",
+          "description": "12 runbooks (1 126 linhas)",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Boa cobertura descritiva; não substitui evidência de código.",
+      "related": {
+        "docs": [
+          "docs/"
+        ]
+      }
+    },
+    {
+      "id": "INV-043",
+      "capability": "Arquivos de ADR referenciados em documentos e código",
+      "group": "docs",
+      "status": "not_found",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "doc",
+          "reference": "docs/",
+          "description": "Nenhum diretório docs/adr",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/connections/application/SyncJobService.java",
+          "description": "Cita ADR-0004",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "doc",
+          "reference": "docs/operations.md",
+          "description": "Cita ADR-0004 e ADR-0005",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "ADRs referenciados não existem no repositório; lacuna documental.",
+      "related": {
+        "docs": [
+          "docs/operations.md",
+          "docs/reviews/regras-financeiras.md"
+        ]
+      },
+      "searchLog": {
+        "terms": [
+          "ADR-0001",
+          "ADR-0004",
+          "ADR-0005",
+          "ADR",
+          "adr/",
+          "docs/adr",
+          "decision record"
+        ],
+        "surfaces": [
+          "docs",
+          "specs/001-finance",
+          "server/src/main/java",
+          "server/src/test/java",
+          "server/src/main/resources/db/migration",
+          "client/src",
+          ".github/workflows",
+          "configuração (.env.example, compose*.yaml, application*.yml)",
+          "raiz do repositório",
+          "specs/002-baseline-inventory"
+        ],
+        "commands": [
+          "rg -n -i --glob '!specs/002-baseline-inventory/**' --glob '!client/node_modules/**' --glob '!server/target/**' 'ADR-000[0-9]|docs/adr|adr/' docs specs/001-finance server/src/main/java client/src .github",
+          "test -d docs/adr",
+          "find . -path './.git' -prune -o -type d -iname 'adr' -print"
+        ],
+        "matches": [
+          "docs/operations.md: ADR-0004 e ADR-0005",
+          "specs/001-finance/data-model.md: ADR-0004",
+          "ReportEntryAssembler.java: ADR-0001",
+          "SyncProperties.java, SyncCancellationRegistry.java e SyncJobService.java: ADR-0004",
+          "specs/002-baseline-inventory/baseline/evidence/adr/: evidência da F00, não decisão original"
+        ],
+        "conclusion": "Nenhum diretório docs/adr ou arquivo ADR-*.md existe; referências a ADR-0001/0004/0005 permanecem sem documento. O status not_found vale para os arquivos de ADR, não para as decisões já refletidas no código.",
+        "searchedAt": "2026-11-22T22:20:36-03:00",
+        "commit": "a6eef76310483596b8be504a909191811ec31b50"
+      }
+    },
+    {
+      "id": "INV-044",
+      "capability": "Roadmap estratégico e guia operacional Speckit",
+      "group": "docs",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "doc",
+          "reference": "docs/roadmap/plano-implementacao-delta-finance.md",
+          "description": "Snapshot do roadmap (184 linhas)",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "doc",
+          "reference": "docs/roadmap/guia-speckit-delta-finance.md",
+          "description": "Guia F00–F09 (2 408 linhas)",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Roadmap incompleto; guia complementa a F00.",
+      "related": {
+        "docs": [
+          "docs/roadmap/"
+        ]
+      }
+    },
+    {
+      "id": "INV-045",
+      "capability": "Orçamento financeiro do usuário",
+      "group": "cross-cutting",
+      "status": "not_found",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/test/java/com/deltafinance/integration/QueryBudgetIT.java",
+          "description": "Apenas orçamento de consultas",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "doc",
+          "reference": "docs/review-checklist.md",
+          "description": "Referência a orçamento de query",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Nenhuma entidade, tabela, endpoint, rota, tela ou teste de orçamento financeiro.",
+      "searchLog": {
+        "terms": [
+          "orçamento",
+          "orcamento",
+          "budget",
+          "recorrência",
+          "recorrencia",
+          "recurring",
+          "recorrente",
+          "lançamento programado",
+          "scheduled",
+          "compromisso",
+          "commitment",
+          "forecast",
+          "forecasting",
+          "projeção",
+          "projection",
+          "budgeting",
+          "spending limit",
+          "limite de gastos",
+          "repetição",
+          "repeating",
+          "subscription",
+          "assinatura",
+          "scheduled transaction",
+          "agendamento",
+          "agendado",
+          "programado",
+          "obligation",
+          "bill due",
+          "conta a pagar",
+          "previsão",
+          "previsao",
+          "projecao"
+        ],
+        "surfaces": [
+          "server/src/main/java",
+          "server/src/test/java",
+          "client/src",
+          "client/e2e",
+          "client/screenshots",
+          "specs/001-finance",
+          "server/src/main/resources/db/migration",
+          ".github/workflows",
+          "docs",
+          "configuração (.env.example, compose*.yaml, application.yml)"
+        ],
+        "commands": [
+          "rg -n -i --glob '!client/node_modules/**' --glob '!server/target/**' --glob '!client/dist/**' --glob '!backups/**' 'or[cç]amento|budget|recorr[êe]ncia|recurring|recorrente|lan[cç]amento programado|scheduled|compromisso|commitment|forecast|forecasting|proje[cç][ãa]o|projection' server client specs/001-finance docs .github",
+          "rg -n -i --glob '!client/node_modules/**' --glob '!server/target/**' --glob '!client/dist/**' --glob '!backups/**' 'or[cç]amento|budget|budgeting|spending limit|limite de gastos|recorr[êe]ncia|recurring|recorrente|repeating|subscription|assinatura|lan[cç]amento programado|scheduled|agendad|programad|compromisso|commitment|obligation|bill due|conta a pagar|forecast|forecasting|proje[cç][ãa]o|projection|previs[ãa]o' .env.example compose.yaml compose.dev.yaml compose.release.yaml deploy server/src/main/resources client/playwright.config.ts client/playwright.screenshots.config.ts client/vite.config.ts specs/001-finance",
+          "rg -n -i --glob '!client/node_modules/**' --glob '!server/target/**' --glob '!client/dist/**' --glob '!backups/**' 'budgeting|spending limit|limite de gastos|repeating|obligation|bill due|conta a pagar' server client specs/001-finance docs .github .env.example compose*.yaml deploy"
+        ],
+        "matches": [
+          "QueryBudgetIT (orçamento de consultas)",
+          "SyncScheduler/SnapshotJob/RetentionJob (@Scheduled)",
+          "provider_bill_month/billForecastDate (previsão de fatura)",
+          "ReportEntry (projeção de leitura)",
+          "CategoryTaxonomy 'non-recurring income'",
+          "InvoiceBalanceService.obligation (total devido da fatura)",
+          "TimeSeriesChart repeating-linear-gradient (CSS)"
+        ],
+        "conclusion": "Busca conclusiva nas dez superfícies, incluindo especificação base e configuração; nenhuma feature de usuário.",
+        "searchedAt": "2026-11-22T22:20:36-03:00",
+        "commit": "a6eef76310483596b8be504a909191811ec31b50"
+      }
+    },
+    {
+      "id": "INV-046",
+      "capability": "Recorrência de receitas/despesas",
+      "group": "cross-cutting",
+      "status": "not_found",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/categories/application/CategoryTaxonomy.java",
+          "description": "'non-recurring income' é rótulo de categoria",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "file",
+          "reference": "client/screenshots/db.ts",
+          "description": "'Assinatura de streaming' é descrição fictícia",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Nenhuma tabela, campo, endpoint, rota ou query key de recorrência.",
+      "searchLog": {
+        "terms": [
+          "orçamento",
+          "orcamento",
+          "budget",
+          "recorrência",
+          "recorrencia",
+          "recurring",
+          "recorrente",
+          "lançamento programado",
+          "scheduled",
+          "compromisso",
+          "commitment",
+          "forecast",
+          "forecasting",
+          "projeção",
+          "projection",
+          "budgeting",
+          "spending limit",
+          "limite de gastos",
+          "repetição",
+          "repeating",
+          "subscription",
+          "assinatura",
+          "scheduled transaction",
+          "agendamento",
+          "agendado",
+          "programado",
+          "obligation",
+          "bill due",
+          "conta a pagar",
+          "previsão",
+          "previsao",
+          "projecao"
+        ],
+        "surfaces": [
+          "server/src/main/java",
+          "server/src/test/java",
+          "client/src",
+          "client/e2e",
+          "client/screenshots",
+          "specs/001-finance",
+          "server/src/main/resources/db/migration",
+          ".github/workflows",
+          "docs",
+          "configuração (.env.example, compose*.yaml, application.yml)"
+        ],
+        "commands": [
+          "rg -n -i --glob '!client/node_modules/**' --glob '!server/target/**' --glob '!client/dist/**' --glob '!backups/**' 'or[cç]amento|budget|recorr[êe]ncia|recurring|recorrente|lan[cç]amento programado|scheduled|compromisso|commitment|forecast|forecasting|proje[cç][ãa]o|projection' server client specs/001-finance docs .github",
+          "rg -n -i --glob '!client/node_modules/**' --glob '!server/target/**' --glob '!client/dist/**' --glob '!backups/**' 'or[cç]amento|budget|budgeting|spending limit|limite de gastos|recorr[êe]ncia|recurring|recorrente|repeating|subscription|assinatura|lan[cç]amento programado|scheduled|agendad|programad|compromisso|commitment|obligation|bill due|conta a pagar|forecast|forecasting|proje[cç][ãa]o|projection|previs[ãa]o' .env.example compose.yaml compose.dev.yaml compose.release.yaml deploy server/src/main/resources client/playwright.config.ts client/playwright.screenshots.config.ts client/vite.config.ts specs/001-finance",
+          "rg -n -i --glob '!client/node_modules/**' --glob '!server/target/**' --glob '!client/dist/**' --glob '!backups/**' 'budgeting|spending limit|limite de gastos|repeating|obligation|bill due|conta a pagar' server client specs/001-finance docs .github .env.example compose*.yaml deploy"
+        ],
+        "matches": [
+          "QueryBudgetIT (orçamento de consultas)",
+          "SyncScheduler/SnapshotJob/RetentionJob (@Scheduled)",
+          "provider_bill_month/billForecastDate (previsão de fatura)",
+          "ReportEntry (projeção de leitura)",
+          "CategoryTaxonomy 'non-recurring income'",
+          "InvoiceBalanceService.obligation (total devido da fatura)",
+          "TimeSeriesChart repeating-linear-gradient (CSS)"
+        ],
+        "conclusion": "Busca conclusiva nas dez superfícies, incluindo especificação base e configuração; nenhuma feature de usuário.",
+        "searchedAt": "2026-11-22T22:20:36-03:00",
+        "commit": "a6eef76310483596b8be504a909191811ec31b50"
+      }
+    },
+    {
+      "id": "INV-047",
+      "capability": "Lançamentos programados e compromissos",
+      "group": "cross-cutting",
+      "status": "not_found",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/connections/application/SyncScheduler.java",
+          "description": "@Scheduled é job interno",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/privacy/application/RetentionJob.java",
+          "description": "@Scheduled de retenção",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "scheduled refere-se a infraestrutura; obrigação é total de fatura.",
+      "searchLog": {
+        "terms": [
+          "orçamento",
+          "orcamento",
+          "budget",
+          "recorrência",
+          "recorrencia",
+          "recurring",
+          "recorrente",
+          "lançamento programado",
+          "scheduled",
+          "compromisso",
+          "commitment",
+          "forecast",
+          "forecasting",
+          "projeção",
+          "projection",
+          "budgeting",
+          "spending limit",
+          "limite de gastos",
+          "repetição",
+          "repeating",
+          "subscription",
+          "assinatura",
+          "scheduled transaction",
+          "agendamento",
+          "agendado",
+          "programado",
+          "obligation",
+          "bill due",
+          "conta a pagar",
+          "previsão",
+          "previsao",
+          "projecao"
+        ],
+        "surfaces": [
+          "server/src/main/java",
+          "server/src/test/java",
+          "client/src",
+          "client/e2e",
+          "client/screenshots",
+          "specs/001-finance",
+          "server/src/main/resources/db/migration",
+          ".github/workflows",
+          "docs",
+          "configuração (.env.example, compose*.yaml, application.yml)"
+        ],
+        "commands": [
+          "rg -n -i --glob '!client/node_modules/**' --glob '!server/target/**' --glob '!client/dist/**' --glob '!backups/**' 'or[cç]amento|budget|recorr[êe]ncia|recurring|recorrente|lan[cç]amento programado|scheduled|compromisso|commitment|forecast|forecasting|proje[cç][ãa]o|projection' server client specs/001-finance docs .github",
+          "rg -n -i --glob '!client/node_modules/**' --glob '!server/target/**' --glob '!client/dist/**' --glob '!backups/**' 'or[cç]amento|budget|budgeting|spending limit|limite de gastos|recorr[êe]ncia|recurring|recorrente|repeating|subscription|assinatura|lan[cç]amento programado|scheduled|agendad|programad|compromisso|commitment|obligation|bill due|conta a pagar|forecast|forecasting|proje[cç][ãa]o|projection|previs[ãa]o' .env.example compose.yaml compose.dev.yaml compose.release.yaml deploy server/src/main/resources client/playwright.config.ts client/playwright.screenshots.config.ts client/vite.config.ts specs/001-finance",
+          "rg -n -i --glob '!client/node_modules/**' --glob '!server/target/**' --glob '!client/dist/**' --glob '!backups/**' 'budgeting|spending limit|limite de gastos|repeating|obligation|bill due|conta a pagar' server client specs/001-finance docs .github .env.example compose*.yaml deploy"
+        ],
+        "matches": [
+          "QueryBudgetIT (orçamento de consultas)",
+          "SyncScheduler/SnapshotJob/RetentionJob (@Scheduled)",
+          "provider_bill_month/billForecastDate (previsão de fatura)",
+          "ReportEntry (projeção de leitura)",
+          "CategoryTaxonomy 'non-recurring income'",
+          "InvoiceBalanceService.obligation (total devido da fatura)",
+          "TimeSeriesChart repeating-linear-gradient (CSS)"
+        ],
+        "conclusion": "Busca conclusiva nas dez superfícies, incluindo especificação base e configuração; nenhuma feature de usuário.",
+        "searchedAt": "2026-11-22T22:20:36-03:00",
+        "commit": "a6eef76310483596b8be504a909191811ec31b50"
+      }
+    },
+    {
+      "id": "INV-048",
+      "capability": "Forecasting e projeção de gastos",
+      "group": "cross-cutting",
+      "status": "not_found",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "migration",
+          "reference": "server/src/main/resources/db/migration/V002__card_bill_forecast.sql",
+          "description": "billForecastDate do provedor",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/reporting/application/ReportingService.java",
+          "description": "Projeção de leitura ReportEntry",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "forecast é previsão de fatura; não é projeção de gastos.",
+      "searchLog": {
+        "terms": [
+          "orçamento",
+          "orcamento",
+          "budget",
+          "recorrência",
+          "recorrencia",
+          "recurring",
+          "recorrente",
+          "lançamento programado",
+          "scheduled",
+          "compromisso",
+          "commitment",
+          "forecast",
+          "forecasting",
+          "projeção",
+          "projection",
+          "budgeting",
+          "spending limit",
+          "limite de gastos",
+          "repetição",
+          "repeating",
+          "subscription",
+          "assinatura",
+          "scheduled transaction",
+          "agendamento",
+          "agendado",
+          "programado",
+          "obligation",
+          "bill due",
+          "conta a pagar",
+          "previsão",
+          "previsao",
+          "projecao"
+        ],
+        "surfaces": [
+          "server/src/main/java",
+          "server/src/test/java",
+          "client/src",
+          "client/e2e",
+          "client/screenshots",
+          "specs/001-finance",
+          "server/src/main/resources/db/migration",
+          ".github/workflows",
+          "docs",
+          "configuração (.env.example, compose*.yaml, application.yml)"
+        ],
+        "commands": [
+          "rg -n -i --glob '!client/node_modules/**' --glob '!server/target/**' --glob '!client/dist/**' --glob '!backups/**' 'or[cç]amento|budget|recorr[êe]ncia|recurring|recorrente|lan[cç]amento programado|scheduled|compromisso|commitment|forecast|forecasting|proje[cç][ãa]o|projection' server client specs/001-finance docs .github",
+          "rg -n -i --glob '!client/node_modules/**' --glob '!server/target/**' --glob '!client/dist/**' --glob '!backups/**' 'or[cç]amento|budget|budgeting|spending limit|limite de gastos|recorr[êe]ncia|recurring|recorrente|repeating|subscription|assinatura|lan[cç]amento programado|scheduled|agendad|programad|compromisso|commitment|obligation|bill due|conta a pagar|forecast|forecasting|proje[cç][ãa]o|projection|previs[ãa]o' .env.example compose.yaml compose.dev.yaml compose.release.yaml deploy server/src/main/resources client/playwright.config.ts client/playwright.screenshots.config.ts client/vite.config.ts specs/001-finance",
+          "rg -n -i --glob '!client/node_modules/**' --glob '!server/target/**' --glob '!client/dist/**' --glob '!backups/**' 'budgeting|spending limit|limite de gastos|repeating|obligation|bill due|conta a pagar' server client specs/001-finance docs .github .env.example compose*.yaml deploy"
+        ],
+        "matches": [
+          "QueryBudgetIT (orçamento de consultas)",
+          "SyncScheduler/SnapshotJob/RetentionJob (@Scheduled)",
+          "provider_bill_month/billForecastDate (previsão de fatura)",
+          "ReportEntry (projeção de leitura)",
+          "CategoryTaxonomy 'non-recurring income'",
+          "InvoiceBalanceService.obligation (total devido da fatura)",
+          "TimeSeriesChart repeating-linear-gradient (CSS)"
+        ],
+        "conclusion": "Busca conclusiva nas dez superfícies, incluindo especificação base e configuração; nenhuma feature de usuário.",
+        "searchedAt": "2026-11-22T22:20:36-03:00",
+        "commit": "a6eef76310483596b8be504a909191811ec31b50"
+      }
+    },
+    {
+      "id": "INV-049",
+      "capability": "Transferência entre contas do próprio titular",
+      "group": "cross-cutting",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/transactions/application/ManualTransactionService.java",
+          "description": "Cria duas pernas TRANSFER",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/TransferCategoryIT.java",
+          "description": "Transferências não compõem receita/despesa",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/reconciliation/application/InternalMatchService.java",
+          "description": "Sugestão de movimento interno",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Implementada como duas pernas e conciliação interna; não há tela dedicada.",
+      "related": {
+        "tests": [
+          "TransferCategoryIT",
+          "ManualEntriesIT",
+          "InternalMatchIT"
+        ]
+      }
+    },
+    {
+      "id": "INV-050",
+      "capability": "Isolamento por usuário e autorização",
+      "group": "cross-cutting",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/IsolationIT.java",
+          "description": "Dois usuários não veem dados um do outro",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "test",
+          "reference": "server/src/test/java/com/deltafinance/integration/FinalIsolationIT.java",
+          "description": "Isolamento final",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "file",
+          "reference": "server/src/main/java/com/deltafinance/security/SecurityConfig.java",
+          "description": "Autorização por sessão",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "notes": "Todas as queries de repositório recebem userId.",
+      "related": {
+        "tests": [
+          "IsolationIT",
+          "FinalIsolationIT",
+          "TwoUserFixture"
+        ]
+      }
+    },
+    {
+      "id": "INV-051",
+      "capability": "Frontend categories: lista, criação, edição, busca e desativação com identidade visual",
+      "group": "frontend",
+      "status": "implemented",
+      "evidenceClass": "observed",
+      "evidence": [
+        {
+          "id": "EV-001",
+          "type": "file",
+          "reference": "client/src/features/categories/pages/CategoriesPage.tsx",
+          "description": "Lista agrupada por tipo, busca local, criação, edição e desativação com reassociação",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-002",
+          "type": "file",
+          "reference": "client/src/features/categories/CategoryIcon.tsx",
+          "description": "Ícone determinístico de categoria",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-003",
+          "type": "file",
+          "reference": "client/src/features/categories/visuals.ts",
+          "description": "12 slots determinísticos de ícone/cor por nome canônico ou hash do id",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-004",
+          "type": "test",
+          "reference": "client/src/features/categories/__tests__/CategoriesPage.test.tsx",
+          "description": "Agrupamento, busca local, desativação e WCAG 2.1 A/AA",
+          "classification": "observed",
+          "sanitized": true
+        },
+        {
+          "id": "EV-005",
+          "type": "test",
+          "reference": "client/src/features/categories/__tests__/visuals.test.ts",
+          "description": "Determinismo da identidade visual",
+          "classification": "observed",
+          "sanitized": true
+        }
+      ],
+      "related": {
+        "routes": [
+          "/categories"
+        ],
+        "modules": [
+          "categories"
+        ],
+        "tests": [
+          "client/src/features/categories/__tests__/CategoriesPage.test.tsx",
+          "client/src/features/categories/__tests__/visuals.test.ts"
+        ]
+      },
+      "notes": "Rota, componentes, query key categories e chamadas categoriesApi (GET/POST/PATCH/DELETE) observados; identidade visual é apresentação determinística, sem migration."
+    }
+  ],
+  "blockers": [
+    "RISK-010",
+    "RISK-011",
+    "RISK-012",
+    "RISK-013"
+  ],
+  "artifacts": [
+    {
+      "path": "baseline/README.md",
+      "sha256": "2ab71d73d778a419eba6ff1426d8ad3dd889dbd29286dd2a03118ca0eae27602"
+    },
+    {
+      "path": "baseline/baseline-feature-inventory.md",
+      "sha256": "0235324b622a049ba3fb76a50e4bb2742ff747cb3d799b6c52a8356c04bf9969"
+    },
+    {
+      "path": "baseline/baseline-flows.md",
+      "sha256": "1afe1055fc6dbf221f90f8e804566e231d8008013fdb0fcaaa6d617d9ab95e77"
+    },
+    {
+      "path": "baseline/baseline-invariants.md",
+      "sha256": "00d345786f479a4b02375156a093c6305351614193e292caa38601b432dbb967"
+    },
+    {
+      "path": "baseline/baseline-visual.md",
+      "sha256": "9d7fddcc225f03925f91c7af3f8e424ee20db6d1582cda73bcc0429b54b50e9c"
+    },
+    {
+      "path": "baseline/baseline-qa.md",
+      "sha256": "601f1f1ca150e16b562eb07d71d19410a9979b77c9558fc13ed172a71a2ab4d5"
+    },
+    {
+      "path": "baseline/baseline-guardrails.md",
+      "sha256": "ab2a1e20bb7f375efbb4ec42151f441e6489a2afa2bba73d3c10337d0c8a3965"
+    },
+    {
+      "path": "baseline/qa-baseline.json",
+      "sha256": "d1c22a1845af83f1bf4435dd3b0265dd5a750d3fac1a45568c7758dcc2bf7ecc"
+    },
+    {
+      "path": "baseline/visual/manifest.json",
+      "sha256": "85a148704000d78739cd5c8db3e4bb004d3876dac203bbee3064f3eeb104a10e"
+    }
+  ]
+}
