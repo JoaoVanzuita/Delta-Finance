@@ -152,7 +152,10 @@ export interface paths {
         /** Lista as conexões do usuário */
         get: operations["getConnections"];
         put?: never;
-        /** Cadastra um itemId */
+        /**
+         * Cadastra um itemId
+         * @description Valida credenciais, item, duplicidade e limite e persiste a conexão. Com `enqueueInitialImport=true`, a importação inicial é enfileirada na fila durável existente (`SYNC_CONNECTION`) e a resposta não espera a leitura de contas, cartões, investimentos ou transações; com `false` (padrão) o comportamento síncrono histórico é preservado.
+         */
         post: operations["postConnections"];
         delete?: never;
         options?: never;
@@ -2923,7 +2926,10 @@ export interface operations {
     };
     postConnections: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Quando `true`, enfileira a importação inicial e responde sem importar dados na requisição. Padrão `false` mantém o cadastro síncrono compatível. */
+                enqueueInitialImport?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2934,7 +2940,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Conexão validada. */
+            /** @description Conexão validada. Com `enqueueInitialImport=true`, a conexão volta em `ACTIVE` com qualidade `IMPORT_PENDING`/`SYNCING` e `accountCount=0` até o worker concluir; isso não significa ausência de dados. */
             201: {
                 headers: {
                     [name: string]: unknown;

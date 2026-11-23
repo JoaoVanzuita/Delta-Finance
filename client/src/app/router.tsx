@@ -13,6 +13,7 @@ import {
   CardDetailPage,
   CardsPage,
   CategoriesPage,
+  ConnectionOnboardingPage,
   DashboardPage,
   GoalsPage,
   IntegrationSetupPage,
@@ -79,6 +80,10 @@ export const routes: RouteObject[] = [
             children: [
               { path: 'settings/preferences', element: <PreferencesPage /> },
               { path: 'settings/integration', element: <IntegrationSetupPage /> },
+              {
+                path: 'settings/integration/connect',
+                element: <ConnectionOnboardingPage />,
+              },
               { path: 'settings/privacy', element: <PrivacySettingsPage /> },
               { path: 'account', element: <AccountSettingsPage /> },
             ],

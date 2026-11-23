@@ -47,10 +47,21 @@ public class ConnectionController {
         connectionService.list(authenticatedUser.requireId()).stream().toList());
   }
 
+  /**
+   * Cadastra um itemId.
+   *
+   * <p>Sem {@code enqueueInitialImport}, o comportamento síncrono histórico é preservado. Com
+   * {@code enqueueInitialImport=true}, a conexão é validada e persistida, a importação inicial é
+   * enfileirada na fila durável existente e a resposta não espera a leitura de contas/transações.
+   */
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
-  public ConnectionView add(@Valid @RequestBody ConnectionCreateRequest request) {
-    return connectionService.add(authenticatedUser.requireId(), request.itemId());
+  public ConnectionView add(
+      @Valid @RequestBody ConnectionCreateRequest request,
+      @RequestParam(name = "enqueueInitialImport", defaultValue = "false")
+          boolean enqueueInitialImport) {
+    return connectionService.add(
+        authenticatedUser.requireId(), request.itemId(), enqueueInitialImport);
   }
 
   @PatchMapping("/{id}")

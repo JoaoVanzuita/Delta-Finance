@@ -161,4 +161,14 @@ describe('painel de cartões', () => {
     await screen.findByText('R$ 8.000,00')
     await expectNoA11yViolations()
   })
+
+  it('usa “Conectar instituição” como CTA primária', async () => {
+    stubApi()
+    renderWithProviders(<CardsPage />)
+
+    await screen.findByRole('heading', { level: 1, name: 'Cartões de crédito' })
+    const connect = screen.getAllByRole('link', { name: 'Conectar instituição' })[0]!
+    expect(connect).toHaveAttribute('href', '/settings/integration/connect?from=cards&step=intro')
+    expect(screen.getByRole('link', { name: 'Ver contas' })).toBeInTheDocument()
+  })
 })

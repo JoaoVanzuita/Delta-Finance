@@ -190,6 +190,17 @@ class AccountLifecycleIT extends PostgresTestBase {
         .andExpect(jsonPath("$.errors[0].field").value("confirmation"));
 
     createSecondaryModuleData();
+    jdbcTemplate.update(
+        """
+        insert into connection_deletion_metadata
+          (id, user_id, connection_id, transaction_fingerprint, notes_enc, created_at)
+        values (?, ?, ?, ?, ?, now())
+        """,
+        java.util.UUID.randomUUID(),
+        aliceId,
+        java.util.UUID.randomUUID(),
+        new byte[] {1, 2, 3},
+        new byte[] {4, 5, 6});
 
     alice
         .post("/api/v1/me/delete", Map.of("password", PASSWORD, "confirmation", "EXCLUIR"))
@@ -202,6 +213,7 @@ class AccountLifecycleIT extends PostgresTestBase {
     assertThat(count("category")).isZero();
     assertThat(count("pluggy_integration")).isZero();
     assertThat(count("pluggy_connection")).isZero();
+    assertThat(count("connection_deletion_metadata")).isZero();
     assertThat(count("sync_job")).isZero();
     assertThat(count("sync_run")).isZero();
     assertThat(count("manual_asset_liability")).isZero();

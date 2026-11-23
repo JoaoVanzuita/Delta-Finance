@@ -474,8 +474,251 @@ export const CAPTURES: readonly Capture[] = [
   { slug: '29-preferences', name: 'Preferências', route: '/settings/preferences', dark: true },
   {
     slug: '29-integration',
-    name: 'Integração (Meu Pluggy)',
+    name: 'Instituições conectadas',
     route: '/settings/integration',
+    dark: true,
+  },
+  {
+    slug: '29-integration-connected',
+    name: 'Instituições conectadas — resultado da conexão',
+    route: '/settings/integration?connected=1',
+    dark: true,
+  },
+  {
+    slug: '29-integration-connect-intro',
+    name: 'Conectar instituição — introdução',
+    route: '/settings/integration/connect?from=accounts&step=intro',
+  },
+  {
+    slug: '29-integration-connect-code',
+    name: 'Conectar instituição — código da conexão',
+    route: '/settings/integration/connect?from=cards&step=code',
+  },
+  {
+    slug: '29-integration-connect-validation',
+    name: 'Conectar instituição — código inválido',
+    route: '/settings/integration/connect?from=accounts&step=code',
+    variantMode: 'state',
+    fullPage: false,
+    failPaths: ['/connections'],
+    setup: async (page) => {
+      await page.getByLabel(/Código da conexão/).fill('codigo-invalido')
+      await page.getByRole('button', { name: 'Validar e conectar' }).click()
+      await page
+        .getByText(/Não foi possível|não pertence|inválido/i)
+        .first()
+        .waitFor({ timeout: 5_000 })
+    },
+  },
+  {
+    slug: '29-integration-remove-dialog',
+    name: 'Instituições conectadas — desativar ou excluir',
+    route: '/settings/integration',
+    variantMode: 'state',
+    fullPage: false,
+    setup: async (page) => {
+      await page.getByRole('button', { name: 'Remover' }).first().click()
+      await page.getByRole('dialog').waitFor({ timeout: 5_000 })
+    },
+  },
+  {
+    slug: '29-integration-connect-credentials',
+    name: 'Conectar instituição — credenciais Meu Pluggy',
+    route: '/settings/integration/connect?from=accounts&step=credentials',
+    variantMode: 'state',
+    fullPage: false,
+    setup: async (page) => {
+      await page.route('**/api/v1/integrations/pluggy', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 'integration-1',
+            provider: 'MEU_PLUGGY',
+            status: 'INCOMPLETE',
+            connectionCount: 0,
+            connectionLimit: 5,
+            connectionLimitCheckedAt: '2026-10-27',
+          }),
+        }),
+      )
+      await page.goto('/settings/integration/connect?from=accounts&step=credentials')
+      await page
+        .getByRole('heading', { name: 'Configure o Meu Pluggy' })
+        .waitFor({ timeout: 5_000 })
+    },
+  },
+  {
+    slug: '29-integration-result-pending',
+    name: 'Instituições conectadas — resultado pendente',
+    route: '/settings/integration?connected=1',
+    variantMode: 'state',
+    fullPage: false,
+    setup: async (page) => {
+      const pending = {
+        id: 'connection-1',
+        itemIdMasked: 'item…-001',
+        institutionName: 'Banco Alfa',
+        displayName: 'Banco Alfa',
+        nameCustomized: false,
+        status: 'ACTIVE',
+        accountCount: 0,
+        quality: {
+          state: 'IMPORT_PENDING',
+          reasonCode: 'IMPORT_PENDING',
+          action: 'WAIT_IMPORT',
+          actionRequired: false,
+          providerLastUpdatedAt: null,
+          metadataCheckedAt: '2026-10-27T09:30:00Z',
+          lastImportCompletedAt: null,
+          lastImportCompletedStatus: null,
+          nextAutoSyncAt: null,
+          coverageState: 'UNKNOWN',
+        },
+      }
+      await page.route('**/api/v1/connections', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ items: [pending], hasMore: false }),
+        }),
+      )
+      await page.route('**/api/v1/connections/*/quality', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            summary: pending.quality,
+            products: [
+              {
+                product: 'ACCOUNTS',
+                originAvailability: 'AVAILABLE',
+                importStatus: 'PENDING',
+                resourceCount: 0,
+                availableResourceCount: 0,
+                pendingResourceCount: 0,
+                unavailableResourceCount: 0,
+                action: 'WAIT_IMPORT',
+              },
+            ],
+          }),
+        }),
+      )
+      await page.goto('/settings/integration?connected=1')
+      await page.getByText('Importação inicial em andamento').first().waitFor({ timeout: 5_000 })
+    },
+  },
+  {
+    slug: '29-integration-result-partial',
+    name: 'Instituições conectadas — resultado parcial',
+    route: '/settings/integration?connected=1',
+    variantMode: 'state',
+    fullPage: false,
+    setup: async (page) => {
+      const partial = {
+        id: 'connection-1',
+        itemIdMasked: 'item…-001',
+        institutionName: 'Banco Alfa',
+        displayName: 'Banco Alfa',
+        nameCustomized: false,
+        status: 'SYNCED',
+        accountCount: 2,
+        quality: {
+          state: 'PARTIAL',
+          reasonCode: 'COVERAGE_PARTIAL',
+          action: 'CHECK_AVAILABLE_DATA',
+          actionRequired: false,
+          providerLastUpdatedAt: '2026-10-27T09:25:00Z',
+          metadataCheckedAt: '2026-10-27T09:30:00Z',
+          lastImportCompletedAt: '2026-10-27T09:30:05Z',
+          lastImportCompletedStatus: 'PARTIAL',
+          nextAutoSyncAt: null,
+          coverageState: 'PARTIAL',
+          coverageSummary: {
+            knownProducts: 3,
+            availableProducts: 2,
+            pendingProducts: 1,
+            unavailableProducts: 0,
+            unknownProducts: 0,
+          },
+        },
+      }
+      await page.route('**/api/v1/connections', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ items: [partial], hasMore: false }),
+        }),
+      )
+      await page.route('**/api/v1/connections/*/quality', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            summary: partial.quality,
+            products: [
+              {
+                product: 'ACCOUNTS',
+                originAvailability: 'AVAILABLE',
+                importStatus: 'IMPORTED',
+                resourceCount: 2,
+                availableResourceCount: 2,
+                pendingResourceCount: 0,
+                unavailableResourceCount: 0,
+                action: 'NONE',
+              },
+              {
+                product: 'CREDIT_CARDS',
+                originAvailability: 'PENDING_AUTHORIZATION',
+                importStatus: 'PARTIAL',
+                resourceCount: 1,
+                availableResourceCount: 0,
+                pendingResourceCount: 1,
+                unavailableResourceCount: 0,
+                action: 'AUTHORIZE_AT_BANK',
+              },
+            ],
+          }),
+        }),
+      )
+      await page.goto('/settings/integration?connected=1')
+      await page.getByText('Importação parcial').first().waitFor({ timeout: 5_000 })
+    },
+  },
+  {
+    slug: '29-integration-limit',
+    name: 'Instituições conectadas — limite do conector atingido',
+    route: '/settings/integration',
+    variantMode: 'state',
+    fullPage: false,
+    setup: async (page) => {
+      await page.route('**/api/v1/integrations/pluggy', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 'integration-1',
+            provider: 'MEU_PLUGGY',
+            clientIdMasked: 'clie…ente',
+            status: 'ACTIVE',
+            connectionCount: 5,
+            connectionLimit: 5,
+            connectionLimitCheckedAt: '2026-10-27',
+          }),
+        }),
+      )
+      await page.goto('/settings/integration')
+      await page
+        .getByText(/Limite atingido/)
+        .first()
+        .waitFor({ timeout: 5_000 })
+    },
+  },
+  {
+    slug: '09-dashboard-onboarding',
+    name: 'Dashboard — comece conectando uma instituição',
+    route: '/dashboard',
+    fixture: 'empty',
     dark: true,
   },
   { slug: '30-privacy', name: 'Privacidade e dados', route: '/settings/privacy', dark: true },

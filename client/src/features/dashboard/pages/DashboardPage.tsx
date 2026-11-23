@@ -1,4 +1,4 @@
-import { accountsApi, categoriesApi, syncApi } from '@/lib/api/finance'
+import { accountsApi, categoriesApi, connectionsApi, syncApi } from '@/lib/api/finance'
 import { useMemo, useState } from 'react'
 
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -25,6 +25,7 @@ import {
   DashboardSection,
 } from '@/features/dashboard/components/DashboardAccessibility'
 import { DashboardAttention } from '@/features/dashboard/components/DashboardAttention'
+import { DashboardEmptyOnboarding } from '@/features/dashboard/components/DashboardEmptyOnboarding'
 import { DashboardCategoryDrawer } from '@/features/dashboard/components/DashboardCategoryDrawer'
 import { DashboardDrillDownDrawer } from '@/features/dashboard/components/DashboardDrillDownDrawer'
 import { DashboardFilters } from '@/features/dashboard/components/DashboardFilters'
@@ -160,6 +161,10 @@ export function DashboardPage() {
     queryFn: categoriesApi.categories,
   })
   const syncStatusQuery = useQuery({ queryKey: queryKeys.syncStatus, queryFn: syncApi.syncStatus })
+  const connectionsQuery = useQuery({
+    queryKey: queryKeys.connections,
+    queryFn: connectionsApi.connections,
+  })
 
   const recentQuery = useInfiniteQuery({
     queryKey: queryKeys.dashboardEntriesFor('recent', filters),
@@ -211,6 +216,9 @@ export function DashboardPage() {
     (summary.pendingCount ?? 0) === 0 &&
     !recentQuery.isLoading &&
     recentEntries.length === 0
+  const noConnectionsOrImportedData =
+    (connectionsQuery.data?.items.length ?? 0) === 0 &&
+    (accountsQuery.data?.items.length ?? 0) === 0
   const filtered = hasAdvancedFilters(filters)
   const periodLabel = summary
     ? formatPeriodLabel(summary.periodStart, summary.periodEnd)
@@ -347,6 +355,8 @@ export function DashboardPage() {
           }}
         />
       ) : null}
+
+      {noConnectionsOrImportedData && !filtered ? <DashboardEmptyOnboarding /> : null}
 
       <DashboardOverview summary={summary} periodLabel={periodLabel} />
       <DashboardAttention

@@ -88,6 +88,11 @@ export const IntegrationSetupPage = lazy(() =>
     default: module.IntegrationSetupPage,
   })),
 )
+export const ConnectionOnboardingPage = lazy(() =>
+  import('@/features/integration/pages/ConnectionOnboardingPage').then((module) => ({
+    default: module.ConnectionOnboardingPage,
+  })),
+)
 export const PrivacySettingsPage = lazy(() =>
   import('@/features/privacy/pages/PrivacySettingsPage').then((module) => ({
     default: module.PrivacySettingsPage,

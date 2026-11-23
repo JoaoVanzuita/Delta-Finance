@@ -108,7 +108,7 @@ describe('preferências visuais', () => {
       'href',
       '/settings/preferences',
     )
-    expect(screen.getByRole('link', { name: /Integração/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Instituições/ })).toHaveAttribute(
       'href',
       '/settings/integration',
     )

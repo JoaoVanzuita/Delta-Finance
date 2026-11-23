@@ -135,6 +135,11 @@ describe('remoção de conexão', () => {
     renderWithProviders(<ConnectionsList connections={[CONNECTION]} configured />)
 
     await user.click(screen.getByRole('button', { name: 'Remover' }))
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: /Entendo que as transações importadas serão apagadas/i,
+      }),
+    )
     await user.click(screen.getByRole('button', { name: 'Excluir conexão e dados' }))
 
     expect(await screen.findByText(/Conexão e dados importados removidos/)).toBeInTheDocument()

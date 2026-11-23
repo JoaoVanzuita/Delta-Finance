@@ -1,6 +1,6 @@
 import { cardsApi, type CardOverviewItem, type Invoice } from '@/lib/api/finance'
 import { useQuery } from '@tanstack/react-query'
-import { CreditCard, Plus, Wallet } from 'lucide-react'
+import { CreditCard, Wallet } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
@@ -15,6 +15,7 @@ import { CARD_STATUS_LABELS, INVOICE_STATUS_LABELS } from '@/lib/labels'
 import { queryKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/cn'
 import { ApiError } from '@/lib/api/problem'
+import { ConnectInstitutionLink } from '@/features/integration/components/ConnectInstitutionLink'
 
 function invoiceIsCurrent(invoice: Invoice | null | undefined): invoice is Invoice {
   return invoice?.status === 'OPEN'
@@ -46,16 +47,10 @@ export function CardsPage() {
         description="Faturas, limites e vencimentos por cartão."
         actions={
           <>
+            <ConnectInstitutionLink from="cards" />
             <Link to="/accounts" className={cn(buttonVariants({ variant: 'secondary' }))}>
               <Wallet aria-hidden="true" className="size-4" />
               Ver contas
-            </Link>
-            <Link
-              to="/settings/integration"
-              className={cn(buttonVariants({ variant: 'secondary' }))}
-            >
-              <Plus aria-hidden="true" className="size-4" />
-              Adicionar conexão
             </Link>
           </>
         }
@@ -84,12 +79,8 @@ export function CardsPage() {
         <EmptyState
           icon={<CreditCard className="size-5" />}
           title="Nenhum cartão de crédito"
-          description="Adicione uma conexão para acompanhar seus cartões."
-          action={
-            <Link to="/settings/integration" className={cn(buttonVariants({ variant: 'primary' }))}>
-              Configurar integração
-            </Link>
-          }
+          description="Conecte uma instituição para acompanhar seus cartões."
+          action={<ConnectInstitutionLink from="cards" />}
         />
       ) : null}
 

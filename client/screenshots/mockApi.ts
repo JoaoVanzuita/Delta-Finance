@@ -658,10 +658,58 @@ export async function installMockApi(
         id: 'connection-2',
         itemIdMasked: 'item…-002',
         institutionName: 'Banco Beta',
-        status: 'SYNCED',
+        displayName: 'Banco Beta',
+        nameCustomized: false,
+        status: 'ACTIVE',
         consentExpiresAt: '2027-10-22T12:00:00Z',
-        lastSyncAt: '2026-10-27T09:30:00Z',
-        accountCount: 1,
+        accountCount: 0,
+        quality: {
+          state: 'IMPORT_PENDING',
+          reasonCode: 'IMPORT_PENDING',
+          action: 'WAIT_IMPORT',
+          actionRequired: false,
+          providerLastUpdatedAt: null,
+          metadataCheckedAt: '2026-10-27T09:30:00Z',
+          lastImportCompletedAt: null,
+          lastImportCompletedStatus: null,
+          nextAutoSyncAt: null,
+          coverageState: 'UNKNOWN',
+        },
+      })
+    }
+    if (path.startsWith('/connections/') && path.endsWith('/quality') && method === 'GET') {
+      const id = path.split('/')[2]
+      const connection = db.connections.find((item) => item.id === id) ?? db.connections[0]
+      return json(route, 200, {
+        summary: connection?.quality ?? {
+          state: 'UNKNOWN',
+          reasonCode: 'COVERAGE_UNKNOWN',
+          action: 'CHECK_AVAILABLE_DATA',
+          actionRequired: false,
+          coverageState: 'UNKNOWN',
+        },
+        products: [
+          {
+            product: 'ACCOUNTS',
+            originAvailability: 'AVAILABLE',
+            importStatus: 'IMPORTED',
+            resourceCount: 2,
+            availableResourceCount: 2,
+            pendingResourceCount: 0,
+            unavailableResourceCount: 0,
+            action: 'NONE',
+          },
+          {
+            product: 'CREDIT_CARDS',
+            originAvailability: 'AVAILABLE',
+            importStatus: 'IMPORTED',
+            resourceCount: 1,
+            availableResourceCount: 1,
+            pendingResourceCount: 0,
+            unavailableResourceCount: 0,
+            action: 'NONE',
+          },
+        ],
       })
     }
     if (path.startsWith('/connections/') && path.endsWith('/sync') && method === 'POST') {

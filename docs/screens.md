@@ -662,3 +662,20 @@ As áreas administrativas compartilham `SettingsLayout`
 | Metas (`/goals`)                                          | Metas                               |
 | Privacidade (`/settings/privacy`)                         | Privacidade e ciclo de vida         |
 | Conta (`/account`)                                        | Identidade e sessão                 |
+
+## F02 — Instituições conectadas
+
+| Tela/estado | Rota | Descrição |
+| --- | --- | --- |
+| Instituições conectadas | `/settings/integration` | CTA “Conectar instituição”, banner `?connected=1`, resumo do resultado, lista de conexões, limite do conector e configuração Meu Pluggy recolhível. |
+| Resultado pendente | `/settings/integration?connected=1` | Importação inicial em andamento; contagens “em andamento”, sem zero artificial. |
+| Resultado concluído/parcial | idem | Contagens separadas, cobertura por produto e timestamps distintos. |
+| Wizard — introdução | `/settings/integration/connect?step=intro` | Explica Meu Pluggy, leitura autorizada, ausência de pagamentos, cadência do provedor e necessidade do código. |
+| Wizard — credenciais | `?step=credentials` | Seção avançada com Client ID, Client Secret write-only e validação antes de salvar. |
+| Wizard — código | `?step=code` | Campo “Código da conexão” (ajuda “também chamado de Item ID”), exemplo, colagem, limite e erro acessível. |
+| Remoção | diálogo na página central | “Desativar e manter dados” (seguro) e “Excluir conexão e dados” (confirmação deliberada), com consequências explícitas. |
+| Dashboard vazio | `/dashboard` | “Comece conectando uma instituição” somente sem conexões e sem dados. |
+| Navegação | Configurações | Rótulo curto “Instituições” mantendo `/settings/integration`. |
+
+Capturas em `client/screenshots-output/` são sanitizadas: sem Item ID integral,
+Client Secret, API Key, PII ou valor financeiro real.

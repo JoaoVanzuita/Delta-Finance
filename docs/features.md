@@ -642,3 +642,36 @@ Componentes compartilhados que sustentam os módulos acima.
   defesa contra vazamento de segredos).
 - **Observabilidade** (`shared/config/ObservabilityConfig`): health do key ring,
   tags de métricas e info contributor.
+
+## F02 — Jornada de instituições conectadas
+
+- **Entradas**: “Conectar instituição” é CTA primária em Contas e Cartões e no
+  estado vazio do Dashboard (quando não há conexões nem dados importados). A
+  rota única é `/settings/integration/connect?from=<contexto>&step=<etapa>`.
+- **Página central**: `/settings/integration` (“Instituições conectadas”), com
+  CTA primária, banner de conexão criada, resumo de resultado, lista de
+  conexões, limite do conector, painel de sincronização e configuração Meu Pluggy
+  recolhível.
+- **Wizard**: `intro` → `credentials` (somente se ausentes) → `code`. `from` e
+  `step` vivem na URL; Client Secret e código da conexão ficam só em memória
+  React e são redigitados após recarregar.
+- **Importação inicial**: `POST /connections?enqueueInitialImport=true` valida,
+  persiste e enfileira `SYNC_CONNECTION`; a navegação não espera a importação.
+- **Resultado**: contagens separadas de contas e cartões via `GET
+  /connections/{id}/quality`, cobertura por produto e três dimensões temporais
+  (provedor, consulta do Delta, importação local). `accountCount` é exibido como
+  “contas e cartões importados”.
+- **Estados canônicos**: Configuração incompleta, Credenciais inválidas, Código
+  inválido, Limite do conector atingido, Ação necessária, Importação inicial em
+  andamento, Importação parcial, Conexão pronta, Erro temporário, Dados não
+  informados e Sem dados encontrados (`journeyState.ts`).
+- **Limite**: é da modalidade Meu Pluggy, com quantidade usada, total e data de
+  referência; nunca é limite de contas/cartões. `ITEM_UNAVAILABLE` não ocupa
+  vaga; os demais estados ocupam.
+- **Administração**: renomear/restaurar nome local, atualizar autorização na
+  mesma conexão, verificar dados disponíveis, ver qualidade/cobertura, desativar
+  (preserva histórico) e excluir (apaga transações importadas; notas e
+  categorizações permanecem como metadados históricos cifrados em `V021`).
+- **Contrato**: apenas o parâmetro opcional `enqueueInitialImport` em
+  `POST /connections`; OpenAPI e `schema.d.ts` sincronizados. Nenhum endpoint de
+  descoberta/Pluggy Connect.

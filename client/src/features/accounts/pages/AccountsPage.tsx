@@ -15,6 +15,7 @@ import { ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS } from '@/lib/labels'
 import { queryKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/cn'
 import { ApiError } from '@/lib/api/problem'
+import { ConnectInstitutionLink } from '@/features/integration/components/ConnectInstitutionLink'
 
 function isEligible(account: Account): boolean {
   return (
@@ -63,11 +64,12 @@ export function AccountsPage() {
         description="Saldos de contas e carteiras."
         actions={
           <>
-            <Link to="/accounts/new" className={cn(buttonVariants({ variant: 'primary' }))}>
+            <ConnectInstitutionLink from="accounts" />
+            <Link to="/accounts/new" className={cn(buttonVariants({ variant: 'secondary' }))}>
               <Plus aria-hidden="true" className="size-4" />
               Nova conta manual
             </Link>
-            <Link to="/cards" className={cn(buttonVariants({ variant: 'secondary' }))}>
+            <Link to="/cards" className={cn(buttonVariants({ variant: 'ghost' }))}>
               <WalletCards aria-hidden="true" className="size-4" />
               Ver cartões
             </Link>
@@ -98,17 +100,12 @@ export function AccountsPage() {
         <EmptyState
           icon={<Wallet className="size-5" />}
           title="Nenhuma conta bancária"
-          description="Crie uma conta manual ou configure a integração."
+          description="Conecte uma instituição ou crie uma conta manual."
           action={
             <div className="flex flex-wrap gap-2">
-              <Link to="/accounts/new" className={cn(buttonVariants({ variant: 'primary' }))}>
+              <ConnectInstitutionLink from="accounts" />
+              <Link to="/accounts/new" className={cn(buttonVariants({ variant: 'secondary' }))}>
                 Criar conta manual
-              </Link>
-              <Link
-                to="/settings/integration"
-                className={cn(buttonVariants({ variant: 'secondary' }))}
-              >
-                Configurar integração
               </Link>
             </div>
           }

@@ -20,6 +20,11 @@ export interface CredentialsInput {
   readonly clientSecret: string
 }
 
+export interface AddConnectionOptions {
+  /** Enfileira a importação inicial e responde sem esperar a leitura de dados. */
+  readonly enqueueInitialImport?: boolean
+}
+
 export const integrationsApi = {
   integration: () => api.get<Integration>('/integrations/pluggy'),
   saveCredentials: (input: CredentialsInput) => api.put<Integration>('/integrations/pluggy', input),
@@ -31,7 +36,10 @@ export const integrationsApi = {
 
 export const connectionsApi = {
   connections: () => api.get<ConnectionPage>('/connections'),
-  addConnection: (itemId: string) => api.post<Connection>('/connections', { itemId }),
+  addConnection: (itemId: string, options: AddConnectionOptions = {}) => {
+    const query = options.enqueueInitialImport ? '?enqueueInitialImport=true' : ''
+    return api.post<Connection>(`/connections${query}`, { itemId })
+  },
   updateConnection: (id: string, itemId: string) =>
     api.patch<Connection>(`/connections/${id}`, { itemId }),
   renameConnection: (id: string, displayName: string) =>

@@ -17,7 +17,7 @@ const DESTINATIONS: readonly SettingsDestination[] = [
   },
   {
     to: '/settings/integration',
-    label: 'Integração',
+    label: 'Instituições',
     icon: Plug,
   },
   {

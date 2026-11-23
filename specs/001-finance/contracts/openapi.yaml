@@ -274,9 +274,25 @@ paths:
       tags:
       - Connections
       summary: Cadastra um itemId
+      description: >
+        Valida credenciais, item, duplicidade e limite e persiste a conexão. Com
+        `enqueueInitialImport=true`, a importação inicial é enfileirada na fila
+        durável existente (`SYNC_CONNECTION`) e a resposta não espera a leitura de
+        contas, cartões, investimentos ou transações; com `false` (padrão) o
+        comportamento síncrono histórico é preservado.
       security:
       - sessionCookie: []
         csrfToken: []
+      parameters:
+      - name: enqueueInitialImport
+        in: query
+        required: false
+        description: >
+          Quando `true`, enfileira a importação inicial e responde sem importar dados
+          na requisição. Padrão `false` mantém o cadastro síncrono compatível.
+        schema:
+          type: boolean
+          default: false
       requestBody:
         required: true
         content:
@@ -285,7 +301,10 @@ paths:
               $ref: '#/components/schemas/ConnectionCreateRequest'
       responses:
         '201':
-          description: Conexão validada.
+          description: >
+            Conexão validada. Com `enqueueInitialImport=true`, a conexão volta em
+            `ACTIVE` com qualidade `IMPORT_PENDING`/`SYNCING` e `accountCount=0` até o
+            worker concluir; isso não significa ausência de dados.
           content:
             application/json:
               schema:

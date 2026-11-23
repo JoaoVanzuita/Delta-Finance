@@ -232,3 +232,21 @@ walkthrough em `docs/runbooks/password-reset.md`.
 Não abra issue pública com detalhes exploráveis. Contate o operador da
 instalação por canal privado, informe versão/commit, impacto e passos de
 reprodução, e não inclua dados reais de terceiros.
+
+## F02 — Segredos, Item ID e metadados de exclusão
+
+- **Client Secret write-only**: nunca é devolvido pela API, reidratado, gravado em
+  `localStorage`/`sessionStorage`, colocado na URL ou em screenshots. O
+  formulário limpa o valor após salvar/fechar e em sessão expirada.
+- **Código da conexão (Item ID)**: é aceito apenas no corpo de `POST/PATCH
+  /connections`; nunca em URL, storage, logs ou telemetria. Após salvo, aparece
+  somente como `itemIdMasked`. `accountId` não é aceito como código.
+- **Wizard**: a URL contém apenas `from`/`step`/`connected`; nenhum dado sensível.
+- **Metadados de exclusão (`V021`)**: notas e nomes de categorias são recifrados
+  com contexto `(user_id, connection_deletion_metadata, coluna, id)`; o
+  fingerprint é HMAC e não é exportado. A tabela não é exposta nas APIs de
+  conexão e é expurgada com a conta.
+- **Isolamento**: toda leitura/ação é escopada por usuário; administração,
+  qualidade e exclusão de outro titular respondem 404 sem revelar existência.
+- **Erros**: mensagens principais não expõem nome de endpoint, header, payload,
+  stack, Item ID ou segredo.

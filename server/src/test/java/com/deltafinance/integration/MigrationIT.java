@@ -108,6 +108,28 @@ class MigrationIT extends PostgresTestBase {
         .doesNotContain("PROCESS_WEBHOOK");
   }
 
+  @Test
+  void v021AdicionaMetadadosHistoricosDeExclusaoDeConexao() {
+    cleanDatabase();
+    migrate();
+
+    assertThat(tableExists("connection_deletion_metadata")).isTrue();
+    assertThat(columnExists("connection_deletion_metadata", "transaction_fingerprint")).isTrue();
+    assertThat(columnExists("connection_deletion_metadata", "category_name_enc")).isTrue();
+    assertThat(columnExists("connection_deletion_metadata", "notes_enc")).isTrue();
+    assertThat(
+            constraintDefinition(
+                "connection_deletion_metadata", "connection_deletion_metadata_user_fk"))
+        .contains("ON DELETE CASCADE");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from flyway_schema_history where version = '021' and success",
+                Integer.class))
+        .isEqualTo(1);
+    // Nenhuma coluna sensível é exposta em pluggy_connection.
+    assertThat(columnExists("pluggy_connection", "notes_enc")).isFalse();
+  }
+
   private String constraintDefinition(String table, String constraint) {
     return jdbcTemplate.queryForObject(
         """

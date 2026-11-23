@@ -27,7 +27,7 @@ export const qualityActionLabels: Record<string, string> = {
   NONE: 'Nenhuma ação necessária',
   COMPLETE_CONNECTION: 'Completar configuração',
   REAUTHORIZE_MEU_PLUGGY: 'Reautorizar no Meu Pluggy',
-  UPDATE_ITEM_ID: 'Atualizar itemId',
+  UPDATE_ITEM_ID: 'Atualizar código da conexão',
   CHECK_CREDENTIALS: 'Revisar credenciais',
   AUTHORIZE_AT_BANK: 'Autorizar produtos no banco',
   WAIT_AUTOMATIC_RETRY: 'Aguardar nova tentativa automática',
@@ -136,16 +136,17 @@ export function isTransientError(code: string | null | undefined): boolean {
 
 const ERROR_MESSAGES: Record<string, string> = {
   USER_AUTHORIZATION_EXPIRED:
-    'Renove a autorização anual da aplicação no Meu Pluggy e atualize o itemId.',
+    'Renove a autorização anual da aplicação no Meu Pluggy e atualize o código da conexão.',
   CONSENT_EXPIRED:
-    'O consentimento bancário expirou. Reautorize a conexão no Meu Pluggy e atualize o itemId.',
+    'O consentimento bancário expirou. Reautorize a conexão no Meu Pluggy e atualize o código da conexão.',
   LOGIN_ERROR: 'Houve erro de login na instituição. Reabra a conexão no Meu Pluggy.',
   CREDENTIAL_FAILURE: 'Client ID ou Client Secret recusados. Revise as credenciais.',
   RATE_LIMITED: 'O provedor limitou requisições; a próxima sincronização tentará novamente.',
   TIMEOUT: 'O provedor demorou para responder; os dados já importados continuam disponíveis.',
   PROVIDER_UNAVAILABLE: 'Provedor temporariamente indisponível; os dados já importados continuam.',
-  CONNECTION_UNAVAILABLE: 'A conexão não está disponível; reautorize e atualize o itemId.',
-  ITEM_UNAVAILABLE: 'A conexão não está disponível; reautorize e atualize o itemId.',
+  CONNECTION_UNAVAILABLE:
+    'A conexão não está disponível; reautorize e atualize o código da conexão.',
+  ITEM_UNAVAILABLE: 'A conexão não está disponível; reautorize e atualize o código da conexão.',
   IMPORT_FAILED: 'A importação falhou; os dados anteriores foram preservados.',
 }
 

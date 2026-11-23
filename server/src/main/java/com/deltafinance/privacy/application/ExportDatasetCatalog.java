@@ -1490,6 +1490,38 @@ class ExportDatasetCatalog {
               return row;
             }),
         new ExportDataset(
+            "connection_deletion_metadata",
+            List.of("id", "connectionId", "categoryId", "categoryName", "notes", "createdAt"),
+            "select id, user_id, connection_id, category_id, category_name_enc, notes_enc,"
+                + " created_at from connection_deletion_metadata where user_id = ?"
+                + " order by created_at, id",
+            rs -> {
+              UUID id = uuid(rs, "id");
+              UUID userId = rs.getObject("user_id", UUID.class);
+              Map<String, Object> row = new LinkedHashMap<>();
+              row.put("id", id);
+              row.put("connectionId", uuid(rs, "connection_id"));
+              row.put("categoryId", uuid(rs, "category_id"));
+              row.put(
+                  "categoryName",
+                  decrypt(
+                      userId,
+                      "connection_deletion_metadata",
+                      "category_name",
+                      id,
+                      rs.getBytes("category_name_enc")));
+              row.put(
+                  "notes",
+                  decrypt(
+                      userId,
+                      "connection_deletion_metadata",
+                      "notes",
+                      id,
+                      rs.getBytes("notes_enc")));
+              row.put("createdAt", instant(rs, "created_at"));
+              return row;
+            }),
+        new ExportDataset(
             "sync_runs",
             List.of(
                 "id",

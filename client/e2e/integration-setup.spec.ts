@@ -359,28 +359,43 @@ async function installStub(page: Page): Promise<StubState> {
 }
 
 test.describe('configuração da integração', () => {
+  async function openAdvanced(page: Page) {
+    await page.getByText('Configuração Meu Pluggy').click()
+  }
+
+  async function saveCredentials(page: Page) {
+    await openAdvanced(page)
+    await page.getByLabel('Client ID').fill('client-alice')
+    await page.getByLabel('Client Secret').fill('secret-alice')
+    await page.getByRole('button', { name: 'Salvar credenciais' }).click()
+    await expect(page.getByText('Credenciais validadas e salvas.')).toBeVisible()
+  }
+
+  async function connectViaWizard(page: Page, code = 'item-1') {
+    await page.getByRole('link', { name: 'Conectar instituição' }).first().click()
+    await page.getByRole('button', { name: 'Continuar' }).click()
+    await page.getByLabel(/Código da conexão/).fill(code)
+    await page.getByRole('button', { name: 'Validar e conectar' }).click()
+    await expect(page).toHaveURL(/connected=1/)
+  }
+
   test('salva credenciais, mascara itemId e exibe limite datado', async ({ page }) => {
     const state = await installStub(page)
     await page.goto('/settings/integration')
 
-    await expect(page.getByRole('heading', { name: 'Meu Pluggy' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Instituições conectadas' })).toBeVisible()
     await expect(page.getByText(/Connect Token/i)).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Configurar credenciais' }).click()
-    await page.getByLabel('Client ID').fill('client-alice')
-    await page.getByLabel('Client Secret').fill('secret-alice')
-    await page.getByRole('button', { name: 'Salvar credenciais' }).click()
-
-    await expect(page.getByText('Credenciais validadas e salvas.')).toBeVisible()
+    await saveCredentials(page)
     await expect(page.getByText('clie…lice').first()).toBeVisible()
-    await expect(page.getByText(/0 de 5 conexões configuradas/)).toBeVisible()
+    await expect(page.getByText(/0 de 5 conexões da modalidade Meu Pluggy/)).toBeVisible()
 
-    await page.getByLabel('itemId da conexão').fill('item-1')
-    await page.getByRole('button', { name: 'Adicionar conexão' }).click()
+    await connectViaWizard(page)
 
+    await expect(page.getByText('Instituição conectada')).toBeVisible()
     await expect(page.getByText('Banco Alfa').first()).toBeVisible()
     await expect(page.getByText(/item…-001/).first()).toBeVisible()
-    await expect(page.getByText(/1 de 5 conexões configuradas/)).toBeVisible()
+    await expect(page.getByText(/1 de 5 conexões da modalidade Meu Pluggy/)).toBeVisible()
     expect(state.connections).toHaveLength(1)
   })
 
@@ -388,7 +403,7 @@ test.describe('configuração da integração', () => {
     await installStub(page)
     await page.goto('/settings/integration')
 
-    await page.getByRole('button', { name: 'Configurar credenciais' }).click()
+    await openAdvanced(page)
     await page.getByLabel('Client ID').fill('client-alice')
     await page.getByLabel('Client Secret').fill('secret-alice')
     await page.getByRole('button', { name: 'Validar sem salvar' }).click()
@@ -402,14 +417,10 @@ test.describe('configuração da integração', () => {
     const state = await installStub(page)
     await page.goto('/settings/integration')
 
-    await page.getByRole('button', { name: 'Configurar credenciais' }).click()
-    await page.getByLabel('Client ID').fill('client-alice')
-    await page.getByLabel('Client Secret').fill('secret-alice')
-    await page.getByRole('button', { name: 'Salvar credenciais' }).click()
+    await saveCredentials(page)
     await expect(page.getByText('clie…lice').first()).toBeVisible()
 
     state.invalidNextUpdate = true
-    await page.getByRole('button', { name: 'Atualizar credenciais' }).click()
     await page.getByLabel('Client ID').fill('client-invalido')
     await page.getByLabel('Client Secret').fill('segredo-invalido')
     await page.getByRole('button', { name: 'Salvar credenciais' }).click()
@@ -423,14 +434,10 @@ test.describe('configuração da integração', () => {
   test('sincroniza e remove conexão separando ações destrutivas', async ({ page }) => {
     const state = await installStub(page)
     await page.goto('/settings/integration')
-    await page.getByRole('button', { name: 'Configurar credenciais' }).click()
-    await page.getByLabel('Client ID').fill('client-alice')
-    await page.getByLabel('Client Secret').fill('secret-alice')
-    await page.getByRole('button', { name: 'Salvar credenciais' }).click()
-    await page.getByLabel('itemId da conexão').fill('item-1')
-    await page.getByRole('button', { name: 'Adicionar conexão' }).click()
+    await saveCredentials(page)
+    await connectViaWizard(page)
 
-    await page.getByRole('button', { name: 'Verificar dados disponíveis' }).click()
+    await page.getByRole('button', { name: 'Verificar dados disponíveis' }).first().click()
     await expect(
       page.getByText(
         'Consulta enfileirada. O resultado aparecerá no histórico; isso não atualiza a instituição de origem.',
@@ -448,11 +455,13 @@ test.describe('configuração da integração', () => {
       page.getByText(/Conexão desativada. O histórico importado foi preservado/),
     ).toBeVisible()
     expect(state.connections).toHaveLength(1)
+
     await page.getByRole('button', { name: 'Remover', exact: true }).click()
-    await page
-      .getByRole('dialog', { name: 'Remover conexão' })
-      .getByRole('button', { name: 'Excluir conexão e dados' })
-      .click()
+    const secondDialog = page.getByRole('dialog', { name: 'Remover conexão' })
+    await secondDialog
+      .getByRole('checkbox', { name: /Entendo que as transações importadas serão apagadas/i })
+      .check()
+    await secondDialog.getByRole('button', { name: 'Excluir conexão e dados' }).click()
     await expect(page.getByText(/Conexão e dados importados removidos/)).toBeVisible()
     expect(state.connections).toHaveLength(0)
   })
@@ -460,11 +469,7 @@ test.describe('configuração da integração', () => {
   test('lista contas e transações importadas com sinais de moeda e pendência', async ({ page }) => {
     await installStub(page)
     await page.goto('/settings/integration')
-    await page.getByRole('button', { name: 'Configurar credenciais' }).click()
-    await page.getByLabel('Client ID').fill('client-alice')
-    await page.getByLabel('Client Secret').fill('secret-alice')
-    await page.getByRole('button', { name: 'Salvar credenciais' }).click()
-    await expect(page.getByText('Credenciais validadas e salvas.')).toBeVisible()
+    await saveCredentials(page)
 
     await page.goto('/accounts')
     await expect(page.getByRole('heading', { name: 'Contas', exact: true })).toBeVisible()

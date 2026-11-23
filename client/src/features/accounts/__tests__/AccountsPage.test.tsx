@@ -115,4 +115,17 @@ describe('lista de contas', () => {
     await screen.findByText(/R\$\s*150,00/)
     await expectNoA11yViolations()
   })
+
+  it('usa “Conectar instituição” como CTA primária e preserva a conta manual', async () => {
+    stubApi()
+    renderWithProviders(<AccountsPage />)
+
+    await screen.findByRole('heading', { level: 1, name: 'Contas' })
+    const connect = screen.getAllByRole('link', { name: 'Conectar instituição' })[0]!
+    expect(connect).toHaveAttribute(
+      'href',
+      '/settings/integration/connect?from=accounts&step=intro',
+    )
+    expect(screen.getAllByRole('link', { name: 'Nova conta manual' }).length).toBeGreaterThan(0)
+  })
 })

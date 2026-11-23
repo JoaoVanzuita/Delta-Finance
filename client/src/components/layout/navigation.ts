@@ -60,7 +60,7 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
     label: 'Configurações',
     items: [
       { to: '/settings/preferences', label: 'Preferências', icon: Palette },
-      { to: '/settings/integration', label: 'Integração', icon: Plug },
+      { to: '/settings/integration', label: 'Instituições', icon: Plug },
       { to: '/settings/privacy', label: 'Privacidade', icon: ShieldCheck },
       { to: '/account', label: 'Conta', icon: UserRound },
     ],

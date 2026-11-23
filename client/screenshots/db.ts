@@ -241,6 +241,7 @@ export interface Connection {
   lastErrorCode?: string
   accountCount?: number
   reservedBalanceTreatment?: 'UNKNOWN' | 'INCLUDED_IN_BALANCE' | 'SEPARATE_ASSET'
+  quality?: Record<string, unknown>
 }
 
 export interface InvestmentHolding {
@@ -902,6 +903,25 @@ function connections(): Connection[] {
       lastSyncAt: '2026-10-27T09:30:00Z',
       accountCount: 3,
       reservedBalanceTreatment: 'SEPARATE_ASSET',
+      quality: {
+        state: 'UPDATED',
+        reasonCode: 'PROVIDER_SYNC_RECENT',
+        action: 'NONE',
+        actionRequired: false,
+        providerLastUpdatedAt: '2026-10-27T09:25:00Z',
+        metadataCheckedAt: '2026-10-27T09:30:00Z',
+        lastImportCompletedAt: '2026-10-27T09:30:05Z',
+        lastImportCompletedStatus: 'SUCCESS',
+        nextAutoSyncAt: null,
+        coverageState: 'COMPLETE',
+        coverageSummary: {
+          knownProducts: 3,
+          availableProducts: 3,
+          pendingProducts: 0,
+          unavailableProducts: 0,
+          unknownProducts: 0,
+        },
+      },
     },
   ]
 }

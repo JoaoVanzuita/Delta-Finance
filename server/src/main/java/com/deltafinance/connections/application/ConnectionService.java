@@ -7,6 +7,7 @@ import com.deltafinance.connections.domain.ConnectionStatus;
 import com.deltafinance.connections.domain.PluggyConnection;
 import com.deltafinance.connections.domain.PluggyConnectionRepository;
 import com.deltafinance.connections.domain.ProductImportStatus;
+import com.deltafinance.connections.domain.SyncJobType;
 import com.deltafinance.connections.domain.SyncRun;
 import com.deltafinance.connections.domain.SyncRunRepository;
 import com.deltafinance.connections.domain.SyncRunStatus;
@@ -139,6 +140,17 @@ public class ConnectionService {
   }
 
   public ConnectionView add(UUID userId, String itemId) {
+    return add(userId, itemId, false);
+  }
+
+  /**
+   * Cadastra uma conexão.
+   *
+   * <p>Com {@code enqueueInitialImport=true} a conexão é validada e persistida, a importação
+   * inicial é enfileirada como {@code SYNC_CONNECTION} na fila durável existente e a resposta não
+   * executa a leitura de contas/investimentos/transações. O caminho padrão continua síncrono.
+   */
+  public ConnectionView add(UUID userId, String itemId, boolean enqueueInitialImport) {
     String normalizedItemId = requireItemId(itemId);
     PluggyIntegration integration = integrationService.requireIntegration(userId);
     if (!integration.hasCredentials()) {
@@ -198,6 +210,24 @@ public class ConnectionService {
       connection = connectionRepository.save(connection);
       integrationService.save(integration);
       finishRun(run, itemFailure.runStatus(), 0, 0, 0, 0, 0, itemFailure.errorCode());
+      auditService.record(
+          userId, AuditEventType.CONNECTION_ADDED, "pluggy_connection", connection.getId());
+      return toView(connection);
+    }
+
+    if (enqueueInitialImport) {
+      // A importação inicial roda no worker existente. A cobertura é coletada pelo worker; o
+      // cadastro não bloqueia a navegação e não cria SyncRun de importação.
+      integration.markActive();
+      integrationService.save(integration);
+      try {
+        syncJobService.enqueueConnection(
+            userId, connection.getId(), SyncJobType.SYNC_CONNECTION, null);
+      } catch (RuntimeException enqueueFailure) {
+        // Sem job não pode existir conexão "pronta": desfaz o cadastro para não deixar órfã.
+        connectionRepository.delete(connection);
+        throw enqueueFailure;
+      }
       auditService.record(
           userId, AuditEventType.CONNECTION_ADDED, "pluggy_connection", connection.getId());
       return toView(connection);
@@ -375,6 +405,9 @@ public class ConnectionService {
 
     int deletedAccounts = 0;
     if (deleteHistory) {
+      // Notas/categorizações das transações importadas ficam como metadados históricos cifrados,
+      // antes de as transações serem apagadas. O fingerprint não permite reidentificar a origem.
+      archiveDeletionMetadata(userId, connectionId);
       deletedAccounts =
           jdbcTemplate.update(
               "delete from financial_account where user_id = ? and connection_id = ?",
@@ -425,6 +458,79 @@ public class ConnectionService {
         java.util.Map.of(
             "deleteHistory", deleteHistory, "deletedAccounts", Math.max(0, deletedAccounts)));
   }
+
+  private void archiveDeletionMetadata(UUID userId, UUID connectionId) {
+    List<TransactionMetadata> rows =
+        jdbcTemplate.query(
+            """
+            select t.id,
+                   t.notes_enc,
+                   t.category_id,
+                   c.name_enc,
+                   coalesce(t.fingerprint, t.external_transaction_id_hash, t.dedup_key) as fingerprint
+              from transaction t
+              join financial_account a on a.id = t.account_id and a.user_id = t.user_id
+              left join category c on c.id = t.category_id and c.user_id = t.user_id
+             where t.user_id = ? and a.connection_id = ? and t.source = 'IMPORTED'
+               and (t.notes_enc is not null or t.category_id is not null)
+            """,
+            (rs, rowNum) ->
+                new TransactionMetadata(
+                    rs.getObject("id", UUID.class),
+                    rs.getBytes("notes_enc"),
+                    rs.getObject("category_id", UUID.class),
+                    rs.getBytes("name_enc"),
+                    rs.getBytes("fingerprint")),
+            userId,
+            connectionId);
+
+    for (TransactionMetadata row : rows) {
+      UUID metadataId = UUID.randomUUID();
+      String notes =
+          encryptedValueReader.read(
+              userId, "transaction", "notes", row.transactionId(), row.notesEnc());
+      String categoryName =
+          row.categoryNameEnc() == null
+              ? null
+              : encryptedValueReader.read(
+                  userId, "category", "name", row.categoryId(), row.categoryNameEnc());
+      byte[] fingerprint =
+          row.fingerprint() == null
+              ? hmacService.hmac("connection-deletion", row.transactionId().toString())
+              : row.fingerprint();
+      jdbcTemplate.update(
+          """
+          insert into connection_deletion_metadata
+            (id, user_id, connection_id, transaction_fingerprint, category_id,
+             category_name_enc, notes_enc, created_at)
+          values (?, ?, ?, ?, ?, ?, ?, ?)
+          """,
+          metadataId,
+          userId,
+          connectionId,
+          fingerprint,
+          row.categoryId(),
+          categoryName == null
+              ? null
+              : cryptoService.encrypt(
+                  categoryName,
+                  new CryptoContext(
+                      userId, "connection_deletion_metadata", "category_name", metadataId)),
+          notes == null
+              ? null
+              : cryptoService.encrypt(
+                  notes,
+                  new CryptoContext(userId, "connection_deletion_metadata", "notes", metadataId)),
+          java.sql.Timestamp.from(clock.now()));
+    }
+  }
+
+  private record TransactionMetadata(
+      UUID transactionId,
+      byte[] notesEnc,
+      UUID categoryId,
+      byte[] categoryNameEnc,
+      byte[] fingerprint) {}
 
   private PluggyModels.PluggyItem fetchItem(PluggyIntegration integration, String itemId) {
     String apiKey = authClient.getApiKey(integration);

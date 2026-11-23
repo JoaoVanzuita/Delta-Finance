@@ -167,6 +167,8 @@ function stubApi(
     timeseries?: unknown
     entries?: unknown
     syncStatus?: SyncStatus
+    accounts?: unknown
+    connections?: readonly Connection[]
   } = {},
 ) {
   const mock = vi.fn((url: string) => {
@@ -201,7 +203,10 @@ function stubApi(
       return jsonResponse(options.entries ?? ENTRIES)
     }
     if (url.includes('/sync/status')) return jsonResponse(options.syncStatus ?? SYNC_STATUS)
-    if (url.includes('/accounts')) return jsonResponse(ACCOUNTS)
+    if (url.includes('/connections')) {
+      return jsonResponse({ items: options.connections ?? [], hasMore: false })
+    }
+    if (url.includes('/accounts')) return jsonResponse(options.accounts ?? ACCOUNTS)
     if (url.includes('/categories')) return jsonResponse(CATEGORY_LIST)
     return jsonResponse({}, 404)
   })
@@ -509,5 +514,44 @@ describe('dashboard', () => {
 
     await screen.findByRole('heading', { level: 2, name: 'Resultado do período' })
     await expectNoA11yViolations()
+  })
+
+  it('mostra “Comece conectando uma instituição” quando não há conexões nem dados importados', async () => {
+    const emptySummary = {
+      ...SUMMARY,
+      income: '0.00',
+      expenses: '0.00',
+      periodResult: '0.00',
+      investmentContributions: '0.00',
+      investmentWithdrawals: '0.00',
+      netInvestmentContributions: '0.00',
+      pendingCount: 0,
+      pendingInternalMatches: 0,
+    }
+    stubApi({
+      summary: emptySummary,
+      categories: [],
+      timeseries: [],
+      entries: { items: [], hasMore: false },
+      accounts: { items: [] },
+      connections: [],
+    })
+    renderPage()
+
+    expect(
+      await screen.findByRole('heading', { name: 'Comece conectando uma instituição' }),
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Conectar instituição' })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Criar conta manual' })).toBeInTheDocument()
+  })
+
+  it('não mostra o onboarding quando há dados importados', async () => {
+    stubApi()
+    renderPage()
+
+    await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
+    expect(
+      screen.queryByRole('heading', { name: 'Comece conectando uma instituição' }),
+    ).not.toBeInTheDocument()
   })
 })

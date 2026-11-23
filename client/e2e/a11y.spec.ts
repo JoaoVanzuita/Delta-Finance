@@ -255,7 +255,7 @@ test('preferências aplicam tema e paleta e persistem ao recarregar', async ({ p
   await expect(root).toHaveAttribute('data-accent', 'amber')
 
   await page
-    .getByRole('link', { name: /Integração/ })
+    .getByRole('link', { name: /Instituições/ })
     .first()
     .click()
   await expect(page).toHaveURL(/\/settings\/integration$/)

@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.AfterAll;
@@ -78,6 +79,7 @@ class ExportIT extends PostgresTestBase {
           "integrations",
           "connections",
           "connection_product_status",
+          "connection_deletion_metadata",
           "sync_runs",
           "sync_jobs",
           "audit_events");
@@ -164,6 +166,75 @@ class ExportIT extends PostgresTestBase {
     createManualTransaction(bob, "Salário Bob", "2026-10-02");
     createManualWealthItem(bob, "Apartamento Bob");
     createGoal(bob, "Meta Bob");
+  }
+
+  @Test
+  void exportaMetadadosHistoricosDeExclusaoSemFingerprint() throws Exception {
+    PLUGGY.addItem("item-alice-extra", "Banco Extra", "UPDATED");
+    PLUGGY.addAccount(
+        "item-alice-extra",
+        new AccountFixture(
+            "acc-alice-extra", "BANK", "CHECKING_ACCOUNT", "Conta Extra", "10.00", null));
+    PLUGGY.addTransaction(
+        "acc-alice-extra",
+        new TransactionFixture(
+            "tx-alice-extra",
+            "acc-alice-extra",
+            "Compra Extra",
+            "-5.00",
+            "2026-10-06",
+            "POSTED",
+            "Mercado"));
+
+    String connectionId =
+        json(alice
+                .post("/api/v1/connections", Map.of("itemId", "item-alice-extra"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    UUID transactionId =
+        jdbcTemplate.queryForObject(
+            """
+            select t.id from transaction t
+              join financial_account a on a.id = t.account_id and a.user_id = t.user_id
+             where t.user_id = ? and a.connection_id = ?
+             limit 1
+            """,
+            UUID.class,
+            aliceId(),
+            UUID.fromString(connectionId));
+    String categoryId =
+        json(alice
+                .post("/api/v1/categories", Map.of("name", "Mercado Histórico", "kind", "EXPENSE"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    alice
+        .patch(
+            "/api/v1/transactions/" + transactionId,
+            Map.of("notes", "Nota preservada na exportação", "categoryId", categoryId))
+        .andExpect(status().isOk());
+    alice
+        .delete("/api/v1/connections/" + connectionId + "?deleteHistory=true")
+        .andExpect(status().isNoContent());
+
+    MvcResult result = alice.get("/api/v1/me/export").andExpect(status().isOk()).andReturn();
+    if (result.getRequest().isAsyncStarted()) {
+      result = mockMvc.perform(asyncDispatch(result)).andExpect(status().isOk()).andReturn();
+    }
+    Map<String, String> files = unzip(result.getResponse().getContentAsByteArray());
+
+    assertThat(files.get("connection_deletion_metadata.jsonl"))
+        .contains("Nota preservada na exportação", "Mercado Histórico")
+        .doesNotContain("fingerprint")
+        .doesNotContain(transactionId.toString());
+    assertThat(files.get("connection_deletion_metadata.csv")).isNotBlank();
   }
 
   @Test
@@ -373,6 +444,11 @@ class ExportIT extends PostgresTestBase {
       }
     }
     return files;
+  }
+
+  private java.util.UUID aliceId() {
+    return jdbcTemplate.queryForObject(
+        "select id from app_user where username_normalized = ?", java.util.UUID.class, ALICE);
   }
 
   private JsonNode json(String body) {

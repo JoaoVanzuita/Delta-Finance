@@ -207,8 +207,8 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
               ))}
             </ul>
             <p className="mt-2">
-              Atualize a autorização em “Conexões”. Se o itemId mudou no Meu Pluggy, use “Atualizar
-              autorização” na conexão correspondente.
+              Atualize a autorização em “Conexões”. Se o código da conexão mudou no Meu Pluggy, use
+              “Atualizar autorização” na conexão correspondente.
             </p>
           </Alert>
         ) : null}

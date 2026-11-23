@@ -121,6 +121,45 @@ class ConnectionQualityIT extends PostgresTestBase {
   }
 
   @Test
+  void conexaoCriadaAssincronamenteExpoeQualidadePendenteEConclui() throws Exception {
+    PLUGGY.addItem("item-quality-async", "Banco Async", "UPDATED");
+    PLUGGY.setItemNextAutoSyncAt("item-quality-async", null);
+    PLUGGY.addAccount(
+        "item-quality-async",
+        new AccountFixture(
+            "acc-quality-async", "BANK", "CHECKING_ACCOUNT", "Conta Async", "10.00", null));
+
+    JsonNode created =
+        json(
+            alice
+                .post(
+                    "/api/v1/connections?enqueueInitialImport=true",
+                    Map.of("itemId", "item-quality-async"))
+                .andExpect(status().isCreated()));
+    String asyncId = created.path("id").asString();
+
+    assertThat(created.path("status").asString()).isEqualTo("ACTIVE");
+    assertThat(created.path("accountCount").asInt()).isZero();
+    assertThat(created.path("quality").path("state").asString()).isEqualTo("IMPORT_PENDING");
+    assertThat(syncJobService.pendingCount(userId())).isGreaterThan(0);
+
+    JsonNode pending =
+        json(alice.get("/api/v1/connections/" + asyncId + "/quality")).path("summary");
+    assertThat(pending.path("state").asString()).isEqualTo("IMPORT_PENDING");
+
+    syncJobService.processNext("worker", "async-quality");
+
+    JsonNode done = json(alice.get("/api/v1/connections/" + asyncId + "/quality")).path("summary");
+    assertThat(done.path("state").asString()).isNotEqualTo("IMPORT_PENDING");
+    assertThat(done.path("lastImportCompletedAt").isNull()).isFalse();
+    assertThat(done.toString()).doesNotContain("item-quality-async");
+
+    JsonNode connection = json(alice.get("/api/v1/connections")).path("items");
+    String body = connection.toString();
+    assertThat(body).doesNotContain("item-quality-async");
+  }
+
+  @Test
   void outroUsuarioNaoLeQualidadeDaConexao() throws Exception {
     AuthTestClient bob = new AuthTestClient(mockMvc, jsonMapper).csrf();
     bob.register(BOB, PASSWORD).login(BOB, PASSWORD);

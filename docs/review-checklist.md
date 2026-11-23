@@ -53,3 +53,27 @@ testes automatizados e o `verify`.
 - [ ] Rate limit cobre novos pontos de autenticação/reauth.
 - [ ] CORS/CSRF/cookies continuam coerentes com o deployment.
 - [ ] Exportação não inclui identificadores externos nem credenciais.
+
+## F02 — Revisão da jornada de instituições conectadas
+
+- [ ] Uma única CTA primária por contexto (Contas, Cartões, Dashboard vazio,
+      página central e cada etapa do wizard).
+- [ ] Nenhum formulário concorrente de Item ID na página central.
+- [ ] Copy principal usa “instituição”, “conexão”, “conta”, “cartão”, “código da
+      conexão”; termos técnicos só em ajuda.
+- [ ] Client Secret write-only, limpo após salvar/fechar; nada em URL/storage.
+- [ ] Item ID sempre mascarado; nenhum `itemId`, `accountId` ou `Connect Token`
+      como texto principal.
+- [ ] Importação inicial não bloqueia navegação; estados pendente/parcial/vazio
+      não mostram zero artificial.
+- [ ] Contagens de contas e cartões separadas; `accountCount` rotulado como
+      “contas e cartões importados”.
+- [ ] Três dimensões temporais rotuladas corretamente; provedor nunca é
+      “atualização da instituição”.
+- [ ] Limite do conector com usada/total/data; `ITEM_UNAVAILABLE` libera vaga.
+- [ ] Desativar vs excluir com consequências distintas; exclusão exige
+      confirmação deliberada e informa retenção de notas como metadados.
+- [ ] Foco, teclado, axe, contraste, alvos de 44 px e responsividade nos estados.
+- [ ] OpenAPI e `schema.d.ts` sincronizados; nenhum endpoint de descoberta.
+- [ ] Migrations imutáveis: `V021` aditiva; `MigrationIT` verde.
+- [ ] Screenshots/evidências sanitizadas.
