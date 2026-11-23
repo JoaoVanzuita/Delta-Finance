@@ -152,6 +152,19 @@ transações.
 - **`ItemReconciliationService`**: troca de itemId sem perder histórico local.
 - **Limites e tolerância a falhas**: falha de um usuário/conexão não bloqueia os
   demais; resposta vazia é `EMPTY` (nunca exclusão).
+- **Qualidade e cobertura (F01)**: `Connection.quality` e
+  `GET /api/v1/connections/{id}/quality` expõem o resumo de frescor e a cobertura
+  por produto. As três referências temporais são independentes:
+  `providerLastUpdatedAt` (sincronização no provedor, nunca atualização da
+  instituição), `metadataCheckedAt` (consulta do Delta) e
+  `lastImportCompletedAt` (importação local). `nextAutoSyncAt` nulo é normal.
+  Cobertura vem de `/items/{id}/resources`; lista vazia só é “não compartilhado”
+  com página completa e `resourcesCollectedAt` preenchido. A ação manual apenas
+  verifica/importa dados disponíveis; não há refresh do Item proxy.
+- **Persistência da qualidade**: `V020` adiciona os fatos à conexão e a tabela
+  `connection_product_status`; investimentos continuam em
+  `provider_investment_sync`. Nenhum `resourceId`, payload bruto ou valor
+  financeiro é persistido nessa camada.
 
 **Telas:** [Integração](screens.md#integração), [Contas](screens.md#contas),
 [Cartões](screens.md#cartões).
@@ -179,7 +192,8 @@ LOCKED`), lock por integração, retry com backoff exponencial (honra
   `ITEM_UNAVAILABLE`).
 - **Consulta** (`/api/v1/sync/status` e `/api/v1/sync/runs`): estado geral, fila
   pendente e histórico paginado de execuções; `lastSuccessfulSyncAt` considera
-  `SUCCESS`/`EMPTY` como sucesso.
+  `SUCCESS`/`EMPTY` como sucesso. `SyncStatus.overallQuality` agrega o estado das
+  conexões e alimenta o painel; o frontend não recalcula a política.
 - **`SyncMetrics`**: contadores/timers Micrometer (`delta.sync.*`).
 
 **Telas:** [Integração](screens.md#integração) (painel de status).

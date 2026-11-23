@@ -23,7 +23,9 @@ public final class PluggyModels {
       List<String> products,
       Instant resourcesCollectedAt,
       Boolean hasResourcesPendingAuthorization,
-      boolean openFinance) {}
+      boolean openFinance,
+      boolean consentExpiresAtPresent,
+      boolean nextAutoSyncAtPresent) {}
 
   public record PluggyItemResource(String resourceId, String type, String status) {}
 

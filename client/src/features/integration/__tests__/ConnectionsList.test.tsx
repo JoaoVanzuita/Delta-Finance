@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Connection } from '@/lib/api/finance'
 import { ConnectionsList } from '@/features/integration/components/ConnectionsList'
+import { expectNoA11yViolations } from '@/test/axe'
 import { renderWithProviders } from '@/test/render'
 
 const CONNECTION: Connection = {
@@ -16,6 +17,24 @@ const CONNECTION: Connection = {
   lastSyncAt: '2026-10-23T12:00:00Z',
   accountCount: 1,
   reservedBalanceTreatment: 'UNKNOWN',
+  quality: {
+    state: 'UPDATED',
+    reasonCode: 'PROVIDER_SYNC_RECENT',
+    action: 'NONE',
+    actionRequired: false,
+    providerLastUpdatedAt: '2026-10-23T11:00:00Z',
+    metadataCheckedAt: '2026-10-23T12:00:00Z',
+    lastImportCompletedAt: '2026-10-23T12:00:05Z',
+    nextAutoSyncAt: null,
+    coverageState: 'PARTIAL',
+    coverageSummary: {
+      knownProducts: 3,
+      availableProducts: 1,
+      pendingProducts: 1,
+      unavailableProducts: 1,
+      unknownProducts: 1,
+    },
+  },
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -28,6 +47,35 @@ function jsonResponse(body: unknown, status = 200): Response {
 function stubApi() {
   const mock = vi.fn((url: string, init: RequestInit = {}) => {
     if (url.includes('/auth/csrf')) return new Response(null, { status: 204 })
+    if (url.includes('/connections/conn-1/quality')) {
+      return jsonResponse({
+        summary: CONNECTION.quality,
+        products: [
+          {
+            product: 'ACCOUNTS',
+            originAvailability: 'AVAILABLE',
+            importStatus: 'IMPORTED',
+            resourceCount: 1,
+            availableResourceCount: 1,
+            pendingResourceCount: 0,
+            unavailableResourceCount: 0,
+            reasonCode: 'PRODUCT_OK',
+            action: 'NONE',
+          },
+          {
+            product: 'CREDIT_CARDS',
+            originAvailability: 'PENDING_AUTHORIZATION',
+            importStatus: 'PENDING',
+            resourceCount: 1,
+            availableResourceCount: 0,
+            pendingResourceCount: 1,
+            unavailableResourceCount: 0,
+            reasonCode: 'COVERAGE_PENDING_AUTHORIZATION',
+            action: 'AUTHORIZE_AT_BANK',
+          },
+        ],
+      })
+    }
     if (url.includes('/connections/conn-1/reserved-balance-treatment') && init.method === 'PUT') {
       const body = JSON.parse(String(init.body)) as {
         treatment: NonNullable<Connection['reservedBalanceTreatment']>
@@ -147,5 +195,107 @@ describe('remoção de conexão', () => {
       expect.stringContaining('/connections/conn-1/display-name'),
       expect.objectContaining({ method: 'DELETE' }),
     )
+  })
+
+  it('mostra as três referências temporais e a cobertura sem prometer atualização bancária', () => {
+    stubApi()
+    renderWithProviders(<ConnectionsList connections={[CONNECTION]} configured />)
+
+    expect(screen.getByText('Sincronização no provedor')).toBeInTheDocument()
+    expect(screen.getByText('Consulta do Delta')).toBeInTheDocument()
+    expect(screen.getByText('Importação local concluída')).toBeInTheDocument()
+    expect(screen.getByText('Provedor atualizado')).toBeInTheDocument()
+    expect(screen.getByText(/Cobertura parcial/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Verificar dados disponíveis' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sincronizar agora' })).not.toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /Consulta e importa o que o provedor já disponibilizou. Não solicita atualização imediata à instituição./,
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('abre o detalhe de qualidade e cobertura por produto', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderWithProviders(<ConnectionsList connections={[CONNECTION]} configured />)
+
+    await user.click(screen.getByRole('button', { name: 'Ver qualidade e cobertura' }))
+
+    expect(await screen.findByText('Cobertura e importação por produto')).toBeInTheDocument()
+    expect(screen.getAllByText('Contas').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Cartões').length).toBeGreaterThan(0)
+    expect(screen.getByText('Aguardando autorização')).toBeInTheDocument()
+    expect(screen.getByText('Detalhes técnicos da cobertura')).toBeInTheDocument()
+  })
+
+  it('não resume cobertura desconhecida como zero produto', () => {
+    stubApi()
+    const unknown: Connection = {
+      ...CONNECTION,
+      quality: {
+        ...CONNECTION.quality!,
+        state: 'UNKNOWN',
+        reasonCode: 'COVERAGE_UNKNOWN',
+        action: 'CHECK_AVAILABLE_DATA',
+        actionRequired: false,
+        coverageState: 'UNKNOWN',
+        coverageSummary: {
+          knownProducts: 0,
+          availableProducts: 0,
+          pendingProducts: 0,
+          unavailableProducts: 0,
+          unknownProducts: 4,
+        },
+      },
+    }
+    renderWithProviders(<ConnectionsList connections={[unknown]} configured />)
+
+    expect(screen.getByText(/Cobertura não verificada/)).toBeInTheDocument()
+    expect(screen.queryByText(/0 produto\(s\) conhecido/)).not.toBeInTheDocument()
+  })
+
+  it('usa não informado quando coverageSummary está ausente', () => {
+    stubApi()
+    const withoutSummary: Connection = {
+      ...CONNECTION,
+      quality: {
+        ...CONNECTION.quality!,
+        state: 'UPDATED',
+        reasonCode: 'PROVIDER_SYNC_RECENT',
+        action: 'NONE',
+        actionRequired: false,
+        coverageState: 'COMPLETE',
+        coverageSummary: undefined,
+      },
+    }
+    renderWithProviders(<ConnectionsList connections={[withoutSummary]} configured />)
+
+    expect(screen.getByText(/Cobertura não verificada/)).toBeInTheDocument()
+    expect(screen.queryByText(/0 produto\(s\) conhecido/)).not.toBeInTheDocument()
+  })
+
+  it('explica preservação de dados em erro ou cobertura parcial', () => {
+    stubApi()
+    const partial: Connection = {
+      ...CONNECTION,
+      quality: {
+        ...CONNECTION.quality!,
+        state: 'PARTIAL',
+        reasonCode: 'COVERAGE_PARTIAL',
+        action: 'CHECK_AVAILABLE_DATA',
+        actionRequired: false,
+        coverageState: 'ERROR',
+      },
+    }
+    renderWithProviders(<ConnectionsList connections={[partial]} configured />)
+
+    expect(screen.getByText(/Os dados anteriores foram preservados/)).toBeInTheDocument()
+  })
+
+  it('não tem violações de acessibilidade na CTA e no resumo', async () => {
+    stubApi()
+    renderWithProviders(<ConnectionsList connections={[CONNECTION]} configured />)
+    await expectNoA11yViolations()
   })
 })

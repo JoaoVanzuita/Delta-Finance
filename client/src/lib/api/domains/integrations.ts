@@ -6,6 +6,10 @@ export type Integration = components['schemas']['Integration']
 export type ValidationResult = components['schemas']['ValidationResult']
 export type Connection = components['schemas']['Connection']
 export type ConnectionPage = components['schemas']['ConnectionPage']
+export type ConnectionQualitySummary = components['schemas']['ConnectionQualitySummary']
+export type ConnectionProductQuality = components['schemas']['ConnectionProductQuality']
+export type ConnectionQualityDetail = components['schemas']['ConnectionQualityDetail']
+export type ConnectionOverallQuality = components['schemas']['ConnectionOverallQuality']
 export type SyncStatus = components['schemas']['SyncStatus']
 export type SyncRun = components['schemas']['SyncRun']
 export type SyncRunPage = components['schemas']['SyncRunPage']
@@ -36,6 +40,7 @@ export const connectionsApi = {
   removeConnection: (id: string, deleteHistory = false) =>
     api.delete<void>(`/connections/${id}?deleteHistory=${deleteHistory}`),
   syncConnection: (id: string) => api.post<SyncAccepted>(`/connections/${id}/sync`),
+  connectionQuality: (id: string) => api.get<ConnectionQualityDetail>(`/connections/${id}/quality`),
   updateConnectionReservedBalanceTreatment: (
     id: string,
     treatment: components['schemas']['Account']['reservedBalanceTreatment'],

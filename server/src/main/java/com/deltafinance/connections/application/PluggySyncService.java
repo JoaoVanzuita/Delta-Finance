@@ -6,6 +6,7 @@ import com.deltafinance.connections.config.SyncProperties;
 import com.deltafinance.connections.domain.ConnectionStatus;
 import com.deltafinance.connections.domain.PluggyConnection;
 import com.deltafinance.connections.domain.PluggyConnectionRepository;
+import com.deltafinance.connections.domain.ProductImportStatus;
 import com.deltafinance.connections.domain.SyncRun;
 import com.deltafinance.connections.domain.SyncRunRepository;
 import com.deltafinance.connections.domain.SyncRunStatus;
@@ -54,6 +55,8 @@ public class PluggySyncService {
   private final PluggyAuthClient authClient;
   private final PluggyDataClient dataClient;
   private final SyncStateService stateService;
+  private final ConnectionCoverageService coverageService;
+  private final ConnectionQualityRecorder qualityRecorder;
   private final SyncRunRepository syncRunRepository;
   private final PluggyIntegrationRepository integrationRepository;
   private final PluggyConnectionRepository connectionRepository;
@@ -73,6 +76,8 @@ public class PluggySyncService {
       PluggyAuthClient authClient,
       PluggyDataClient dataClient,
       SyncStateService stateService,
+      ConnectionCoverageService coverageService,
+      ConnectionQualityRecorder qualityRecorder,
       SyncRunRepository syncRunRepository,
       PluggyIntegrationRepository integrationRepository,
       PluggyConnectionRepository connectionRepository,
@@ -90,6 +95,8 @@ public class PluggySyncService {
     this.authClient = authClient;
     this.dataClient = dataClient;
     this.stateService = stateService;
+    this.coverageService = coverageService;
+    this.qualityRecorder = qualityRecorder;
     this.syncRunRepository = syncRunRepository;
     this.integrationRepository = integrationRepository;
     this.connectionRepository = connectionRepository;
@@ -158,6 +165,8 @@ public class PluggySyncService {
       }
 
       SyncStateService.SyncFailure itemFailure = stateService.fromItem(item, startedAt);
+      qualityRecorder.observeItem(connection, item, startedAt);
+      connection = connectionRepository.save(connection);
       if (itemFailure != null) {
         throw new SyncAttemptException(itemFailure);
       }
@@ -173,7 +182,15 @@ public class PluggySyncService {
                       "institution_name",
                       connection.getId()));
       connection.updateProviderMetadata(
-          institutionEnc, item.consentExpiresAt(), item.nextAutoSyncAt());
+          institutionEnc,
+          item.consentExpiresAt(),
+          item.consentExpiresAtPresent(),
+          item.nextAutoSyncAt(),
+          item.nextAutoSyncAtPresent());
+
+      ResourceCoverageCollection coverage = coverageService.collect(integration, item);
+      qualityRecorder.recordCoverage(connection, coverage.snapshot(), clock.now());
+      connection = connectionRepository.save(connection);
 
       cancellationRegistry.checkpoint();
       accountImportService.importAccounts(integration, connection.getId(), itemId);
@@ -182,7 +199,8 @@ public class PluggySyncService {
       boolean investmentFailed = false;
       try {
         investmentStats =
-            investmentImportService.importInvestments(integration, connection.getId(), item);
+            investmentImportService.importInvestments(
+                integration, connection.getId(), item, coverage.page(), coverage.errorCode());
       } catch (SyncCancelledException exception) {
         throw exception;
       } catch (RuntimeException exception) {
@@ -199,7 +217,7 @@ public class PluggySyncService {
 
       Instant finishedAt = clock.now();
       connection.recordSync(finishedAt, ConnectionStatus.SYNCED);
-      connectionRepository.save(connection);
+      connection = connectionRepository.save(connection);
       integration.recordSyncSuccess(finishedAt);
       integrationRepository.save(integration);
 
@@ -213,6 +231,17 @@ public class PluggySyncService {
           stats.failed() > 0
               ? "IMPORT_MISSING_FIELDS"
               : investmentFailed ? "INVESTMENT_IMPORT_FAILED" : null;
+      qualityRecorder.recordImportOutcome(
+          connection,
+          new ConnectionImportOutcome(
+              ProductImportStatus.IMPORTED,
+              ProductImportStatus.IMPORTED,
+              transactionImportStatus(stats),
+              investmentFailed ? ProductImportStatus.FAILED : ProductImportStatus.IMPORTED),
+          finishedAt,
+          status,
+          errorCode);
+      connection = connectionRepository.save(connection);
       run.finish(
           status,
           stats.read(),
@@ -326,10 +355,17 @@ public class PluggySyncService {
             .orElse(integration);
     currentConnection.releaseSync();
     currentIntegration.releaseSync();
+    SyncRunStatus runStatus = timeout ? SyncRunStatus.TIMEOUT : SyncRunStatus.FAILED;
+    qualityRecorder.recordImportOutcome(
+        currentConnection,
+        ConnectionImportOutcome.notAttempted(),
+        finishedAt,
+        runStatus,
+        errorCode);
     integrationRepository.save(currentIntegration);
     connectionRepository.save(currentConnection);
     run.finish(
-        timeout ? SyncRunStatus.TIMEOUT : SyncRunStatus.FAILED,
+        runStatus,
         stats.read(),
         stats.created(),
         stats.updated(),
@@ -377,8 +413,14 @@ public class PluggySyncService {
     if (failure.integrationStatus() == null) {
       integration.restoreStatus(previousIntegrationStatus);
     }
+    qualityRecorder.recordImportOutcome(
+        connection,
+        ConnectionImportOutcome.notAttempted(),
+        finishedAt,
+        failure.runStatus(),
+        failure.errorCode());
     integrationRepository.save(integration);
-    connectionRepository.save(connection);
+    connection = connectionRepository.save(connection);
 
     run.finish(
         failure.runStatus(),
@@ -415,6 +457,13 @@ public class PluggySyncService {
       return clock.today().minusMonths(properties.getInitialWindowMonths());
     }
     return clock.today().minusDays(properties.getDailyWindowDays());
+  }
+
+  private static ProductImportStatus transactionImportStatus(ImportStats stats) {
+    if (stats.failed() > 0) {
+      return stats.read() == 0 ? ProductImportStatus.FAILED : ProductImportStatus.PARTIAL;
+    }
+    return stats.read() == 0 ? ProductImportStatus.EMPTY : ProductImportStatus.IMPORTED;
   }
 
   private String decryptItemId(PluggyConnection connection) {

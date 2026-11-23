@@ -1,5 +1,7 @@
 package com.deltafinance.connections.api;
 
+import com.deltafinance.connections.application.ConnectionQualityDetail;
+import com.deltafinance.connections.application.ConnectionQualityService;
 import com.deltafinance.connections.application.ConnectionService;
 import com.deltafinance.connections.application.ConnectionView;
 import com.deltafinance.connections.application.SyncJobService;
@@ -24,14 +26,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class ConnectionController {
 
   private final ConnectionService connectionService;
+  private final ConnectionQualityService qualityService;
   private final SyncJobService syncJobService;
   private final AuthenticatedUser authenticatedUser;
 
   public ConnectionController(
       ConnectionService connectionService,
+      ConnectionQualityService qualityService,
       SyncJobService syncJobService,
       AuthenticatedUser authenticatedUser) {
     this.connectionService = connectionService;
+    this.qualityService = qualityService;
     this.syncJobService = syncJobService;
     this.authenticatedUser = authenticatedUser;
   }
@@ -92,5 +97,11 @@ public class ConnectionController {
   public SyncAcceptedResponse sync(@PathVariable UUID id) {
     return SyncAcceptedResponse.queued(
         syncJobService.enqueueAvailableData(authenticatedUser.requireId(), id));
+  }
+
+  /** Qualidade e cobertura da conexão; operação somente leitura, sem refresh de Item proxy. */
+  @GetMapping("/{id}/quality")
+  public ConnectionQualityDetail quality(@PathVariable UUID id) {
+    return qualityService.detail(authenticatedUser.requireId(), id);
   }
 }

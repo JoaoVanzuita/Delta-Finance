@@ -1,0 +1,252 @@
+import { useQuery } from '@tanstack/react-query'
+import { Alert } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Dialog } from '@/components/ui/dialog'
+import { ApiError } from '@/lib/api/problem'
+import { connectionsApi } from '@/lib/api/finance'
+import { queryKeys } from '@/lib/query-keys'
+
+import {
+  coverageStateLabels,
+  formatDateTime,
+  formatOptionalDateTime,
+  importStatusLabels,
+  originAvailabilityLabels,
+  productLabels,
+  qualityActionLabels,
+  qualityStateLabels,
+  qualityVariant,
+} from '../syncLabels'
+
+interface ConnectionQualityDrawerProps {
+  readonly open: boolean
+  readonly connectionId: string | null
+  readonly connectionName: string
+  readonly onClose: () => void
+}
+
+export function ConnectionQualityDrawer({
+  open,
+  connectionId,
+  connectionName,
+  onClose,
+}: ConnectionQualityDrawerProps) {
+  const query = useQuery({
+    queryKey: queryKeys.connectionQuality(connectionId ?? undefined),
+    queryFn: () => connectionsApi.connectionQuality(connectionId as string),
+    enabled: open && Boolean(connectionId),
+  })
+
+  const detail = query.data
+  const coverageUnknown =
+    detail?.summary.coverageState === 'UNKNOWN' || detail?.summary.coverageState === 'ERROR'
+  const coverageSummary = detail?.summary.coverageSummary
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Qualidade e cobertura"
+      description={connectionName}
+      size="lg"
+    >
+      {query.isPending ? <p className="text-body-sm text-ink-muted">Carregando detalhes…</p> : null}
+      {query.isError ? (
+        <Alert variant="danger" role="alert">
+          {query.error instanceof ApiError
+            ? query.error.message
+            : 'Não foi possível consultar a qualidade e a cobertura.'}
+        </Alert>
+      ) : null}
+
+      {detail ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={qualityVariant(detail.summary.state)}>
+              {qualityStateLabels[detail.summary.state] ?? detail.summary.state}
+            </Badge>
+            {detail.summary.coverageState ? (
+              <Badge variant="neutral">
+                {coverageStateLabels[detail.summary.coverageState ?? 'UNKNOWN'] ??
+                  detail.summary.coverageState}
+              </Badge>
+            ) : null}
+            <span className="text-body-sm text-ink-muted">
+              {qualityActionLabels[detail.summary.action] ?? detail.summary.action}
+            </span>
+          </div>
+
+          <dl className="grid gap-3 text-body-sm sm:grid-cols-3">
+            <div>
+              <dt className="text-caption text-ink-muted">Sincronização no provedor</dt>
+              <dd className="mt-0.5 text-ink">
+                {formatDateTime(detail.summary.providerLastUpdatedAt)}
+              </dd>
+              <p className="text-caption text-ink-muted">
+                Informado pelo provedor para este Item; não confirma atualização na instituição.
+              </p>
+            </div>
+            <div>
+              <dt className="text-caption text-ink-muted">Consulta do Delta</dt>
+              <dd className="mt-0.5 text-ink">
+                {formatDateTime(detail.summary.metadataCheckedAt)}
+              </dd>
+              <p className="text-caption text-ink-muted">
+                Quando o Delta leu os metadados/recursos disponíveis.
+              </p>
+            </div>
+            <div>
+              <dt className="text-caption text-ink-muted">Importação local concluída</dt>
+              <dd className="mt-0.5 text-ink">
+                {formatDateTime(detail.summary.lastImportCompletedAt)}
+              </dd>
+              <p className="text-caption text-ink-muted">
+                Quando o Delta terminou de importar para o banco local.
+              </p>
+            </div>
+          </dl>
+
+          <p className="text-body-sm text-ink-muted">
+            {coverageUnknown || !coverageSummary ? (
+              <>Cobertura não verificada; contagens de produtos indisponíveis.</>
+            ) : (
+              <>
+                Cobertura: {coverageSummary.knownProducts ?? 'não informado'} produto(s)
+                conhecido(s), {coverageSummary.pendingProducts ?? 'não informado'} pendente(s) e{' '}
+                {coverageSummary.unknownProducts ?? 'não informado'} desconhecido(s).
+              </>
+            )}{' '}
+            Cobertura parcial não significa que o dado não existe; significa que a origem ainda não
+            pôde ser confirmada por completo.
+          </p>
+
+          {detail.summary.state === 'TEMPORARY_ERROR' ||
+          detail.summary.state === 'PARTIAL' ||
+          detail.summary.coverageState === 'ERROR' ||
+          detail.summary.coverageState === 'UNKNOWN' ? (
+            <Alert variant="info">
+              Os dados anteriores foram preservados. A última cobertura conhecida continua
+              consultável; esta visão não solicita atualização à instituição.
+            </Alert>
+          ) : null}
+
+          <details className="rounded-card border border-line bg-surface-muted p-3">
+            <summary className="cursor-pointer text-body-sm font-medium text-ink">
+              Detalhes técnicos da cobertura
+            </summary>
+            <dl className="mt-3 grid gap-2 text-body-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-caption text-ink-muted">Coleta de recursos pelo provedor</dt>
+                <dd className="text-ink">
+                  {formatOptionalDateTime(detail.summary.providerResourcesCollectedAt)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-caption text-ink-muted">Consulta de recursos pelo Delta</dt>
+                <dd className="text-ink">
+                  {formatOptionalDateTime(detail.summary.resourcesCheckedAt)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-caption text-ink-muted">Próxima atualização automática</dt>
+                <dd className="text-ink">
+                  {formatOptionalDateTime(detail.summary.nextAutoSyncAt)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-caption text-ink-muted">Erro de verificação</dt>
+                <dd className="text-ink">{detail.summary.resourcesCheckErrorCode ?? 'nenhum'}</dd>
+              </div>
+            </dl>
+          </details>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-body-sm">
+              <caption className="sr-only">Cobertura e importação por produto</caption>
+              <thead className="text-caption text-ink-muted">
+                <tr>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Produto
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Origem
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Importação local
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Evidência
+                  </th>
+                  <th scope="col" className="py-2 font-medium">
+                    Ação
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {detail.products?.map((product) => (
+                  <tr key={product.product} className="border-t border-line align-top">
+                    <th scope="row" className="py-2 pr-3 font-medium text-ink">
+                      {productLabels[product.product] ?? product.product}
+                    </th>
+                    <td className="py-2 pr-3 text-ink-muted">
+                      {originAvailabilityLabels[product.originAvailability] ??
+                        product.originAvailability}
+                      {product.originAvailability === 'UNKNOWN' ||
+                      product.originAvailability === 'ERROR' ? (
+                        <span className="block text-caption">
+                          Cobertura não verificada; sem contagem conclusiva.
+                        </span>
+                      ) : product.product !== 'TRANSACTIONS' ? (
+                        <span className="block text-caption">
+                          {product.resourceCount === undefined ||
+                          product.availableResourceCount === undefined ||
+                          product.pendingResourceCount === undefined ||
+                          product.unavailableResourceCount === undefined ? (
+                            'Contagens não informadas.'
+                          ) : (
+                            <>
+                              {product.availableResourceCount} de {product.resourceCount}{' '}
+                              disponível(is), {product.pendingResourceCount} pendente(s),{' '}
+                              {product.unavailableResourceCount} indisponível(is)
+                            </>
+                          )}
+                        </span>
+                      ) : (
+                        <span className="block text-caption">
+                          não é um recurso separado; depende de contas/cartões
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2 pr-3 text-ink-muted">
+                      {importStatusLabels[product.importStatus] ?? product.importStatus}
+                      {product.errorCode ? (
+                        <span className="block text-caption">
+                          Código: <code>{product.errorCode}</code>
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="py-2 pr-3 text-caption text-ink-muted">
+                      <span className="block">
+                        Coleta:{' '}
+                        {formatOptionalDateTime(
+                          product.observedAt,
+                          product.product === 'TRANSACTIONS' ? 'não se aplica' : 'não informado',
+                        )}
+                      </span>
+                      <span className="block">
+                        Verificação: {formatOptionalDateTime(product.checkedAt, 'não informado')}
+                      </span>
+                    </td>
+                    <td className="py-2 text-ink-muted">
+                      {qualityActionLabels[product.action ?? 'NONE'] ?? product.action}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+    </Dialog>
+  )
+}

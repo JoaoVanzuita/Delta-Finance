@@ -116,6 +116,9 @@ delta:
     connection-limit: ${DELTA_PLUGGY_CONNECTION_LIMIT:5}
     connection-limit-checked-at: ${DELTA_PLUGGY_CONNECTION_LIMIT_CHECKED_AT:2026-10-22}
     request-timeout: 30s
+  quality:
+    provider-cadence: ${DELTA_QUALITY_PROVIDER_CADENCE:24h}
+    future-tolerance: ${DELTA_QUALITY_FUTURE_TOLERANCE:2h}
   sync:
     initial-window-months: ${DELTA_SYNC_INITIAL_WINDOW_MONTHS:12}
     daily-window-days: ${DELTA_SYNC_DAILY_WINDOW_DAYS:7}

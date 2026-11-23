@@ -105,10 +105,38 @@ public class InvestmentImportService {
    */
   public ImportStats importInvestments(
       PluggyIntegration integration, UUID connectionId, PluggyModels.PluggyItem item) {
+    return importInvestments(integration, connectionId, item, null, null);
+  }
+
+  /**
+   * Importa investimentos reutilizando a página de recursos já lida pela cobertura.
+   *
+   * <p>Evita uma segunda chamada a {@code /items/{id}/resources} no mesmo sync. A página não é
+   * persistida.
+   */
+  public ImportStats importInvestments(
+      PluggyIntegration integration,
+      UUID connectionId,
+      PluggyModels.PluggyItem item,
+      PluggyModels.PluggyItemResourcePage resourcePage,
+      String resourceErrorCode) {
     UUID userId = integration.getUserId();
     Instant now = clock.now();
     String apiKey = apiKey(integration);
-    ScopeResult scope = resolveScope(integration, apiKey, connectionId, item);
+    ScopeResult scope =
+        resourceErrorCode != null
+            ? new ScopeResult(
+                "RESOURCES_UNSUPPORTED".equals(resourceErrorCode)
+                    ? ProviderInvestmentScope.UNKNOWN
+                    : ProviderInvestmentScope.ERROR,
+                0,
+                0,
+                0,
+                0,
+                resourceErrorCode)
+            : resourcePage != null
+                ? scopeFromPage(resourcePage, item)
+                : resolveScope(integration, apiKey, connectionId, item);
     ImportStats stats = ImportStats.empty();
     try {
       PluggyModels.PluggyInvestmentPage page =
@@ -403,35 +431,7 @@ public class InvestmentImportService {
     try {
       PluggyModels.PluggyItemResourcePage page =
           dataClient.listItemResources(apiKey, item.externalId());
-      int total = 0;
-      int available = 0;
-      int pending = 0;
-      int unavailable = 0;
-      for (PluggyModels.PluggyItemResource resource : page.items()) {
-        if (resource.type() == null || !INVESTMENT_RESOURCE_TYPES.contains(resource.type())) {
-          continue;
-        }
-        total++;
-        String status = resource.status() == null ? "" : resource.status();
-        if (RESOURCE_STATUS_AVAILABLE.contains(status)) {
-          available++;
-        } else if (RESOURCE_STATUS_PENDING.contains(status)) {
-          pending++;
-        } else if (RESOURCE_STATUS_UNAVAILABLE.contains(status)) {
-          unavailable++;
-        }
-      }
-      ProviderInvestmentScope scope;
-      if (available > 0) {
-        scope = ProviderInvestmentScope.AVAILABLE;
-      } else if (pending > 0) {
-        scope = ProviderInvestmentScope.PENDING_AUTHORIZATION;
-      } else if (unavailable > 0 || item.resourcesCollectedAt() != null) {
-        scope = ProviderInvestmentScope.NOT_SHARED;
-      } else {
-        scope = ProviderInvestmentScope.UNKNOWN;
-      }
-      return new ScopeResult(scope, total, available, pending, unavailable, null);
+      return scopeFromPage(page, item);
     } catch (SyncCancelledException
         | PluggyRateLimitedException
         | PluggyUnauthorizedException exception) {
@@ -446,6 +446,39 @@ public class InvestmentImportService {
           exception.getClass().getSimpleName());
       return new ScopeResult(ProviderInvestmentScope.ERROR, 0, 0, 0, 0, "RESOURCES_UNAVAILABLE");
     }
+  }
+
+  private ScopeResult scopeFromPage(
+      PluggyModels.PluggyItemResourcePage page, PluggyModels.PluggyItem item) {
+    int total = 0;
+    int available = 0;
+    int pending = 0;
+    int unavailable = 0;
+    for (PluggyModels.PluggyItemResource resource : page.items()) {
+      if (resource.type() == null || !INVESTMENT_RESOURCE_TYPES.contains(resource.type())) {
+        continue;
+      }
+      total++;
+      String status = resource.status() == null ? "" : resource.status();
+      if (RESOURCE_STATUS_AVAILABLE.contains(status)) {
+        available++;
+      } else if (RESOURCE_STATUS_PENDING.contains(status)) {
+        pending++;
+      } else if (RESOURCE_STATUS_UNAVAILABLE.contains(status)) {
+        unavailable++;
+      }
+    }
+    ProviderInvestmentScope scope;
+    if (available > 0) {
+      scope = ProviderInvestmentScope.AVAILABLE;
+    } else if (pending > 0) {
+      scope = ProviderInvestmentScope.PENDING_AUTHORIZATION;
+    } else if (unavailable > 0 || item.resourcesCollectedAt() != null) {
+      scope = ProviderInvestmentScope.NOT_SHARED;
+    } else {
+      scope = ProviderInvestmentScope.UNKNOWN;
+    }
+    return new ScopeResult(scope, total, available, pending, unavailable, null);
   }
 
   private void saveSync(

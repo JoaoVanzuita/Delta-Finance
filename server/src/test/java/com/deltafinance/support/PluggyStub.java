@@ -104,6 +104,11 @@ public final class PluggyStub {
   private final Map<String, List<String>> productsByItem = new ConcurrentHashMap<>();
   private final Map<String, Instant> resourcesCollectedAtByItem = new ConcurrentHashMap<>();
   private final Set<String> resourcesCollectedAtUnset = ConcurrentHashMap.newKeySet();
+  private final Map<String, Instant> lastUpdatedAtByItem = new ConcurrentHashMap<>();
+  private final Set<String> lastUpdatedAtUnset = ConcurrentHashMap.newKeySet();
+  private final Map<String, Instant> nextAutoSyncAtByItem = new ConcurrentHashMap<>();
+  private final Set<String> nextAutoSyncAtUnset = ConcurrentHashMap.newKeySet();
+  private final Set<String> nextAutoSyncAtAbsent = ConcurrentHashMap.newKeySet();
   private final Map<String, Boolean> pendingAuthorizationByItem = new ConcurrentHashMap<>();
   private final List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
   private final List<String> dataApiKeys = new CopyOnWriteArrayList<>();
@@ -171,6 +176,11 @@ public final class PluggyStub {
     productsByItem.clear();
     resourcesCollectedAtByItem.clear();
     resourcesCollectedAtUnset.clear();
+    lastUpdatedAtByItem.clear();
+    lastUpdatedAtUnset.clear();
+    nextAutoSyncAtByItem.clear();
+    nextAutoSyncAtUnset.clear();
+    nextAutoSyncAtAbsent.clear();
     pendingAuthorizationByItem.clear();
     requests.clear();
     dataApiKeys.clear();
@@ -352,6 +362,38 @@ public final class PluggyStub {
       pendingAuthorizationByItem.remove(itemId);
     } else {
       pendingAuthorizationByItem.put(itemId, pending);
+    }
+  }
+
+  public void setItemLastUpdatedAt(String itemId, Instant lastUpdatedAt) {
+    if (lastUpdatedAt == null) {
+      lastUpdatedAtByItem.remove(itemId);
+      lastUpdatedAtUnset.add(itemId);
+    } else {
+      lastUpdatedAtUnset.remove(itemId);
+      lastUpdatedAtByItem.put(itemId, lastUpdatedAt);
+    }
+  }
+
+  public void setItemNextAutoSyncAt(String itemId, Instant nextAutoSyncAt) {
+    if (nextAutoSyncAt == null) {
+      nextAutoSyncAtByItem.remove(itemId);
+      nextAutoSyncAtUnset.add(itemId);
+    } else {
+      nextAutoSyncAtUnset.remove(itemId);
+      nextAutoSyncAtAbsent.remove(itemId);
+      nextAutoSyncAtByItem.put(itemId, nextAutoSyncAt);
+    }
+  }
+
+  /** Simula resposta sem a chave `nextAutoSyncAt` (campo ausente, não nulo explícito). */
+  public void setItemNextAutoSyncAtAbsent(String itemId, boolean absent) {
+    if (absent) {
+      nextAutoSyncAtByItem.remove(itemId);
+      nextAutoSyncAtUnset.remove(itemId);
+      nextAutoSyncAtAbsent.add(itemId);
+    } else {
+      nextAutoSyncAtAbsent.remove(itemId);
     }
   }
 
@@ -552,8 +594,18 @@ public final class PluggyStub {
       body.put("id", item.id());
       body.put("status", item.status());
       body.put("consentExpiresAt", item.consentExpiresAt().toString());
-      body.put("lastUpdatedAt", Instant.now().toString());
-      body.put("nextAutoSyncAt", Instant.now().plusSeconds(3600).toString());
+      Instant lastUpdatedAt =
+          lastUpdatedAtUnset.contains(item.id())
+              ? null
+              : lastUpdatedAtByItem.getOrDefault(item.id(), Instant.now());
+      body.put("lastUpdatedAt", lastUpdatedAt == null ? null : lastUpdatedAt.toString());
+      Instant nextAutoSyncAt =
+          nextAutoSyncAtUnset.contains(item.id())
+              ? null
+              : nextAutoSyncAtByItem.getOrDefault(item.id(), Instant.now().plusSeconds(3600));
+      if (!nextAutoSyncAtAbsent.contains(item.id())) {
+        body.put("nextAutoSyncAt", nextAutoSyncAt == null ? null : nextAutoSyncAt.toString());
+      }
       body.put(
           "connector", Map.of("name", item.institution(), "isOpenFinance", item.openFinance()));
       body.put(

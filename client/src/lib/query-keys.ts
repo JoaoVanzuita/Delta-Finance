@@ -49,6 +49,7 @@ export const queryKeys = {
   syncRuns: ['syncRuns'] as const,
   integration: ['integration'] as const,
   connections: ['connections'] as const,
+  connectionQuality: (id?: string) => ['connectionQuality', id ?? 'all'] as const,
 
   investments: ['investments'] as const,
   investmentOverview: ['investments', 'overview'] as const,

@@ -423,17 +423,19 @@ As áreas administrativas compartilham `SettingsLayout`
   o histórico e configurar credenciais do Meu Pluggy.
 - **Hierarquia:** estado geral e sincronização; conexões; adicionar conexão;
   credenciais/limites em seção própria.
-- **Componentes:** `SyncStatusPanel`, `ConnectionsList`, `ConnectionForm`,
-  `ConnectionLimitNotice`, `CredentialsDialog`, `SecretField`.
+- **Componentes:** `SyncStatusPanel`, `ConnectionsList`, `ConnectionQualityDrawer`,
+  `ConnectionForm`, `ConnectionLimitNotice`, `CredentialsDialog`, `SecretField`.
 - **Formulários:** credenciais em dialog (`clientId`, `clientSecret` write-only)
   com "Salvar credenciais" e "Validar sem salvar"; adição de conexão (`itemId`);
   atualização de autorização na própria conexão.
 - **API:** `GET /api/v1/integrations/pluggy`, `GET /api/v1/connections`,
-  `GET /api/v1/sync/status`, `GET /api/v1/sync/runs`,
-  `PUT /api/v1/integrations/pluggy`, `POST /api/v1/integrations/pluggy/validate`.
-- **Estados:** configuração incompleta, conectado, sincronizando, atualizado,
-  falha temporária, credenciais recusadas, autorização expirada, ação necessária,
-  conexão indisponível; erros de carregamento; histórico vazio.
+  `GET /api/v1/connections/{id}/quality`, `GET /api/v1/sync/status`,
+  `GET /api/v1/sync/runs`, `PUT /api/v1/integrations/pluggy`,
+  `POST /api/v1/integrations/pluggy/validate`.
+- **Estados:** configuração incompleta, conectado, sincronizando, sincronizada,
+  provedor atualizado/possivelmente desatualizado, frescor desconhecido,
+  importação pendente/parcial, erro temporário, ação necessária, sem dados,
+  cobertura completa/parcial/desconhecida; erros de carregamento; histórico vazio.
 - **Funcionalidades:** [Integração](features.md#4-integração-meu-pluggy),
   [Conexões](features.md#5-conexões-itens-e-importação-de-dados-bancários),
   [Sincronização](features.md#6-sincronização-programada-e-recuperação).
@@ -444,13 +446,19 @@ As áreas administrativas compartilham `SettingsLayout`
   segredo após envio e mantém os valores quando a API falha.
 - **`ConnectionForm`**: adiciona `itemId`. Usa `POST /api/v1/connections`.
 - **`ConnectionLimitNotice`**: "X de Y conexões configuradas" + aviso ao atingir.
-- **`ConnectionsList`**: cards com instituição, status, última leitura, contas e
-  consentimento. Ações seguras ("Sincronizar agora", "Atualizar autorização",
-  renomear) ficam separadas da remoção; o dialog de remoção distingue desativar
-  (preserva histórico) de excluir dados importados. Cada conexão também define o
-  tratamento padrão de saldos reservados herdado pelas contas
-  (`UNKNOWN`, `INCLUDED_IN_BALANCE`, `SEPARATE_ASSET`) via
-  `PUT /api/v1/connections/{id}/reserved-balance-treatment`.
+- **`ConnectionsList`**: cards com instituição, status, as três referências
+  temporais (sincronização no provedor, consulta do Delta e importação local),
+  contas, consentimento e resumo de cobertura. Ações seguras ("Verificar dados
+  disponíveis", "Atualizar autorização", renomear) ficam separadas da remoção; o
+  dialog de remoção distingue desativar (preserva histórico) de excluir dados
+  importados. Cada conexão também define o tratamento padrão de saldos reservados
+  herdado pelas contas (`UNKNOWN`, `INCLUDED_IN_BALANCE`, `SEPARATE_ASSET`) via
+  `PUT /api/v1/connections/{id}/reserved-balance-treatment`. "Verificar dados
+  disponíveis" não solicita atualização imediata à instituição.
+- **`ConnectionQualityDrawer`**: detalhe sob demanda com estado/motivo/ação,
+  timestamps primários, timestamps de cobertura em disclosure técnico, tabela de
+  produtos (contas, cartões, transações e investimentos), contagens, origem,
+  importação local e erro. Não usa zero quando a cobertura é desconhecida.
 - **`SecretField`**: campo de senha write-only (nunca hidratado; sem localStorage).
 - **`SyncStatusPanel`**: estado geral a partir de todas as conexões, última
   tentativa, última bem-sucedida, fila, ações necessárias, falhas temporárias e

@@ -108,6 +108,8 @@ public class AccountDeletionService {
     deleted += jdbcTemplate.update("delete from category where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from sync_job where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from sync_run where user_id = ?", userId);
+    deleted +=
+        jdbcTemplate.update("delete from connection_product_status where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from pluggy_connection where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from pluggy_integration where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from idempotency_key where user_id = ?", userId);

@@ -10,7 +10,7 @@ import { Card } from '@/components/ui/card'
 import { SectionHeader, PageHeader } from '@/components/ui/page-header'
 import { queryKeys } from '@/lib/query-keys'
 
-import { connectionsApi, integrationsApi } from '@/lib/api/finance'
+import { connectionsApi, integrationsApi, syncApi } from '@/lib/api/finance'
 import { ConnectionForm } from '../components/ConnectionForm'
 import { ConnectionLimitNotice } from '../components/ConnectionLimitNotice'
 import { ConnectionsList } from '../components/ConnectionsList'
@@ -37,11 +37,16 @@ export function IntegrationSetupPage() {
     queryKey: queryKeys.connections,
     queryFn: connectionsApi.connections,
   })
+  const statusQuery = useQuery({
+    queryKey: queryKeys.syncStatus,
+    queryFn: syncApi.syncStatus,
+    enabled: Boolean(integrationQuery.data?.clientIdMasked),
+  })
 
   const integration = integrationQuery.data
   const connections = connectionsQuery.data?.items ?? []
   const configured = Boolean(integration?.clientIdMasked)
-  const overall = overallSyncState(integration, connections)
+  const overall = overallSyncState(integration, connections, statusQuery.data?.overallQuality)
   const connectionLimit = integration?.connectionLimit
   const connectionCount = integration?.connectionCount ?? connections.length
   const connectionLimitReached = connectionLimit !== undefined && connectionCount >= connectionLimit

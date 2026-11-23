@@ -4,6 +4,7 @@ import com.deltafinance.accounts.application.AccountImportService;
 import com.deltafinance.connections.domain.ConnectionStatus;
 import com.deltafinance.connections.domain.PluggyConnection;
 import com.deltafinance.connections.domain.PluggyConnectionRepository;
+import com.deltafinance.connections.domain.ProductImportStatus;
 import com.deltafinance.connections.domain.SyncRun;
 import com.deltafinance.connections.domain.SyncRunRepository;
 import com.deltafinance.connections.domain.SyncRunStatus;
@@ -59,6 +60,10 @@ public class ItemReconciliationService {
   private final SyncRunRepository syncRunRepository;
   private final SyncStateService stateService;
   private final InternalMatchService internalMatchService;
+  private final ConnectionCoverageService coverageService;
+  private final ConnectionQualityRecorder qualityRecorder;
+  private final com.deltafinance.investments.application.InvestmentCoverageService
+      investmentCoverage;
   private final Clock clock;
 
   public ItemReconciliationService(
@@ -75,6 +80,9 @@ public class ItemReconciliationService {
       SyncRunRepository syncRunRepository,
       SyncStateService stateService,
       InternalMatchService internalMatchService,
+      ConnectionCoverageService coverageService,
+      ConnectionQualityRecorder qualityRecorder,
+      com.deltafinance.investments.application.InvestmentCoverageService investmentCoverage,
       Clock clock) {
     this.connectionRepository = connectionRepository;
     this.integrationService = integrationService;
@@ -89,6 +97,9 @@ public class ItemReconciliationService {
     this.syncRunRepository = syncRunRepository;
     this.stateService = stateService;
     this.internalMatchService = internalMatchService;
+    this.coverageService = coverageService;
+    this.qualityRecorder = qualityRecorder;
+    this.investmentCoverage = investmentCoverage;
     this.clock = clock;
   }
 
@@ -103,6 +114,7 @@ public class ItemReconciliationService {
         connectionRepository
             .findByIdAndUserId(connectionId, userId)
             .orElseThrow(NotFoundException::new);
+    UUID localConnectionId = connection.getId();
     PluggyIntegration integration = integrationService.requireIntegration(userId);
 
     byte[] newHash = hmacService.externalIdHash("pluggy", normalizedItemId);
@@ -110,7 +122,7 @@ public class ItemReconciliationService {
     if (changed) {
       connectionRepository
           .findByIntegrationIdAndExternalItemIdHash(integration.getId(), newHash)
-          .filter(other -> !other.getId().equals(connection.getId()))
+          .filter(other -> !other.getId().equals(localConnectionId))
           .ifPresent(
               other -> {
                 throw new ConflictException(
@@ -134,14 +146,30 @@ public class ItemReconciliationService {
                 item.institutionName(),
                 new CryptoContext(
                     userId, CONNECTION_TABLE, "institution_name", connection.getId()));
+    if (changed) {
+      qualityRecorder.clearProviderFactsForItemChange(userId, connection.getId());
+      investmentCoverage.resetForItemChange(userId, connection.getId());
+      connection.clearProviderFactsForItemChange();
+    }
     connection.updateItemId(itemEnc, newHash, institutionEnc);
     connection.updateProviderMetadata(
-        institutionEnc, item.consentExpiresAt(), item.nextAutoSyncAt());
+        institutionEnc,
+        item.consentExpiresAt(),
+        item.consentExpiresAtPresent(),
+        item.nextAutoSyncAt(),
+        item.nextAutoSyncAtPresent());
+    qualityRecorder.observeItem(connection, item, startedAt);
 
     SyncStateService.SyncFailure itemFailure = stateService.fromItem(item, startedAt);
     if (itemFailure != null) {
       stateService.apply(integration, connection, itemFailure, startedAt);
-      connectionRepository.save(connection);
+      qualityRecorder.recordImportOutcome(
+          connection,
+          ConnectionImportOutcome.notAttempted(),
+          startedAt,
+          itemFailure.runStatus(),
+          itemFailure.errorCode());
+      connection = connectionRepository.save(connection);
       integrationService.save(integration);
       finishRun(run, itemFailure.runStatus(), 0, 0, 0, 0, 0, itemFailure.errorCode());
       auditService.record(
@@ -154,12 +182,16 @@ public class ItemReconciliationService {
     }
 
     try {
+      ResourceCoverageCollection coverage = coverageService.collect(integration, item);
+      qualityRecorder.recordCoverage(connection, coverage.snapshot(), clock.now());
+      connection = connectionRepository.save(connection);
       accountImportService.importAccounts(integration, connection.getId(), normalizedItemId);
       ImportStats investmentStats = ImportStats.empty();
       boolean investmentFailed = false;
       try {
         investmentStats =
-            investmentImportService.importInvestments(integration, connection.getId(), item);
+            investmentImportService.importInvestments(
+                integration, connection.getId(), item, coverage.page(), coverage.errorCode());
       } catch (SyncCancelledException exception) {
         throw exception;
       } catch (RuntimeException exception) {
@@ -167,10 +199,11 @@ public class ItemReconciliationService {
       }
       ImportStats stats =
           transactionImportService.importInitial(integration, connection.getId(), true);
-      connection.recordSync(clock.now(), ConnectionStatus.SYNCED);
-      connectionRepository.save(connection);
+      Instant finishedAt = clock.now();
+      connection.recordSync(finishedAt, ConnectionStatus.SYNCED);
+      connection = connectionRepository.save(connection);
       integration.markActive();
-      integration.recordSyncSuccess(clock.now());
+      integration.recordSyncSuccess(finishedAt);
       integrationService.save(integration);
       try {
         internalMatchService.suggest(userId);
@@ -179,23 +212,44 @@ public class ItemReconciliationService {
       }
       boolean hasRead = stats.read() > 0 || investmentStats.read() > 0;
       boolean hasFailure = stats.failed() > 0 || investmentFailed;
-      finishRun(
-          run,
+      SyncRunStatus status =
           !hasRead
               ? (hasFailure ? SyncRunStatus.PARTIAL : SyncRunStatus.EMPTY)
-              : hasFailure ? SyncRunStatus.PARTIAL : SyncRunStatus.SUCCESS,
+              : hasFailure ? SyncRunStatus.PARTIAL : SyncRunStatus.SUCCESS;
+      String errorCode =
+          stats.failed() > 0
+              ? "IMPORT_MISSING_FIELDS"
+              : investmentFailed ? "INVESTMENT_IMPORT_FAILED" : null;
+      qualityRecorder.recordImportOutcome(
+          connection,
+          new ConnectionImportOutcome(
+              ProductImportStatus.IMPORTED,
+              ProductImportStatus.IMPORTED,
+              transactionImportStatus(stats),
+              investmentFailed ? ProductImportStatus.FAILED : ProductImportStatus.IMPORTED),
+          finishedAt,
+          status,
+          errorCode);
+      connection = connectionRepository.save(connection);
+      finishRun(
+          run,
+          status,
           stats.read(),
           stats.created(),
           stats.updated(),
           stats.skipped(),
           stats.failed(),
-          stats.failed() > 0
-              ? "IMPORT_MISSING_FIELDS"
-              : investmentFailed ? "INVESTMENT_IMPORT_FAILED" : null);
+          errorCode);
     } catch (PluggyException exception) {
       SyncStateService.SyncFailure failure = stateService.fromException(exception);
       stateService.apply(integration, connection, failure, clock.now());
-      connectionRepository.save(connection);
+      qualityRecorder.recordImportOutcome(
+          connection,
+          ConnectionImportOutcome.notAttempted(),
+          clock.now(),
+          failure.runStatus(),
+          failure.errorCode());
+      connection = connectionRepository.save(connection);
       integrationService.save(integration);
       finishRun(run, failure.runStatus(), 0, 0, 0, 0, 0, failure.errorCode());
       throw exception;
@@ -221,6 +275,13 @@ public class ItemReconciliationService {
       String errorCode) {
     run.finish(status, read, created, updated, skipped, failed, errorCode, clock.now());
     syncRunRepository.save(run);
+  }
+
+  private static ProductImportStatus transactionImportStatus(ImportStats stats) {
+    if (stats.failed() > 0) {
+      return stats.read() == 0 ? ProductImportStatus.FAILED : ProductImportStatus.PARTIAL;
+    }
+    return stats.read() == 0 ? ProductImportStatus.EMPTY : ProductImportStatus.IMPORTED;
   }
 
   private PluggyModels.PluggyItem fetchItem(PluggyIntegration integration, String itemId) {

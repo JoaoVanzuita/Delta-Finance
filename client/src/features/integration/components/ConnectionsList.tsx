@@ -17,10 +17,16 @@ import { invalidateIntegrationViews } from '@/lib/invalidation'
 import { connectionsApi, type Connection, type ReservedBalanceTreatment } from '@/lib/api/finance'
 import {
   connectionStatusLabels,
+  coverageStateLabels,
   errorMessage,
   formatDateTime,
+  formatOptionalDateTime,
+  qualityActionLabels,
+  qualityStateLabels,
+  qualityVariant,
   requiresUserAction,
 } from '../syncLabels'
+import { ConnectionQualityDrawer } from './ConnectionQualityDrawer'
 
 interface ConnectionsListProps {
   readonly connections: readonly Connection[]
@@ -50,6 +56,7 @@ export function ConnectionsList({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [newItemId, setNewItemId] = useState('')
   const [removingId, setRemovingId] = useState<string | null>(null)
+  const [qualityId, setQualityId] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -63,7 +70,9 @@ export function ConnectionsList({
     mutationFn: (id: string) => connectionsApi.syncConnection(id),
     onSuccess: () => {
       setError(null)
-      setMessage('Consulta enfileirada. O resultado aparece no histórico em instantes.')
+      setMessage(
+        'Consulta enfileirada. O resultado aparecerá no histórico; isso não atualiza a instituição de origem.',
+      )
       refresh()
     },
     onError: (caught) => {
@@ -202,22 +211,51 @@ export function ConnectionsList({
                           : `itemId ${connection.itemIdMasked ?? 'não disponível'}`}
                       </p>
                     </div>
-                    <Badge variant={statusVariant(connection)}>
-                      {connectionStatusLabels[connection.status] ?? connection.status}
-                    </Badge>
+                    <div className="flex flex-wrap items-center justify-end gap-1">
+                      <Badge variant={statusVariant(connection)}>
+                        {connectionStatusLabels[connection.status] ?? connection.status}
+                      </Badge>
+                      {connection.quality ? (
+                        <Badge variant={qualityVariant(connection.quality.state)}>
+                          {qualityStateLabels[connection.quality.state] ?? connection.quality.state}
+                        </Badge>
+                      ) : null}
+                    </div>
                   </div>
 
-                  <dl className="mt-4 grid grid-cols-2 gap-3 text-body-sm">
+                  <dl className="mt-4 grid gap-3 text-body-sm sm:grid-cols-3">
                     <div>
-                      <dt className="text-caption text-ink-muted">Última leitura</dt>
-                      <dd className="mt-0.5 text-ink">{formatDateTime(connection.lastSyncAt)}</dd>
+                      <dt className="text-caption text-ink-muted">Sincronização no provedor</dt>
+                      <dd className="mt-0.5 text-ink">
+                        {formatDateTime(connection.quality?.providerLastUpdatedAt)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-caption text-ink-muted">Consulta do Delta</dt>
+                      <dd className="mt-0.5 text-ink">
+                        {formatDateTime(connection.quality?.metadataCheckedAt)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-caption text-ink-muted">Importação local concluída</dt>
+                      <dd className="mt-0.5 text-ink">
+                        {formatDateTime(connection.quality?.lastImportCompletedAt)}
+                      </dd>
                     </div>
                     <div>
                       <dt className="text-caption text-ink-muted">Contas</dt>
                       <dd className="numeric mt-0.5 text-ink">{connection.accountCount}</dd>
                     </div>
+                    <div>
+                      <dt className="text-caption text-ink-muted">
+                        Próxima atualização automática
+                      </dt>
+                      <dd className="mt-0.5 text-ink">
+                        {formatOptionalDateTime(connection.quality?.nextAutoSyncAt)}
+                      </dd>
+                    </div>
                     {connection.consentExpiresAt ? (
-                      <div className="col-span-2">
+                      <div>
                         <dt className="text-caption text-ink-muted">Consentimento até</dt>
                         <dd className="mt-0.5 text-ink">
                           {formatDateTime(connection.consentExpiresAt)}
@@ -225,6 +263,41 @@ export function ConnectionsList({
                       </div>
                     ) : null}
                   </dl>
+
+                  {connection.quality ? (
+                    <div className="mt-3 rounded-card border border-line bg-surface-muted p-3">
+                      <p className="text-body-sm font-medium text-ink">
+                        {qualityActionLabels[connection.quality.action] ??
+                          connection.quality.action}
+                      </p>
+                      <p className="mt-1 text-caption text-ink-muted">
+                        {coverageStateLabels[connection.quality.coverageState ?? 'UNKNOWN'] ??
+                          'Cobertura desconhecida'}
+                        {connection.quality.coverageState === 'UNKNOWN' ||
+                        connection.quality.coverageState === 'ERROR' ||
+                        !connection.quality.coverageSummary ? (
+                          <> · Cobertura não verificada; consulte o detalhe.</>
+                        ) : (
+                          <>
+                            {' · '}
+                            {connection.quality.coverageSummary?.knownProducts ?? 0} produto(s)
+                            conhecido(s), {connection.quality.coverageSummary?.pendingProducts ?? 0}{' '}
+                            pendente(s), {connection.quality.coverageSummary?.unknownProducts ?? 0}{' '}
+                            desconhecido(s).
+                          </>
+                        )}{' '}
+                        Cobertura parcial não significa ausência de dados.
+                      </p>
+                      {connection.quality.state === 'TEMPORARY_ERROR' ||
+                      connection.quality.state === 'PARTIAL' ||
+                      connection.quality.coverageState === 'ERROR' ? (
+                        <p className="mt-1 text-caption text-ink-muted">
+                          Os dados anteriores foram preservados; a última cobertura conhecida
+                          continua consultável.
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
 
                   <label className="mt-4 flex flex-col gap-1 text-caption font-medium text-ink-muted">
                     Saldos reservados
@@ -263,7 +336,19 @@ export function ConnectionsList({
                         sync.mutate(connection.id)
                       }}
                     >
-                      Sincronizar agora
+                      Verificar dados disponíveis
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => {
+                        setError(null)
+                        setMessage(null)
+                        setQualityId(connection.id)
+                      }}
+                    >
+                      Ver qualidade e cobertura
                     </Button>
                     <Button
                       variant="secondary"
@@ -294,6 +379,10 @@ export function ConnectionsList({
                       Remover
                     </Button>
                   </div>
+                  <p className="mt-2 text-caption text-ink-muted">
+                    Consulta e importa o que o provedor já disponibilizou. Não solicita atualização
+                    imediata à instituição.
+                  </p>
 
                   <div className="mt-3">
                     <DisplayNameEditor
@@ -347,6 +436,17 @@ export function ConnectionsList({
           })}
         </ul>
       ) : null}
+
+      <ConnectionQualityDrawer
+        open={Boolean(qualityId)}
+        connectionId={qualityId}
+        connectionName={
+          connections.find((connection) => connection.id === qualityId)?.displayName ??
+          connections.find((connection) => connection.id === qualityId)?.institutionName ??
+          'Conexão'
+        }
+        onClose={() => setQualityId(null)}
+      />
 
       <Dialog
         open={Boolean(removing)}

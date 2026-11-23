@@ -430,9 +430,11 @@ test.describe('configuração da integração', () => {
     await page.getByLabel('itemId da conexão').fill('item-1')
     await page.getByRole('button', { name: 'Adicionar conexão' }).click()
 
-    await page.getByRole('button', { name: 'Sincronizar agora' }).click()
+    await page.getByRole('button', { name: 'Verificar dados disponíveis' }).click()
     await expect(
-      page.getByText('Consulta enfileirada. O resultado aparece no histórico em instantes.'),
+      page.getByText(
+        'Consulta enfileirada. O resultado aparecerá no histórico; isso não atualiza a instituição de origem.',
+      ),
     ).toBeVisible()
 
     await page.getByRole('button', { name: 'Remover', exact: true }).click()

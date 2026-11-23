@@ -15,4 +15,5 @@ public record ConnectionView(
     Instant lastSyncAt,
     String lastErrorCode,
     long accountCount,
-    String reservedBalanceTreatment) {}
+    String reservedBalanceTreatment,
+    ConnectionQualitySummary quality) {}

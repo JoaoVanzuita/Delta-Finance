@@ -11,4 +11,9 @@ public interface ProviderInvestmentSyncRepository
   Optional<ProviderInvestmentSync> findByUserIdAndConnectionId(UUID userId, UUID connectionId);
 
   List<ProviderInvestmentSync> findByUserIdOrderByLastSyncedAtDesc(UUID userId);
+
+  List<ProviderInvestmentSync> findByUserIdAndConnectionIdIn(
+      UUID userId, java.util.Collection<UUID> connectionIds);
+
+  void deleteByUserIdAndConnectionId(UUID userId, UUID connectionId);
 }

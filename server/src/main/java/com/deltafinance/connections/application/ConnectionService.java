@@ -6,6 +6,7 @@ import com.deltafinance.accounts.domain.ReservedBalanceTreatment;
 import com.deltafinance.connections.domain.ConnectionStatus;
 import com.deltafinance.connections.domain.PluggyConnection;
 import com.deltafinance.connections.domain.PluggyConnectionRepository;
+import com.deltafinance.connections.domain.ProductImportStatus;
 import com.deltafinance.connections.domain.SyncRun;
 import com.deltafinance.connections.domain.SyncRunRepository;
 import com.deltafinance.connections.domain.SyncRunStatus;
@@ -72,6 +73,9 @@ public class ConnectionService {
   private final SyncRunRepository syncRunRepository;
   private final SyncStateService stateService;
   private final InternalMatchService internalMatchService;
+  private final ConnectionQualityService qualityService;
+  private final ConnectionCoverageService coverageService;
+  private final ConnectionQualityRecorder qualityRecorder;
   private final JdbcTemplate jdbcTemplate;
   private final Clock clock;
 
@@ -94,6 +98,9 @@ public class ConnectionService {
       SyncRunRepository syncRunRepository,
       SyncStateService stateService,
       InternalMatchService internalMatchService,
+      ConnectionQualityService qualityService,
+      ConnectionCoverageService coverageService,
+      ConnectionQualityRecorder qualityRecorder,
       JdbcTemplate jdbcTemplate,
       Clock clock) {
     this.connectionRepository = connectionRepository;
@@ -114,13 +121,20 @@ public class ConnectionService {
     this.syncRunRepository = syncRunRepository;
     this.stateService = stateService;
     this.internalMatchService = internalMatchService;
+    this.qualityService = qualityService;
+    this.coverageService = coverageService;
+    this.qualityRecorder = qualityRecorder;
     this.jdbcTemplate = jdbcTemplate;
     this.clock = clock;
   }
 
   public List<ConnectionView> list(UUID userId) {
-    return connectionRepository.findByUserIdOrderByCreatedAtAsc(userId).stream()
-        .map(this::toView)
+    List<PluggyConnection> connections =
+        connectionRepository.findByUserIdOrderByCreatedAtAsc(userId);
+    java.util.Map<UUID, ConnectionQualitySummary> quality =
+        qualityService.summaries(userId, connections);
+    return connections.stream()
+        .map(connection -> toView(connection, quality.get(connection.getId())))
         .toList();
   }
 
@@ -167,14 +181,21 @@ public class ConnectionService {
                     userId, CONNECTION_TABLE, "institution_name", connection.getId()));
     connection.activate(
         itemEnc, itemHash, institutionEnc, item.consentExpiresAt(), item.nextAutoSyncAt());
-    connectionRepository.save(connection);
+    qualityRecorder.observeItem(connection, item, startedAt);
+    connection = connectionRepository.save(connection);
     SyncRun run =
         new SyncRun(userId, integration.getId(), connection.getId(), startedAt, "connection-add");
 
     SyncStateService.SyncFailure itemFailure = stateService.fromItem(item, startedAt);
     if (itemFailure != null) {
       stateService.apply(integration, connection, itemFailure, startedAt);
-      connectionRepository.save(connection);
+      qualityRecorder.recordImportOutcome(
+          connection,
+          ConnectionImportOutcome.notAttempted(),
+          startedAt,
+          itemFailure.runStatus(),
+          itemFailure.errorCode());
+      connection = connectionRepository.save(connection);
       integrationService.save(integration);
       finishRun(run, itemFailure.runStatus(), 0, 0, 0, 0, 0, itemFailure.errorCode());
       auditService.record(
@@ -183,22 +204,27 @@ public class ConnectionService {
     }
 
     try {
+      ResourceCoverageCollection coverage = coverageService.collect(integration, item);
+      qualityRecorder.recordCoverage(connection, coverage.snapshot(), clock.now());
+      connection = connectionRepository.save(connection);
       accountImportService.importAccounts(integration, connection.getId(), normalizedItemId);
       ImportStats investmentStats = ImportStats.empty();
       boolean investmentFailed = false;
       try {
         investmentStats =
-            investmentImportService.importInvestments(integration, connection.getId(), item);
+            investmentImportService.importInvestments(
+                integration, connection.getId(), item, coverage.page(), coverage.errorCode());
       } catch (SyncCancelledException exception) {
         throw exception;
       } catch (RuntimeException exception) {
         investmentFailed = true;
       }
       ImportStats stats = transactionImportService.importInitial(integration, connection.getId());
-      connection.recordSync(clock.now(), ConnectionStatus.SYNCED);
-      connectionRepository.save(connection);
+      Instant finishedAt = clock.now();
+      connection.recordSync(finishedAt, ConnectionStatus.SYNCED);
+      connection = connectionRepository.save(connection);
       integration.markActive();
-      integration.recordSyncSuccess(clock.now());
+      integration.recordSyncSuccess(finishedAt);
       integrationService.save(integration);
       try {
         internalMatchService.suggest(userId);
@@ -207,23 +233,44 @@ public class ConnectionService {
       }
       boolean hasRead = stats.read() > 0 || investmentStats.read() > 0;
       boolean hasFailure = stats.failed() > 0 || investmentFailed;
-      finishRun(
-          run,
+      SyncRunStatus status =
           !hasRead
               ? (hasFailure ? SyncRunStatus.PARTIAL : SyncRunStatus.EMPTY)
-              : hasFailure ? SyncRunStatus.PARTIAL : SyncRunStatus.SUCCESS,
+              : hasFailure ? SyncRunStatus.PARTIAL : SyncRunStatus.SUCCESS;
+      String errorCode =
+          stats.failed() > 0
+              ? "IMPORT_MISSING_FIELDS"
+              : investmentFailed ? "INVESTMENT_IMPORT_FAILED" : null;
+      qualityRecorder.recordImportOutcome(
+          connection,
+          new ConnectionImportOutcome(
+              ProductImportStatus.IMPORTED,
+              ProductImportStatus.IMPORTED,
+              transactionImportStatus(stats),
+              investmentFailed ? ProductImportStatus.FAILED : ProductImportStatus.IMPORTED),
+          finishedAt,
+          status,
+          errorCode);
+      connection = connectionRepository.save(connection);
+      finishRun(
+          run,
+          status,
           stats.read(),
           stats.created(),
           stats.updated(),
           stats.skipped(),
           stats.failed(),
-          stats.failed() > 0
-              ? "IMPORT_MISSING_FIELDS"
-              : investmentFailed ? "INVESTMENT_IMPORT_FAILED" : null);
+          errorCode);
     } catch (PluggyException exception) {
       SyncStateService.SyncFailure failure = stateService.fromException(exception);
       stateService.apply(integration, connection, failure, clock.now());
-      connectionRepository.save(connection);
+      qualityRecorder.recordImportOutcome(
+          connection,
+          ConnectionImportOutcome.notAttempted(),
+          clock.now(),
+          failure.runStatus(),
+          failure.errorCode());
+      connection = connectionRepository.save(connection);
       integrationService.save(integration);
       finishRun(run, failure.runStatus(), 0, 0, 0, 0, 0, failure.errorCode());
       throw exception;
@@ -245,6 +292,13 @@ public class ConnectionService {
       String errorCode) {
     run.finish(status, read, created, updated, skipped, failed, errorCode, clock.now());
     syncRunRepository.save(run);
+  }
+
+  private static ProductImportStatus transactionImportStatus(ImportStats stats) {
+    if (stats.failed() > 0) {
+      return stats.read() == 0 ? ProductImportStatus.FAILED : ProductImportStatus.PARTIAL;
+    }
+    return stats.read() == 0 ? ProductImportStatus.EMPTY : ProductImportStatus.IMPORTED;
   }
 
   public ConnectionView updateItemId(UUID userId, UUID connectionId, String itemId) {
@@ -383,6 +437,14 @@ public class ConnectionService {
   }
 
   private ConnectionView toView(PluggyConnection connection) {
+    ConnectionQualitySummary quality =
+        qualityService
+            .summaries(connection.getUserId(), List.of(connection))
+            .get(connection.getId());
+    return toView(connection, quality);
+  }
+
+  private ConnectionView toView(PluggyConnection connection, ConnectionQualitySummary quality) {
     String itemId = null;
     if (connection.getExternalItemIdEnc() != null) {
       itemId =
@@ -426,7 +488,8 @@ public class ConnectionService {
         connection.getLastSyncAt(),
         connection.getLastErrorCode(),
         accountQueryService.countByConnection(connection.getId()),
-        connection.getReservedBalanceTreatment().name());
+        connection.getReservedBalanceTreatment().name(),
+        quality);
   }
 
   private static String maskItemId(String itemId) {

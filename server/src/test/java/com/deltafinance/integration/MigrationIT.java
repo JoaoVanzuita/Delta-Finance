@@ -43,6 +43,29 @@ class MigrationIT extends PostgresTestBase {
   }
 
   @Test
+  void v020AdicionaQualidadeECoberturaSemAlterarMigrationsAnteriores() {
+    cleanDatabase();
+    migrate();
+
+    assertThat(columnExists("pluggy_connection", "provider_last_updated_at")).isTrue();
+    assertThat(columnExists("pluggy_connection", "metadata_checked_at")).isTrue();
+    assertThat(columnExists("pluggy_connection", "provider_resources_collected_at")).isTrue();
+    assertThat(columnExists("pluggy_connection", "resources_checked_at")).isTrue();
+    assertThat(columnExists("pluggy_connection", "last_import_attempt_status")).isTrue();
+    assertThat(columnExists("pluggy_connection", "last_import_completed_at")).isTrue();
+    assertThat(tableExists("connection_product_status")).isTrue();
+    assertThat(
+            constraintDefinition(
+                "connection_product_status", "connection_product_status_connection_fk"))
+        .contains("ON DELETE CASCADE");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from flyway_schema_history where version = '020' and success",
+                Integer.class))
+        .isEqualTo(1);
+  }
+
+  @Test
   void baselineNaoContemObjetosLegados() {
     cleanDatabase();
 

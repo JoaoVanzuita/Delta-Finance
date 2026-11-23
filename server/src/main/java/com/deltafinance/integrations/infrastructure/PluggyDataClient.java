@@ -64,7 +64,9 @@ public class PluggyDataClient {
         textList(node.path("products")),
         PluggyModels.instant(node, "resourcesCollectedAt"),
         booleanOrNull(node.path("hasResourcesPendingAuthorization")),
-        node.path("connector").path("isOpenFinance").asBoolean(false));
+        node.path("connector").path("isOpenFinance").asBoolean(false),
+        node.has("consentExpiresAt"),
+        node.has("nextAutoSyncAt"));
   }
 
   /** Recursos declarados pela instituição para um item Open Finance. */

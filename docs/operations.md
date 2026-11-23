@@ -84,6 +84,21 @@ exist`; o tamanho padrão é 500. Um `400` de parâmetro é registrado no log co
   `CREDENTIAL_FAILURE`, `ACTION_REQUIRED`, `AUTHORIZATION_EXPIRED`,
   `ITEM_UNAVAILABLE`. O limite da modalidade (`connectionLimit`) e a data de
   verificação vêm do backend; conexões `ITEM_UNAVAILABLE` não ocupam vaga.
+- **Qualidade e frescor (F01)**: a conexão persiste fatos independentes em
+  `pluggy_connection` (`provider_last_updated_at`, `metadata_checked_at`,
+  `provider_resources_collected_at`, `last_import_attempt_*`,
+  `last_import_completed_*`) e a cobertura em `connection_product_status`
+  (`V020`). `provider_last_updated_at` é **sincronização no provedor**, nunca
+  atualização da instituição; `metadata_checked_at` é a consulta do Delta e
+  `last_import_completed_at` é a importação local. `next_auto_sync_at` nulo é
+  normal e não gera alerta. A política usa `delta.quality.provider-cadence`
+  (24 h) e `delta.quality.future-tolerance` (2 h), separadas de `delta.sync.*`.
+  `GET /api/v1/connections/{id}/quality` é somente leitura; não há refresh do
+  Item proxy. Falha de cobertura preserva a última cobertura conhecida.
+- **Cobertura por produto**: `GET /items/{id}/resources` é a fonte; `products`
+  não é prova. Página vazia só é `NOT_SHARED` quando completa e com
+  `resourcesCollectedAt` preenchido; caso contrário é `UNKNOWN`. Investimentos
+  continuam em `provider_investment_sync`.
 - **Contas ausentes** em uma leitura completa de contas ficam `UNAVAILABLE` sem
   apagar transações ou histórico; o saldo deixa de contá-las e não há duplicação
   quando a nova autorização expõe uma conta com outro ID. A expiração anual da aplicação

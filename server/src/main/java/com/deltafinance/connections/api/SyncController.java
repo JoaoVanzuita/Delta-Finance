@@ -1,5 +1,7 @@
 package com.deltafinance.connections.api;
 
+import com.deltafinance.connections.application.ConnectionOverallQuality;
+import com.deltafinance.connections.application.ConnectionQualityService;
 import com.deltafinance.connections.application.ConnectionService;
 import com.deltafinance.connections.application.ConnectionView;
 import com.deltafinance.connections.application.SyncJobService;
@@ -25,6 +27,7 @@ public class SyncController {
   private final SyncQueryService syncQueryService;
   private final IntegrationService integrationService;
   private final ConnectionService connectionService;
+  private final ConnectionQualityService qualityService;
   private final AuthenticatedUser authenticatedUser;
 
   public SyncController(
@@ -32,11 +35,13 @@ public class SyncController {
       SyncQueryService syncQueryService,
       IntegrationService integrationService,
       ConnectionService connectionService,
+      ConnectionQualityService qualityService,
       AuthenticatedUser authenticatedUser) {
     this.syncJobService = syncJobService;
     this.syncQueryService = syncQueryService;
     this.integrationService = integrationService;
     this.connectionService = connectionService;
+    this.qualityService = qualityService;
     this.authenticatedUser = authenticatedUser;
   }
 
@@ -45,7 +50,14 @@ public class SyncController {
     UUID userId = authenticatedUser.requireId();
     List<IntegrationView> integrations = integrationService.findView(userId).stream().toList();
     List<ConnectionView> connections = connectionService.list(userId).stream().toList();
-    return new SyncStatusResponse(integrations, connections, syncJobService.pendingCount(userId));
+    ConnectionOverallQuality overall =
+        qualityService.overall(
+            connections.stream()
+                .map(ConnectionView::quality)
+                .filter(java.util.Objects::nonNull)
+                .toList());
+    return new SyncStatusResponse(
+        integrations, connections, syncJobService.pendingCount(userId), overall);
   }
 
   @GetMapping("/runs")

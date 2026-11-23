@@ -83,6 +83,16 @@ teste **não** contam como aceitação real.
 - [x] Nenhuma tela anuncia patrimônio ou metas como disponível; investimentos
       exibem apenas posições importadas, sem cotação ou recomendação.
 - [x] Nenhum módulo oferece recomendação de compra, venda ou alocação.
+- [ ] F01 — três referências temporais exibidas separadamente, com
+      `lastUpdatedAt` como “sincronização no provedor”. **Pendente**: o payload
+      real do Item proxy Meu Pluggy ainda precisa confirmar a semântica; sem
+      evidência, a origem permanece desconhecida.
+- [ ] F01 — `nextAutoSyncAt` nulo aparece como “não se aplica”.
+- [ ] F01 — cobertura por `/items/{id}/resources`: lista vazia só é
+      “não compartilhado” com página completa e `resourcesCollectedAt`
+      preenchido.
+- [ ] F01 — ação manual “Verificar dados disponíveis” não promete refresh do
+      Item proxy; nenhuma chamada de refresh/update de Item é feita.
 
 ## 5. Registro
 

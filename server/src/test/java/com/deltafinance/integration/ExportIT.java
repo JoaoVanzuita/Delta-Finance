@@ -77,6 +77,7 @@ class ExportIT extends PostgresTestBase {
           "internal_matches",
           "integrations",
           "connections",
+          "connection_product_status",
           "sync_runs",
           "sync_jobs",
           "audit_events");
@@ -243,6 +244,7 @@ class ExportIT extends PostgresTestBase {
         .doesNotContain("Carteira Bob");
     assertThat(files.get("connections.csv"))
         .contains("institutionName", "displayName", "Conexão Exportada");
+    assertThat(files.get("connection_product_status.jsonl")).isNotBlank();
     assertThat(files.get("transactions.csv"))
         .contains("Salário Alice")
         .doesNotContain("Salário Bob");

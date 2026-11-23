@@ -180,6 +180,28 @@ export interface paths {
         patch: operations["patchConnectionsId"];
         trace?: never;
     };
+    "/connections/{id}/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Consulta qualidade e cobertura de uma conexão
+         * @description Operação somente leitura. Não força atualização do Item proxy nem altera itemId. Timestamps do provedor são sincronização no provedor, nunca atualização da instituição bancária.
+         */
+        get: operations["getConnectionsIdQuality"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connections/{id}/display-name": {
         parameters: {
             query?: never;
@@ -1301,6 +1323,90 @@ export interface components {
              * @enum {string}
              */
             reservedBalanceTreatment?: "UNKNOWN" | "INCLUDED_IN_BALANCE" | "SEPARATE_ASSET";
+            /** @description Qualidade/frescor derivada. Campo opcional para compatibilidade com consumidores antigos. */
+            quality?: components["schemas"]["ConnectionQualitySummary"];
+        };
+        ConnectionQualitySummary: {
+            /** @enum {string} */
+            state: "UPDATED" | "POSSIBLY_OUTDATED" | "UNKNOWN" | "IMPORT_PENDING" | "PARTIAL" | "TEMPORARY_ERROR" | "ACTION_REQUIRED" | "NO_DATA";
+            reasonCode: string;
+            /** @enum {string} */
+            action: "NONE" | "COMPLETE_CONNECTION" | "REAUTHORIZE_MEU_PLUGGY" | "UPDATE_ITEM_ID" | "CHECK_CREDENTIALS" | "AUTHORIZE_AT_BANK" | "WAIT_AUTOMATIC_RETRY" | "WAIT_IMPORT" | "CHECK_AVAILABLE_DATA";
+            actionRequired: boolean;
+            /**
+             * Format: date-time
+             * @description Sincronização informada pelo provedor; não é atualização da instituição bancária.
+             */
+            providerLastUpdatedAt?: string | null;
+            /** Format: date-time */
+            metadataCheckedAt?: string | null;
+            /** Format: date-time */
+            providerResourcesCollectedAt?: string | null;
+            /** Format: date-time */
+            resourcesCheckedAt?: string | null;
+            resourcesCheckErrorCode?: string | null;
+            /** Format: date-time */
+            lastImportAttemptAt?: string | null;
+            /** @enum {string} */
+            lastImportAttemptStatus?: "SUCCESS" | "PARTIAL" | "EMPTY" | "AUTH_ERROR" | "RATE_LIMITED" | "TIMEOUT" | "FAILED";
+            /** Format: date-time */
+            lastImportCompletedAt?: string | null;
+            /** @enum {string|null} */
+            lastImportCompletedStatus?: "SUCCESS" | "PARTIAL" | "EMPTY" | null;
+            lastImportErrorCode?: string | null;
+            /**
+             * Format: date-time
+             * @description Nulo é normal para Item proxy Meu Pluggy.
+             */
+            nextAutoSyncAt?: string | null;
+            /** @enum {string} */
+            coverageState?: "COMPLETE" | "PARTIAL" | "UNKNOWN" | "ERROR";
+            coverageSummary?: components["schemas"]["ConnectionCoverageSummary"];
+        };
+        ConnectionCoverageSummary: {
+            knownProducts?: number;
+            availableProducts?: number;
+            pendingProducts?: number;
+            unavailableProducts?: number;
+            unknownProducts?: number;
+        };
+        ConnectionProductQuality: {
+            /** @enum {string} */
+            product: "ACCOUNTS" | "CREDIT_CARDS" | "TRANSACTIONS" | "INVESTMENTS";
+            /** @enum {string} */
+            originAvailability: "AVAILABLE" | "PARTIAL" | "PENDING_AUTHORIZATION" | "UNAVAILABLE" | "TEMPORARILY_UNAVAILABLE" | "NOT_SHARED" | "UNKNOWN" | "ERROR" | "NOT_APPLICABLE";
+            /** @enum {string} */
+            importStatus: "IMPORTED" | "PENDING" | "PARTIAL" | "FAILED" | "EMPTY" | "NOT_STARTED" | "UNKNOWN";
+            resourceCount?: number;
+            availableResourceCount?: number;
+            pendingResourceCount?: number;
+            unavailableResourceCount?: number;
+            /** Format: date-time */
+            observedAt?: string | null;
+            /** Format: date-time */
+            checkedAt?: string | null;
+            errorCode?: string | null;
+            reasonCode?: string;
+            /** @enum {string} */
+            action?: "NONE" | "COMPLETE_CONNECTION" | "REAUTHORIZE_MEU_PLUGGY" | "UPDATE_ITEM_ID" | "CHECK_CREDENTIALS" | "AUTHORIZE_AT_BANK" | "WAIT_AUTOMATIC_RETRY" | "WAIT_IMPORT" | "CHECK_AVAILABLE_DATA";
+        };
+        ConnectionQualityDetail: {
+            summary: components["schemas"]["ConnectionQualitySummary"];
+            products: components["schemas"]["ConnectionProductQuality"][];
+        };
+        ConnectionOverallQuality: {
+            /** @enum {string} */
+            state: "UPDATED" | "POSSIBLY_OUTDATED" | "UNKNOWN" | "IMPORT_PENDING" | "PARTIAL" | "TEMPORARY_ERROR" | "ACTION_REQUIRED" | "NO_DATA";
+            reasonCode: string;
+            connectionCount: number;
+            updatedCount?: number;
+            possiblyOutdatedCount?: number;
+            unknownCount?: number;
+            importPendingCount?: number;
+            partialCount?: number;
+            temporaryErrorCount?: number;
+            actionRequiredCount?: number;
+            noDataCount?: number;
         };
         ConnectionCreateRequest: {
             /** @description UUID do item exibido em Itens Conectados na página Demo da aplicação no Dashboard Pluggy, criado pela mesma aplicação Meu Pluggy do Client ID autenticado. Não use o UUID da página de detalhes da conta (`accountId`). Item de outra aplicação, removido ou com formato inválido retorna 422. */
@@ -1966,6 +2072,7 @@ export interface components {
             integrations?: components["schemas"]["Integration"][];
             connections?: components["schemas"]["Connection"][];
             pendingJobs?: number;
+            overallQuality?: components["schemas"]["ConnectionOverallQuality"];
         };
         DeleteAccountRequest: {
             password: string;
@@ -2909,6 +3016,30 @@ export interface operations {
                 };
             };
             502: components["responses"]["BadGateway"];
+        };
+    };
+    getConnectionsIdQuality: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Qualidade e cobertura da conexão. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionQualityDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     putConnectionsIdDisplayName: {

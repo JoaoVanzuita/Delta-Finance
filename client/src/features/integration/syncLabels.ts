@@ -1,15 +1,87 @@
-import type { Connection, Integration, SyncRun } from '@/lib/api/finance'
+import type { Connection, ConnectionOverallQuality, Integration, SyncRun } from '@/lib/api/finance'
 import { formatDateTime as formatDateTimeShared } from '@/lib/format'
 
 export const connectionStatusLabels: Record<string, string> = {
   INCOMPLETE: 'Configuração incompleta',
   ACTIVE: 'Conectado',
   SYNCING: 'Sincronizando',
-  SYNCED: 'Atualizado',
+  SYNCED: 'Sincronizada',
   CREDENTIAL_FAILURE: 'Credenciais recusadas',
   ACTION_REQUIRED: 'Ação necessária',
   AUTHORIZATION_EXPIRED: 'Autorização expirada',
   ITEM_UNAVAILABLE: 'Conexão indisponível',
+}
+
+export const qualityStateLabels: Record<string, string> = {
+  UPDATED: 'Provedor atualizado',
+  POSSIBLY_OUTDATED: 'Provedor possivelmente desatualizado',
+  UNKNOWN: 'Frescor da origem desconhecido',
+  IMPORT_PENDING: 'Importação pendente',
+  PARTIAL: 'Importação parcial',
+  TEMPORARY_ERROR: 'Erro temporário',
+  ACTION_REQUIRED: 'Ação necessária',
+  NO_DATA: 'Sem dados',
+}
+
+export const qualityActionLabels: Record<string, string> = {
+  NONE: 'Nenhuma ação necessária',
+  COMPLETE_CONNECTION: 'Completar configuração',
+  REAUTHORIZE_MEU_PLUGGY: 'Reautorizar no Meu Pluggy',
+  UPDATE_ITEM_ID: 'Atualizar itemId',
+  CHECK_CREDENTIALS: 'Revisar credenciais',
+  AUTHORIZE_AT_BANK: 'Autorizar produtos no banco',
+  WAIT_AUTOMATIC_RETRY: 'Aguardar nova tentativa automática',
+  WAIT_IMPORT: 'Aguardar importação',
+  CHECK_AVAILABLE_DATA: 'Verificar dados disponíveis',
+}
+
+export const productLabels: Record<string, string> = {
+  ACCOUNTS: 'Contas',
+  CREDIT_CARDS: 'Cartões',
+  TRANSACTIONS: 'Transações',
+  INVESTMENTS: 'Investimentos',
+}
+
+export const originAvailabilityLabels: Record<string, string> = {
+  AVAILABLE: 'Disponível',
+  PARTIAL: 'Parcialmente disponível',
+  PENDING_AUTHORIZATION: 'Aguardando autorização',
+  UNAVAILABLE: 'Indisponível',
+  TEMPORARILY_UNAVAILABLE: 'Temporariamente indisponível',
+  NOT_SHARED: 'Não compartilhado neste consentimento',
+  UNKNOWN: 'Desconhecido',
+  ERROR: 'Erro de verificação',
+  NOT_APPLICABLE: 'Não se aplica',
+}
+
+export const importStatusLabels: Record<string, string> = {
+  IMPORTED: 'Importado',
+  PENDING: 'Pendente',
+  PARTIAL: 'Parcial',
+  FAILED: 'Falhou',
+  EMPTY: 'Sem novidades',
+  NOT_STARTED: 'Não iniciado',
+  UNKNOWN: 'Desconhecido',
+}
+
+export const coverageStateLabels: Record<string, string> = {
+  COMPLETE: 'Cobertura completa',
+  PARTIAL: 'Cobertura parcial',
+  UNKNOWN: 'Cobertura desconhecida',
+  ERROR: 'Cobertura com erro de verificação',
+}
+
+export function qualityTone(state: string | null | undefined): SyncTone {
+  if (state === 'UPDATED') return 'positive'
+  if (state === 'ACTION_REQUIRED' || state === 'TEMPORARY_ERROR' || state === 'PARTIAL') {
+    return 'attention'
+  }
+  return 'neutral'
+}
+
+export function qualityVariant(state: string | null | undefined): 'income' | 'warning' | 'neutral' {
+  const tone = qualityTone(state)
+  return tone === 'positive' ? 'income' : tone === 'attention' ? 'warning' : 'neutral'
 }
 
 export const syncRunStatusLabels: Record<SyncRun['status'], string> = {
@@ -94,6 +166,13 @@ export function formatDateTime(value: string | null | undefined): string {
   return formatDateTimeShared(value, { fallback: 'não informado' })
 }
 
+export function formatOptionalDateTime(
+  value: string | null | undefined,
+  fallback = 'não se aplica',
+): string {
+  return formatDateTimeShared(value, { fallback })
+}
+
 export interface OverallSyncState {
   readonly label: string
   readonly detail: string
@@ -104,15 +183,46 @@ export interface OverallSyncState {
  * Estado geral a partir de todas as conexões relevantes, não apenas da primeira
  * integração retornada.
  */
+export const qualityReasonLabels: Record<string, string> = {
+  PROVIDER_TIMESTAMP_MISSING:
+    'O provedor não informou quando os dados da origem foram sincronizados.',
+  PROVIDER_TIMESTAMP_IN_FUTURE:
+    'O provedor informou uma sincronização no futuro; a evidência é inconsistente.',
+  COVERAGE_UNKNOWN: 'A cobertura dos produtos ainda não pôde ser verificada.',
+  NOT_YET_VERIFIED: 'A conexão ainda não produziu evidência suficiente de frescor.',
+  NO_CONNECTIONS: 'Nenhuma conexão cadastrada ainda.',
+}
+
+export function qualityReasonMessage(code: string | null | undefined): string {
+  if (!code) return 'A evidência de frescor é insuficiente.'
+  return qualityReasonLabels[code] ?? 'A evidência de frescor é insuficiente.'
+}
+
 export function overallSyncState(
   integration: Integration | undefined,
   connections: readonly Connection[],
+  overallQuality?: ConnectionOverallQuality | null,
 ): OverallSyncState {
   if (!integration?.clientIdMasked) {
     return {
       label: 'Configuração incompleta',
       detail: 'Salve as credenciais do Meu Pluggy para começar a importar dados.',
       tone: 'neutral',
+    }
+  }
+
+  const noConnections =
+    overallQuality?.state === 'UNKNOWN' && overallQuality.reasonCode === 'NO_CONNECTIONS'
+  if (overallQuality && !noConnections) {
+    return {
+      label: qualityStateLabels[overallQuality.state] ?? overallQuality.state,
+      detail:
+        overallQuality.state === 'UNKNOWN'
+          ? qualityReasonMessage(overallQuality.reasonCode)
+          : (overallQuality.actionRequiredCount ?? 0) > 0
+            ? `${overallQuality.actionRequiredCount} conexão(ões) exigem ação.`
+            : 'Qualidade derivada das conexões do usuário.',
+      tone: qualityTone(overallQuality.state),
     }
   }
 
@@ -143,7 +253,7 @@ export function overallSyncState(
 
   if (integration.lastErrorCode && isTransientError(integration.lastErrorCode)) {
     return {
-      label: 'Atualizado com aviso',
+      label: 'Erro temporário no provedor',
       detail:
         'A última tentativa falhou de forma temporária; os dados anteriores continuam disponíveis.',
       tone: 'attention',
@@ -152,9 +262,9 @@ export function overallSyncState(
 
   if (integration.lastSuccessfulSyncAt) {
     return {
-      label: 'Atualizado',
-      detail: `Última sincronização bem-sucedida em ${formatDateTime(integration.lastSuccessfulSyncAt)}.`,
-      tone: 'positive',
+      label: 'Sincronização local concluída',
+      detail: `Última execução local em ${formatDateTime(integration.lastSuccessfulSyncAt)}; isso não confirma atualização da instituição de origem.`,
+      tone: 'neutral',
     }
   }
 

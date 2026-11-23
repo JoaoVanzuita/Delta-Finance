@@ -1397,7 +1397,12 @@ class ExportDatasetCatalog {
                 "updatedAt"),
             "select id, user_id, integration_id, institution_name_enc, display_name_enc, status,"
                 + " consent_expires_at, next_auto_sync_at, last_sync_at, last_error_code,"
-                + " reserved_balance_treatment, created_at, updated_at from pluggy_connection"
+                + " reserved_balance_treatment, provider_last_updated_at, metadata_checked_at,"
+                + " provider_resources_collected_at, resources_checked_at,"
+                + " resources_check_error_code, has_resources_pending_authorization,"
+                + " last_import_attempt_at, last_import_attempt_status, last_import_error_code,"
+                + " last_import_completed_at, last_import_completed_status,"
+                + " created_at, updated_at from pluggy_connection"
                 + " where user_id = ?",
             rs -> {
               UUID id = uuid(rs, "id");
@@ -1426,6 +1431,60 @@ class ExportDatasetCatalog {
               row.put("lastSyncAt", instant(rs, "last_sync_at"));
               row.put("lastErrorCode", rs.getString("last_error_code"));
               row.put("reservedBalanceTreatment", rs.getString("reserved_balance_treatment"));
+              row.put("providerLastUpdatedAt", instant(rs, "provider_last_updated_at"));
+              row.put("metadataCheckedAt", instant(rs, "metadata_checked_at"));
+              row.put(
+                  "providerResourcesCollectedAt", instant(rs, "provider_resources_collected_at"));
+              row.put("resourcesCheckedAt", instant(rs, "resources_checked_at"));
+              row.put("resourcesCheckErrorCode", rs.getString("resources_check_error_code"));
+              row.put(
+                  "hasResourcesPendingAuthorization",
+                  rs.getObject("has_resources_pending_authorization", Boolean.class));
+              row.put("lastImportAttemptAt", instant(rs, "last_import_attempt_at"));
+              row.put("lastImportAttemptStatus", rs.getString("last_import_attempt_status"));
+              row.put("lastImportErrorCode", rs.getString("last_import_error_code"));
+              row.put("lastImportCompletedAt", instant(rs, "last_import_completed_at"));
+              row.put("lastImportCompletedStatus", rs.getString("last_import_completed_status"));
+              row.put("createdAt", instant(rs, "created_at"));
+              row.put("updatedAt", instant(rs, "updated_at"));
+              return row;
+            }),
+        new ExportDataset(
+            "connection_product_status",
+            List.of(
+                "id",
+                "connectionId",
+                "product",
+                "originAvailability",
+                "resourceCount",
+                "availableResourceCount",
+                "pendingResourceCount",
+                "unavailableResourceCount",
+                "importStatus",
+                "importErrorCode",
+                "observedAt",
+                "checkedAt",
+                "createdAt",
+                "updatedAt"),
+            "select id, user_id, connection_id, product, origin_availability, resource_count,"
+                + " available_resource_count, pending_resource_count, unavailable_resource_count,"
+                + " import_status, import_error_code, observed_at, checked_at, created_at,"
+                + " updated_at from connection_product_status where user_id = ?"
+                + " order by connection_id, product",
+            rs -> {
+              Map<String, Object> row = new LinkedHashMap<>();
+              row.put("id", uuid(rs, "id"));
+              row.put("connectionId", uuid(rs, "connection_id"));
+              row.put("product", rs.getString("product"));
+              row.put("originAvailability", rs.getString("origin_availability"));
+              row.put("resourceCount", rs.getInt("resource_count"));
+              row.put("availableResourceCount", rs.getInt("available_resource_count"));
+              row.put("pendingResourceCount", rs.getInt("pending_resource_count"));
+              row.put("unavailableResourceCount", rs.getInt("unavailable_resource_count"));
+              row.put("importStatus", rs.getString("import_status"));
+              row.put("importErrorCode", rs.getString("import_error_code"));
+              row.put("observedAt", instant(rs, "observed_at"));
+              row.put("checkedAt", instant(rs, "checked_at"));
               row.put("createdAt", instant(rs, "created_at"));
               row.put("updatedAt", instant(rs, "updated_at"));
               return row;

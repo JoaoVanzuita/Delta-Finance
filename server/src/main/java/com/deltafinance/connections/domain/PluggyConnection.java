@@ -56,6 +56,39 @@ public class PluggyConnection extends BaseEntity {
   @Column(name = "last_sync_at")
   private Instant lastSyncAt;
 
+  @Column(name = "provider_last_updated_at")
+  private Instant providerLastUpdatedAt;
+
+  @Column(name = "metadata_checked_at")
+  private Instant metadataCheckedAt;
+
+  @Column(name = "provider_resources_collected_at")
+  private Instant providerResourcesCollectedAt;
+
+  @Column(name = "resources_checked_at")
+  private Instant resourcesCheckedAt;
+
+  @Column(name = "resources_check_error_code", length = 64)
+  private String resourcesCheckErrorCode;
+
+  @Column(name = "has_resources_pending_authorization")
+  private Boolean hasResourcesPendingAuthorization;
+
+  @Column(name = "last_import_attempt_at")
+  private Instant lastImportAttemptAt;
+
+  @Column(name = "last_import_attempt_status", length = 16)
+  private String lastImportAttemptStatus;
+
+  @Column(name = "last_import_error_code", length = 64)
+  private String lastImportErrorCode;
+
+  @Column(name = "last_import_completed_at")
+  private Instant lastImportCompletedAt;
+
+  @Column(name = "last_import_completed_status", length = 16)
+  private String lastImportCompletedStatus;
+
   @Column(name = "last_error_code", length = 64)
   private String lastErrorCode;
 
@@ -134,6 +167,50 @@ public class PluggyConnection extends BaseEntity {
     return lastSyncAt;
   }
 
+  public Instant getProviderLastUpdatedAt() {
+    return providerLastUpdatedAt;
+  }
+
+  public Instant getMetadataCheckedAt() {
+    return metadataCheckedAt;
+  }
+
+  public Instant getProviderResourcesCollectedAt() {
+    return providerResourcesCollectedAt;
+  }
+
+  public Instant getResourcesCheckedAt() {
+    return resourcesCheckedAt;
+  }
+
+  public String getResourcesCheckErrorCode() {
+    return resourcesCheckErrorCode;
+  }
+
+  public Boolean getHasResourcesPendingAuthorization() {
+    return hasResourcesPendingAuthorization;
+  }
+
+  public Instant getLastImportAttemptAt() {
+    return lastImportAttemptAt;
+  }
+
+  public String getLastImportAttemptStatus() {
+    return lastImportAttemptStatus;
+  }
+
+  public String getLastImportErrorCode() {
+    return lastImportErrorCode;
+  }
+
+  public Instant getLastImportCompletedAt() {
+    return lastImportCompletedAt;
+  }
+
+  public String getLastImportCompletedStatus() {
+    return lastImportCompletedStatus;
+  }
+
   public String getLastErrorCode() {
     return lastErrorCode;
   }
@@ -198,11 +275,87 @@ public class PluggyConnection extends BaseEntity {
   /** Atualiza metadados fornecidos pelo item durante uma leitura bem-sucedida. */
   public void updateProviderMetadata(
       byte[] institutionNameEnc, Instant consentExpiresAt, Instant nextAutoSyncAt) {
+    updateProviderMetadata(
+        institutionNameEnc,
+        consentExpiresAt,
+        consentExpiresAt != null,
+        nextAutoSyncAt,
+        nextAutoSyncAt != null);
+  }
+
+  /**
+   * Atualiza metadados distinguindo campo ausente de campo presente com valor nulo.
+   *
+   * <p>{@code null} explícito limpa o valor anterior; campo ausente preserva o valor conhecido.
+   */
+  public void updateProviderMetadata(
+      byte[] institutionNameEnc,
+      Instant consentExpiresAt,
+      boolean consentExpiresAtPresent,
+      Instant nextAutoSyncAt,
+      boolean nextAutoSyncAtPresent) {
     if (institutionNameEnc != null) {
       this.institutionNameEnc = institutionNameEnc;
     }
-    this.consentExpiresAt = consentExpiresAt;
-    this.nextAutoSyncAt = nextAutoSyncAt;
+    if (consentExpiresAtPresent) {
+      this.consentExpiresAt = consentExpiresAt;
+    }
+    if (nextAutoSyncAtPresent) {
+      this.nextAutoSyncAt = nextAutoSyncAt;
+    }
+  }
+
+  /** Registra uma leitura bem-sucedida dos metadados do Item, inclusive com timestamp nulo. */
+  public void observeItem(
+      Instant providerLastUpdatedAt,
+      Instant providerResourcesCollectedAt,
+      Boolean hasResourcesPendingAuthorization,
+      Instant metadataCheckedAt) {
+    this.providerLastUpdatedAt = providerLastUpdatedAt;
+    this.providerResourcesCollectedAt = providerResourcesCollectedAt;
+    this.hasResourcesPendingAuthorization = hasResourcesPendingAuthorization;
+    this.metadataCheckedAt = Objects.requireNonNull(metadataCheckedAt, "metadataCheckedAt");
+  }
+
+  /** Registra a tentativa de leitura da lista de recursos; erro nulo indica sucesso. */
+  public void recordCoverageCheck(Instant checkedAt, String errorCode) {
+    this.resourcesCheckedAt = Objects.requireNonNull(checkedAt, "checkedAt");
+    this.resourcesCheckErrorCode = errorCode;
+  }
+
+  /**
+   * Registra a tentativa/conclusão da importação.
+   *
+   * <p>Falhas avançam apenas a tentativa. {@code lastImportCompletedAt} só avança em sucesso, vazio
+   * ou parcial.
+   */
+  public void recordImportAttempt(Instant finishedAt, SyncRunStatus status, String errorCode) {
+    Objects.requireNonNull(finishedAt, "finishedAt");
+    Objects.requireNonNull(status, "status");
+    this.lastImportAttemptAt = finishedAt;
+    this.lastImportAttemptStatus = status.name();
+    this.lastImportErrorCode = errorCode;
+    if (status == SyncRunStatus.SUCCESS
+        || status == SyncRunStatus.EMPTY
+        || status == SyncRunStatus.PARTIAL) {
+      this.lastImportCompletedAt = finishedAt;
+      this.lastImportCompletedStatus = status.name();
+    }
+  }
+
+  /**
+   * Limpa fatos do consentimento anterior na troca de itemId, preservando o histórico financeiro.
+   */
+  public void clearProviderFactsForItemChange() {
+    this.providerLastUpdatedAt = null;
+    this.metadataCheckedAt = null;
+    this.providerResourcesCollectedAt = null;
+    this.resourcesCheckedAt = null;
+    this.resourcesCheckErrorCode = null;
+    this.hasResourcesPendingAuthorization = null;
+    this.consentExpiresAt = null;
+    this.nextAutoSyncAt = null;
+    this.institutionNameEnc = null;
   }
 
   public void recordError(String errorCode, ConnectionStatus newStatus) {

@@ -118,6 +118,7 @@ export async function invalidateIntegrationViews(queryClient: QueryClient): Prom
   await Promise.all([
     invalidate(queryClient, queryKeys.integration),
     invalidate(queryClient, queryKeys.connections),
+    invalidate(queryClient, queryKeys.connectionQuality()),
     invalidate(queryClient, queryKeys.syncStatus),
     invalidate(queryClient, queryKeys.syncRuns),
     invalidateAccountViews(queryClient),

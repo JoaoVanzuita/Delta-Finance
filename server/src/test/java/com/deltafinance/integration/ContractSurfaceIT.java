@@ -2,6 +2,7 @@ package com.deltafinance.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.deltafinance.integrations.infrastructure.PluggyDataClient;
 import com.deltafinance.support.PostgresTestBase;
 import java.io.IOException;
 import java.io.InputStream;
@@ -43,6 +44,15 @@ class ContractSurfaceIT extends PostgresTestBase {
     assertThat(controllers)
         .as("operação do controller ausente no contrato")
         .containsExactlyInAnyOrderElementsOf(contract);
+  }
+
+  @Test
+  void naoExisteOperacaoDeRefreshManualDeItemProxy() throws Exception {
+    assertThat(contractOperations())
+        .noneMatch(operation -> operation.contains("/items") && operation.contains("refresh"));
+    assertThat(PluggyDataClient.class.getMethods())
+        .extracting(java.lang.reflect.Method::getName)
+        .noneMatch(name -> name.toLowerCase(java.util.Locale.ROOT).contains("refresh"));
   }
 
   private static Set<String> contractOperations() throws IOException {

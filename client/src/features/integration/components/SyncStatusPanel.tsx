@@ -19,6 +19,7 @@ import {
   formatDateTime,
   isTransientError,
   overallSyncState,
+  qualityActionLabels,
   requiresUserAction,
   syncRunStatusLabels,
   syncRunTone,
@@ -67,19 +68,20 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
   const integration = integrations[0]
   const statusConnections = statusQuery.data?.connections ?? connections
   const pendingJobs = statusQuery.data?.pendingJobs ?? 0
+  const overallQuality = statusQuery.data?.overallQuality
   const runs = runsQuery.data?.pages.flatMap((page) => page.items) ?? []
   const recentRuns = runs.slice(0, 5)
 
   const overall = integrationConfigured
-    ? overallSyncState(integration, statusConnections)
+    ? overallSyncState(integration, statusConnections, statusQuery.data?.overallQuality)
     : {
         label: 'Configuração incompleta',
         detail: 'Salve as credenciais do Meu Pluggy para começar a importar dados.',
         tone: 'neutral' as const,
       }
 
-  const actionConnections = statusConnections.filter((connection) =>
-    requiresUserAction(connection.status),
+  const actionConnections = statusConnections.filter(
+    (connection) => requiresUserAction(connection.status) || connection.quality?.actionRequired,
   )
   const transient = integration?.lastErrorCode && isTransientError(integration.lastErrorCode)
 
@@ -146,14 +148,14 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
                 <dd className="numeric mt-1 text-body-sm text-ink">{statusConnections.length}</dd>
               </div>
               <div className="rounded-card border border-line bg-surface p-3">
-                <dt className="text-caption font-medium text-ink-muted">Última tentativa</dt>
+                <dt className="text-caption font-medium text-ink-muted">Última tentativa local</dt>
                 <dd className="mt-1 text-body-sm text-ink">
                   {formatDateTime(integration?.lastSyncAttemptAt)}
                 </dd>
               </div>
               <div className="rounded-card border border-line bg-surface p-3">
                 <dt className="text-caption font-medium text-ink-muted">
-                  Última sincronização bem-sucedida
+                  Última sincronização local bem-sucedida
                 </dt>
                 <dd className="mt-1 text-body-sm text-ink">
                   {formatDateTime(integration?.lastSuccessfulSyncAt)}
@@ -164,6 +166,28 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
                 <dd className="numeric mt-1 text-body-sm text-ink">{pendingJobs}</dd>
               </div>
             </dl>
+
+            {overallQuality ? (
+              <dl className="mt-3 grid gap-2 text-body-sm sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  ['Provedor atualizado', overallQuality.updatedCount],
+                  ['Possivelmente desatualizado', overallQuality.possiblyOutdatedCount],
+                  ['Desconhecido', overallQuality.unknownCount],
+                  ['Importação pendente', overallQuality.importPendingCount],
+                  ['Parcial', overallQuality.partialCount],
+                  ['Erro temporário', overallQuality.temporaryErrorCount],
+                  ['Ação necessária', overallQuality.actionRequiredCount],
+                  ['Sem dados', overallQuality.noDataCount],
+                ].map(([label, value]) => (
+                  <div key={String(label)} className="flex items-baseline justify-between gap-2">
+                    <dt className="text-caption text-ink-muted">{label}</dt>
+                    <dd className="numeric text-body-sm text-ink">
+                      {value === undefined ? 'não informado' : value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
           </>
         ) : null}
 
@@ -176,7 +200,9 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
                     {connection.displayName ?? connection.institutionName ?? 'Conexão sem nome'}
                   </strong>{' '}
                   — {connectionStatusLabels[connection.status] ?? connection.status}.{' '}
-                  {errorMessage(connection.lastErrorCode)}
+                  {connection.quality
+                    ? (qualityActionLabels[connection.quality.action] ?? connection.quality.action)
+                    : errorMessage(connection.lastErrorCode)}
                 </li>
               ))}
             </ul>

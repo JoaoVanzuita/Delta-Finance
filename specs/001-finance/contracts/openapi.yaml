@@ -360,6 +360,28 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
       operationId: deleteConnectionsId
+  /connections/{id}/quality:
+    parameters:
+    - $ref: '#/components/parameters/PathId'
+    get:
+      tags:
+      - Connections
+      summary: Consulta qualidade e cobertura de uma conexão
+      description: Operação somente leitura. Não força atualização do Item proxy
+        nem altera itemId. Timestamps do provedor são sincronização no provedor,
+        nunca atualização da instituição bancária.
+      responses:
+        '200':
+          description: Qualidade e cobertura da conexão.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionQualityDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      operationId: getConnectionsIdQuality
   /connections/{id}/display-name:
     parameters:
     - $ref: '#/components/parameters/PathId'
@@ -2666,6 +2688,253 @@ components:
           - SEPARATE_ASSET
           description: Tratamento padrão dos saldos reservados para as contas
             desta conexão. A conta pode sobrescrever.
+        quality:
+          $ref: '#/components/schemas/ConnectionQualitySummary'
+          description: Qualidade/frescor derivada. Campo opcional para
+            compatibilidade com consumidores antigos.
+    ConnectionQualitySummary:
+      type: object
+      required:
+      - state
+      - reasonCode
+      - action
+      - actionRequired
+      properties:
+        state:
+          type: string
+          enum:
+          - UPDATED
+          - POSSIBLY_OUTDATED
+          - UNKNOWN
+          - IMPORT_PENDING
+          - PARTIAL
+          - TEMPORARY_ERROR
+          - ACTION_REQUIRED
+          - NO_DATA
+        reasonCode:
+          type: string
+        action:
+          type: string
+          enum:
+          - NONE
+          - COMPLETE_CONNECTION
+          - REAUTHORIZE_MEU_PLUGGY
+          - UPDATE_ITEM_ID
+          - CHECK_CREDENTIALS
+          - AUTHORIZE_AT_BANK
+          - WAIT_AUTOMATIC_RETRY
+          - WAIT_IMPORT
+          - CHECK_AVAILABLE_DATA
+        actionRequired:
+          type: boolean
+        providerLastUpdatedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Sincronização informada pelo provedor; não é atualização da
+            instituição bancária.
+        metadataCheckedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        providerResourcesCollectedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        resourcesCheckedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        resourcesCheckErrorCode:
+          type:
+          - string
+          - 'null'
+        lastImportAttemptAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        lastImportAttemptStatus:
+          type: string
+          enum:
+          - SUCCESS
+          - PARTIAL
+          - EMPTY
+          - AUTH_ERROR
+          - RATE_LIMITED
+          - TIMEOUT
+          - FAILED
+        lastImportCompletedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        lastImportCompletedStatus:
+          type:
+          - string
+          - 'null'
+          enum:
+          - SUCCESS
+          - PARTIAL
+          - EMPTY
+        lastImportErrorCode:
+          type:
+          - string
+          - 'null'
+        nextAutoSyncAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Nulo é normal para Item proxy Meu Pluggy.
+        coverageState:
+          type: string
+          enum:
+          - COMPLETE
+          - PARTIAL
+          - UNKNOWN
+          - ERROR
+        coverageSummary:
+          $ref: '#/components/schemas/ConnectionCoverageSummary'
+    ConnectionCoverageSummary:
+      type: object
+      properties:
+        knownProducts:
+          type: integer
+        availableProducts:
+          type: integer
+        pendingProducts:
+          type: integer
+        unavailableProducts:
+          type: integer
+        unknownProducts:
+          type: integer
+    ConnectionProductQuality:
+      type: object
+      required:
+      - product
+      - originAvailability
+      - importStatus
+      properties:
+        product:
+          type: string
+          enum:
+          - ACCOUNTS
+          - CREDIT_CARDS
+          - TRANSACTIONS
+          - INVESTMENTS
+        originAvailability:
+          type: string
+          enum:
+          - AVAILABLE
+          - PARTIAL
+          - PENDING_AUTHORIZATION
+          - UNAVAILABLE
+          - TEMPORARILY_UNAVAILABLE
+          - NOT_SHARED
+          - UNKNOWN
+          - ERROR
+          - NOT_APPLICABLE
+        importStatus:
+          type: string
+          enum:
+          - IMPORTED
+          - PENDING
+          - PARTIAL
+          - FAILED
+          - EMPTY
+          - NOT_STARTED
+          - UNKNOWN
+        resourceCount:
+          type: integer
+        availableResourceCount:
+          type: integer
+        pendingResourceCount:
+          type: integer
+        unavailableResourceCount:
+          type: integer
+        observedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        checkedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        errorCode:
+          type:
+          - string
+          - 'null'
+        reasonCode:
+          type: string
+        action:
+          type: string
+          enum:
+          - NONE
+          - COMPLETE_CONNECTION
+          - REAUTHORIZE_MEU_PLUGGY
+          - UPDATE_ITEM_ID
+          - CHECK_CREDENTIALS
+          - AUTHORIZE_AT_BANK
+          - WAIT_AUTOMATIC_RETRY
+          - WAIT_IMPORT
+          - CHECK_AVAILABLE_DATA
+    ConnectionQualityDetail:
+      type: object
+      required:
+      - summary
+      - products
+      properties:
+        summary:
+          $ref: '#/components/schemas/ConnectionQualitySummary'
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectionProductQuality'
+    ConnectionOverallQuality:
+      type: object
+      required:
+      - state
+      - reasonCode
+      - connectionCount
+      properties:
+        state:
+          type: string
+          enum:
+          - UPDATED
+          - POSSIBLY_OUTDATED
+          - UNKNOWN
+          - IMPORT_PENDING
+          - PARTIAL
+          - TEMPORARY_ERROR
+          - ACTION_REQUIRED
+          - NO_DATA
+        reasonCode:
+          type: string
+        connectionCount:
+          type: integer
+        updatedCount:
+          type: integer
+        possiblyOutdatedCount:
+          type: integer
+        unknownCount:
+          type: integer
+        importPendingCount:
+          type: integer
+        partialCount:
+          type: integer
+        temporaryErrorCount:
+          type: integer
+        actionRequiredCount:
+          type: integer
+        noDataCount:
+          type: integer
     ConnectionCreateRequest:
       type: object
       required:
@@ -4156,6 +4425,8 @@ components:
             $ref: '#/components/schemas/Connection'
         pendingJobs:
           type: integer
+        overallQuality:
+          $ref: '#/components/schemas/ConnectionOverallQuality'
     DeleteAccountRequest:
       type: object
       required:
