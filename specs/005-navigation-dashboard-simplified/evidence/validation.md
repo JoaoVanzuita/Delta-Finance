@@ -80,6 +80,9 @@ registradas na baseline. A F03 não as corrige nem introduz novas falhas.
 
 ## Documentação e revisão
 
+- `docs/adr/0009-navigation-dashboard-simplification.md` registra contexto, decisões, alternativas e
+  consequências da F03 (cinco grupos, contrato aditivo, gráfico único/lazy e ocultação), atendendo
+  à Constitution XV.
 - `docs/screens.md`, `docs/features.md` e `docs/plans/relatorio_delta_finance_vs_mobills.md` foram
   atualizados para a navegação em cinco grupos, `DashboardHero`, gráfico único com abas, ocultação
   de valores e campos `balanceQuality`/`nextInvoice`; referências residuais de “Integração” e da

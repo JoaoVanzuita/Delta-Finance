@@ -336,3 +336,9 @@ US2 é a segunda metade do MVP de navegação (P1) e pode ser entregue em seguid
 - [X] T079 [FE] Mapear `/invoices/:id` para o item “Cartões” ativo (`aria-current="page"`) no shell, mantendo o grupo “Contas e cartões”, e adicionar teste unit/E2E do deep link de fatura (US2 AC2; FR-006) (partial).
 - [X] T080 [QA] Criar estados de fixture para referência desatualizada e cobertura parcial/desconhecida e capturá-los em 1440/1024/390 light/dark, atualizando a evidência consolidada (SC-011; T067) (partial).
 - [X] T081 [DOC] Atualizar as referências residuais de navegação/settings em `docs/screens.md` e `docs/features.md` para os cinco grupos, o rótulo “Instituições conectadas” e a matriz de settings atual (Constitution XV; T054) (partial).
+
+---
+
+## Phase 11: Convergence
+
+- [X] T082 **CRITICAL** [DOC] Criar `docs/adr/0009-navigation-dashboard-simplification.md` registrando contexto, decisão, alternativas e consequências das escolhas da F03 (cinco grupos, contrato aditivo `balanceQuality`/`nextInvoice`, gráfico único/lazy e escopo da ocultação), referenciando-o no `plan.md`/Constitution Check e em `evidence/validation.md` (Constitution XV) (contradicts).

@@ -79,7 +79,7 @@ continua consumindo no máximo um gráfico por vez, com detalhes sob demanda.
 | XII. UX, Acessibilidade e Baixa Carga Cognitiva | PASS | Cinco grupos, até quatro blocos, um gráfico, uma CTA primária, sem cards aninhados, WCAG 2.1 AA e ocultação acessível. |
 | XIII. Testes como Parte da Implementação | PASS | Testes de componente, E2E, axe, teclado, filtros, QueryBudgetIT, isolamento e screenshots antes/depois. |
 | XIV. Observabilidade sem Vazamento | PASS | Nenhum log/telemetria nova com valores, descrições ou PII. |
-| XV. Documentação, ADRs e Evidência | PASS | `research.md`, `data-model.md`, contratos, quickstart e evidência visual datada; baseline histórica não é reescrita. |
+| XV. Documentação, ADRs e Evidência | PASS | `research.md`, `data-model.md`, contratos, quickstart, `docs/adr/0009-navigation-dashboard-simplification.md` e evidência visual datada; baseline histórica não é reescrita. |
 | Stack e restrições adicionais | PASS | React/TypeScript/Vite/Tailwind e Java/Spring/PostgreSQL/Flyway preservados; nenhuma operação de pagamento ou recomendação de investimento. |
 | Portões de qualidade | PASS | Plano inclui `./mvnw verify`, `npm run verify`, `format:check`, `test:e2e`, `openapi:check`, screenshots e axe; falhas preexistentes `KF-001`–`KF-003` permanecem fora do escopo. |
 
@@ -428,6 +428,7 @@ solução reutiliza a arquitetura e o contrato existentes com extensão aditiva 
 - `contracts/dashboard-summary.md`, `contracts/navigation-shell.md`,
   `contracts/dashboard-filters.md`, `contracts/value-visibility.md`.
 - `quickstart.md`: comandos e roteiro de validação ponta a ponta.
+- `docs/adr/0009-navigation-dashboard-simplification.md`: decisões, alternativas e consequências da F03.
 
 ## Post-Design Constitution Check
 
