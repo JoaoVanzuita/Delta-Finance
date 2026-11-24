@@ -24,6 +24,17 @@ import org.springframework.stereotype.Service;
 @Service
 public class TransactionQueryService {
 
+  /**
+   * Limites abertos usados quando o filtro de data não é informado.
+   *
+   * <p>O PostgreSQL não consegue inferir o tipo de um parâmetro {@link LocalDate} não nulo quando
+   * ele aparece em {@code :from is null}. Para manter as datas sempre em um contexto tipado, o
+   * repositório compara com limites concretos; ambos cabem no intervalo do tipo {@code date}.
+   */
+  private static final LocalDate MIN_POSTED_ON = LocalDate.of(1, 1, 1);
+
+  private static final LocalDate MAX_POSTED_ON = LocalDate.of(9999, 12, 31);
+
   private final TransactionRepository transactionRepository;
   private final CategoryRepository categoryRepository;
   private final EncryptedValueReader encryptedValueReader;
@@ -54,6 +65,8 @@ public class TransactionQueryService {
     TransactionStatus parsedStatus = parse(TransactionStatus.class, status, "status");
     TransactionType parsedType = parse(TransactionType.class, type, "type");
     TransactionSource parsedSource = parse(TransactionSource.class, source, "origin");
+    LocalDate fromInclusive = from != null ? from : MIN_POSTED_ON;
+    LocalDate toInclusive = to != null ? to : MAX_POSTED_ON;
 
     if (minAmount == null && maxAmount == null) {
       List<Transaction> rows =
@@ -65,8 +78,8 @@ public class TransactionQueryService {
                   parsedStatus,
                   parsedType,
                   parsedSource,
-                  from,
-                  to,
+                  fromInclusive,
+                  toInclusive,
                   org.springframework.data.domain.PageRequest.of(0, pageRequest.limit() + 1))
               : transactionRepository.findPageAfter(
                   userId,
@@ -75,8 +88,8 @@ public class TransactionQueryService {
                   parsedStatus,
                   parsedType,
                   parsedSource,
-                  from,
-                  to,
+                  fromInclusive,
+                  toInclusive,
                   cursor.postedOn(),
                   cursor.id(),
                   org.springframework.data.domain.PageRequest.of(0, pageRequest.limit() + 1));
@@ -99,8 +112,8 @@ public class TransactionQueryService {
                   parsedStatus,
                   parsedType,
                   parsedSource,
-                  from,
-                  to,
+                  fromInclusive,
+                  toInclusive,
                   org.springframework.data.domain.PageRequest.of(0, fetchSize))
               : transactionRepository.findPageAfter(
                   userId,
@@ -109,8 +122,8 @@ public class TransactionQueryService {
                   parsedStatus,
                   parsedType,
                   parsedSource,
-                  from,
-                  to,
+                  fromInclusive,
+                  toInclusive,
                   scan.postedOn(),
                   scan.id(),
                   org.springframework.data.domain.PageRequest.of(0, fetchSize));

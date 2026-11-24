@@ -46,8 +46,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         and (:status is null or t.status = :status)
         and (:type is null or t.type = :type)
         and (:source is null or t.source = :source)
-        and (:from is null or t.postedOn >= :from)
-        and (:to is null or t.postedOn <= :to)
+        and t.postedOn >= :from
+        and t.postedOn <= :to
       order by t.postedOn desc, t.id desc
       """)
   List<Transaction> findPage(
@@ -70,8 +70,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         and (:status is null or t.status = :status)
         and (:type is null or t.type = :type)
         and (:source is null or t.source = :source)
-        and (:from is null or t.postedOn >= :from)
-        and (:to is null or t.postedOn <= :to)
+        and t.postedOn >= :from
+        and t.postedOn <= :to
         and (
           t.postedOn < :cursorPostedOn
           or (t.postedOn = :cursorPostedOn and t.id < :cursorId)

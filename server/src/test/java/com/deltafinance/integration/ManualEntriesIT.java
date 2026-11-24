@@ -184,6 +184,70 @@ class ManualEntriesIT extends PostgresTestBase {
   }
 
   @Test
+  void filtroPorPeriodoInclusivoFuncionaComPaginacao() throws Exception {
+    String cash = createAccount("CASH", "Período", "100.00");
+    createTransactionOn("DEBIT", cash, "10.00", "Antes do período", "2026-09-30", null);
+    createTransactionOn("DEBIT", cash, "20.00", "Primeiro dia", "2026-10-01", null);
+    createTransactionOn("CREDIT", cash, "30.00", "Último dia", "2026-10-31", null);
+    createTransactionOn("DEBIT", cash, "40.00", "Depois do período", "2026-11-01", null);
+
+    JsonNode firstPage =
+        json(
+            alice
+                .get(
+                    "/api/v1/transactions?limit=1&accountId="
+                        + cash
+                        + "&from=2026-10-01&to=2026-10-31")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(firstPage.path("items")).hasSize(1);
+    assertThat(firstPage.path("items").get(0).path("description").asString())
+        .isEqualTo("Último dia");
+    assertThat(firstPage.path("hasMore").asBoolean()).isTrue();
+
+    JsonNode secondPage =
+        json(
+            alice
+                .get(
+                    "/api/v1/transactions?limit=1&accountId="
+                        + cash
+                        + "&from=2026-10-01&to=2026-10-31&cursor="
+                        + firstPage.path("nextCursor").asString())
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(secondPage.path("items")).hasSize(1);
+    assertThat(secondPage.path("items").get(0).path("description").asString())
+        .isEqualTo("Primeiro dia");
+    assertThat(secondPage.path("hasMore").asBoolean()).isFalse();
+
+    // Cada limite também é exercitado sozinho: no PostgreSQL o parâmetro LocalDate só recebe
+    // tipo quando aparece em uma comparação com posted_on.
+    JsonNode fromOnly =
+        json(
+            alice
+                .get("/api/v1/transactions?accountId=" + cash + "&from=2026-10-01")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(fromOnly.path("items")).hasSize(3);
+
+    JsonNode toOnly =
+        json(
+            alice
+                .get("/api/v1/transactions?accountId=" + cash + "&to=2026-10-31")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(toOnly.path("items")).hasSize(3);
+  }
+
+  @Test
   void filtrosDeCategoriaEFaixaDeValorRespeitamPaginacao() throws Exception {
     String cash = createAccount("CASH", "Filtros", "1000.00");
     String category =
