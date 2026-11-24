@@ -21,4 +21,6 @@ public record DashboardSummaryView(
     String investmentContributions,
     String investmentWithdrawals,
     String netInvestmentContributions,
-    boolean investmentTrackingAvailable) {}
+    boolean investmentTrackingAvailable,
+    DashboardBalanceQualityView balanceQuality,
+    DashboardInvoiceAttentionView nextInvoice) {}

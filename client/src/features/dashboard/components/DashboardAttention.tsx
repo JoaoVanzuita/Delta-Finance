@@ -1,13 +1,14 @@
+import type { ReactNode } from 'react'
+
 import { Link } from 'react-router'
 
-import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button-variants'
 import type { DashboardSummary } from '@/features/dashboard/api'
+import { MoneyText } from '@/features/dashboard/visibility'
 import type { Connection, SyncStatus } from '@/lib/api/finance'
-import { connectionStatusLabels } from '@/features/integration/syncLabels'
-import { formatDateTime, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/cn'
+import { formatDate, formatDateTime } from '@/lib/format'
 
 interface DashboardAttentionProps {
   readonly summary: DashboardSummary
@@ -15,6 +16,8 @@ interface DashboardAttentionProps {
   readonly syncError: boolean
   readonly syncLoading: boolean
   readonly onRetrySync: () => void
+  /** Link para transações preservando o recorte aplicável do Dashboard. */
+  readonly transactionHref?: string
 }
 
 const ACTION_STATUSES = new Set([
@@ -29,6 +32,7 @@ const TEMPORARY_CODES = new Set([
   'TIMEOUT',
   'PROVIDER_UNAVAILABLE',
   'IMPORT_FAILED',
+  'RESOURCES_UNAVAILABLE',
 ])
 
 const ACTION_MESSAGES: Record<string, string> = {
@@ -41,6 +45,17 @@ const ACTION_MESSAGES: Record<string, string> = {
 }
 
 const DEFAULT_ACTION_MESSAGE = 'A conexão precisa ser revista para voltar a sincronizar.'
+
+interface AttentionItem {
+  readonly key: string
+  readonly tone: 'warning' | 'info' | 'expense'
+  readonly title: string
+  readonly count?: number
+  readonly description: ReactNode
+  readonly actionLabel: string
+  readonly actionTo?: string
+  readonly onAction?: () => void
+}
 
 function actionMessage(connection: Connection): string {
   if (connection.lastErrorCode && ACTION_MESSAGES[connection.lastErrorCode]) {
@@ -62,12 +77,22 @@ function latestTimestamp(values: ReadonlyArray<string | null | undefined>): stri
   return latest
 }
 
+function invoiceDueLabel(daysUntilDue: number): string {
+  if (daysUntilDue < 0) {
+    return `Vencida há ${Math.abs(daysUntilDue)} dia(s).`
+  }
+  if (daysUntilDue === 0) {
+    return 'Vence hoje.'
+  }
+  return `Vence em ${daysUntilDue} dia(s).`
+}
+
 /**
- * Pendências, reconciliações e saúde da sincronização.
+ * Atenção acionável: somente pendências com um próximo passo real.
  *
- * O estado geral considera todas as conexões retornadas por `/sync/status`, não
- * apenas a primeira integração. Falha temporária não recebe o mesmo tratamento
- * de autorização expirada ou credencial inválida.
+ * Cada item tem uma única ação. Sem itens, a seção desaparece e resta apenas um
+ * status compacto “Tudo em dia”, que não conta como bloco primário. “Sem categoria”
+ * permanece no gráfico/tabela de categorias.
  */
 export function DashboardAttention({
   summary,
@@ -75,9 +100,11 @@ export function DashboardAttention({
   syncError,
   syncLoading,
   onRetrySync,
+  transactionHref = '/transactions',
 }: DashboardAttentionProps) {
   const connections = syncStatus?.connections ?? []
   const integrations = syncStatus?.integrations ?? []
+  const quality = summary.balanceQuality
   const actionConnections = connections.filter((connection) =>
     ACTION_STATUSES.has(connection.status),
   )
@@ -86,15 +113,6 @@ export function DashboardAttention({
       !ACTION_STATUSES.has(connection.status) &&
       Boolean(connection.lastErrorCode && TEMPORARY_CODES.has(connection.lastErrorCode)),
   )
-  const integrationsIncomplete =
-    !syncLoading &&
-    (integrations.length === 0 && connections.length === 0
-      ? true
-      : integrations.some((integration) => integration.status === 'INCOMPLETE'))
-  const syncing =
-    connections.some((connection) => connection.status === 'SYNCING') ||
-    integrations.some((integration) => integration.status === 'SYNCING')
-  const pendingJobs = syncStatus?.pendingJobs ?? 0
   const lastSync = latestTimestamp([
     ...connections.map((connection) => connection.lastSyncAt),
     ...integrations.map((integration) => integration.lastSuccessfulSyncAt),
@@ -105,193 +123,184 @@ export function DashboardAttention({
   const pendingIncome = summary.pendingIncome ?? '0.00'
   const pendingExpenses = summary.pendingExpenses ?? '0.00'
   const matches = summary.pendingInternalMatches ?? 0
-  const hasPending = pendingCount > 0 || matches > 0
-  const hasSyncAction = actionConnections.length > 0 || integrationsIncomplete
-  const needsAttention = hasPending || hasSyncAction || syncLoading || syncError
+  const invoice = summary.nextInvoice
+  const items: AttentionItem[] = []
+
+  if (pendingCount > 0) {
+    items.push({
+      key: 'pending-transactions',
+      tone: 'warning',
+      title: 'Transações pendentes',
+      count: pendingCount,
+      description: (
+        <>
+          A receber <MoneyText value={pendingIncome} className="font-semibold text-income" /> · A
+          pagar <MoneyText value={pendingExpenses} className="font-semibold text-expense" />. Não
+          entram nos totais até serem efetivadas.
+        </>
+      ),
+      actionLabel: 'Revisar transações',
+      actionTo: transactionHref,
+    })
+  }
+
+  if (matches > 0) {
+    items.push({
+      key: 'internal-matches',
+      tone: 'info',
+      title: 'Movimentos internos aguardando confirmação',
+      count: matches,
+      description: 'Transferências entre contas próprias e pagamentos de fatura.',
+      actionLabel: 'Revisar reconciliação',
+      actionTo: '/reconciliation',
+    })
+  }
+
+  if (invoice) {
+    items.push({
+      key: 'invoice-due',
+      tone: invoice.overdue ? 'expense' : 'warning',
+      title: `Fatura de ${invoice.cardLabel}`,
+      description: (
+        <>
+          Vencimento em {formatDate(invoice.dueDate)}. {invoiceDueLabel(invoice.daysUntilDue)} Saldo
+          em aberto <MoneyText value={invoice.outstanding} className="font-semibold text-ink" />.
+        </>
+      ),
+      actionLabel: 'Revisar fatura',
+      actionTo: `/invoices/${invoice.invoiceId}`,
+    })
+  }
+
+  const actionRequiredCount = Math.max(quality.actionRequiredCount, actionConnections.length)
+  const temporaryErrorCount = Math.max(quality.temporaryErrorCount, temporaryFailures.length)
+
+  if (actionRequiredCount > 0) {
+    const names = actionConnections
+      .slice(0, 3)
+      .map((connection) => connection.institutionName ?? connection.displayName ?? 'Conexão')
+    items.push({
+      key: 'connection-action',
+      tone: 'warning',
+      title: 'Conexão precisa de revisão',
+      count: actionRequiredCount || undefined,
+      description:
+        names.length > 0
+          ? `${names.join(', ')}${actionConnections.length > 3 ? ` e mais ${actionConnections.length - 3}` : ''}. ${actionConnections[0] ? actionMessage(actionConnections[0]) : ''}`.trim()
+          : 'Uma conexão bancária precisa ser revista para voltar a sincronizar.',
+      actionLabel: 'Revisar conexões',
+      actionTo: '/settings/integration',
+    })
+  } else if (temporaryErrorCount > 0) {
+    items.push({
+      key: 'temporary-failure',
+      tone: 'info',
+      title: 'Falha temporária do provedor',
+      description:
+        'O provedor não respondeu na última tentativa. Os dados já importados continuam disponíveis e uma nova sincronização será tentada.',
+      actionLabel: 'Ver conexões',
+      actionTo: '/settings/integration',
+    })
+  } else if (['PARTIAL', 'UNKNOWN', 'ERROR'].includes(quality.coverageState)) {
+    items.push({
+      key: 'coverage',
+      tone: 'info',
+      title: 'Cobertura do saldo incompleta',
+      description:
+        'Parte dos saldos pode estar ausente ou não informada. O valor mostrado não é um total completo; os saldos já importados continuam disponíveis.',
+      actionLabel: 'Revisar cobertura',
+      actionTo: '/settings/integration',
+    })
+  }
+
+  if (syncError) {
+    items.push({
+      key: 'sync-error',
+      tone: 'warning',
+      title: 'Estado da sincronização indisponível',
+      description:
+        'Não foi possível consultar as conexões agora. Saldo, resultado e movimentações já importados continuam disponíveis.',
+      actionLabel: 'Tentar novamente',
+      onAction: onRetrySync,
+    })
+  }
+
+  if (items.length === 0) {
+    return (
+      <p role="status" className="text-caption text-ink-muted">
+        Tudo em dia ·{' '}
+        {syncLoading
+          ? 'verificando sincronização…'
+          : `última sincronização: ${lastSync ? formatDateTime(lastSync) : 'ainda não registrada'}.`}
+      </p>
+    )
+  }
 
   return (
-    <section aria-labelledby="attention-heading" className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="attention-heading" className="text-section-title font-semibold text-ink">
-            Precisa de atenção
-          </h2>
-          <p className="text-caption text-ink-muted">
-            Pendências não entram nos totais até serem efetivadas.
-          </p>
-        </div>
-        <Link
-          to="/transactions"
-          className="text-body-sm font-semibold text-action underline underline-offset-4 hover:text-action-hover"
-        >
-          Abrir transações
-        </Link>
+    <section
+      data-dashboard-block="attention"
+      aria-labelledby="attention-heading"
+      className="space-y-3"
+    >
+      <div>
+        <h2 id="attention-heading" className="text-section-title font-semibold text-ink">
+          Precisa de atenção
+        </h2>
+        <p className="text-caption text-ink-muted">
+          Pendências não entram nos totais até serem efetivadas.
+        </p>
       </div>
 
-      {needsAttention ? (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          <div className="space-y-3">
-            {pendingCount > 0 ? (
-              <div className="rounded-card border border-warning/40 bg-warning-soft p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="text-body-sm font-semibold text-ink">
-                      Transações pendentes
-                      <Badge variant="warning" className="ml-2 align-middle">
-                        {pendingCount}
-                      </Badge>
-                    </p>
-                    <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-caption text-ink-muted">
-                      <span>
-                        A receber:{' '}
-                        <strong className="numeric font-semibold text-income">
-                          {formatMoney(pendingIncome, 'BRL')}
-                        </strong>
-                      </span>
-                      <span>
-                        A pagar:{' '}
-                        <strong className="numeric font-semibold text-expense">
-                          {formatMoney(pendingExpenses, 'BRL')}
-                        </strong>
-                      </span>
-                    </p>
-                  </div>
-                  <Link
-                    to="/transactions"
-                    className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }))}
-                  >
-                    Revisar
-                  </Link>
-                </div>
-              </div>
-            ) : null}
-
-            {matches > 0 ? (
-              <div className="rounded-card border border-info/40 bg-info-soft p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="text-body-sm font-semibold text-ink">
-                      Movimentos internos aguardando confirmação
-                      <Badge variant="info" className="ml-2 align-middle">
-                        {matches}
-                      </Badge>
-                    </p>
-                    <p className="mt-1 text-caption text-ink-muted">
-                      Transferências entre contas próprias e pagamentos de fatura.
-                    </p>
-                  </div>
-                  <Link
-                    to="/reconciliation"
-                    className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }))}
-                  >
-                    Revisar
-                  </Link>
-                </div>
-              </div>
-            ) : null}
-
-            {!hasPending ? (
-              <p className="rounded-card border border-income/35 bg-income-soft p-4 text-body-sm text-ink">
-                Nenhuma transação pendente ou reconciliação aberta no período.
-              </p>
-            ) : null}
-          </div>
-
-          <div className="rounded-card border border-line bg-surface p-4">
+      <ul className="grid gap-2 lg:grid-cols-2">
+        {items.map((item) => (
+          <li
+            key={item.key}
+            className={cn(
+              'rounded-card border p-3',
+              item.tone === 'warning'
+                ? 'border-warning/40 bg-warning-soft'
+                : item.tone === 'expense'
+                  ? 'border-expense/30 bg-expense-soft'
+                  : 'border-info/40 bg-info-soft',
+            )}
+          >
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <p className="text-body-sm font-semibold text-ink">Sincronização</p>
-                <p className="mt-0.5 text-caption text-ink-muted">
-                  {lastSync ? `Mais recente em ${formatDateTime(lastSync)}` : 'Sem registro'}
+              <div className="min-w-0">
+                <p className="text-body-sm font-semibold text-ink">
+                  {item.title}
+                  {item.count ? (
+                    <Badge
+                      variant={item.tone === 'expense' ? 'expense' : 'warning'}
+                      className="ml-2 align-middle"
+                    >
+                      {item.count}
+                    </Badge>
+                  ) : null}
+                </p>
+                <p className="mt-1 text-caption leading-relaxed text-ink-muted">
+                  {item.description}
                 </p>
               </div>
-              {syncLoading ? (
-                <Badge variant="neutral">Consultando</Badge>
-              ) : syncing ? (
-                <Badge variant="info">Sincronizando</Badge>
-              ) : hasSyncAction ? (
-                <Badge variant="warning">Ação necessária</Badge>
+              {item.actionTo ? (
+                <Link
+                  to={item.actionTo}
+                  className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'shrink-0')}
+                >
+                  {item.actionLabel}
+                </Link>
               ) : (
-                <Badge variant="income">Em dia</Badge>
-              )}
-            </div>
-
-            {syncError ? (
-              <Alert
-                variant="warning"
-                className="mt-3"
-                title="Estado da sincronização indisponível"
-              >
-                Não foi possível consultar as conexões agora. Os dados já importados continuam
-                disponíveis.{' '}
                 <button
                   type="button"
-                  onClick={onRetrySync}
-                  className="font-semibold text-action underline underline-offset-4"
+                  onClick={item.onAction}
+                  className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'shrink-0')}
                 >
-                  Tentar novamente
+                  {item.actionLabel}
                 </button>
-              </Alert>
-            ) : null}
-
-            {actionConnections.length > 0 && !syncError ? (
-              <ul className="mt-3 space-y-2" aria-label="Conexões com ação necessária">
-                {actionConnections.slice(0, 3).map((connection) => (
-                  <li
-                    key={connection.id}
-                    className="rounded-control border border-warning/35 bg-warning-soft p-3"
-                  >
-                    <p className="text-body-sm font-semibold text-ink">
-                      {connection.institutionName ?? connection.displayName ?? 'Conexão'}
-                    </p>
-                    <p className="text-caption text-ink-muted">
-                      {connectionStatusLabels[connection.status] ?? 'Requer atenção'} —{' '}
-                      {actionMessage(connection)}
-                    </p>
-                  </li>
-                ))}
-                {actionConnections.length > 3 ? (
-                  <li className="text-caption text-ink-muted">
-                    Mais {actionConnections.length - 3} conexão(ões) com ação necessária.
-                  </li>
-                ) : null}
-              </ul>
-            ) : null}
-
-            {integrationsIncomplete && !syncError ? (
-              <p className="mt-3 text-body-sm text-ink">
-                Configure a integração para importar dados bancários.
-              </p>
-            ) : null}
-
-            {temporaryFailures.length > 0 && !syncError && actionConnections.length === 0 ? (
-              <Alert variant="info" className="mt-3" title="Tentativa temporária sem sucesso">
-                O provedor não respondeu na última tentativa. Os dados já importados continuam
-                disponíveis e uma nova sincronização será tentada.
-              </Alert>
-            ) : null}
-
-            {pendingJobs > 0 && !syncError ? (
-              <p className="mt-3 text-caption text-ink-muted">
-                {pendingJobs} consulta(s) na fila de sincronização.
-              </p>
-            ) : null}
-
-            {hasSyncAction || integrationsIncomplete ? (
-              <Link
-                to="/settings/integration"
-                className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'mt-3')}
-              >
-                Revisar integração
-              </Link>
-            ) : null}
-          </div>
-        </div>
-      ) : (
-        <Alert variant="success" title="Nenhuma pendência crítica">
-          Última sincronização: {lastSync ? formatDateTime(lastSync) : 'ainda não registrada'}.
-        </Alert>
-      )}
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

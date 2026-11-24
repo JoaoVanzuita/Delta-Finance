@@ -1,22 +1,30 @@
 package com.deltafinance.reporting.application;
 
 import com.deltafinance.accounts.application.AccountView;
+import com.deltafinance.connections.application.ConnectionQualityService;
+import com.deltafinance.connections.application.ConnectionQualitySummary;
 import com.deltafinance.connections.application.SyncQueryService;
 import com.deltafinance.investments.application.InvestmentContributionService;
 import com.deltafinance.investments.application.InvestmentContributionView;
 import com.deltafinance.invoices.application.CardDebtService;
+import com.deltafinance.invoices.application.InvoiceQueryService;
+import com.deltafinance.invoices.application.InvoiceView;
 import com.deltafinance.reconciliation.application.InternalMatchService;
 import com.deltafinance.reporting.application.ReportEntry.Direction;
+import com.deltafinance.shared.time.Clock;
 import com.deltafinance.transactions.application.TransactionQueryService;
 import com.deltafinance.transactions.application.TransactionView;
 import com.deltafinance.transactions.domain.TransactionStatus;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,15 +47,20 @@ public class ReportingService {
   private static final List<TransactionStatus> PENDING_STATUSES =
       List.of(TransactionStatus.PENDING);
   private static final Set<String> BALANCE_TYPES = Set.of("BANK", "CASH", "WALLET");
+  private static final Duration FRESHNESS_LIMIT = Duration.ofHours(24);
+  private static final int INVOICE_HORIZON_DAYS = 7;
 
   private final TransactionQueryService transactionQueryService;
   private final CardDebtService cardDebtService;
   private final SyncQueryService syncQueryService;
   private final InternalMatchService internalMatchService;
   private final InvestmentContributionService investmentContributionService;
+  private final ConnectionQualityService connectionQualityService;
+  private final InvoiceQueryService invoiceQueryService;
   private final ReportQueryResolver queryResolver;
   private final ReportEntryAssembler entryAssembler;
   private final ReportCategoryAggregator categoryAggregator;
+  private final Clock clock;
 
   public ReportingService(
       TransactionQueryService transactionQueryService,
@@ -55,17 +68,23 @@ public class ReportingService {
       SyncQueryService syncQueryService,
       InternalMatchService internalMatchService,
       InvestmentContributionService investmentContributionService,
+      ConnectionQualityService connectionQualityService,
+      InvoiceQueryService invoiceQueryService,
       ReportQueryResolver queryResolver,
       ReportEntryAssembler entryAssembler,
-      ReportCategoryAggregator categoryAggregator) {
+      ReportCategoryAggregator categoryAggregator,
+      Clock clock) {
     this.transactionQueryService = transactionQueryService;
     this.cardDebtService = cardDebtService;
     this.syncQueryService = syncQueryService;
     this.internalMatchService = internalMatchService;
     this.investmentContributionService = investmentContributionService;
+    this.connectionQualityService = connectionQualityService;
+    this.invoiceQueryService = invoiceQueryService;
     this.queryResolver = queryResolver;
     this.entryAssembler = entryAssembler;
     this.categoryAggregator = categoryAggregator;
+    this.clock = clock;
   }
 
   public DashboardSummaryView summary(UUID userId, ReportQuery query) {
@@ -81,6 +100,9 @@ public class ReportingService {
     BigDecimal cardOutstanding = cardOutstanding(userId, resolved);
     InvestmentContributionView investments =
         investmentContributionService.contributions(userId, resolved.from(), resolved.to(), null);
+    DashboardBalanceQualityView balanceQuality =
+        balanceQuality(userId, resolved, balance.referenceAt());
+    DashboardInvoiceAttentionView nextInvoice = nextInvoice(userId, resolved);
 
     return new DashboardSummaryView(
         resolved.from(),
@@ -99,7 +121,9 @@ public class ReportingService {
         investments.contributions(),
         investments.withdrawals(),
         investments.netContributions(),
-        investments.trackingAvailable());
+        investments.trackingAvailable(),
+        balanceQuality,
+        nextInvoice);
   }
 
   public List<DashboardCategoryView> categories(
@@ -243,13 +267,7 @@ public class ReportingService {
     BigDecimal total = BigDecimal.ZERO;
     Instant reference = null;
     for (AccountView account : resolved.accounts()) {
-      if (!accountIncluded(resolved, account.id())) {
-        continue;
-      }
-      if (!BALANCE_TYPES.contains(account.type()) || !"ACTIVE".equals(account.status())) {
-        continue;
-      }
-      if (!"BRL".equalsIgnoreCase(account.currency())) {
+      if (!balanceAccountIncluded(resolved, account)) {
         continue;
       }
       BigDecimal balance = MoneyAggregator.parse(account.currentBalance());
@@ -260,6 +278,168 @@ public class ReportingService {
       }
     }
     return new Balance(total, reference);
+  }
+
+  /**
+   * Cobertura e frescor das conexões que efetivamente compõem o saldo filtrado. Conexões que só
+   * possuem cartões não qualificam o saldo. Cobertura e frescor são estados independentes.
+   */
+  private DashboardBalanceQualityView balanceQuality(
+      UUID userId, ResolvedReportQuery resolved, Instant referenceAt) {
+    Set<UUID> connectionIds = new LinkedHashSet<>();
+    int manualAccountCount = 0;
+    for (AccountView account : resolved.accounts()) {
+      if (!balanceAccountIncluded(resolved, account)) {
+        continue;
+      }
+      UUID connectionId = resolved.connectionIdsByAccount().get(account.id());
+      if (connectionId == null) {
+        manualAccountCount++;
+      } else {
+        connectionIds.add(connectionId);
+      }
+    }
+
+    Map<UUID, ConnectionQualitySummary> summaries =
+        connectionQualityService.summariesFor(userId, connectionIds);
+    int completeCount = 0;
+    int partialCount = 0;
+    int unknownCount = 0;
+    int errorCount = 0;
+    int actionRequiredCount = 0;
+    int temporaryErrorCount = 0;
+    boolean providerPossiblyOutdated = false;
+    boolean freshnessUnknown = false;
+    for (ConnectionQualitySummary summary : summaries.values()) {
+      String coverage = summary.coverageState();
+      if ("COMPLETE".equals(coverage)) {
+        completeCount++;
+      } else if ("PARTIAL".equals(coverage)) {
+        partialCount++;
+      } else if ("ERROR".equals(coverage)) {
+        errorCount++;
+      } else {
+        unknownCount++;
+      }
+      if (summary.actionRequired()) {
+        actionRequiredCount++;
+      }
+      if ("TEMPORARY_ERROR".equals(summary.state())) {
+        temporaryErrorCount++;
+      }
+      if ("POSSIBLY_OUTDATED".equals(summary.state())) {
+        providerPossiblyOutdated = true;
+      }
+      if ("UNKNOWN".equals(summary.state()) || "NO_DATA".equals(summary.state())) {
+        freshnessUnknown = true;
+      }
+    }
+
+    String coverageState;
+    if (errorCount > 0) {
+      coverageState = "ERROR";
+    } else if (partialCount > 0) {
+      coverageState = "PARTIAL";
+    } else if (unknownCount > 0) {
+      coverageState = "UNKNOWN";
+    } else if (!summaries.isEmpty()) {
+      coverageState = "COMPLETE";
+    } else {
+      coverageState = "NOT_APPLICABLE";
+    }
+    String coverageReason =
+        switch (coverageState) {
+          case "ERROR" -> "COVERAGE_ERROR";
+          case "PARTIAL" -> "COVERAGE_PARTIAL";
+          case "UNKNOWN" -> "COVERAGE_UNKNOWN";
+          case "NOT_APPLICABLE" -> "NO_CONNECTED_ACCOUNTS";
+          default -> null;
+        };
+
+    String freshnessState;
+    String freshnessReason;
+    boolean referenceStale =
+        referenceAt != null && referenceAt.isBefore(clock.now().minus(FRESHNESS_LIMIT));
+    if (referenceAt == null) {
+      freshnessState = "UNKNOWN";
+      freshnessReason = "REFERENCE_MISSING";
+    } else if (referenceStale || providerPossiblyOutdated) {
+      freshnessState = "POSSIBLY_OUTDATED";
+      freshnessReason = referenceStale ? "REFERENCE_STALE" : "PROVIDER_SYNC_OUTDATED";
+    } else if (freshnessUnknown) {
+      freshnessState = "UNKNOWN";
+      freshnessReason = "COVERAGE_UNKNOWN";
+    } else {
+      freshnessState = "CURRENT";
+      freshnessReason = null;
+    }
+
+    return new DashboardBalanceQualityView(
+        coverageState,
+        coverageReason,
+        summaries.size(),
+        completeCount,
+        partialCount,
+        unknownCount,
+        errorCount,
+        actionRequiredCount,
+        temporaryErrorCount,
+        manualAccountCount,
+        freshnessState,
+        freshnessReason);
+  }
+
+  /** Próxima fatura não paga, com saldo em aberto e vencimento em até 7 dias ou vencida. */
+  private DashboardInvoiceAttentionView nextInvoice(UUID userId, ResolvedReportQuery resolved) {
+    Set<UUID> cardIds = new HashSet<>();
+    Map<UUID, String> cardLabels = new HashMap<>();
+    for (AccountView account : resolved.accounts()) {
+      if (!"CREDIT".equals(account.type())) {
+        continue;
+      }
+      if (!accountIncluded(resolved, account.id())) {
+        continue;
+      }
+      if (!"BRL".equalsIgnoreCase(account.currency())) {
+        continue;
+      }
+      cardIds.add(account.id());
+      cardLabels.put(account.id(), cardLabel(account));
+    }
+    LocalDate today = clock.today();
+    InvoiceView invoice =
+        invoiceQueryService.nextDueInvoice(
+            userId, cardIds, today, today.plusDays(INVOICE_HORIZON_DAYS));
+    if (invoice == null || invoice.dueDate() == null) {
+      return null;
+    }
+    int daysUntilDue = (int) ChronoUnit.DAYS.between(today, invoice.dueDate());
+    return new DashboardInvoiceAttentionView(
+        invoice.id(),
+        invoice.cardAccountId(),
+        cardLabels.getOrDefault(invoice.cardAccountId(), "Cartão"),
+        invoice.dueDate(),
+        MoneyAggregator.format(MoneyAggregator.parse(invoice.outstanding())),
+        invoice.status(),
+        invoice.dueDate().isBefore(today),
+        daysUntilDue);
+  }
+
+  private static boolean balanceAccountIncluded(ResolvedReportQuery resolved, AccountView account) {
+    return accountIncluded(resolved, account.id())
+        && BALANCE_TYPES.contains(account.type())
+        && "ACTIVE".equals(account.status())
+        && "BRL".equalsIgnoreCase(account.currency());
+  }
+
+  private static String cardLabel(AccountView account) {
+    if (account.alias() != null && !account.alias().isBlank()) {
+      return account.alias();
+    }
+    if (account.institutionName() != null && !account.institutionName().isBlank()) {
+      return account.institutionName();
+    }
+    return "Cartão";
   }
 
   private BigDecimal cardOutstanding(UUID userId, ResolvedReportQuery resolved) {

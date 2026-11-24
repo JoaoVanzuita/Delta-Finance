@@ -24,45 +24,84 @@ export interface NavigationItem {
 
 export interface NavigationGroup {
   readonly label: string
+  /** `admin` separa administração no fim da navegação. */
+  readonly kind?: 'routine' | 'admin'
   readonly items: readonly NavigationItem[]
 }
 
-/** Arquitetura da informação: cinco grupos e treze destinos. */
+/**
+ * Arquitetura da informação: cinco grupos e treze destinos existentes.
+ *
+ * Rotina primeiro, administração ao final. Nenhuma URL é criada, removida ou renomeada.
+ */
 export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
   {
-    label: 'Visão geral',
+    label: 'Início',
+    kind: 'routine',
     items: [{ to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true }],
   },
   {
-    label: 'Meu dinheiro',
+    label: 'Movimentações',
+    kind: 'routine',
     items: [
-      { to: '/accounts', label: 'Contas', icon: Wallet },
-      { to: '/cards', label: 'Cartões', icon: CreditCard },
       { to: '/transactions', label: 'Transações', icon: ArrowLeftRight },
-    ],
-  },
-  {
-    label: 'Planejar',
-    items: [
-      { to: '/investments', label: 'Investimentos', icon: TrendingUp },
-      { to: '/wealth', label: 'Patrimônio', icon: Landmark },
-      { to: '/goals', label: 'Metas', icon: Target },
-    ],
-  },
-  {
-    label: 'Organizar',
-    items: [
-      { to: '/categories', label: 'Categorias', icon: Tags },
       { to: '/reconciliation', label: 'Reconciliação', icon: GitCompareArrows },
     ],
   },
   {
-    label: 'Configurações',
+    label: 'Contas e cartões',
+    kind: 'routine',
     items: [
+      { to: '/accounts', label: 'Contas', icon: Wallet },
+      { to: '/cards', label: 'Cartões', icon: CreditCard },
+    ],
+  },
+  {
+    label: 'Planejamento',
+    kind: 'routine',
+    items: [
+      { to: '/goals', label: 'Metas', icon: Target },
+      { to: '/investments', label: 'Investimentos', icon: TrendingUp },
+      { to: '/wealth', label: 'Patrimônio', icon: Landmark },
+    ],
+  },
+  {
+    label: 'Configurações',
+    kind: 'admin',
+    items: [
+      { to: '/settings/integration', label: 'Instituições conectadas', icon: Plug },
+      { to: '/categories', label: 'Categorias', icon: Tags },
       { to: '/settings/preferences', label: 'Preferências', icon: Palette },
-      { to: '/settings/integration', label: 'Instituições', icon: Plug },
       { to: '/settings/privacy', label: 'Privacidade', icon: ShieldCheck },
       { to: '/account', label: 'Conta', icon: UserRound },
     ],
   },
 ]
+
+/**
+ * Rota usada para localizar o destino ativo.
+ *
+ * Faturas permanecem no contexto do cartão, então `/invoices/:id` abre o grupo
+ * “Contas e cartões” mesmo sem um item de menu próprio.
+ */
+export function navigationLookupPath(pathname: string): string {
+  if (pathname === '/invoices' || pathname.startsWith('/invoices/')) {
+    return '/cards'
+  }
+  return pathname
+}
+
+/** Grupo que contém a rota atual; usado para abrir o grupo certo no drawer mobile. */
+/** Item ativo, incluindo o contexto de fatura que pertence a “Cartões”. */
+export function isNavigationItemActive(item: NavigationItem, pathname: string): boolean {
+  const lookup = navigationLookupPath(pathname)
+  return item.end ? lookup === item.to : lookup === item.to || lookup.startsWith(`${item.to}/`)
+}
+
+export function activeGroupIndex(pathname: string): number {
+  const lookup = navigationLookupPath(pathname)
+  const index = NAVIGATION_GROUPS.findIndex((group) =>
+    group.items.some((item) => lookup === item.to || lookup.startsWith(`${item.to}/`)),
+  )
+  return index >= 0 ? index : 0
+}

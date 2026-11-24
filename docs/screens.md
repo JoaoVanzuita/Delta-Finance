@@ -19,10 +19,11 @@
   novamente" (+ `requestId`); sem usuário → redireciona para `/login` com
   `state.from`.
 - **`client/src/components/layout/AppShell.tsx`**: layout base (desktop com
-  sidebar; tablet com rail de ícones; mobile com barra superior e drawer). Itens
-  de navegação: Dashboard, Contas, Cartões, Transações, Investimentos,
-  Patrimônio, Metas, Categorias, Reconciliação, Preferências, Integração,
-  Privacidade e Conta.
+  sidebar; tablet com rail de ícones e tooltip; mobile com barra superior e
+  drawer de grupos expansíveis). Grupos: Início (Dashboard); Movimentações
+  (Transações, Reconciliação); Contas e cartões (Contas, Cartões); Planejamento
+  (Metas, Investimentos, Patrimônio); Configurações (Instituições conectadas,
+  Categorias, Preferências, Privacidade, Conta).
 
 ### Sessão e expiração
 
@@ -84,35 +85,45 @@
 ### Dashboard (`/dashboard`)
 
 - **Arquivo:** `features/dashboard/pages/DashboardPage.tsx` · protegida.
-- **Propósito:** visão financeira do período — resultado em destaque, receitas,
-  despesas, saldo em contas, dívida de cartões, pendências, sincronização,
-  evolução, despesas por categoria e últimas movimentações.
-- **Hierarquia:** cabeçalho + período; hero do resultado; indicador de aportes do
-  período; indicadores secundários; painel “Precisa de atenção”; evolução;
-  categorias; movimentações.
+- **Propósito:** visão financeira do período — saldo em contas como âncora,
+  composição do resultado, confiança (referência/frescor/cobertura), atenção
+  acionável, um único gráfico e últimas movimentações.
+- **Hierarquia:** cabeçalho + período; `DashboardHero` (saldo, legenda do recorte,
+  referência/frescor/cobertura e composição do resultado); painel “Precisa de
+  atenção” quando houver pendência acionável; `DashboardPrimaryChart` com um
+  gráfico por vez; últimas movimentações. Investimentos, patrimônio e metas não
+  ocupam a primeira dobra.
 - **Filtros:** barra compacta com período (`WEEK`/`MONTH`/`YEAR`), intervalo
   personalizado e chips de filtros ativos. Conta, categoria, tipo, origem e faixa
   de valor ficam em drawer. Período, contas, categoria, tipo, origem e valores
   são persistidos em search params (`period`, `from`, `to`, `accountId`,
   `categoryId`, `type`, `origin`, `minAmount`, `maxAmount`), preservando voltar,
   avançar e recarregar.
-- **Categorias:** seção com abas `Despesas` e `Receitas`; ambas usam donut,
-  tabela acessível e drill-down preservando filtros/período. Categorias
+- **Gráfico principal:** abas `Evolução`, `Despesas` e `Receitas`; apenas o
+  painel ativo é montado. Evolução usa a série temporal; despesas/receitas usam
+  donut + tabela acessível e drill-down preservando filtros/período. O donut não
+  repete o total do hero. Categorias
   bidirecionais recebem o sentido na legenda: `Outros gastos` × `Outras
 receitas` e `Transferências externas (saídas)` × `(entradas)`. A categoria
   `Transferências` é reservada a movimentos internos e não aparece nos totais;
   `Aplicações` e `Resgates` também ficam fora.
 - **Componentes:**
-  - `DashboardOverview`: hero do resultado e indicadores secundários, com data de
-    referência do saldo e dívida de cartões separada. Quando o rastreamento de
-    investimentos está disponível, exibe “Aportes no período” (ou “Resgates
-    líquidos no período”), explicação de que não é despesa e link para
-    `/investments?tab=contributions`.
+  - `DashboardHero`: saldo em contas como número-âncora, legenda do que entra no
+    saldo, referência + frescor juntos (VIS-004), cobertura separada com ações
+    próprias, composição compacta do resultado e dívida de cartões secundária.
+    Quando não há conta de caixa elegível, mostra ausência explícita em vez de
+    `R$ 0,00`; aportes de investimento não aparecem na primeira dobra.
   - `DashboardFilters`: período/intervalo visíveis; filtros avançados em `Drawer`;
     chips removíveis; validação de intervalo e faixa de valor.
-  - `DashboardAttention`: pendências, reconciliações e estado de sincronização
-    agregado de todas as conexões (`/sync/status`). Diferencia falha temporária de
-    autorização expirada/credencial inválida e não expõe códigos internos.
+  - `DashboardAttention`: lista tipada de pendências acionáveis (transações,
+    reconciliação, fatura em até 7 dias/vencida, conexão/cobertura, falha
+    temporária e status indisponível). Cada item tem uma única ação; sem itens,
+    apenas uma linha compacta “Tudo em dia”. Não inclui “sem categoria”.
+  - `DashboardPrimaryChart`: abas Evolução/Despesas/Receitas com somente o painel
+    ativo montado e consultas lazy.
+  - `visibility/`: `ValueVisibilityProvider`, `MoneyText` e
+    `useValueVisibility` mascaram valores em texto, gráficos, tooltips, tabelas,
+    drawers, `aria-label` e região viva, com preferência local por usuário.
   - `TimeSeriesChart`: SVG com seleção de séries, pontos navegáveis por teclado,
     tooltip com receitas/despesas/resultado e tabela equivalente. Acima de 120
     buckets, agrega apenas a visualização; a tabela mantém todos os períodos.
@@ -123,19 +134,22 @@ receitas` e `Transferências externas (saídas)` × `(entradas)`. A categoria
   - `DashboardCategoryDrawer`: lista completa de categorias com drill-down.
   - `DashboardDrillDownDrawer`: detalhamento contextual em drawer, sem perder
     filtros ou período; paginação por cursor.
-  - `DashboardMovements`: últimas movimentações compactas, com categoria, conta,
-    data, origem e valor; abre o detalhe da transação/fatura ou a lista completa.
-  - `DashboardStates`: skeleton, erro geral, erro parcial, período sem dados,
-    filtros sem resultado e referência de saldo desatualizada/ausente.
-- **API:** `dashboardApi.summary` → `GET /api/v1/dashboard/summary`;
+  - `DashboardMovements`: lista curta (5–6 itens) com categoria, conta, data,
+    origem e valor; abre o detalhe ou a lista completa em drawer.
+  - `DashboardStates`: skeleton com dimensões finais, erro geral, erro parcial,
+    período sem dados, filtros sem resultado e `BalanceStatus` com referência,
+    frescor e cobertura separados.
+- **API:** `dashboardApi.summary` → `GET /api/v1/dashboard/summary`
+  (inclui `balanceQuality` e `nextInvoice`);
   `dashboardApi.categories` → `GET /api/v1/dashboard/categories`;
   `dashboardApi.timeseries` → `GET /api/v1/dashboard/timeseries`;
   `dashboardApi.entries` → `GET /api/v1/reports/entries` (infinite query para as
   últimas movimentações e para o drill-down).
-- **Estados:** carregamento com skeleton; erro geral com retry; falhas parciais de
-  categorias/série/movimentações sem derrubar os indicadores; período vazio e
-  filtros sem resultado com mensagens e ações distintas; sincronização pendente,
-  ação necessária ou indisponível.
+- **Estados:** carregamento com skeleton de mesmas dimensões; erro geral com
+  retry; falhas parciais de categorias/série/movimentações sem derrubar o hero;
+  período vazio com saldo preservado; filtros sem resultado com ação de limpar;
+  ausência de contas elegíveis; sincronização pendente, ação necessária ou
+  indisponível.
 - **Acessibilidade:** um `h1`; seções com `h2`; gráficos com resumo e tabela;
   drawer com foco preso, `Escape`, retorno de foco e fundo inerte; pontos do
   gráfico alcançáveis por teclado; cores de categoria não são o único canal.

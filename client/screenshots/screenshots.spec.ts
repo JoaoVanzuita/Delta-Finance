@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
 
 import { CAPTURES, expandCaptures, type CaptureVariant, type ViewportId } from './captures'
-import { emptyDb, seedDb } from './db'
+import { allClearDb, emptyDb, emptyPeriodDb, partialDb, seedDb, staleDb } from './db'
 import { installMockApi } from './mockApi'
 
 const OUTPUT_DIR = fileURLToPath(new URL('../screenshots-output', import.meta.url))
@@ -93,7 +93,18 @@ test.describe('Screenshots do Delta Finance', () => {
 
   for (const variant of PLANNED) {
     test(`${variant.key} — ${variant.renderName}`, async ({ page }) => {
-      const db = variant.fixture === 'empty' ? emptyDb() : seedDb()
+      const db =
+        variant.fixture === 'empty'
+          ? emptyDb()
+          : variant.fixture === 'empty-period'
+            ? emptyPeriodDb()
+            : variant.fixture === 'all-clear'
+              ? allClearDb()
+              : variant.fixture === 'stale'
+                ? staleDb()
+                : variant.fixture === 'partial'
+                  ? partialDb()
+                  : seedDb()
       await installMockApi(page, db, {
         delayPaths: variant.delayPaths,
         delayMs: 5_000,

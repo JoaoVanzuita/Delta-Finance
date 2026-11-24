@@ -99,7 +99,7 @@ describe('layouts público e autenticado', () => {
     renderAuthenticatedLayout()
 
     expect(await screen.findByRole('navigation', { name: 'Navegação principal' })).toBeVisible()
-    expect(screen.getByText('Meu dinheiro')).toBeInTheDocument()
+    expect(screen.getByText('Movimentações')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Contas' })).toBeInTheDocument()
   })
 

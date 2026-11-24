@@ -2,6 +2,8 @@ import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 
 export type DashboardSummary = components['schemas']['DashboardSummary']
+export type DashboardBalanceQuality = components['schemas']['DashboardBalanceQuality']
+export type DashboardInvoiceAttention = components['schemas']['DashboardInvoiceAttention']
 export type DashboardCategory = components['schemas']['DashboardCategory']
 export type DashboardBucket = components['schemas']['DashboardBucket']
 export type ReportEntry = components['schemas']['ReportEntry']

@@ -70,6 +70,21 @@ async function installStub(page: Page) {
           pendingInternalMatches: 0,
           lastSuccessfulSyncAt: null,
           cardOutstandingBalance: '0.00',
+          balanceQuality: {
+            coverageState: 'NOT_APPLICABLE',
+            coverageReason: 'NO_CONNECTED_ACCOUNTS',
+            connectionCount: 0,
+            completeCount: 0,
+            partialCount: 0,
+            unknownCount: 0,
+            errorCount: 0,
+            actionRequiredCount: 0,
+            temporaryErrorCount: 0,
+            manualAccountCount: 0,
+            freshnessState: 'UNKNOWN',
+            freshnessReason: 'REFERENCE_MISSING',
+          },
+          nextInvoice: null,
         }),
       })
     }
@@ -255,10 +270,17 @@ test('alvos de toque e navegação alcançáveis em 360 px', async ({ page }) =>
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
   }
 
-  for (const group of ['Meu dinheiro', 'Planejar', 'Organizar', 'Configurações']) {
+  for (const group of [
+    'Início',
+    'Movimentações',
+    'Contas e cartões',
+    'Planejamento',
+    'Configurações',
+  ]) {
     await expect(nav.getByText(group, { exact: true })).toBeVisible()
   }
 
+  await nav.getByRole('button', { name: 'Configurações' }).click()
   await nav.getByRole('link', { name: 'Privacidade', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Privacidade e dados' })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Navegação' })).toBeHidden()

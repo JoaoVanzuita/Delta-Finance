@@ -64,6 +64,21 @@ public class ConnectionQualityService {
     this.clock = clock;
   }
 
+  /**
+   * Leitura em lote restrita às conexões informadas (por exemplo, as que contribuem para o saldo
+   * filtrado do Dashboard). Não amplia o recorte para outras conexões do usuário.
+   */
+  public Map<UUID, ConnectionQualitySummary> summariesFor(UUID userId, Set<UUID> connectionIds) {
+    if (connectionIds == null || connectionIds.isEmpty()) {
+      return Map.of();
+    }
+    List<PluggyConnection> connections =
+        connectionRepository.findByUserIdOrderByCreatedAtAsc(userId).stream()
+            .filter(connection -> connectionIds.contains(connection.getId()))
+            .toList();
+    return summaries(userId, connections);
+  }
+
   public Map<UUID, ConnectionQualitySummary> summaries(
       UUID userId, List<PluggyConnection> connections) {
     if (connections.isEmpty()) {

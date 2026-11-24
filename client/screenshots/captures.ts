@@ -8,9 +8,11 @@
  */
 import type { Page } from '@playwright/test'
 
-export type ViewportId = 'desktop' | 'desktop-wide' | 'tablet' | 'mobile-sm' | 'mobile'
+export type ViewportId =
+  'desktop' | 'desktop-wide' | 'tablet-wide' | 'tablet' | 'mobile-sm' | 'mobile'
 export type ThemeMode = 'light' | 'dark'
-export type FixtureMode = 'default' | 'empty' | 'error'
+export type FixtureMode =
+  'default' | 'empty' | 'empty-period' | 'all-clear' | 'stale' | 'partial' | 'error'
 
 export interface ViewportPreset {
   readonly id: ViewportId
@@ -22,6 +24,7 @@ export interface ViewportPreset {
 export const VIEWPORTS: Record<ViewportId, ViewportPreset> = {
   desktop: { id: 'desktop', label: '1280', width: 1280, height: 900 },
   'desktop-wide': { id: 'desktop-wide', label: '1440', width: 1440, height: 900 },
+  'tablet-wide': { id: 'tablet-wide', label: '1024', width: 1024, height: 768 },
   tablet: { id: 'tablet', label: '768', width: 768, height: 1024 },
   'mobile-sm': { id: 'mobile-sm', label: '360', width: 360, height: 800 },
   mobile: { id: 'mobile', label: '390', width: 390, height: 844 },
@@ -42,6 +45,10 @@ export interface Capture {
   readonly variantMode?: 'route' | 'state'
   /** Adiciona a variante 1280×900 no tema escuro. */
   readonly dark?: boolean
+  /** Viewports explícitos (light); ausente usa a matriz padrão da variante. */
+  readonly viewports?: readonly ViewportId[]
+  /** Viewports explícitos no tema escuro (F03); não amplia a matriz padrão. */
+  readonly darkViewports?: readonly ViewportId[]
   /** Banco de dados alternativo para estados vazios/erro. */
   readonly fixture?: FixtureMode
   /** Rotas com resposta atrasada para capturar carregamento. */
@@ -92,8 +99,14 @@ export function expandCaptures(captures: readonly Capture[] = CAPTURES): Capture
   const variants: CaptureVariant[] = []
   for (const capture of captures) {
     const mode = capture.variantMode ?? 'route'
-    const points = [...(mode === 'route' ? ROUTE_POINTS : STATE_POINTS)]
-    if (capture.dark) {
+    const points = capture.viewports
+      ? capture.viewports.map((viewport) => ({ viewport, theme: 'light' as ThemeMode }))
+      : [...(mode === 'route' ? ROUTE_POINTS : STATE_POINTS)]
+    if (capture.darkViewports) {
+      for (const viewport of capture.darkViewports) {
+        points.push({ viewport, theme: 'dark' })
+      }
+    } else if (capture.dark) {
       points.push({ viewport: 'desktop', theme: 'dark' })
     }
     for (const point of points) {
@@ -161,7 +174,9 @@ export const CAPTURES: readonly Capture[] = [
     variantMode: 'state',
     setup: async (page) => {
       await page.getByRole('tab', { name: 'Receitas' }).click()
-      await page.getByText('Total de receitas no período').waitFor({ timeout: 5000 })
+      await page
+        .getByRole('img', { name: /Composição de receitas por categoria/ })
+        .waitFor({ timeout: 5000 })
     },
   },
   {
@@ -172,6 +187,7 @@ export const CAPTURES: readonly Capture[] = [
     fullPage: false,
     dark: true,
     setup: async (page) => {
+      await page.getByRole('tab', { name: 'Despesas' }).click()
       await page.getByRole('button', { name: 'Feira' }).first().click()
       await page.getByText('Categoria: Feira').waitFor({ timeout: 5000 })
     },
@@ -195,7 +211,9 @@ export const CAPTURES: readonly Capture[] = [
     name: 'Dashboard — período sem dados',
     route: '/dashboard',
     variantMode: 'state',
-    fixture: 'empty',
+    fixture: 'empty-period',
+    viewports: ['desktop-wide', 'tablet-wide', 'mobile'],
+    darkViewports: ['desktop-wide', 'tablet-wide', 'mobile'],
   },
   {
     slug: '10-dashboard-error',
@@ -205,6 +223,65 @@ export const CAPTURES: readonly Capture[] = [
     failPaths: ['/dashboard/summary'],
     setup: async (page) => {
       await page.getByText('Não foi possível carregar o dashboard').waitFor({ timeout: 10_000 })
+    },
+  },
+  {
+    slug: '10-dashboard-stale',
+    name: 'Dashboard — referência desatualizada',
+    route: '/dashboard',
+    variantMode: 'state',
+    fixture: 'stale',
+    viewports: ['desktop-wide', 'tablet-wide', 'mobile'],
+    darkViewports: ['desktop-wide', 'tablet-wide', 'mobile'],
+  },
+  {
+    slug: '10-dashboard-partial',
+    name: 'Dashboard — cobertura parcial',
+    route: '/dashboard',
+    variantMode: 'state',
+    fixture: 'partial',
+    viewports: ['desktop-wide', 'tablet-wide', 'mobile'],
+    darkViewports: ['desktop-wide', 'tablet-wide', 'mobile'],
+  },
+  {
+    slug: '10-dashboard-all-clear',
+    name: 'Dashboard — tudo em dia',
+    route: '/dashboard',
+    variantMode: 'state',
+    fixture: 'all-clear',
+    viewports: ['desktop-wide', 'tablet-wide', 'mobile'],
+    darkViewports: ['desktop-wide', 'tablet-wide', 'mobile'],
+  },
+  {
+    slug: '10-dashboard-f03',
+    name: 'Dashboard — primeira dobra F03',
+    route: '/dashboard',
+    viewports: ['desktop-wide', 'tablet-wide', 'mobile'],
+    darkViewports: ['desktop-wide', 'tablet-wide', 'mobile'],
+  },
+  {
+    slug: '10-dashboard-values-hidden',
+    name: 'Dashboard — valores ocultos',
+    route: '/dashboard',
+    variantMode: 'state',
+    viewports: ['desktop-wide', 'tablet-wide', 'mobile'],
+    darkViewports: ['mobile'],
+    setup: async (page) => {
+      await page.getByRole('button', { name: 'Ocultar valores' }).click()
+      await page.getByText('R$ ••••').first().waitFor({ timeout: 5_000 })
+    },
+  },
+  {
+    slug: '10-navigation-drawer',
+    name: 'Navegação — drawer mobile',
+    route: '/dashboard',
+    variantMode: 'state',
+    fullPage: false,
+    viewports: ['mobile'],
+    darkViewports: ['mobile'],
+    setup: async (page) => {
+      await page.getByRole('button', { name: 'Abrir navegação' }).click()
+      await page.getByRole('dialog', { name: 'Navegação' }).waitFor({ timeout: 5_000 })
     },
   },
 

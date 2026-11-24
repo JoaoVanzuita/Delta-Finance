@@ -28,6 +28,7 @@ const STATUS: SyncStatus = {
   ],
   connections: [CONNECTION],
   pendingJobs: 2,
+  pendingInternalMatches: 2,
 }
 
 const RUNS: SyncRunPage = {

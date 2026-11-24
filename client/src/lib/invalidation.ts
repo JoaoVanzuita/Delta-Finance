@@ -19,6 +19,8 @@ export async function invalidateDashboard(queryClient: QueryClient): Promise<voi
     invalidate(queryClient, queryKeys.dashboardCategories),
     invalidate(queryClient, queryKeys.dashboardTimeseries),
     invalidate(queryClient, queryKeys.dashboardEntries),
+    // Mantém o contador de Reconciliação da navegação coerente após mutações.
+    invalidate(queryClient, queryKeys.syncStatus),
   ])
 }
 

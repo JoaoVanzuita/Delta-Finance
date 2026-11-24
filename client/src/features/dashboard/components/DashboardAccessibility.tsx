@@ -31,13 +31,10 @@ export function DashboardSection({
   children,
 }: DashboardSectionProps) {
   return (
-    <section
-      aria-labelledby={`${id}-heading`}
-      className="space-y-4 rounded-card border border-line bg-surface p-4 sm:p-5"
-    >
+    <section aria-labelledby={`${id}-heading`} className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h2 id={`${id}-heading`} className="text-lg font-semibold text-ink">
+          <h2 id={`${id}-heading`} className="text-section-title font-semibold text-ink">
             {title}
           </h2>
           {description ? (

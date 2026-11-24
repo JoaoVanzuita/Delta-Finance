@@ -4,6 +4,7 @@ import com.deltafinance.invoices.domain.Invoice;
 import com.deltafinance.invoices.domain.InvoiceItemRepository;
 import com.deltafinance.invoices.domain.InvoicePaymentRepository;
 import com.deltafinance.invoices.domain.InvoiceRepository;
+import com.deltafinance.invoices.domain.InvoiceStatus;
 import com.deltafinance.shared.crypto.EncryptedValueReader;
 import com.deltafinance.shared.errors.NotFoundException;
 import com.deltafinance.shared.errors.ValidationException;
@@ -12,6 +13,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -102,6 +104,35 @@ public class InvoiceQueryService {
     return toViews(userId, invoice.getCardAccountId(), List.of(invoice)).getFirst();
   }
 
+  /**
+   * Próxima fatura a exigir atenção: não paga, com saldo em aberto maior que zero e vencimento até
+   * o horizonte informado (inclusive), restrita aos cartões do filtro atual. Uma única consulta por
+   * cartões; a próxima fatura vence primeiro.
+   */
+  public InvoiceView nextDueInvoice(
+      UUID userId, Collection<UUID> cardAccountIds, LocalDate today, LocalDate horizon) {
+    if (cardAccountIds == null || cardAccountIds.isEmpty()) {
+      return null;
+    }
+    for (Invoice invoice :
+        invoiceRepository.findByUserIdAndCardAccountIdInOrderByDueDateAsc(userId, cardAccountIds)) {
+      if (invoice.getStatus() == InvoiceStatus.PAID) {
+        continue;
+      }
+      if (invoice.getDueDate() == null || invoice.getDueDate().isAfter(horizon)) {
+        continue;
+      }
+      String outstanding = decrypt(invoice, "outstanding", invoice.getOutstandingEnc());
+      if (outstanding == null
+          || outstanding.isBlank()
+          || new BigDecimal(outstanding).signum() <= 0) {
+        continue;
+      }
+      return toView(invoice, null);
+    }
+    return null;
+  }
+
   /** Converte faturas em visões carregando as Bills oficiais uma única vez por cartão. */
   public List<InvoiceView> toViews(UUID userId, UUID cardAccountId, List<Invoice> invoices) {
     Map<UUID, ProviderBillView> providerBills =
@@ -127,6 +158,8 @@ public class InvoiceQueryService {
     }
     String total = decrypt(invoice, "total", invoice.getTotalEnc());
     String paymentsTotal = decrypt(invoice, "payments_total", invoice.getPaymentsTotalEnc());
+    total = total == null ? "0.00" : total;
+    paymentsTotal = paymentsTotal == null ? "0.00" : paymentsTotal;
     boolean missingPurchases =
         new BigDecimal(total).signum() == 0 && new BigDecimal(paymentsTotal).signum() > 0;
     return new InvoiceView(

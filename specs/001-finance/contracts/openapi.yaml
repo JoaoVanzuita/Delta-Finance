@@ -2,7 +2,8 @@ openapi: 3.1.0
 info:
   title: Delta Finance API
   version: 1.0.0
-  description: 'Contrato do MVP de finanças pessoais familiares. A API é same-origin em
+  description:
+    "Contrato do MVP de finanças pessoais familiares. A API é same-origin em
 
     produção, usa sessão por cookie e CSRF por cookie + header. Valores
 
@@ -12,98 +13,98 @@ info:
     investimentos da fase secundária (US8), 3 de patrimônio (US9) e 3 de metas
     (US10).
 
-    '
+    "
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
 servers:
-- url: /api/v1
+  - url: /api/v1
 tags:
-- name: Auth
-  description: Cadastro, login, sessão, senha e CSRF.
-- name: Integrations
-  description: Credenciais pessoais e estado da integração Meu Pluggy.
-- name: Connections
-  description: Itens/conexões, itemIds e sincronização disponível.
-- name: Accounts
-  description: Contas bancárias, cartões, perfis e saldos.
-- name: Transactions
-  description: Importação, listagem, criação manual e correções.
-- name: Categories
-  description: Categorias predefinidas e personalizadas.
-- name: Invoices
-  description: Ciclos, faturas, itens, pagamentos e encargos.
-- name: Reconciliation
-  description: Sugestões de transferência e pagamento de fatura.
-- name: Dashboard
-  description: Resumo, categorias, série temporal e drill-down.
-- name: Sync
-  description: Estado e histórico de sincronizações.
-- name: Privacy
-  description: Exportação, desconexão e exclusão de conta.
-- name: Investments
-  description: Posições importadas de investimentos (fase secundária pós-MVP).
-- name: Wealth
-  description: Patrimônio consolidado e ativos/passivos manuais.
-- name: Goals
-  description: Metas financeiras com alocações explícitas, progresso e histórico.
+  - name: Auth
+    description: Cadastro, login, sessão, senha e CSRF.
+  - name: Integrations
+    description: Credenciais pessoais e estado da integração Meu Pluggy.
+  - name: Connections
+    description: Itens/conexões, itemIds e sincronização disponível.
+  - name: Accounts
+    description: Contas bancárias, cartões, perfis e saldos.
+  - name: Transactions
+    description: Importação, listagem, criação manual e correções.
+  - name: Categories
+    description: Categorias predefinidas e personalizadas.
+  - name: Invoices
+    description: Ciclos, faturas, itens, pagamentos e encargos.
+  - name: Reconciliation
+    description: Sugestões de transferência e pagamento de fatura.
+  - name: Dashboard
+    description: Resumo, categorias, série temporal e drill-down.
+  - name: Sync
+    description: Estado e histórico de sincronizações.
+  - name: Privacy
+    description: Exportação, desconexão e exclusão de conta.
+  - name: Investments
+    description: Posições importadas de investimentos (fase secundária pós-MVP).
+  - name: Wealth
+    description: Patrimônio consolidado e ativos/passivos manuais.
+  - name: Goals
+    description: Metas financeiras com alocações explícitas, progresso e histórico.
 security:
-- sessionCookie: []
+  - sessionCookie: []
 paths:
   /auth/csrf:
     get:
       tags:
-      - Auth
+        - Auth
       summary: Obtém o cookie CSRF
       security: []
       responses:
-        '204':
+        "204":
           description: Cookie XSRF-TOKEN definido.
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
       operationId: getAuthCsrf
   /auth/register:
     post:
       tags:
-      - Auth
+        - Auth
       summary: Cria uma conta
       security:
-      - csrfToken: []
+        - csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RegisterRequest'
+              $ref: "#/components/schemas/RegisterRequest"
       responses:
-        '201':
+        "201":
           description: Conta criada.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
+                $ref: "#/components/schemas/User"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
       operationId: postAuthRegister
   /auth/login:
     post:
       tags:
-      - Auth
+        - Auth
       summary: Autentica e cria sessão
       security:
-      - csrfToken: []
+        - csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LoginRequest'
+              $ref: "#/components/schemas/LoginRequest"
       responses:
-        '200':
+        "200":
           description: Sessão criada.
           headers:
             Set-Cookie:
@@ -113,166 +114,166 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
       operationId: postAuthLogin
   /auth/logout:
     post:
       tags:
-      - Auth
+        - Auth
       summary: Encerra a sessão
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       responses:
-        '204':
+        "204":
           description: Sessão encerrada.
-        '401':
-          $ref: '#/components/responses/Unauthorized'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
       operationId: postAuthLogout
   /auth/me:
     get:
       tags:
-      - Auth
+        - Auth
       summary: Retorna o usuário autenticado
       responses:
-        '200':
+        "200":
           description: Usuário autenticado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
       operationId: getAuthMe
   /auth/password:
     put:
       tags:
-      - Auth
+        - Auth
       summary: Altera a senha e encerra outras sessões
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PasswordChangeRequest'
+              $ref: "#/components/schemas/PasswordChangeRequest"
       responses:
-        '204':
+        "204":
           description: Senha alterada.
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: putAuthPassword
   /integrations/pluggy:
     get:
       tags:
-      - Integrations
+        - Integrations
       summary: Consulta a integração pessoal
       responses:
-        '200':
+        "200":
           description: Configuração atual.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Integration'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
+                $ref: "#/components/schemas/Integration"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
       operationId: getIntegrationsPluggy
     put:
       tags:
-      - Integrations
+        - Integrations
       summary: Cria ou atualiza as credenciais pessoais
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/IntegrationCredentialsRequest'
+              $ref: "#/components/schemas/IntegrationCredentialsRequest"
       responses:
-        '200':
+        "200":
           description: Credenciais validadas e salvas.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Integration'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '502':
-          $ref: '#/components/responses/BadGateway'
+                $ref: "#/components/schemas/Integration"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "502":
+          $ref: "#/components/responses/BadGateway"
       operationId: putIntegrationsPluggy
     delete:
       tags:
-      - Integrations
+        - Integrations
       summary: Desconecta a integração
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - name: deleteImportedData
-        in: query
-        schema:
-          type: boolean
-          default: false
+        - name: deleteImportedData
+          in: query
+          schema:
+            type: boolean
+            default: false
       responses:
-        '204':
+        "204":
           description: Integração desconectada.
-        '401':
-          $ref: '#/components/responses/Unauthorized'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
       operationId: deleteIntegrationsPluggy
   /integrations/pluggy/validate:
     post:
       tags:
-      - Integrations
+        - Integrations
       summary: Valida credenciais sem salvar
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/IntegrationCredentialsRequest'
+              $ref: "#/components/schemas/IntegrationCredentialsRequest"
       responses:
-        '200':
+        "200":
           description: Credenciais válidas.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationResult'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '502':
-          $ref: '#/components/responses/BadGateway'
+                $ref: "#/components/schemas/ValidationResult"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "502":
+          $ref: "#/components/responses/BadGateway"
       operationId: postIntegrationsPluggyValidate
   /connections:
     get:
       tags:
-      - Connections
+        - Connections
       summary: Lista as conexões do usuário
       responses:
-        '200':
+        "200":
           description: Conexões.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConnectionPage'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
+                $ref: "#/components/schemas/ConnectionPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
       operationId: getConnections
     post:
       tags:
-      - Connections
+        - Connections
       summary: Cadastra um itemId
       description: >
         Valida credenciais, item, duplicidade e limite e persiste a conexão. Com
@@ -281,26 +282,26 @@ paths:
         contas, cartões, investimentos ou transações; com `false` (padrão) o
         comportamento síncrono histórico é preservado.
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - name: enqueueInitialImport
-        in: query
-        required: false
-        description: >
-          Quando `true`, enfileira a importação inicial e responde sem importar dados
-          na requisição. Padrão `false` mantém o cadastro síncrono compatível.
-        schema:
-          type: boolean
-          default: false
+        - name: enqueueInitialImport
+          in: query
+          required: false
+          description: >
+            Quando `true`, enfileira a importação inicial e responde sem importar dados
+            na requisição. Padrão `false` mantém o cadastro síncrono compatível.
+          schema:
+            type: boolean
+            default: false
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ConnectionCreateRequest'
+              $ref: "#/components/schemas/ConnectionCreateRequest"
       responses:
-        '201':
+        "201":
           description: >
             Conexão validada. Com `enqueueInitialImport=true`, a conexão volta em
             `ACTIVE` com qualidade `IMPORT_PENDING`/`SYNCING` e `accountCount=0` até o
@@ -308,1236 +309,1239 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Connection'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          description: Configuração incompleta ou itemId inválido/inexistente para a
+                $ref: "#/components/schemas/Connection"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          description:
+            Configuração incompleta ou itemId inválido/inexistente para a
             aplicação Meu Pluggy (campo `itemId` em `errors`).
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ValidationProblem'
-        '502':
-          $ref: '#/components/responses/BadGateway'
+                $ref: "#/components/schemas/ValidationProblem"
+        "502":
+          $ref: "#/components/responses/BadGateway"
       operationId: postConnections
   /connections/{id}:
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     patch:
       tags:
-      - Connections
+        - Connections
       summary: Atualiza o itemId após renovação
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ConnectionUpdateRequest'
+              $ref: "#/components/schemas/ConnectionUpdateRequest"
       responses:
-        '200':
+        "200":
           description: Conexão atualizada.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Connection'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
+                $ref: "#/components/schemas/Connection"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
           description: itemId inválido/inexistente para a aplicação Meu Pluggy
             (campo `itemId` em `errors`).
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ValidationProblem'
-        '502':
-          $ref: '#/components/responses/BadGateway'
+                $ref: "#/components/schemas/ValidationProblem"
+        "502":
+          $ref: "#/components/responses/BadGateway"
       operationId: patchConnectionsId
     delete:
       tags:
-      - Connections
+        - Connections
       summary: Remove uma conexão e interrompe novas sincronizações
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - name: deleteHistory
-        in: query
-        schema:
-          type: boolean
-          default: false
+        - name: deleteHistory
+          in: query
+          schema:
+            type: boolean
+            default: false
       responses:
-        '204':
+        "204":
           description: Conexão removida.
-        '404':
-          $ref: '#/components/responses/NotFound'
+        "404":
+          $ref: "#/components/responses/NotFound"
       operationId: deleteConnectionsId
   /connections/{id}/quality:
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     get:
       tags:
-      - Connections
+        - Connections
       summary: Consulta qualidade e cobertura de uma conexão
       description: Operação somente leitura. Não força atualização do Item proxy
         nem altera itemId. Timestamps do provedor são sincronização no provedor,
         nunca atualização da instituição bancária.
       responses:
-        '200':
+        "200":
           description: Qualidade e cobertura da conexão.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConnectionQualityDetail'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/ConnectionQualityDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
       operationId: getConnectionsIdQuality
   /connections/{id}/display-name:
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     put:
       tags:
-      - Connections
+        - Connections
       summary: Define o nome de exibição de uma conexão
       description: Salva um nome local sem alterar o nome original recebido do
         Pluggy. Não sincroniza nem altera o itemId.
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ConnectionDisplayNameRequest'
+              $ref: "#/components/schemas/ConnectionDisplayNameRequest"
       responses:
-        '200':
+        "200":
           description: Conexão com o nome de exibição atualizado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Connection'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/Connection"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: putConnectionsIdDisplayName
     delete:
       tags:
-      - Connections
+        - Connections
       summary: Restaura o nome original do Pluggy
       description: Remove o nome de exibição personalizado. A operação é idempotente.
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       responses:
-        '200':
+        "200":
           description: Conexão com o nome original restaurado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Connection'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/Connection"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
       operationId: deleteConnectionsIdDisplayName
   /connections/{id}/reserved-balance-treatment:
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     put:
       tags:
-      - Connections
+        - Connections
       summary: Define o tratamento padrão de saldos reservados da conexão
       description: As contas herdam este valor quando não têm override próprio.
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ConnectionReservedBalanceTreatmentRequest'
+              $ref: "#/components/schemas/ConnectionReservedBalanceTreatmentRequest"
       responses:
-        '200':
+        "200":
           description: Conexão com o tratamento atualizado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Connection'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/Connection"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: putConnectionsIdReservedBalanceTreatment
   /connections/{id}/sync:
     post:
       tags:
-      - Connections
+        - Connections
       summary: Consulta os dados disponíveis agora
-      description: 'Não força uma atualização na instituição de origem. Apenas lê o que já
+      description:
+        "Não força uma atualização na instituição de origem. Apenas lê o que já
 
         está disponível e enfileira a reconciliação.
 
-        '
+        "
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - $ref: '#/components/parameters/PathId'
+        - $ref: "#/components/parameters/PathId"
       responses:
-        '202':
+        "202":
           description: Sincronização enfileirada.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SyncAccepted'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
+                $ref: "#/components/schemas/SyncAccepted"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
           description: Conexão sem itemId válido (código `CONNECTION_UNAVAILABLE`).
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: postConnectionsIdSync
   /accounts:
     get:
       tags:
-      - Accounts
+        - Accounts
       summary: Lista contas e cartões
       responses:
-        '200':
+        "200":
           description: Contas do usuário.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AccountList'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
+                $ref: "#/components/schemas/AccountList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
       operationId: getAccounts
     post:
       tags:
-      - Accounts
+        - Accounts
       summary: Cria uma conta manual
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ManualAccountRequest'
+              $ref: "#/components/schemas/ManualAccountRequest"
       responses:
-        '201':
+        "201":
           description: Conta manual criada.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Account'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/Account"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: postAccounts
   /accounts/{id}:
     get:
       tags:
-      - Accounts
+        - Accounts
       summary: Detalha uma conta ou cartão
       parameters:
-      - $ref: '#/components/parameters/PathId'
+        - $ref: "#/components/parameters/PathId"
       responses:
-        '200':
+        "200":
           description: Conta.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Account'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/Account"
+        "404":
+          $ref: "#/components/responses/NotFound"
       operationId: getAccountsId
     patch:
       tags:
-      - Accounts
+        - Accounts
       summary: Edita ou desativa uma conta manual
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - $ref: '#/components/parameters/PathId'
+        - $ref: "#/components/parameters/PathId"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AccountUpdateRequest'
+              $ref: "#/components/schemas/AccountUpdateRequest"
       responses:
-        '200':
+        "200":
           description: Conta manual atualizada.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Account'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
+                $ref: "#/components/schemas/Account"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
           description: Conta importada não pode ser editada manualmente.
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: patchAccountsId
   /accounts/{id}/display-name:
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     put:
       tags:
-      - Accounts
+        - Accounts
       summary: Define o nome de exibição de uma conta ou cartão importado
       description: Salva um nome local sem alterar o nome original recebido do
         Pluggy. Contas manuais continuam sendo renomeadas pelo PATCH da conta.
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AccountDisplayNameRequest'
+              $ref: "#/components/schemas/AccountDisplayNameRequest"
       responses:
-        '200':
+        "200":
           description: Conta com o nome de exibição atualizado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Account'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
+                $ref: "#/components/schemas/Account"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
           description: Conta manual não aceita nome de exibição separado
             (código `ACCOUNT_NOT_IMPORTED`).
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: putAccountsIdDisplayName
     delete:
       tags:
-      - Accounts
+        - Accounts
       summary: Restaura o nome original do Pluggy
-      description: Remove o nome de exibição personalizado de uma conta ou cartão
+      description:
+        Remove o nome de exibição personalizado de uma conta ou cartão
         importado. A operação é idempotente.
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       responses:
-        '200':
+        "200":
           description: Conta com o nome original restaurado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Account'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
+                $ref: "#/components/schemas/Account"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
           description: Conta manual não possui nome original de provedor
             (código `ACCOUNT_NOT_IMPORTED`).
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: deleteAccountsIdDisplayName
   /accounts/{id}/investment:
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     put:
       tags:
-      - Accounts
+        - Accounts
       summary: Marca ou desmarca uma conta como perímetro de investimento
       description: Créditos nessa conta passam a ser aportes e débitos de
         corretagem passam a ser aplicações. Cartões não podem ser marcados.
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AccountInvestmentRequest'
+              $ref: "#/components/schemas/AccountInvestmentRequest"
       responses:
-        '200':
+        "200":
           description: Conta com a marcação atualizada.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Account'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
+                $ref: "#/components/schemas/Account"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
           description: Cartão ou conta manual não pode ser marcado como conta de
             investimento (`ACCOUNT_IS_CARD`/`ACCOUNT_NOT_IMPORTED`).
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: putAccountsIdInvestment
   /accounts/{id}/reserved-balances:
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     get:
       tags:
-      - Accounts
+        - Accounts
       summary: Lista os saldos reservados de uma conta
       responses:
-        '200':
+        "200":
           description: Saldos reservados ativos, com nome local e nome do provedor.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReservedBalanceList'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/ReservedBalanceList"
+        "404":
+          $ref: "#/components/responses/NotFound"
       operationId: getAccountsIdReservedBalances
   /accounts/{id}/reserved-balance-treatment:
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     put:
       tags:
-      - Accounts
+        - Accounts
       summary: Define como o saldo reservado entra no patrimônio
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ReservedBalanceTreatmentRequest'
+              $ref: "#/components/schemas/ReservedBalanceTreatmentRequest"
       responses:
-        '200':
+        "200":
           description: Conta com o tratamento atualizado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Account'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
+                $ref: "#/components/schemas/Account"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
           description: Conta manual ou cartão não aceita tratamento de saldo
             reservado.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: putAccountsIdReservedBalanceTreatment
   /reserved-balances/{id}/display-name:
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     put:
       tags:
-      - Accounts
+        - Accounts
       summary: Define o nome local de um saldo reservado
       description: O nome do provedor é preservado e pode ser restaurado.
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ReservedBalanceDisplayNameRequest'
+              $ref: "#/components/schemas/ReservedBalanceDisplayNameRequest"
       responses:
-        '200':
+        "200":
           description: Saldo reservado com o nome atualizado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReservedBalance'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/ReservedBalance"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: putReservedBalancesIdDisplayName
     delete:
       tags:
-      - Accounts
+        - Accounts
       summary: Restaura o nome do provedor de um saldo reservado
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       responses:
-        '200':
+        "200":
           description: Saldo reservado com o nome original restaurado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReservedBalance'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/ReservedBalance"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
       operationId: deleteReservedBalancesIdDisplayName
   /cards/overview:
     get:
       tags:
-      - Invoices
+        - Invoices
       summary: Visão geral dos cartões de crédito
       responses:
-        '200':
+        "200":
           description: Cartões, faturas, limites e pendências de alocação.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CardOverview'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
+                $ref: "#/components/schemas/CardOverview"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
       operationId: getCardsOverview
   /cards/{accountId}/profile:
     put:
       tags:
-      - Accounts
+        - Accounts
       summary: Configura ciclo e limite do cartão
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - name: accountId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CardProfileRequest'
+              $ref: "#/components/schemas/CardProfileRequest"
       responses:
-        '200':
+        "200":
           description: Perfil atualizado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CardProfile'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/CardProfile"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: putCardsAccountIdProfile
   /transactions:
     get:
       tags:
-      - Transactions
+        - Transactions
       summary: Lista transações com filtros
       parameters:
-      - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/Limit'
-      - $ref: '#/components/parameters/DateFrom'
-      - $ref: '#/components/parameters/DateTo'
-      - $ref: '#/components/parameters/AccountId'
-      - $ref: '#/components/parameters/CategoryId'
-      - $ref: '#/components/parameters/TransactionType'
-      - $ref: '#/components/parameters/Origin'
-      - name: status
-        in: query
-        schema:
-          type: string
-          enum:
-          - PENDING
-          - POSTED
-          - SOURCE_REMOVED
-          - RECONCILED
-      - $ref: '#/components/parameters/MinAmount'
-      - $ref: '#/components/parameters/MaxAmount'
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
+        - $ref: "#/components/parameters/AccountId"
+        - $ref: "#/components/parameters/CategoryId"
+        - $ref: "#/components/parameters/TransactionType"
+        - $ref: "#/components/parameters/Origin"
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - POSTED
+              - SOURCE_REMOVED
+              - RECONCILED
+        - $ref: "#/components/parameters/MinAmount"
+        - $ref: "#/components/parameters/MaxAmount"
       responses:
-        '200':
+        "200":
           description: Página de transações.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TransactionPage'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/TransactionPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: getTransactions
     post:
       tags:
-      - Transactions
+        - Transactions
       summary: Cria um lançamento manual
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ManualTransactionRequest'
+              $ref: "#/components/schemas/ManualTransactionRequest"
       responses:
-        '201':
+        "201":
           description: Lançamento criado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Transaction'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/Transaction"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: postTransactions
   /transactions/{id}:
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     patch:
       tags:
-      - Transactions
+        - Transactions
       summary: Corrige uma transação importada ou manual
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TransactionCorrectionRequest'
+              $ref: "#/components/schemas/TransactionCorrectionRequest"
       responses:
-        '200':
+        "200":
           description: Transação corrigida.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Transaction'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/Transaction"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: patchTransactionsId
     delete:
       tags:
-      - Transactions
+        - Transactions
       summary: Exclui um lançamento manual
       description: Transações importadas não são apagadas; a ausência na origem é marcada automaticamente e a linha permanece no histórico.
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: "#/components/parameters/IdempotencyKey"
       responses:
-        '204':
+        "204":
           description: Lançamento manual excluído.
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "404":
+          $ref: "#/components/responses/NotFound"
       operationId: deleteTransactionsId
   /categories:
     get:
       tags:
-      - Categories
+        - Categories
       summary: Lista categorias
       responses:
-        '200':
+        "200":
           description: Categorias do usuário.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CategoryList'
+                $ref: "#/components/schemas/CategoryList"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getCategories
     post:
       tags:
-      - Categories
+        - Categories
       summary: Cria uma categoria
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CategoryRequest'
+              $ref: "#/components/schemas/CategoryRequest"
       responses:
-        '201':
+        "201":
           description: Categoria criada.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Category'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                $ref: "#/components/schemas/Category"
+        "409":
+          $ref: "#/components/responses/Conflict"
       operationId: postCategories
   /categories/{id}:
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     patch:
       tags:
-      - Categories
+        - Categories
       summary: Edita uma categoria
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CategoryRequest'
+              $ref: "#/components/schemas/CategoryRequest"
       responses:
-        '200':
+        "200":
           description: Categoria atualizada.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Category'
+                $ref: "#/components/schemas/Category"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: patchCategoriesId
     delete:
       tags:
-      - Categories
+        - Categories
       summary: Desativa uma categoria
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - name: reassignTo
-        in: query
-        schema:
-          type: string
-          format: uuid
+        - name: reassignTo
+          in: query
+          schema:
+            type: string
+            format: uuid
       responses:
-        '204':
+        "204":
           description: Categoria desativada; transações reatribuídas ou sem categoria.
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: deleteCategoriesId
   /cards/{accountId}/invoices:
     get:
       tags:
-      - Invoices
+        - Invoices
       summary: Lista faturas de um cartão
       parameters:
-      - name: accountId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/Limit'
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
       responses:
-        '200':
+        "200":
           description: Faturas.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvoicePage'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/InvoicePage"
+        "404":
+          $ref: "#/components/responses/NotFound"
       operationId: getCardsAccountIdInvoices
   /invoices/{id}:
     get:
       tags:
-      - Invoices
+        - Invoices
       summary: Detalha uma fatura
       parameters:
-      - $ref: '#/components/parameters/PathId'
+        - $ref: "#/components/parameters/PathId"
       responses:
-        '200':
+        "200":
           description: Fatura com itens e pagamentos.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvoiceDetail'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/InvoiceDetail"
+        "404":
+          $ref: "#/components/responses/NotFound"
       operationId: getInvoicesId
   /invoices/{id}/reconcile-provider:
     post:
       tags:
-      - Invoices
+        - Invoices
       summary: Alinha o total da fatura ao total da Bill oficial
       description: Cria um item manual auditado com a diferença entre o total local e o total da Bill oficial. Em fatura paga, o status é preservado e o crédito aplicado é normalizado.
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - $ref: '#/components/parameters/PathId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InvoiceReconciliationRequest'
+              $ref: "#/components/schemas/InvoiceReconciliationRequest"
       responses:
-        '200':
+        "200":
           description: Fatura reconciliada com a Bill oficial.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvoiceDetail'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/InvoiceDetail"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: postInvoicesIdReconcileProvider
   /invoices/{id}/items:
     post:
       tags:
-      - Invoices
+        - Invoices
       summary: Adiciona item manual à fatura
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - $ref: '#/components/parameters/PathId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InvoiceItemRequest'
+              $ref: "#/components/schemas/InvoiceItemRequest"
       responses:
-        '201':
+        "201":
           description: Item criado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvoiceItem'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/InvoiceItem"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: postInvoicesIdItems
   /invoice-items/{id}:
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     patch:
       tags:
-      - Invoices
+        - Invoices
       summary: Edita item manual de fatura
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InvoiceItemRequest'
+              $ref: "#/components/schemas/InvoiceItemRequest"
       responses:
-        '200':
+        "200":
           description: Item atualizado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvoiceItem'
+                $ref: "#/components/schemas/InvoiceItem"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: patchInvoiceItemsId
     delete:
       tags:
-      - Invoices
+        - Invoices
       summary: Remove logicamente um item de fatura
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: "#/components/parameters/IdempotencyKey"
       responses:
-        '204':
+        "204":
           description: Item removido.
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: deleteInvoiceItemsId
   /invoice-items/{id}/corrections:
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     get:
       tags:
-      - Invoices
+        - Invoices
       summary: Lista o histórico de correções do item
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       responses:
-        '200':
+        "200":
           description: Histórico de correções.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/InvoiceItemCorrection'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                  $ref: "#/components/schemas/InvoiceItemCorrection"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
       operationId: getInvoiceItemsIdCorrections
   /invoices/{id}/payments:
     post:
       tags:
-      - Invoices
+        - Invoices
       summary: Registra pagamento total ou parcial
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - $ref: '#/components/parameters/PathId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InvoicePaymentRequest'
+              $ref: "#/components/schemas/InvoicePaymentRequest"
       responses:
-        '201':
+        "201":
           description: Pagamento registrado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvoicePayment'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/InvoicePayment"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: postInvoicesIdPayments
   /internal-matches:
     get:
       tags:
-      - Reconciliation
+        - Reconciliation
       summary: Lista sugestões de movimentos internos
       parameters:
-      - name: status
-        in: query
-        schema:
-          type: string
-          enum:
-          - PENDING
-          - CONFIRMED
-          - REJECTED
-          default: PENDING
-      - $ref: '#/components/parameters/Limit'
-      - $ref: '#/components/parameters/Cursor'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - CONFIRMED
+              - REJECTED
+            default: PENDING
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '200':
+        "200":
           description: Sugestões.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InternalMatchPage'
+                $ref: "#/components/schemas/InternalMatchPage"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getInternalMatches
   /internal-matches/{id}/confirm:
     post:
       tags:
-      - Reconciliation
+        - Reconciliation
       summary: Confirma movimento interno
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - $ref: '#/components/parameters/PathId'
+        - $ref: "#/components/parameters/PathId"
       responses:
-        '200':
+        "200":
           description: Correspondência confirmada.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InternalMatch'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                $ref: "#/components/schemas/InternalMatch"
+        "409":
+          $ref: "#/components/responses/Conflict"
       operationId: postInternalMatchesIdConfirm
   /internal-matches/{id}/reject:
     post:
       tags:
-      - Reconciliation
+        - Reconciliation
       summary: Rejeita movimento interno sugerido
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-      - $ref: '#/components/parameters/PathId'
+        - $ref: "#/components/parameters/PathId"
       responses:
-        '200':
+        "200":
           description: Correspondência rejeitada.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InternalMatch'
+                $ref: "#/components/schemas/InternalMatch"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: postInternalMatchesIdReject
   /dashboard/summary:
     get:
       tags:
-      - Dashboard
+        - Dashboard
       summary: Resumo do dashboard
       parameters:
-      - $ref: '#/components/parameters/Period'
-      - $ref: '#/components/parameters/DateFrom'
-      - $ref: '#/components/parameters/DateTo'
-      - $ref: '#/components/parameters/AccountIds'
-      - $ref: '#/components/parameters/CategoryId'
-      - $ref: '#/components/parameters/TransactionType'
-      - $ref: '#/components/parameters/Origin'
-      - $ref: '#/components/parameters/MinAmount'
-      - $ref: '#/components/parameters/MaxAmount'
+        - $ref: "#/components/parameters/Period"
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
+        - $ref: "#/components/parameters/AccountIds"
+        - $ref: "#/components/parameters/CategoryId"
+        - $ref: "#/components/parameters/TransactionType"
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/MinAmount"
+        - $ref: "#/components/parameters/MaxAmount"
       responses:
-        '200':
+        "200":
           description: Resumo.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DashboardSummary'
+                $ref: "#/components/schemas/DashboardSummary"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getDashboardSummary
   /dashboard/categories:
     get:
       tags:
-      - Dashboard
+        - Dashboard
       summary: Distribuição por categoria
       parameters:
-      - $ref: '#/components/parameters/Period'
-      - $ref: '#/components/parameters/DateFrom'
-      - $ref: '#/components/parameters/DateTo'
-      - $ref: '#/components/parameters/AccountIds'
-      - $ref: '#/components/parameters/CategoryId'
-      - $ref: '#/components/parameters/TransactionType'
-      - $ref: '#/components/parameters/Origin'
-      - $ref: '#/components/parameters/MinAmount'
-      - $ref: '#/components/parameters/MaxAmount'
-      - name: direction
-        in: query
-        required: false
-        description: Direção da distribuição. O padrão é EXPENSE para compatibilidade.
-        schema:
-          type: string
-          enum:
-          - EXPENSE
-          - INCOME
-          default: EXPENSE
+        - $ref: "#/components/parameters/Period"
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
+        - $ref: "#/components/parameters/AccountIds"
+        - $ref: "#/components/parameters/CategoryId"
+        - $ref: "#/components/parameters/TransactionType"
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/MinAmount"
+        - $ref: "#/components/parameters/MaxAmount"
+        - name: direction
+          in: query
+          required: false
+          description: Direção da distribuição. O padrão é EXPENSE para compatibilidade.
+          schema:
+            type: string
+            enum:
+              - EXPENSE
+              - INCOME
+            default: EXPENSE
       responses:
-        '200':
+        "200":
           description: Categorias.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/DashboardCategory'
+                  $ref: "#/components/schemas/DashboardCategory"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getDashboardCategories
   /dashboard/timeseries:
     get:
       tags:
-      - Dashboard
+        - Dashboard
       summary: Evolução temporal
       parameters:
-      - $ref: '#/components/parameters/Period'
-      - $ref: '#/components/parameters/DateFrom'
-      - $ref: '#/components/parameters/DateTo'
-      - $ref: '#/components/parameters/AccountIds'
-      - $ref: '#/components/parameters/CategoryId'
-      - $ref: '#/components/parameters/TransactionType'
-      - $ref: '#/components/parameters/Origin'
-      - $ref: '#/components/parameters/MinAmount'
-      - $ref: '#/components/parameters/MaxAmount'
+        - $ref: "#/components/parameters/Period"
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
+        - $ref: "#/components/parameters/AccountIds"
+        - $ref: "#/components/parameters/CategoryId"
+        - $ref: "#/components/parameters/TransactionType"
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/MinAmount"
+        - $ref: "#/components/parameters/MaxAmount"
       responses:
-        '200':
+        "200":
           description: Série temporal.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/DashboardBucket'
+                  $ref: "#/components/schemas/DashboardBucket"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getDashboardTimeseries
   /reports/entries:
     get:
       tags:
-      - Reports
+        - Reports
       summary: Lista as entradas que compõem um total
       parameters:
-      - $ref: '#/components/parameters/Period'
-      - $ref: '#/components/parameters/DateFrom'
-      - $ref: '#/components/parameters/DateTo'
-      - $ref: '#/components/parameters/AccountIds'
-      - $ref: '#/components/parameters/CategoryId'
-      - $ref: '#/components/parameters/TransactionType'
-      - $ref: '#/components/parameters/Origin'
-      - $ref: '#/components/parameters/MinAmount'
-      - $ref: '#/components/parameters/MaxAmount'
-      - name: direction
-        in: query
-        required: false
-        description: Filtra entradas de receita ou despesa. Ausente inclui as duas direções.
-        schema:
-          type: string
-          enum:
-          - EXPENSE
-          - INCOME
-      - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/Limit'
+        - $ref: "#/components/parameters/Period"
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
+        - $ref: "#/components/parameters/AccountIds"
+        - $ref: "#/components/parameters/CategoryId"
+        - $ref: "#/components/parameters/TransactionType"
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/MinAmount"
+        - $ref: "#/components/parameters/MaxAmount"
+        - name: direction
+          in: query
+          required: false
+          description: Filtra entradas de receita ou despesa. Ausente inclui as duas direções.
+          schema:
+            type: string
+            enum:
+              - EXPENSE
+              - INCOME
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
       responses:
-        '200':
+        "200":
           description: Entradas do detalhamento.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReportEntryPage'
+                $ref: "#/components/schemas/ReportEntryPage"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getReportsEntries
   /sync/status:
     get:
       tags:
-      - Sync
+        - Sync
       summary: Estado atual das integrações e conexões
       responses:
-        '200':
+        "200":
           description: Estado consolidado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SyncStatus'
+                $ref: "#/components/schemas/SyncStatus"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getSyncStatus
   /sync/runs:
     get:
       tags:
-      - Sync
+        - Sync
       summary: Histórico de sincronizações
       parameters:
-      - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/Limit'
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
       responses:
-        '200':
+        "200":
           description: Execuções.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SyncRunPage'
+                $ref: "#/components/schemas/SyncRunPage"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getSyncRuns
   /me/export:
     get:
       tags:
-      - Privacy
+        - Privacy
       summary: Exporta os dados ativos do usuário
       responses:
-        '200':
+        "200":
           description: Arquivo ZIP com JSON Lines e CSV, sem segredos.
           content:
             application/zip:
@@ -1549,784 +1553,786 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getMeExport
   /me/delete:
     post:
       tags:
-      - Privacy
+        - Privacy
       summary: Solicita exclusão da conta
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DeleteAccountRequest'
+              $ref: "#/components/schemas/DeleteAccountRequest"
       responses:
-        '202':
+        "202":
           description: Exclusão aceita e agendada.
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: postMeDelete
   /investments/overview:
     x-phase: post-mvp
     get:
       tags:
-      - Investments
+        - Investments
       summary: Resumo dos investimentos importados e manuais
       responses:
-        '200':
+        "200":
           description: Totais, alocação, cobertura, proventos e possíveis duplicidades.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvestmentOverview'
+                $ref: "#/components/schemas/InvestmentOverview"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getInvestmentsOverview
   /investments/holdings:
     x-phase: post-mvp
     get:
       tags:
-      - Investments
+        - Investments
       summary: Lista posições importadas
       parameters:
-      - name: status
-        in: query
-        required: false
-        description: Filtra por situação; ALL inclui encerradas e indisponíveis.
-        schema:
-          type: string
-          enum:
-          - ACTIVE
-          - CLOSED
-          - UNAVAILABLE
-          - PENDING
-          - ALL
-      - name: assetClass
-        in: query
-        required: false
-        description: Filtra pela classe de exibição.
-        schema:
-          type: string
-          enum:
-          - FII
-          - ACAO
-          - BDR
-          - DERIVATIVO
-          - RENDA_FIXA
-          - FUNDO
-          - ETF
-          - TITULO
-          - COE
-          - OUTRO
+        - name: status
+          in: query
+          required: false
+          description: Filtra por situação; ALL inclui encerradas e indisponíveis.
+          schema:
+            type: string
+            enum:
+              - ACTIVE
+              - CLOSED
+              - UNAVAILABLE
+              - PENDING
+              - ALL
+        - name: assetClass
+          in: query
+          required: false
+          description: Filtra pela classe de exibição.
+          schema:
+            type: string
+            enum:
+              - FII
+              - ACAO
+              - BDR
+              - DERIVATIVO
+              - RENDA_FIXA
+              - FUNDO
+              - ETF
+              - TITULO
+              - COE
+              - OUTRO
       responses:
-        '200':
+        "200":
           description: Posições importadas.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvestmentHoldingList'
+                $ref: "#/components/schemas/InvestmentHoldingList"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getInvestmentsHoldings
   /investments/holdings/{id}:
     x-phase: post-mvp
     get:
       tags:
-      - Investments
+        - Investments
       summary: Consulta uma posição importada
       parameters:
-      - $ref: '#/components/parameters/PathId'
+        - $ref: "#/components/parameters/PathId"
       responses:
-        '200':
+        "200":
           description: Posição importada.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvestmentHolding'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/InvestmentHolding"
+        "404":
+          $ref: "#/components/responses/NotFound"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getInvestmentsHoldingsId
   /investments/sources:
     x-phase: post-mvp
     get:
       tags:
-      - Investments
+        - Investments
       summary: Lista a cobertura de investimentos por conexão
       responses:
-        '200':
+        "200":
           description: Cobertura por conexão.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvestmentSourceList'
+                $ref: "#/components/schemas/InvestmentSourceList"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getInvestmentsSources
   /investments/contributions:
     x-phase: post-mvp
     get:
       tags:
-      - Investments
+        - Investments
       summary: Aportes, resgates e aplicações do perímetro de investimento
       description: Separa o caixa que entra ou sai da conta de investimento das
         compras e vendas de ativos registradas pelo provedor. Não soma aporte e
         aplicação como o mesmo evento.
       parameters:
-      - name: from
-        in: query
-        required: false
-        description: Data inicial; o padrão é o primeiro dia do mês atual.
-        schema:
-          type: string
-          format: date
-      - name: to
-        in: query
-        required: false
-        description: Data final; o padrão é hoje.
-        schema:
-          type: string
-          format: date
-      - name: connectionId
-        in: query
-        required: false
-        description: Restringe o relatório a uma conexão com investimentos.
-        schema:
-          type: string
-          format: uuid
+        - name: from
+          in: query
+          required: false
+          description: Data inicial; o padrão é o primeiro dia do mês atual.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Data final; o padrão é hoje.
+          schema:
+            type: string
+            format: date
+        - name: connectionId
+          in: query
+          required: false
+          description: Restringe o relatório a uma conexão com investimentos.
+          schema:
+            type: string
+            format: uuid
       responses:
-        '200':
+        "200":
           description: Aportes, resgates, aplicações, custos e conciliação.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvestmentContribution'
+                $ref: "#/components/schemas/InvestmentContribution"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getInvestmentsContributions
   /investments/income:
     x-phase: post-mvp
     get:
       tags:
-      - Investments
+        - Investments
       summary: Lista proventos informados pelo provedor
       parameters:
-      - name: from
-        in: query
-        required: false
-        description: Data inicial; o padrão é doze meses antes de hoje.
-        schema:
-          type: string
-          format: date
-      - name: to
-        in: query
-        required: false
-        description: Data final; o padrão é hoje.
-        schema:
-          type: string
-          format: date
+        - name: from
+          in: query
+          required: false
+          description: Data inicial; o padrão é doze meses antes de hoje.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Data final; o padrão é hoje.
+          schema:
+            type: string
+            format: date
       responses:
-        '200':
+        "200":
           description: Proventos e agregação mensal.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvestmentIncome'
+                $ref: "#/components/schemas/InvestmentIncome"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getInvestmentsIncome
     post:
       tags:
-      - Investments
+        - Investments
       summary: Registra um provento manual
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InvestmentIncomeRequest'
+              $ref: "#/components/schemas/InvestmentIncomeRequest"
       responses:
-        '201':
+        "201":
           description: Provento manual criado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvestmentIncomeEntry'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/InvestmentIncomeEntry"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: postInvestmentsIncome
   /investments/income/{id}:
     x-phase: post-mvp
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     patch:
       tags:
-      - Investments
+        - Investments
       summary: Edita um provento manual
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InvestmentIncomeRequest'
+              $ref: "#/components/schemas/InvestmentIncomeRequest"
       responses:
-        '200':
+        "200":
           description: Provento manual atualizado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvestmentIncomeEntry'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+                $ref: "#/components/schemas/InvestmentIncomeEntry"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: patchInvestmentsIncomeId
     delete:
       tags:
-      - Investments
+        - Investments
       summary: Exclui um provento manual
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       responses:
-        '204':
+        "204":
           description: Provento manual excluído.
-        '404':
-          $ref: '#/components/responses/NotFound'
+        "404":
+          $ref: "#/components/responses/NotFound"
       operationId: deleteInvestmentsIncomeId
   /investments/holdings/{id}/cost-basis:
     x-phase: post-mvp
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     patch:
       tags:
-      - Investments
+        - Investments
       summary: Atualiza o custo informado de uma posição importada
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InvestmentCostBasisRequest'
+              $ref: "#/components/schemas/InvestmentCostBasisRequest"
       responses:
-        '204':
+        "204":
           description: Custo informado atualizado ou limpo.
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: patchInvestmentsHoldingsIdCostBasis
   /investments/holdings/{id}/asset-class:
     x-phase: post-mvp
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     patch:
       tags:
-      - Investments
+        - Investments
       summary: Atualiza a classificação informada de uma posição importada
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InvestmentAssetClassRequest'
+              $ref: "#/components/schemas/InvestmentAssetClassRequest"
       responses:
-        '204':
+        "204":
           description: Classificação informada atualizada ou limpa.
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
       operationId: patchInvestmentsHoldingsIdAssetClass
   /wealth/overview:
     x-phase: post-mvp
     get:
       tags:
-      - Wealth
+        - Wealth
       summary: Visão consolidada de patrimônio
-      description: 'Combina contas ativas, saldo devedor de cartões, posições de
+      description: "Combina contas ativas, saldo devedor de cartões, posições de
         investimento e ativos/passivos manuais. O mesmo valor não é contado duas
         vezes. Valores manuais usam a data de referência informada e não são
         cotação de mercado.
 
-        '
+        "
       responses:
-        '200':
+        "200":
           description: Patrimônio bruto, passivos, líquido e composição.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WealthOverview'
+                $ref: "#/components/schemas/WealthOverview"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getWealthOverview
   /wealth/history:
     x-phase: phase-7
     get:
       tags:
-      - Wealth
+        - Wealth
       summary: Histórico de snapshots patrimoniais
       description: Série mensal imutável; não reconstrói meses anteriores à ativação.
       parameters:
-      - $ref: '#/components/parameters/DateFrom'
-      - $ref: '#/components/parameters/DateTo'
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
       responses:
-        '200':
+        "200":
           description: Snapshots do período, mais recentes primeiro.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/WealthSnapshotSummary'
+                  $ref: "#/components/schemas/WealthSnapshotSummary"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getWealthHistory
     post:
       tags:
-      - Wealth
+        - Wealth
       summary: Captura manual de snapshot patrimonial
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: false
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/WealthSnapshotCaptureRequest'
+              $ref: "#/components/schemas/WealthSnapshotCaptureRequest"
       responses:
-        '201':
+        "201":
           description: Snapshot criado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WealthSnapshot'
-        '409':
+                $ref: "#/components/schemas/WealthSnapshot"
+        "409":
           description: Já existe snapshot para a data.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: postWealthHistory
   /wealth/history/{id}:
     x-phase: phase-7
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     get:
       tags:
-      - Wealth
+        - Wealth
       summary: Detalhe de um snapshot patrimonial
       responses:
-        '200':
+        "200":
           description: Snapshot com composição e lacunas.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WealthSnapshot'
+                $ref: "#/components/schemas/WealthSnapshot"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getWealthHistoryId
   /wealth/reserved-balances/{id}/history:
     x-phase: phase-7
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     get:
       tags:
-      - Wealth
+        - Wealth
       summary: Evolução mensal de um saldo reservado
       description: Derivada dos snapshots patrimoniais que incluíram a reserva;
         não calcula rendimento.
       responses:
-        '200':
+        "200":
           description: Pontos mensais da reserva.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReservedBalanceHistory'
+                $ref: "#/components/schemas/ReservedBalanceHistory"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getWealthReservedBalancesIdHistory
   /investments/history:
     x-phase: phase-7
     get:
       tags:
-      - Investments
+        - Investments
       summary: Histórico mensal de investimentos
       description: Derivado dos snapshots patrimoniais; não calcula rentabilidade.
       parameters:
-      - $ref: '#/components/parameters/DateFrom'
-      - $ref: '#/components/parameters/DateTo'
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
       responses:
-        '200':
+        "200":
           description: Pontos mensais com total e alocação por classe.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/InvestmentHistoryPoint'
+                  $ref: "#/components/schemas/InvestmentHistoryPoint"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getInvestmentsHistory
   /wealth/manual-items:
     x-phase: post-mvp
     get:
       tags:
-      - Wealth
+        - Wealth
       summary: Lista ativos e passivos manuais
       responses:
-        '200':
+        "200":
           description: Itens manuais.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WealthManualItemList'
+                $ref: "#/components/schemas/WealthManualItemList"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getWealthManualItems
     post:
       tags:
-      - Wealth
+        - Wealth
       summary: Cria ativo ou passivo manual
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/WealthManualItemRequest'
+              $ref: "#/components/schemas/WealthManualItemRequest"
       responses:
-        '201':
+        "201":
           description: Item criado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WealthManualItem'
+                $ref: "#/components/schemas/WealthManualItem"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: postWealthManualItems
   /wealth/manual-items/{id}:
     x-phase: post-mvp
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     get:
       tags:
-      - Wealth
+        - Wealth
       summary: Consulta ativo ou passivo manual
       responses:
-        '200':
+        "200":
           description: Item manual.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WealthManualItem'
+                $ref: "#/components/schemas/WealthManualItem"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getWealthManualItemsId
     patch:
       tags:
-      - Wealth
+        - Wealth
       summary: Edita ativo ou passivo manual
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/WealthManualItemRequest'
+              $ref: "#/components/schemas/WealthManualItemRequest"
       responses:
-        '200':
+        "200":
           description: Item atualizado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WealthManualItem'
+                $ref: "#/components/schemas/WealthManualItem"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: patchWealthManualItemsId
     delete:
       tags:
-      - Wealth
+        - Wealth
       summary: Exclui ativo ou passivo manual
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       responses:
-        '204':
+        "204":
           description: Item excluído.
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: deleteWealthManualItemsId
   /goals:
     x-phase: post-mvp
     get:
       tags:
-      - Goals
+        - Goals
       summary: Lista metas com progresso calculado
       responses:
-        '200':
+        "200":
           description: Metas do usuário.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GoalList'
+                $ref: "#/components/schemas/GoalList"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getGoals
     post:
       tags:
-      - Goals
+        - Goals
       summary: Cria meta financeira
-      description: Metas não movimentam dinheiro, não criam ordens e não executam
+      description:
+        Metas não movimentam dinheiro, não criam ordens e não executam
         ações bancárias.
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GoalRequest'
+              $ref: "#/components/schemas/GoalRequest"
       responses:
-        '201':
+        "201":
           description: Meta criada.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Goal'
+                $ref: "#/components/schemas/Goal"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: postGoals
   /goals/{id}:
     x-phase: post-mvp
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     get:
       tags:
-      - Goals
+        - Goals
       summary: Consulta meta com alocações e histórico
       responses:
-        '200':
+        "200":
           description: Meta.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Goal'
+                $ref: "#/components/schemas/Goal"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getGoalsId
     patch:
       tags:
-      - Goals
+        - Goals
       summary: Edita meta e alocações
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GoalRequest'
+              $ref: "#/components/schemas/GoalRequest"
       responses:
-        '200':
+        "200":
           description: Meta atualizada.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Goal'
+                $ref: "#/components/schemas/Goal"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: patchGoalsId
     delete:
       tags:
-      - Goals
+        - Goals
       summary: Exclui meta, alocações e histórico
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       responses:
-        '204':
+        "204":
           description: Meta excluída.
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: deleteGoalsId
   /goals/{id}/status:
     x-phase: post-mvp
     parameters:
-    - $ref: '#/components/parameters/PathId'
+      - $ref: "#/components/parameters/PathId"
     post:
       tags:
-      - Goals
+        - Goals
       summary: Pausa, arquiva ou reativa uma meta
-      description: 'PAUSED e ARCHIVED congelam o progresso e preservam o histórico.
+      description:
+        "PAUSED e ARCHIVED congelam o progresso e preservam o histórico.
         ACTIVE reativa e reconhece alterações pendentes.
 
-        '
+        "
       security:
-      - sessionCookie: []
-        csrfToken: []
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GoalStatusRequest'
+              $ref: "#/components/schemas/GoalStatusRequest"
       responses:
-        '200':
+        "200":
           description: Estado atualizado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Goal'
+                $ref: "#/components/schemas/Goal"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: postGoalsIdStatus
   /goals/{id}/progress:
     x-phase: post-mvp
     parameters:
-    - $ref: '#/components/parameters/PathId'
-    - $ref: '#/components/parameters/Cursor'
-    - $ref: '#/components/parameters/Limit'
+      - $ref: "#/components/parameters/PathId"
+      - $ref: "#/components/parameters/Cursor"
+      - $ref: "#/components/parameters/Limit"
     get:
       tags:
-      - Goals
+        - Goals
       summary: Lista o histórico diário de progresso em páginas
       responses:
-        '200':
+        "200":
           description: Página do histórico, mais recente primeiro.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GoalProgressPage'
+                $ref: "#/components/schemas/GoalProgressPage"
         4XX:
           description: Erro do cliente.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: "#/components/schemas/Problem"
       operationId: getGoalsIdProgress
 components:
   securitySchemes:
@@ -2350,7 +2356,8 @@ components:
       name: Idempotency-Key
       in: header
       required: false
-      description: Chave de idempotência por operação, aceita apenas em transações,
+      description:
+        Chave de idempotência por operação, aceita apenas em transações,
         itens de fatura e pagamentos de fatura. Repetições com o mesmo método,
         caminho, query string e corpo recebem a resposta original por 24 h; corpo
         divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o
@@ -2414,20 +2421,20 @@ components:
       schema:
         type: string
         enum:
-        - DEBIT
-        - CREDIT
-        - TRANSFER
-        - REFUND
-        - CHARGEBACK
-        - ADJUSTMENT
+          - DEBIT
+          - CREDIT
+          - TRANSFER
+          - REFUND
+          - CHARGEBACK
+          - ADJUSTMENT
     Origin:
       name: origin
       in: query
       schema:
         type: string
         enum:
-        - IMPORTED
-        - MANUAL
+          - IMPORTED
+          - MANUAL
     MinAmount:
       name: minAmount
       in: query
@@ -2446,9 +2453,9 @@ components:
       schema:
         type: string
         enum:
-        - WEEK
-        - MONTH
-        - YEAR
+          - WEEK
+          - MONTH
+          - YEAR
         default: MONTH
   responses:
     Unauthorized:
@@ -2456,25 +2463,25 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/Problem'
+            $ref: "#/components/schemas/Problem"
     NotFound:
       description: Recurso não encontrado.
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/Problem'
+            $ref: "#/components/schemas/Problem"
     Conflict:
       description: Conflito de estado ou unicidade.
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/Problem'
+            $ref: "#/components/schemas/Problem"
     UnprocessableEntity:
       description: Validação falhou.
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/ValidationProblem'
+            $ref: "#/components/schemas/ValidationProblem"
     TooManyRequests:
       description: Limite de requisições atingido.
       headers:
@@ -2484,25 +2491,25 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/Problem'
+            $ref: "#/components/schemas/Problem"
     BadGateway:
-      description: 'Falha sanitizada do provedor externo. Códigos possíveis:
+      description: "Falha sanitizada do provedor externo. Códigos possíveis:
         `PROVIDER_AUTH_FAILED` (Client ID/Secret recusados, inclusive 400 por
         Client ID fora do formato UUID), `PROVIDER_RATE_LIMITED` (429; respeitar
         `Retry-After`) e `PROVIDER_UNAVAILABLE` (demais falhas de comunicação ou
-        respostas inesperadas). Nenhum corpo bruto do provedor é repassado.'
+        respostas inesperadas). Nenhum corpo bruto do provedor é repassado."
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/Problem'
+            $ref: "#/components/schemas/Problem"
   schemas:
     Problem:
       type: object
       required:
-      - type
-      - title
-      - status
-      - code
+        - type
+        - title
+        - status
+        - code
       properties:
         type:
           type: string
@@ -2520,26 +2527,26 @@ components:
           type: string
     ValidationProblem:
       allOf:
-      - $ref: '#/components/schemas/Problem'
-      - type: object
-        properties:
-          errors:
-            type: array
-            items:
-              type: object
-              required:
-              - field
-              - message
-              properties:
-                field:
-                  type: string
-                message:
-                  type: string
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            errors:
+              type: array
+              items:
+                type: object
+                required:
+                  - field
+                  - message
+                properties:
+                  field:
+                    type: string
+                  message:
+                    type: string
     User:
       type: object
       required:
-      - id
-      - username
+        - id
+        - username
       properties:
         id:
           type: string
@@ -2552,8 +2559,8 @@ components:
     RegisterRequest:
       type: object
       required:
-      - username
-      - password
+        - username
+        - password
       properties:
         username:
           type: string
@@ -2567,8 +2574,8 @@ components:
     LoginRequest:
       type: object
       required:
-      - username
-      - password
+        - username
+        - password
       properties:
         username:
           type: string
@@ -2578,8 +2585,8 @@ components:
     PasswordChangeRequest:
       type: object
       required:
-      - currentPassword
-      - newPassword
+        - currentPassword
+        - newPassword
       properties:
         currentPassword:
           type: string
@@ -2592,8 +2599,8 @@ components:
     IntegrationCredentialsRequest:
       type: object
       required:
-      - clientId
-      - clientSecret
+        - clientId
+        - clientSecret
       properties:
         clientId:
           type: string
@@ -2603,9 +2610,9 @@ components:
     Integration:
       type: object
       required:
-      - id
-      - provider
-      - status
+        - id
+        - provider
+        - status
       properties:
         id:
           type: string
@@ -2613,20 +2620,20 @@ components:
         provider:
           type: string
           enum:
-          - MEU_PLUGGY
+            - MEU_PLUGGY
         clientIdMasked:
           type: string
         status:
           type: string
           enum:
-          - INCOMPLETE
-          - ACTIVE
-          - SYNCING
-          - SYNCED
-          - CREDENTIAL_FAILURE
-          - ACTION_REQUIRED
-          - AUTHORIZATION_EXPIRED
-          - ITEM_UNAVAILABLE
+            - INCOMPLETE
+            - ACTIVE
+            - SYNCING
+            - SYNCED
+            - CREDENTIAL_FAILURE
+            - ACTION_REQUIRED
+            - AUTHORIZATION_EXPIRED
+            - ITEM_UNAVAILABLE
         lastSyncAttemptAt:
           type: string
           format: date-time
@@ -2646,7 +2653,7 @@ components:
     ValidationResult:
       type: object
       required:
-      - valid
+        - valid
       properties:
         valid:
           type: boolean
@@ -2657,8 +2664,8 @@ components:
     Connection:
       type: object
       required:
-      - id
-      - status
+        - id
+        - status
       properties:
         id:
           type: string
@@ -2671,9 +2678,10 @@ components:
             de exibição é personalizado.
         displayName:
           type:
-          - string
-          - 'null'
-          description: Nome efetivamente exibido; usa o nome personalizado quando
+            - string
+            - "null"
+          description:
+            Nome efetivamente exibido; usa o nome personalizado quando
             existir, senão o nome original.
         nameCustomized:
           type: boolean
@@ -2681,14 +2689,14 @@ components:
         status:
           type: string
           enum:
-          - INCOMPLETE
-          - ACTIVE
-          - SYNCING
-          - SYNCED
-          - CREDENTIAL_FAILURE
-          - ACTION_REQUIRED
-          - AUTHORIZATION_EXPIRED
-          - ITEM_UNAVAILABLE
+            - INCOMPLETE
+            - ACTIVE
+            - SYNCING
+            - SYNCED
+            - CREDENTIAL_FAILURE
+            - ACTION_REQUIRED
+            - AUTHORIZATION_EXPIRED
+            - ITEM_UNAVAILABLE
         consentExpiresAt:
           type: string
           format: date-time
@@ -2702,123 +2710,124 @@ components:
         reservedBalanceTreatment:
           type: string
           enum:
-          - UNKNOWN
-          - INCLUDED_IN_BALANCE
-          - SEPARATE_ASSET
+            - UNKNOWN
+            - INCLUDED_IN_BALANCE
+            - SEPARATE_ASSET
           description: Tratamento padrão dos saldos reservados para as contas
             desta conexão. A conta pode sobrescrever.
         quality:
-          $ref: '#/components/schemas/ConnectionQualitySummary'
+          $ref: "#/components/schemas/ConnectionQualitySummary"
           description: Qualidade/frescor derivada. Campo opcional para
             compatibilidade com consumidores antigos.
     ConnectionQualitySummary:
       type: object
       required:
-      - state
-      - reasonCode
-      - action
-      - actionRequired
+        - state
+        - reasonCode
+        - action
+        - actionRequired
       properties:
         state:
           type: string
           enum:
-          - UPDATED
-          - POSSIBLY_OUTDATED
-          - UNKNOWN
-          - IMPORT_PENDING
-          - PARTIAL
-          - TEMPORARY_ERROR
-          - ACTION_REQUIRED
-          - NO_DATA
+            - UPDATED
+            - POSSIBLY_OUTDATED
+            - UNKNOWN
+            - IMPORT_PENDING
+            - PARTIAL
+            - TEMPORARY_ERROR
+            - ACTION_REQUIRED
+            - NO_DATA
         reasonCode:
           type: string
         action:
           type: string
           enum:
-          - NONE
-          - COMPLETE_CONNECTION
-          - REAUTHORIZE_MEU_PLUGGY
-          - UPDATE_ITEM_ID
-          - CHECK_CREDENTIALS
-          - AUTHORIZE_AT_BANK
-          - WAIT_AUTOMATIC_RETRY
-          - WAIT_IMPORT
-          - CHECK_AVAILABLE_DATA
+            - NONE
+            - COMPLETE_CONNECTION
+            - REAUTHORIZE_MEU_PLUGGY
+            - UPDATE_ITEM_ID
+            - CHECK_CREDENTIALS
+            - AUTHORIZE_AT_BANK
+            - WAIT_AUTOMATIC_RETRY
+            - WAIT_IMPORT
+            - CHECK_AVAILABLE_DATA
         actionRequired:
           type: boolean
         providerLastUpdatedAt:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
           format: date-time
-          description: Sincronização informada pelo provedor; não é atualização da
+          description:
+            Sincronização informada pelo provedor; não é atualização da
             instituição bancária.
         metadataCheckedAt:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
           format: date-time
         providerResourcesCollectedAt:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
           format: date-time
         resourcesCheckedAt:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
           format: date-time
         resourcesCheckErrorCode:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
         lastImportAttemptAt:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
           format: date-time
         lastImportAttemptStatus:
           type: string
           enum:
-          - SUCCESS
-          - PARTIAL
-          - EMPTY
-          - AUTH_ERROR
-          - RATE_LIMITED
-          - TIMEOUT
-          - FAILED
+            - SUCCESS
+            - PARTIAL
+            - EMPTY
+            - AUTH_ERROR
+            - RATE_LIMITED
+            - TIMEOUT
+            - FAILED
         lastImportCompletedAt:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
           format: date-time
         lastImportCompletedStatus:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
           enum:
-          - SUCCESS
-          - PARTIAL
-          - EMPTY
+            - SUCCESS
+            - PARTIAL
+            - EMPTY
         lastImportErrorCode:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
         nextAutoSyncAt:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
           format: date-time
           description: Nulo é normal para Item proxy Meu Pluggy.
         coverageState:
           type: string
           enum:
-          - COMPLETE
-          - PARTIAL
-          - UNKNOWN
-          - ERROR
+            - COMPLETE
+            - PARTIAL
+            - UNKNOWN
+            - ERROR
         coverageSummary:
-          $ref: '#/components/schemas/ConnectionCoverageSummary'
+          $ref: "#/components/schemas/ConnectionCoverageSummary"
     ConnectionCoverageSummary:
       type: object
       properties:
@@ -2835,39 +2844,39 @@ components:
     ConnectionProductQuality:
       type: object
       required:
-      - product
-      - originAvailability
-      - importStatus
+        - product
+        - originAvailability
+        - importStatus
       properties:
         product:
           type: string
           enum:
-          - ACCOUNTS
-          - CREDIT_CARDS
-          - TRANSACTIONS
-          - INVESTMENTS
+            - ACCOUNTS
+            - CREDIT_CARDS
+            - TRANSACTIONS
+            - INVESTMENTS
         originAvailability:
           type: string
           enum:
-          - AVAILABLE
-          - PARTIAL
-          - PENDING_AUTHORIZATION
-          - UNAVAILABLE
-          - TEMPORARILY_UNAVAILABLE
-          - NOT_SHARED
-          - UNKNOWN
-          - ERROR
-          - NOT_APPLICABLE
+            - AVAILABLE
+            - PARTIAL
+            - PENDING_AUTHORIZATION
+            - UNAVAILABLE
+            - TEMPORARILY_UNAVAILABLE
+            - NOT_SHARED
+            - UNKNOWN
+            - ERROR
+            - NOT_APPLICABLE
         importStatus:
           type: string
           enum:
-          - IMPORTED
-          - PENDING
-          - PARTIAL
-          - FAILED
-          - EMPTY
-          - NOT_STARTED
-          - UNKNOWN
+            - IMPORTED
+            - PENDING
+            - PARTIAL
+            - FAILED
+            - EMPTY
+            - NOT_STARTED
+            - UNKNOWN
         resourceCount:
           type: integer
         availableResourceCount:
@@ -2878,62 +2887,62 @@ components:
           type: integer
         observedAt:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
           format: date-time
         checkedAt:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
           format: date-time
         errorCode:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
         reasonCode:
           type: string
         action:
           type: string
           enum:
-          - NONE
-          - COMPLETE_CONNECTION
-          - REAUTHORIZE_MEU_PLUGGY
-          - UPDATE_ITEM_ID
-          - CHECK_CREDENTIALS
-          - AUTHORIZE_AT_BANK
-          - WAIT_AUTOMATIC_RETRY
-          - WAIT_IMPORT
-          - CHECK_AVAILABLE_DATA
+            - NONE
+            - COMPLETE_CONNECTION
+            - REAUTHORIZE_MEU_PLUGGY
+            - UPDATE_ITEM_ID
+            - CHECK_CREDENTIALS
+            - AUTHORIZE_AT_BANK
+            - WAIT_AUTOMATIC_RETRY
+            - WAIT_IMPORT
+            - CHECK_AVAILABLE_DATA
     ConnectionQualityDetail:
       type: object
       required:
-      - summary
-      - products
+        - summary
+        - products
       properties:
         summary:
-          $ref: '#/components/schemas/ConnectionQualitySummary'
+          $ref: "#/components/schemas/ConnectionQualitySummary"
         products:
           type: array
           items:
-            $ref: '#/components/schemas/ConnectionProductQuality'
+            $ref: "#/components/schemas/ConnectionProductQuality"
     ConnectionOverallQuality:
       type: object
       required:
-      - state
-      - reasonCode
-      - connectionCount
+        - state
+        - reasonCode
+        - connectionCount
       properties:
         state:
           type: string
           enum:
-          - UPDATED
-          - POSSIBLY_OUTDATED
-          - UNKNOWN
-          - IMPORT_PENDING
-          - PARTIAL
-          - TEMPORARY_ERROR
-          - ACTION_REQUIRED
-          - NO_DATA
+            - UPDATED
+            - POSSIBLY_OUTDATED
+            - UNKNOWN
+            - IMPORT_PENDING
+            - PARTIAL
+            - TEMPORARY_ERROR
+            - ACTION_REQUIRED
+            - NO_DATA
         reasonCode:
           type: string
         connectionCount:
@@ -2957,11 +2966,12 @@ components:
     ConnectionCreateRequest:
       type: object
       required:
-      - itemId
+        - itemId
       properties:
         itemId:
           type: string
-          description: UUID do item exibido em Itens Conectados na página Demo da
+          description:
+            UUID do item exibido em Itens Conectados na página Demo da
             aplicação no Dashboard Pluggy, criado pela mesma aplicação Meu Pluggy do
             Client ID autenticado. Não use o UUID da página de detalhes da conta
             (`accountId`). Item de outra aplicação, removido ou com formato inválido
@@ -2969,7 +2979,7 @@ components:
     ConnectionUpdateRequest:
       type: object
       required:
-      - itemId
+        - itemId
       properties:
         itemId:
           type: string
@@ -2980,7 +2990,7 @@ components:
     ConnectionDisplayNameRequest:
       type: object
       required:
-      - displayName
+        - displayName
       properties:
         displayName:
           type: string
@@ -2990,25 +3000,25 @@ components:
     ConnectionReservedBalanceTreatmentRequest:
       type: object
       required:
-      - treatment
+        - treatment
       properties:
         treatment:
           type: string
           enum:
-          - UNKNOWN
-          - INCLUDED_IN_BALANCE
-          - SEPARATE_ASSET
+            - UNKNOWN
+            - INCLUDED_IN_BALANCE
+            - SEPARATE_ASSET
           description: Tratamento padrão das contas da conexão.
     ConnectionPage:
       type: object
       required:
-      - items
-      - hasMore
+        - items
+        - hasMore
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/Connection'
+            $ref: "#/components/schemas/Connection"
         nextCursor:
           type: string
         hasMore:
@@ -3016,11 +3026,11 @@ components:
     Account:
       type: object
       required:
-      - id
-      - type
-      - origin
-      - currency
-      - currentBalance
+        - id
+        - type
+        - origin
+        - currency
+        - currentBalance
       properties:
         id:
           type: string
@@ -3028,18 +3038,18 @@ components:
         type:
           type: string
           enum:
-          - BANK
-          - CREDIT
-          - CASH
-          - WALLET
-          - UNKNOWN
+            - BANK
+            - CREDIT
+            - CASH
+            - WALLET
+            - UNKNOWN
         subtype:
           type: string
         origin:
           type: string
           enum:
-          - IMPORTED
-          - MANUAL
+            - IMPORTED
+            - MANUAL
         institutionName:
           type: string
         alias:
@@ -3049,8 +3059,8 @@ components:
             informado pelo usuário.
         providerName:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
           description: Nome original recebido do Pluggy. Nulo em conta manual.
         nameCustomized:
           type: boolean
@@ -3072,19 +3082,20 @@ components:
         reservedBalanceTreatment:
           type: string
           enum:
-          - UNKNOWN
-          - INCLUDED_IN_BALANCE
-          - SEPARATE_ASSET
+            - UNKNOWN
+            - INCLUDED_IN_BALANCE
+            - SEPARATE_ASSET
           description: Como o saldo reservado entra no patrimônio. UNKNOWN não
             soma; INCLUDED_IN_BALANCE apenas detalha; SEPARATE_ASSET soma como
             ativo separado.
         reservedBalanceTreatmentSource:
           type: string
           enum:
-          - ACCOUNT
-          - CONNECTION
-          - UNKNOWN
-          description: Origem do tratamento efetivo (override da conta, padrão da
+            - ACCOUNT
+            - CONNECTION
+            - UNKNOWN
+          description:
+            Origem do tratamento efetivo (override da conta, padrão da
             conexão ou não definido).
         currency:
           type: string
@@ -3113,35 +3124,35 @@ components:
           type: string
           maxLength: 500
         cardProfile:
-          $ref: '#/components/schemas/CardProfile'
+          $ref: "#/components/schemas/CardProfile"
         connectionStatus:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
           description: Estado da conexão de origem, separado do estado da conta.
           enum:
-          - INCOMPLETE
-          - ACTIVE
-          - SYNCING
-          - SYNCED
-          - CREDENTIAL_FAILURE
-          - ACTION_REQUIRED
-          - AUTHORIZATION_EXPIRED
-          - ITEM_UNAVAILABLE
+            - INCOMPLETE
+            - ACTIVE
+            - SYNCING
+            - SYNCED
+            - CREDENTIAL_FAILURE
+            - ACTION_REQUIRED
+            - AUTHORIZATION_EXPIRED
+            - ITEM_UNAVAILABLE
     ManualAccountRequest:
       type: object
       required:
-      - type
-      - alias
-      - referenceBalance
-      - referenceDate
+        - type
+        - alias
+        - referenceBalance
+        - referenceDate
       properties:
         type:
           type: string
           enum:
-          - BANK
-          - CASH
-          - WALLET
+            - BANK
+            - CASH
+            - WALLET
         alias:
           type: string
         referenceBalance:
@@ -3171,23 +3182,24 @@ components:
         status:
           type: string
           enum:
-          - ACTIVE
-          - INACTIVE
+            - ACTIVE
+            - INACTIVE
     AccountDisplayNameRequest:
       type: object
       required:
-      - displayName
+        - displayName
       properties:
         displayName:
           type: string
           minLength: 1
           maxLength: 120
-          description: Nome local exibido para a conta ou cartão importado. Não é
+          description:
+            Nome local exibido para a conta ou cartão importado. Não é
             enviado ao Pluggy e não altera o nome original.
     AccountInvestmentRequest:
       type: object
       required:
-      - investmentAccount
+        - investmentAccount
       properties:
         investmentAccount:
           type: boolean
@@ -3196,19 +3208,19 @@ components:
     ReservedBalanceTreatmentRequest:
       type: object
       required:
-      - treatment
+        - treatment
       properties:
         treatment:
           type: string
           enum:
-          - UNKNOWN
-          - INCLUDED_IN_BALANCE
-          - SEPARATE_ASSET
+            - UNKNOWN
+            - INCLUDED_IN_BALANCE
+            - SEPARATE_ASSET
           description: Como o saldo reservado entra no patrimônio.
     ReservedBalanceDisplayNameRequest:
       type: object
       required:
-      - displayName
+        - displayName
       properties:
         displayName:
           type: string
@@ -3218,13 +3230,13 @@ components:
     ReservedBalance:
       type: object
       required:
-      - id
-      - accountId
-      - name
-      - nameCustomized
-      - amount
-      - currency
-      - stale
+        - id
+        - accountId
+        - name
+        - nameCustomized
+        - amount
+        - currency
+        - stale
       properties:
         id:
           type: string
@@ -3236,7 +3248,7 @@ components:
           type: string
           description: Nome exibido (local quando existir; senão o do provedor).
         providerName:
-          type: [string, 'null']
+          type: [string, "null"]
           description: Nome original devolvido pelo provedor.
         nameCustomized:
           type: boolean
@@ -3245,65 +3257,66 @@ components:
         currency:
           type: string
         referenceDate:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date
         stale:
           type: boolean
         amounts:
           type: array
-          description: Faixas do saldo reservado com remuneração, quando o provedor
+          description:
+            Faixas do saldo reservado com remuneração, quando o provedor
             informa.
           items:
-            $ref: '#/components/schemas/ReservedBalanceAmount'
+            $ref: "#/components/schemas/ReservedBalanceAmount"
     ReservedBalanceAmount:
       type: object
       required:
-      - amount
-      - currency
+        - amount
+        - currency
       properties:
         amount:
           type: string
         currency:
           type: string
         indexer:
-          type: [string, 'null']
+          type: [string, "null"]
         rateType:
-          type: [string, 'null']
+          type: [string, "null"]
         calculation:
-          type: [string, 'null']
+          type: [string, "null"]
         ratePeriodicity:
-          type: [string, 'null']
+          type: [string, "null"]
         preFixedRate:
-          type: [string, 'null']
+          type: [string, "null"]
           description: Taxa pré-fixada como fração (0,3 = 30%).
         postFixedIndexerPercentage:
-          type: [string, 'null']
+          type: [string, "null"]
           description: Percentual do indexador como fração (1,149992 = 114,9992%).
         indexerAdditionalInfo:
-          type: [string, 'null']
+          type: [string, "null"]
     ReservedBalanceList:
       type: object
       required:
-      - items
+        - items
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/ReservedBalance'
+            $ref: "#/components/schemas/ReservedBalance"
     ReservedBalanceHistory:
       type: object
       required:
-      - items
+        - items
       properties:
         items:
           type: array
           items:
             type: object
             required:
-            - referenceDate
-            - value
-            - currency
-            - included
+              - referenceDate
+              - value
+              - currency
+              - included
             properties:
               referenceDate:
                 type: string
@@ -3317,19 +3330,19 @@ components:
     AccountList:
       type: object
       required:
-      - items
+        - items
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/Account'
+            $ref: "#/components/schemas/Account"
     CardProfile:
       type: object
       required:
-      - accountId
-      - closingDay
-      - dueDay
-      - creditBalance
+        - accountId
+        - closingDay
+        - dueDay
+        - creditBalance
       properties:
         accountId:
           type: string
@@ -3363,11 +3376,11 @@ components:
     CardOverview:
       type: object
       required:
-      - totalOutstanding
-      - totalLimit
-      - totalUsed
-      - nextDueDate
-      - items
+        - totalOutstanding
+        - totalLimit
+        - totalUsed
+        - nextDueDate
+        - items
       properties:
         totalOutstanding:
           type: string
@@ -3379,80 +3392,80 @@ components:
           type: string
           description: Soma do valor utilizado informado pelos cartões em BRL.
         nextDueDate:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date
         items:
           type: array
           items:
-            $ref: '#/components/schemas/CardOverviewItem'
+            $ref: "#/components/schemas/CardOverviewItem"
     CardOverviewItem:
       type: object
       required:
-      - accountId
-      - alias
-      - institutionName
-      - status
-      - currency
-      - hasCycle
-      - closingDay
-      - dueDay
-      - creditLimit
-      - creditBalance
-      - usedAmount
-      - outstanding
-      - invoicedOutstanding
-      - providerDifference
-      - utilization
-      - nextDueDate
-      - currentInvoice
-      - nextDueInvoice
-      - pendingCount
-      - unallocatedCount
-      - pendingPurchaseCount
-      - pendingPurchaseTotal
-      - unallocatedPurchaseCount
-      - unallocatedPurchaseTotal
-      - unallocatedCreditCount
-      - unallocatedCreditTotal
+        - accountId
+        - alias
+        - institutionName
+        - status
+        - currency
+        - hasCycle
+        - closingDay
+        - dueDay
+        - creditLimit
+        - creditBalance
+        - usedAmount
+        - outstanding
+        - invoicedOutstanding
+        - providerDifference
+        - utilization
+        - nextDueDate
+        - currentInvoice
+        - nextDueInvoice
+        - pendingCount
+        - unallocatedCount
+        - pendingPurchaseCount
+        - pendingPurchaseTotal
+        - unallocatedPurchaseCount
+        - unallocatedPurchaseTotal
+        - unallocatedCreditCount
+        - unallocatedCreditTotal
       properties:
         accountId:
           type: string
           format: uuid
         alias:
-          type: [string, 'null']
+          type: [string, "null"]
         institutionName:
-          type: [string, 'null']
+          type: [string, "null"]
         status:
           type: string
           enum:
-          - ACTIVE
-          - INACTIVE
-          - UNAVAILABLE
-          - CLOSED
+            - ACTIVE
+            - INACTIVE
+            - UNAVAILABLE
+            - CLOSED
         currency:
           type: string
         hasCycle:
           type: boolean
         closingDay:
-          type: [integer, 'null']
+          type: [integer, "null"]
           minimum: 1
           maximum: 31
         dueDay:
-          type: [integer, 'null']
+          type: [integer, "null"]
           minimum: 1
           maximum: 31
         creditLimit:
-          type: [string, 'null']
+          type: [string, "null"]
         creditBalance:
-          type: [string, 'null']
+          type: [string, "null"]
         availableCreditLimit:
-          type: [string, 'null']
+          type: [string, "null"]
         brand:
-          type: [string, 'null']
+          type: [string, "null"]
         level:
-          type: [string, 'null']
+          type: [string, "null"]
         last4:
-          type: [string, 'null']
+          type: [string, "null"]
         usedAmount:
           type: string
         outstanding:
@@ -3465,19 +3478,19 @@ components:
           type: string
           description: Diferença entre o saldo do provedor e a fatura corrente local; não representa compras a faturar.
         utilization:
-          type: [string, 'null']
+          type: [string, "null"]
           description: Percentual utilizado do limite, com duas casas decimais.
         nextDueDate:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date
         currentInvoice:
           oneOf:
-          - $ref: '#/components/schemas/Invoice'
-          - type: 'null'
+            - $ref: "#/components/schemas/Invoice"
+            - type: "null"
         nextDueInvoice:
           oneOf:
-          - $ref: '#/components/schemas/Invoice'
-          - type: 'null'
+            - $ref: "#/components/schemas/Invoice"
+            - type: "null"
         pendingCount:
           type: integer
           minimum: 0
@@ -3505,8 +3518,8 @@ components:
     CardProfileRequest:
       type: object
       required:
-      - closingDay
-      - dueDay
+        - closingDay
+        - dueDay
       properties:
         closingDay:
           type: integer
@@ -3521,15 +3534,15 @@ components:
     Transaction:
       type: object
       required:
-      - id
-      - accountId
-      - source
-      - type
-      - status
-      - postedOn
-      - amount
-      - currency
-      - description
+        - id
+        - accountId
+        - source
+        - type
+        - status
+        - postedOn
+        - amount
+        - currency
+        - description
       properties:
         id:
           type: string
@@ -3545,25 +3558,25 @@ components:
         source:
           type: string
           enum:
-          - IMPORTED
-          - MANUAL
+            - IMPORTED
+            - MANUAL
         type:
           type: string
           enum:
-          - DEBIT
-          - CREDIT
-          - TRANSFER
-          - REFUND
-          - CHARGEBACK
-          - ADJUSTMENT
+            - DEBIT
+            - CREDIT
+            - TRANSFER
+            - REFUND
+            - CHARGEBACK
+            - ADJUSTMENT
           description: Classificação do movimento; deve ser consistente com o sinal de amount.
         status:
           type: string
           enum:
-          - PENDING
-          - POSTED
-          - SOURCE_REMOVED
-          - RECONCILED
+            - PENDING
+            - POSTED
+            - SOURCE_REMOVED
+            - RECONCILED
           description: Status efetivo. SOURCE_REMOVED é aplicado automaticamente
             quando a transação desaparece de uma leitura conclusiva e não vazia;
             se ela reaparecer, o status volta ao valor atual da origem.
@@ -3572,8 +3585,9 @@ components:
           format: date
         amount:
           type: string
-          description: 'String decimal assinada: negativa para saída, positiva para entrada. O tipo deve
-            ser consistente com o sinal.'
+          description:
+            "String decimal assinada: negativa para saída, positiva para entrada. O tipo deve
+            ser consistente com o sinal."
         currency:
           type: string
         description:
@@ -3597,7 +3611,8 @@ components:
         relatedTransactionId:
           type: string
           format: uuid
-          description: Transação original para reembolso/chargeback; deve pertencer ao mesmo usuário e
+          description:
+            Transação original para reembolso/chargeback; deve pertencer ao mesmo usuário e
             conta.
         adjustmentReason:
           type: string
@@ -3610,13 +3625,13 @@ components:
     TransactionPage:
       type: object
       required:
-      - items
-      - hasMore
+        - items
+        - hasMore
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/Transaction'
+            $ref: "#/components/schemas/Transaction"
         nextCursor:
           type: string
         hasMore:
@@ -3624,11 +3639,11 @@ components:
     ManualTransactionRequest:
       type: object
       required:
-      - accountId
-      - type
-      - postedOn
-      - amount
-      - description
+        - accountId
+        - type
+        - postedOn
+        - amount
+        - description
       properties:
         accountId:
           type: string
@@ -3636,12 +3651,12 @@ components:
         type:
           type: string
           enum:
-          - DEBIT
-          - CREDIT
-          - TRANSFER
-          - REFUND
-          - CHARGEBACK
-          - ADJUSTMENT
+            - DEBIT
+            - CREDIT
+            - TRANSFER
+            - REFUND
+            - CHARGEBACK
+            - ADJUSTMENT
         postedOn:
           type: string
           format: date
@@ -3692,10 +3707,10 @@ components:
     Category:
       type: object
       required:
-      - id
-      - name
-      - kind
-      - active
+        - id
+        - name
+        - kind
+        - active
       properties:
         id:
           type: string
@@ -3705,10 +3720,10 @@ components:
         kind:
           type: string
           enum:
-          - INCOME
-          - EXPENSE
-          - TRANSFER
-          - OTHER
+            - INCOME
+            - EXPENSE
+            - TRANSFER
+            - OTHER
         predefined:
           type: boolean
         active:
@@ -3716,17 +3731,17 @@ components:
     CategoryList:
       type: object
       required:
-      - items
+        - items
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/Category'
+            $ref: "#/components/schemas/Category"
     CategoryRequest:
       type: object
       required:
-      - name
-      - kind
+        - name
+        - kind
       properties:
         name:
           type: string
@@ -3735,28 +3750,28 @@ components:
         kind:
           type: string
           enum:
-          - INCOME
-          - EXPENSE
-          - TRANSFER
-          - OTHER
+            - INCOME
+            - EXPENSE
+            - TRANSFER
+            - OTHER
     Invoice:
       type: object
       required:
-      - id
-      - cardAccountId
-      - cycleStart
-      - cycleEnd
-      - closingDate
-      - dueDate
-      - status
-      - total
-      - paymentsTotal
-      - outstanding
-      - appliedCredit
-      - source
-      - hasAdjustments
-      - adjustmentCount
-      - missingPurchases
+        - id
+        - cardAccountId
+        - cycleStart
+        - cycleEnd
+        - closingDate
+        - dueDate
+        - status
+        - total
+        - paymentsTotal
+        - outstanding
+        - appliedCredit
+        - source
+        - hasAdjustments
+        - adjustmentCount
+        - missingPurchases
       properties:
         id:
           type: string
@@ -3779,11 +3794,11 @@ components:
         status:
           type: string
           enum:
-          - OPEN
-          - CLOSED
-          - PARTIALLY_PAID
-          - PAID
-          - OVERDUE
+            - OPEN
+            - CLOSED
+            - PARTIALLY_PAID
+            - PAID
+            - OVERDUE
         total:
           type: string
         paymentsTotal:
@@ -3799,7 +3814,7 @@ components:
         source:
           type: string
           enum:
-          - LOCAL
+            - LOCAL
         hasAdjustments:
           type: boolean
           description: Indica ajuste manual em fatura fechada/paga; não substitui o status de pagamento.
@@ -3809,7 +3824,7 @@ components:
           description: Quantidade de ajustes manuais.
         providerBill:
           allOf:
-          - $ref: '#/components/schemas/ProviderBill'
+            - $ref: "#/components/schemas/ProviderBill"
           description: Bill oficial do provedor para conciliação; ausente quando o conector não a retorna. Não reescreve compras, mas a evidência de pagamento participa do saldo e do status locais.
         missingPurchases:
           type: boolean
@@ -3817,17 +3832,17 @@ components:
     ProviderBill:
       type: object
       required:
-      - dueDate
-      - total
-      - paymentsTotal
-      - financeCharges
-      - settled
-      - totalDifference
-      - paymentsDifference
-      - reconciled
-      - ignoredPayments
-      - syncedOn
-      - payments
+        - dueDate
+        - total
+        - paymentsTotal
+        - financeCharges
+        - settled
+        - totalDifference
+        - paymentsDifference
+        - reconciled
+        - ignoredPayments
+        - syncedOn
+        - payments
       properties:
         closingDate:
           type: string
@@ -3867,12 +3882,12 @@ components:
         payments:
           type: array
           items:
-            $ref: '#/components/schemas/ProviderBillPayment'
+            $ref: "#/components/schemas/ProviderBillPayment"
     ProviderBillPayment:
       type: object
       required:
-      - paidOn
-      - amount
+        - paidOn
+        - amount
       properties:
         paidOn:
           type: string
@@ -3885,27 +3900,27 @@ components:
           type: string
     InvoiceDetail:
       allOf:
-      - $ref: '#/components/schemas/Invoice'
-      - type: object
-        properties:
-          items:
-            type: array
+        - $ref: "#/components/schemas/Invoice"
+        - type: object
+          properties:
             items:
-              $ref: '#/components/schemas/InvoiceItem'
-          payments:
-            type: array
-            items:
-              $ref: '#/components/schemas/InvoicePayment'
+              type: array
+              items:
+                $ref: "#/components/schemas/InvoiceItem"
+            payments:
+              type: array
+              items:
+                $ref: "#/components/schemas/InvoicePayment"
     InvoicePage:
       type: object
       required:
-      - items
-      - hasMore
+        - items
+        - hasMore
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/Invoice'
+            $ref: "#/components/schemas/Invoice"
         nextCursor:
           type: string
         hasMore:
@@ -3913,14 +3928,14 @@ components:
     InvoiceItem:
       type: object
       required:
-      - id
-      - invoiceId
-      - kind
-      - reportingEffect
-      - source
-      - description
-      - amount
-      - occurredOn
+        - id
+        - invoiceId
+        - kind
+        - reportingEffect
+        - source
+        - description
+        - amount
+        - occurredOn
       properties:
         id:
           type: string
@@ -3934,26 +3949,26 @@ components:
         kind:
           type: string
           enum:
-          - PURCHASE
-          - INSTALLMENT
-          - INTEREST
-          - FEE
-          - TAX
-          - CREDIT
-          - REFUND
-          - MANUAL_ADJUSTMENT
+            - PURCHASE
+            - INSTALLMENT
+            - INTEREST
+            - FEE
+            - TAX
+            - CREDIT
+            - REFUND
+            - MANUAL_ADJUSTMENT
         reportingEffect:
           type: string
           enum:
-          - EXPENSE_INCREASE
-          - EXPENSE_DECREASE
-          - NONE
+            - EXPENSE_INCREASE
+            - EXPENSE_DECREASE
+            - NONE
           description: Direção do efeito; o valor é sempre magnitude positiva.
         source:
           type: string
           enum:
-          - IMPORTED
-          - MANUAL
+            - IMPORTED
+            - MANUAL
         description:
           type: string
         amount:
@@ -3971,28 +3986,28 @@ components:
           minimum: 0
           description: Quantidade de correções auditadas do item.
       allOf:
-      - if:
-          properties:
-            kind:
-              enum:
-              - PURCHASE
-              - INSTALLMENT
-          required:
-          - kind
-        then:
-          required:
-          - transactionId
-          properties:
-            transactionId:
-              type: string
-              format: uuid
+        - if:
+            properties:
+              kind:
+                enum:
+                  - PURCHASE
+                  - INSTALLMENT
+            required:
+              - kind
+          then:
+            required:
+              - transactionId
+            properties:
+              transactionId:
+                type: string
+                format: uuid
     InvoiceItemCorrection:
       type: object
       required:
-      - id
-      - invoiceItemId
-      - fieldName
-      - changedAt
+        - id
+        - invoiceItemId
+        - fieldName
+        - changedAt
       properties:
         id:
           type: string
@@ -4014,23 +4029,23 @@ components:
     InvoiceItemRequest:
       type: object
       required:
-      - kind
-      - reportingEffect
-      - description
-      - amount
-      - occurredOn
+        - kind
+        - reportingEffect
+        - description
+        - amount
+        - occurredOn
       properties:
         kind:
           type: string
           enum:
-          - PURCHASE
-          - INSTALLMENT
-          - INTEREST
-          - FEE
-          - TAX
-          - CREDIT
-          - REFUND
-          - MANUAL_ADJUSTMENT
+            - PURCHASE
+            - INSTALLMENT
+            - INTEREST
+            - FEE
+            - TAX
+            - CREDIT
+            - REFUND
+            - MANUAL_ADJUSTMENT
         transactionId:
           type: string
           format: uuid
@@ -4038,10 +4053,11 @@ components:
         reportingEffect:
           type: string
           enum:
-          - EXPENSE_INCREASE
-          - EXPENSE_DECREASE
-          - NONE
-          description: Obrigatório; ignorado em itens espelho (transactionId presente), que
+            - EXPENSE_INCREASE
+            - EXPENSE_DECREASE
+            - NONE
+          description:
+            Obrigatório; ignorado em itens espelho (transactionId presente), que
             são sempre gravados com NONE e têm a direção derivada do tipo e do total da fatura.
         description:
           type: string
@@ -4057,31 +4073,31 @@ components:
         totalInstallments:
           type: integer
       allOf:
-      - if:
-          properties:
-            kind:
-              enum:
-              - PURCHASE
-              - INSTALLMENT
-          required:
-          - kind
-        then:
-          required:
-          - transactionId
-          properties:
-            transactionId:
-              type: string
-              format: uuid
+        - if:
+            properties:
+              kind:
+                enum:
+                  - PURCHASE
+                  - INSTALLMENT
+            required:
+              - kind
+          then:
+            required:
+              - transactionId
+            properties:
+              transactionId:
+                type: string
+                format: uuid
     InvoicePayment:
       type: object
       required:
-      - id
-      - invoiceId
-      - paymentAccountId
-      - amount
-      - paidOn
-      - status
-      - source
+        - id
+        - invoiceId
+        - paymentAccountId
+        - amount
+        - paidOn
+        - status
+        - source
       properties:
         id:
           type: string
@@ -4100,18 +4116,18 @@ components:
         status:
           type: string
           enum:
-          - PENDING
-          - CONFIRMED
-          - REVERSED
+            - PENDING
+            - CONFIRMED
+            - REVERSED
         source:
           type: string
           enum:
-          - MANUAL
-          - IMPORTED
+            - MANUAL
+            - IMPORTED
     InvoiceReconciliationRequest:
       type: object
       required:
-      - reason
+        - reason
       properties:
         reason:
           type: string
@@ -4120,9 +4136,9 @@ components:
     InvoicePaymentRequest:
       type: object
       required:
-      - paymentAccountId
-      - amount
-      - paidOn
+        - paymentAccountId
+        - amount
+        - paidOn
       properties:
         paymentAccountId:
           type: string
@@ -4135,13 +4151,13 @@ components:
     InternalMatch:
       type: object
       required:
-      - id
-      - kind
-      - debitTransactionId
-      - creditTransactionId
-      - score
-      - status
-      - criteriaVersion
+        - id
+        - kind
+        - debitTransactionId
+        - creditTransactionId
+        - score
+        - status
+        - criteriaVersion
       properties:
         id:
           type: string
@@ -4149,8 +4165,8 @@ components:
         kind:
           type: string
           enum:
-          - TRANSFER
-          - CARD_PAYMENT
+            - TRANSFER
+            - CARD_PAYMENT
         debitTransactionId:
           type: string
           format: uuid
@@ -4162,9 +4178,9 @@ components:
         status:
           type: string
           enum:
-          - PENDING
-          - CONFIRMED
-          - REJECTED
+            - PENDING
+            - CONFIRMED
+            - REJECTED
         reason:
           type: string
         decidedAt:
@@ -4176,13 +4192,13 @@ components:
     InternalMatchPage:
       type: object
       required:
-      - items
-      - hasMore
+        - items
+        - hasMore
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/InternalMatch'
+            $ref: "#/components/schemas/InternalMatch"
         nextCursor:
           type: string
         hasMore:
@@ -4190,12 +4206,14 @@ components:
     DashboardSummary:
       type: object
       required:
-      - periodStart
-      - periodEnd
-      - periodResult
-      - currentBalance
-      - income
-      - expenses
+        - periodStart
+        - periodEnd
+        - periodResult
+        - currentBalance
+        - income
+        - expenses
+        - balanceQuality
+        - nextInvoice
       properties:
         periodStart:
           type: string
@@ -4218,7 +4236,8 @@ components:
           description: Total de receitas do período.
         expenses:
           type: string
-          description: Total de despesas do período. A distribuição por categoria é fornecida por /dashboard/categories
+          description:
+            Total de despesas do período. A distribuição por categoria é fornecida por /dashboard/categories
             e não é um total paralelo.
         pendingCount:
           type: integer
@@ -4255,15 +4274,135 @@ components:
           type: boolean
           description: true quando existe ao menos uma conexão com investimentos
             importados e o indicador pode ser exibido.
-      description: Resumo do dashboard em períodos calendário America/Sao_Paulo. currentBalance soma apenas
+        balanceQuality:
+          $ref: "#/components/schemas/DashboardBalanceQuality"
+        nextInvoice:
+          description:
+            Próxima fatura não paga com saldo em aberto e vencimento em
+            até 7 dias corridos ou já vencida; nula quando não aplicável.
+          oneOf:
+            - $ref: "#/components/schemas/DashboardInvoiceAttention"
+            - type: "null"
+      description:
+        Resumo do dashboard em períodos calendário America/Sao_Paulo. currentBalance soma apenas
         contas BANK, CASH e WALLET; cartões são exibidos separadamente em cardOutstandingBalance.
+    DashboardBalanceQuality:
+      type: object
+      required:
+        - coverageState
+        - coverageReason
+        - connectionCount
+        - completeCount
+        - partialCount
+        - unknownCount
+        - errorCount
+        - actionRequiredCount
+        - temporaryErrorCount
+        - manualAccountCount
+        - freshnessState
+        - freshnessReason
+      properties:
+        coverageState:
+          type: string
+          enum:
+            - COMPLETE
+            - PARTIAL
+            - UNKNOWN
+            - ERROR
+            - NOT_APPLICABLE
+          description:
+            Agrega a cobertura das conexões que contribuem para o saldo
+            filtrado; NOT_APPLICABLE quando só há contas manuais ou nenhuma conta elegível.
+        coverageReason:
+          type:
+            - string
+            - "null"
+          description: Código estável do pior estado de cobertura; nulo quando completa.
+        connectionCount:
+          type: integer
+          minimum: 0
+          description: Conexões que contribuem para as contas elegíveis do saldo filtrado.
+        completeCount:
+          type: integer
+          minimum: 0
+        partialCount:
+          type: integer
+          minimum: 0
+        unknownCount:
+          type: integer
+          minimum: 0
+        errorCount:
+          type: integer
+          minimum: 0
+        actionRequiredCount:
+          type: integer
+          minimum: 0
+        temporaryErrorCount:
+          type: integer
+          minimum: 0
+        manualAccountCount:
+          type: integer
+          minimum: 0
+          description: Contas manuais elegíveis incluídas no saldo filtrado.
+        freshnessState:
+          type: string
+          enum:
+            - CURRENT
+            - POSSIBLY_OUTDATED
+            - UNKNOWN
+          description: Estado de frescor independente da cobertura.
+        freshnessReason:
+          type:
+            - string
+            - "null"
+          description: Código estável do motivo de frescor; nulo quando atual.
+      description:
+        Cobertura e frescor do saldo em contas incluído no filtro atual.
+        Cobertura parcial/desconhecida não transforma o saldo em zero nem em total completo;
+        frescor vencido não transforma o total conhecido em parcial.
+    DashboardInvoiceAttention:
+      type: object
+      required:
+        - invoiceId
+        - cardAccountId
+        - cardLabel
+        - dueDate
+        - outstanding
+        - status
+        - overdue
+        - daysUntilDue
+      properties:
+        invoiceId:
+          type: string
+          format: uuid
+        cardAccountId:
+          type: string
+          format: uuid
+        cardLabel:
+          type: string
+          description: Alias ou instituição do cartão; fallback "Cartão".
+        dueDate:
+          type: string
+          format: date
+        outstanding:
+          type: string
+          description: Saldo em aberto maior que zero.
+        status:
+          type: string
+          description: Status existente da fatura.
+        overdue:
+          type: boolean
+          description: true quando o vencimento é anterior a hoje em America/Sao_Paulo.
+        daysUntilDue:
+          type: integer
+          description: Dias até o vencimento; negativo quando vencida, zero hoje.
     DashboardCategory:
       type: object
       required:
-      - categoryId
-      - categoryName
-      - amount
-      - transactionCount
+        - categoryId
+        - categoryName
+        - amount
+        - transactionCount
       properties:
         categoryId:
           type: string
@@ -4277,12 +4416,12 @@ components:
     DashboardBucket:
       type: object
       required:
-      - label
-      - start
-      - end
-      - income
-      - expenses
-      - result
+        - label
+        - start
+        - end
+        - income
+        - expenses
+        - result
       properties:
         label:
           type: string
@@ -4307,13 +4446,13 @@ components:
     ReportEntry:
       type: object
       required:
-      - id
-      - source
-      - sourceId
-      - origin
-      - occurredOn
-      - amount
-      - description
+        - id
+        - source
+        - sourceId
+        - origin
+        - occurredOn
+        - amount
+        - description
       properties:
         id:
           type: string
@@ -4321,16 +4460,16 @@ components:
         source:
           type: string
           enum:
-          - TRANSACTION
-          - INVOICE_ITEM
+            - TRANSACTION
+            - INVOICE_ITEM
         sourceId:
           type: string
           format: uuid
         origin:
           type: string
           enum:
-          - IMPORTED
-          - MANUAL
+            - IMPORTED
+            - MANUAL
           description: Origem normalizada; distingue importado de manual no drill-down.
         occurredOn:
           type: string
@@ -4357,13 +4496,13 @@ components:
     ReportEntryPage:
       type: object
       required:
-      - items
-      - hasMore
+        - items
+        - hasMore
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/ReportEntry'
+            $ref: "#/components/schemas/ReportEntry"
         nextCursor:
           type: string
         hasMore:
@@ -4371,8 +4510,8 @@ components:
     SyncAccepted:
       type: object
       required:
-      - jobId
-      - status
+        - jobId
+        - status
       properties:
         jobId:
           type: string
@@ -4380,13 +4519,13 @@ components:
         status:
           type: string
           enum:
-          - QUEUED
+            - QUEUED
     SyncRun:
       type: object
       required:
-      - id
-      - status
-      - startedAt
+        - id
+        - status
+        - startedAt
       properties:
         id:
           type: string
@@ -4420,13 +4559,13 @@ components:
     SyncRunPage:
       type: object
       required:
-      - items
-      - hasMore
+        - items
+        - hasMore
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/SyncRun'
+            $ref: "#/components/schemas/SyncRun"
         nextCursor:
           type: string
         hasMore:
@@ -4437,20 +4576,26 @@ components:
         integrations:
           type: array
           items:
-            $ref: '#/components/schemas/Integration'
+            $ref: "#/components/schemas/Integration"
         connections:
           type: array
           items:
-            $ref: '#/components/schemas/Connection'
+            $ref: "#/components/schemas/Connection"
         pendingJobs:
           type: integer
         overallQuality:
-          $ref: '#/components/schemas/ConnectionOverallQuality'
+          $ref: "#/components/schemas/ConnectionOverallQuality"
+        pendingInternalMatches:
+          type: integer
+          minimum: 0
+          description:
+            Movimentos internos aguardando confirmação do usuário; base
+            do contador global de Reconciliação.
     DeleteAccountRequest:
       type: object
       required:
-      - password
-      - confirmation
+        - password
+        - confirmation
       properties:
         password:
           type: string
@@ -4458,14 +4603,14 @@ components:
         confirmation:
           type: string
           enum:
-          - EXCLUIR
+            - EXCLUIR
     InvestmentIncomeRequest:
       type: object
       required:
-      - providerInvestmentId
-      - incomeType
-      - incomeDate
-      - amount
+        - providerInvestmentId
+        - incomeType
+        - incomeDate
+        - amount
       properties:
         providerInvestmentId:
           type: string
@@ -4474,12 +4619,12 @@ components:
         incomeType:
           type: string
           enum:
-          - DIVIDEND
-          - INTEREST
-          - JCP
-          - RENT
-          - COUPON
-          - OTHER
+            - DIVIDEND
+            - INTEREST
+            - JCP
+            - RENT
+            - COUPON
+            - OTHER
         incomeDate:
           type: string
           format: date
@@ -4493,13 +4638,13 @@ components:
     InvestmentIncomeEntry:
       type: object
       required:
-      - id
-      - targetId
-      - incomeType
-      - incomeDate
-      - amount
-      - source
-      - createdAt
+        - id
+        - targetId
+        - incomeType
+        - incomeDate
+        - amount
+        - source
+        - createdAt
       properties:
         id:
           type: string
@@ -4509,29 +4654,29 @@ components:
           format: uuid
           description: Posição importada associada.
         targetName:
-          type: [string, 'null']
+          type: [string, "null"]
         targetCode:
-          type: [string, 'null']
+          type: [string, "null"]
         incomeType:
           type: string
           enum:
-          - DIVIDEND
-          - INTEREST
-          - JCP
-          - RENT
-          - COUPON
-          - OTHER
+            - DIVIDEND
+            - INTEREST
+            - JCP
+            - RENT
+            - COUPON
+            - OTHER
         incomeDate:
           type: string
           format: date
         amount:
           type: string
         description:
-          type: [string, 'null']
+          type: [string, "null"]
         source:
           type: string
           enum:
-          - MANUAL
+            - MANUAL
         createdAt:
           type: string
           format: date-time
@@ -4539,41 +4684,41 @@ components:
       type: object
       properties:
         costBasis:
-          type: [string, 'null']
+          type: [string, "null"]
           description: Custo informado; nulo ou vazio limpa o valor.
     InvestmentAssetClassRequest:
       type: object
       properties:
         assetClass:
-          type: [string, 'null']
+          type: [string, "null"]
           enum:
-          - FII
-          - ACAO
-          - BDR
-          - DERIVATIVO
-          - RENDA_FIXA
-          - FUNDO
-          - ETF
-          - TITULO
-          - COE
-          - OUTRO
-          - null
+            - FII
+            - ACAO
+            - BDR
+            - DERIVATIVO
+            - RENDA_FIXA
+            - FUNDO
+            - ETF
+            - TITULO
+            - COE
+            - OUTRO
+            - null
           description: Nulo ou vazio volta à classificação automática do provedor.
     InvestmentOverview:
       type: object
       required:
-      - referenceDate
-      - providerValue
-      - totalValue
-      - activeCount
-      - closedCount
-      - unavailableCount
-      - incomeLast12Months
-      - incomeSource
-      - profitCoverageCount
-      - stale
-      - allocation
-      - coverage
+        - referenceDate
+        - providerValue
+        - totalValue
+        - activeCount
+        - closedCount
+        - unavailableCount
+        - incomeLast12Months
+        - incomeSource
+        - profitCoverageCount
+        - stale
+        - allocation
+        - coverage
       properties:
         referenceDate:
           type: string
@@ -4598,18 +4743,18 @@ components:
         incomeSource:
           type: string
           enum:
-          - PROVIDER
-          - MANUAL
-          - MIXED
-          - UNAVAILABLE
+            - PROVIDER
+            - MANUAL
+            - MIXED
+            - UNAVAILABLE
         profitReported:
-          type: [string, 'null']
+          type: [string, "null"]
           description: Soma de amountProfit informado pelo provedor; nulo quando nenhuma posição informa.
         profitCoverageCount:
           type: integer
           minimum: 0
         estimatedProfit:
-          type: [string, 'null']
+          type: [string, "null"]
           description: Resultado estimado com custo manual, custo original do
             provedor ou custo derivado das compras; inclui proventos e resgates.
             Nulo quando nenhuma posição tem custo conhecido.
@@ -4617,7 +4762,7 @@ components:
           type: integer
           minimum: 0
         lastSyncedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
         stale:
           type: boolean
@@ -4625,32 +4770,32 @@ components:
         allocation:
           type: array
           items:
-            $ref: '#/components/schemas/InvestmentAllocation'
+            $ref: "#/components/schemas/InvestmentAllocation"
         coverage:
           type: array
           items:
-            $ref: '#/components/schemas/InvestmentSource'
+            $ref: "#/components/schemas/InvestmentSource"
     InvestmentAllocation:
       type: object
       required:
-      - assetClass
-      - value
-      - count
-      - percentage
+        - assetClass
+        - value
+        - count
+        - percentage
       properties:
         assetClass:
           type: string
           enum:
-          - FII
-          - ACAO
-          - BDR
-          - DERIVATIVO
-          - RENDA_FIXA
-          - FUNDO
-          - ETF
-          - TITULO
-          - COE
-          - OUTRO
+            - FII
+            - ACAO
+            - BDR
+            - DERIVATIVO
+            - RENDA_FIXA
+            - FUNDO
+            - ETF
+            - TITULO
+            - COE
+            - OUTRO
         value:
           type: string
         count:
@@ -4661,12 +4806,12 @@ components:
     InvestmentSource:
       type: object
       required:
-      - connectionId
-      - scope
-      - resourceCount
-      - availableResourceCount
-      - pendingResourceCount
-      - unavailableResourceCount
+        - connectionId
+        - scope
+        - resourceCount
+        - availableResourceCount
+        - pendingResourceCount
+        - unavailableResourceCount
       properties:
         connectionId:
           type: string
@@ -4674,11 +4819,11 @@ components:
         scope:
           type: string
           enum:
-          - AVAILABLE
-          - NOT_SHARED
-          - PENDING_AUTHORIZATION
-          - UNKNOWN
-          - ERROR
+            - AVAILABLE
+            - NOT_SHARED
+            - PENDING_AUTHORIZATION
+            - UNKNOWN
+            - ERROR
         resourceCount:
           type: integer
           minimum: 0
@@ -4692,50 +4837,50 @@ components:
           type: integer
           minimum: 0
         resourcesCollectedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
         lastSyncedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
         errorCode:
-          type: [string, 'null']
+          type: [string, "null"]
     InvestmentSourceList:
       type: object
       required:
-      - items
+        - items
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/InvestmentSource'
+            $ref: "#/components/schemas/InvestmentSource"
     InvestmentContribution:
       type: object
       required:
-      - from
-      - to
-      - currency
-      - contributions
-      - withdrawals
-      - netContributions
-      - applied
-      - redeemed
-      - income
-      - fees
-      - idleCash
-      - portfolioValue
-      - cashBalance
-      - settlementDebits
-      - cumulativeContributions
-      - cumulativeWithdrawals
-      - feeSource
-      - trackingAvailable
-      - contributionCount
-      - withdrawalCount
-      - applicationCount
-      - positionCount
-      - months
-      - flows
-      - sources
+        - from
+        - to
+        - currency
+        - contributions
+        - withdrawals
+        - netContributions
+        - applied
+        - redeemed
+        - income
+        - fees
+        - idleCash
+        - portfolioValue
+        - cashBalance
+        - settlementDebits
+        - cumulativeContributions
+        - cumulativeWithdrawals
+        - feeSource
+        - trackingAvailable
+        - contributionCount
+        - withdrawalCount
+        - applicationCount
+        - positionCount
+        - months
+        - flows
+        - sources
       properties:
         from:
           type: string
@@ -4780,11 +4925,12 @@ components:
           type: string
           description: Débitos de liquidação de corretagem identificados no período.
         result:
-          type: [string, 'null']
-          description: portfolioValue + cashBalance - aportes líquidos acumulados;
+          type: [string, "null"]
+          description:
+            portfolioValue + cashBalance - aportes líquidos acumulados;
             nulo quando o período não termina hoje ou não há aportes rastreados.
         resultPercentage:
-          type: [string, 'null']
+          type: [string, "null"]
         cumulativeContributions:
           type: string
           description: Aportes desde o primeiro lançamento rastreado até `to`.
@@ -4793,15 +4939,15 @@ components:
         feeSource:
           type: string
           enum:
-          - PROVIDER
-          - DERIVED
-          - UNAVAILABLE
+            - PROVIDER
+            - DERIVED
+            - UNAVAILABLE
         trackingAvailable:
           type: boolean
           description: Falso quando alguma conexão não tem conta marcada como
             investimento; os fluxos bancários do perímetro ficam zerados.
         reconciliationDifference:
-          type: [string, 'null']
+          type: [string, "null"]
           description: settlementDebits - applied - fees; nulo sem débito de
             corretagem no período.
         contributionCount:
@@ -4819,27 +4965,27 @@ components:
         months:
           type: array
           items:
-            $ref: '#/components/schemas/InvestmentContributionMonth'
+            $ref: "#/components/schemas/InvestmentContributionMonth"
         flows:
           type: array
           items:
-            $ref: '#/components/schemas/InvestmentContributionFlow'
+            $ref: "#/components/schemas/InvestmentContributionFlow"
         sources:
           type: array
           items:
-            $ref: '#/components/schemas/InvestmentContributionSource'
+            $ref: "#/components/schemas/InvestmentContributionSource"
     InvestmentContributionMonth:
       type: object
       required:
-      - month
-      - contributions
-      - withdrawals
-      - netContributions
-      - applied
-      - redeemed
-      - income
-      - fees
-      - idleCash
+        - month
+        - contributions
+        - withdrawals
+        - netContributions
+        - applied
+        - redeemed
+        - income
+        - fees
+        - idleCash
       properties:
         month:
           type: string
@@ -4863,11 +5009,11 @@ components:
     InvestmentContributionFlow:
       type: object
       required:
-      - date
-      - kind
-      - amount
-      - source
-      - status
+        - date
+        - kind
+        - amount
+        - source
+        - status
       properties:
         date:
           type: string
@@ -4875,59 +5021,60 @@ components:
         kind:
           type: string
           enum:
-          - CONTRIBUTION
-          - WITHDRAWAL
-          - INTERNAL_TRANSFER
-          - APPLICATION
-          - REDEMPTION
-          - INCOME
-          - FEE
+            - CONTRIBUTION
+            - WITHDRAWAL
+            - INTERNAL_TRANSFER
+            - APPLICATION
+            - REDEMPTION
+            - INCOME
+            - FEE
         amount:
           type: string
-          description: Valor assinado; transferências internas aparecem com valor
+          description:
+            Valor assinado; transferências internas aparecem com valor
             absoluto e não entram nos totais.
         description:
-          type: [string, 'null']
+          type: [string, "null"]
         accountId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         connectionId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         transactionId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         investmentId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         investmentName:
-          type: [string, 'null']
+          type: [string, "null"]
         investmentCode:
-          type: [string, 'null']
+          type: [string, "null"]
         source:
           type: string
           enum:
-          - BANK
-          - PROVIDER
+            - BANK
+            - PROVIDER
         status:
           type: string
           enum:
-          - CONFIRMED
-          - SUGGESTED
-          - PROVIDER
+            - CONFIRMED
+            - SUGGESTED
+            - PROVIDER
     InvestmentContributionSource:
       type: object
       required:
-      - connectionId
-      - accountCount
-      - positionCount
-      - perimeterSource
+        - connectionId
+        - accountCount
+        - positionCount
+        - perimeterSource
       properties:
         connectionId:
           type: string
           format: uuid
         name:
-          type: [string, 'null']
+          type: [string, "null"]
         accountCount:
           type: integer
           minimum: 0
@@ -4937,21 +5084,21 @@ components:
         perimeterSource:
           type: string
           enum:
-          - ACCOUNT_FLAG
-          - CONNECTION_FALLBACK
-          - NOT_CONFIGURED
+            - ACCOUNT_FLAG
+            - CONNECTION_FALLBACK
+            - NOT_CONFIGURED
     InvestmentHolding:
       type: object
       required:
-      - id
-      - connectionId
-      - type
-      - assetClass
-      - classificationSource
-      - status
-      - currency
-      - profitSource
-      - stale
+        - id
+        - connectionId
+        - type
+        - assetClass
+        - classificationSource
+        - status
+        - currency
+        - profitSource
+        - stale
       properties:
         id:
           type: string
@@ -4960,137 +5107,137 @@ components:
           type: string
           format: uuid
         name:
-          type: [string, 'null']
+          type: [string, "null"]
         code:
-          type: [string, 'null']
+          type: [string, "null"]
         isin:
-          type: [string, 'null']
+          type: [string, "null"]
         type:
           type: string
         subtype:
-          type: [string, 'null']
+          type: [string, "null"]
         assetClass:
           type: string
           enum:
-          - FII
-          - ACAO
-          - BDR
-          - DERIVATIVO
-          - RENDA_FIXA
-          - FUNDO
-          - ETF
-          - TITULO
-          - COE
-          - OUTRO
+            - FII
+            - ACAO
+            - BDR
+            - DERIVATIVO
+            - RENDA_FIXA
+            - FUNDO
+            - ETF
+            - TITULO
+            - COE
+            - OUTRO
         classificationSource:
           type: string
           enum:
-          - PROVIDER
-          - CODE_HEURISTIC
-          - USER
+            - PROVIDER
+            - CODE_HEURISTIC
+            - USER
         status:
           type: string
         currency:
           type: string
         quantity:
-          type: [string, 'null']
+          type: [string, "null"]
         unitValue:
-          type: [string, 'null']
+          type: [string, "null"]
         amount:
-          type: [string, 'null']
+          type: [string, "null"]
         balance:
-          type: [string, 'null']
+          type: [string, "null"]
         amountOriginal:
-          type: [string, 'null']
+          type: [string, "null"]
         amountProfit:
-          type: [string, 'null']
+          type: [string, "null"]
         amountWithdrawal:
-          type: [string, 'null']
+          type: [string, "null"]
         taxes:
-          type: [string, 'null']
+          type: [string, "null"]
         taxes2:
-          type: [string, 'null']
+          type: [string, "null"]
         rate:
-          type: [string, 'null']
+          type: [string, "null"]
         rateType:
-          type: [string, 'null']
+          type: [string, "null"]
         fixedAnnualRate:
-          type: [string, 'null']
+          type: [string, "null"]
         lastMonthRate:
-          type: [string, 'null']
+          type: [string, "null"]
         annualRate:
-          type: [string, 'null']
+          type: [string, "null"]
         lastTwelveMonthsRate:
-          type: [string, 'null']
+          type: [string, "null"]
         referenceDate:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date
         purchaseDate:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date
         dueDate:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date
         gracePeriodDate:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date
         providerUpdatedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
         syncedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
         unavailableAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
         manualCostBasis:
-          type: [string, 'null']
+          type: [string, "null"]
         costBasis:
-          type: [string, 'null']
+          type: [string, "null"]
           description: Custo usado no resultado estimado; manual tem prioridade sobre amountOriginal.
         costBasisSource:
           type: string
           enum:
-          - MANUAL
-          - PROVIDER
-          - DERIVED
-          - UNAVAILABLE
+            - MANUAL
+            - PROVIDER
+            - DERIVED
+            - UNAVAILABLE
         incomeTotal:
           type: string
           description: Proventos do provedor e manuais somados para esta posição.
         estimatedProfit:
-          type: [string, 'null']
+          type: [string, "null"]
           description: balance + proventos + resgates - costBasis; nulo sem custo conhecido.
         estimatedReturnPercentage:
-          type: [string, 'null']
+          type: [string, "null"]
           description: Resultado estimado dividido pelo custo, com duas casas decimais.
         userAssetClass:
-          type: [string, 'null']
+          type: [string, "null"]
         profitSource:
           type: string
           enum:
-          - PROVIDER
-          - UNAVAILABLE
+            - PROVIDER
+            - UNAVAILABLE
         stale:
           type: boolean
     InvestmentHoldingList:
       type: object
       required:
-      - items
+        - items
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/InvestmentHolding'
+            $ref: "#/components/schemas/InvestmentHolding"
     InvestmentIncome:
       type: object
       required:
-      - from
-      - to
-      - total
-      - source
-      - byMonth
-      - items
+        - from
+        - to
+        - total
+        - source
+        - byMonth
+        - items
       properties:
         from:
           type: string
@@ -5103,24 +5250,24 @@ components:
         source:
           type: string
           enum:
-          - PROVIDER
-          - MANUAL
-          - MIXED
-          - UNAVAILABLE
+            - PROVIDER
+            - MANUAL
+            - MIXED
+            - UNAVAILABLE
         byMonth:
           type: array
           items:
-            $ref: '#/components/schemas/InvestmentIncomeMonth'
+            $ref: "#/components/schemas/InvestmentIncomeMonth"
         items:
           type: array
           items:
-            $ref: '#/components/schemas/InvestmentIncomeItem'
+            $ref: "#/components/schemas/InvestmentIncomeItem"
     InvestmentIncomeMonth:
       type: object
       required:
-      - month
-      - amount
-      - count
+        - month
+        - amount
+        - count
       properties:
         month:
           type: string
@@ -5133,15 +5280,15 @@ components:
     InvestmentIncomeItem:
       type: object
       required:
-      - date
-      - investmentId
-      - incomeType
-      - amount
-      - source
-      - editable
+        - date
+        - investmentId
+        - incomeType
+        - amount
+        - source
+        - editable
       properties:
         id:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: Identificador do provento manual; nulo para INTEREST do provedor.
         date:
@@ -5152,41 +5299,41 @@ components:
           format: uuid
           description: Posição importada associada.
         investmentName:
-          type: [string, 'null']
+          type: [string, "null"]
         code:
-          type: [string, 'null']
+          type: [string, "null"]
         type:
-          type: [string, 'null']
+          type: [string, "null"]
         incomeType:
           type: string
           enum:
-          - DIVIDEND
-          - INTEREST
-          - JCP
-          - RENT
-          - COUPON
-          - OTHER
+            - DIVIDEND
+            - INTEREST
+            - JCP
+            - RENT
+            - COUPON
+            - OTHER
         amount:
           type: string
         description:
-          type: [string, 'null']
+          type: [string, "null"]
         source:
           type: string
           enum:
-          - PROVIDER
-          - MANUAL
+            - PROVIDER
+            - MANUAL
         editable:
           type: boolean
     WealthOverview:
       type: object
       required:
-      - referenceDate
-      - grossAssets
-      - liabilities
-      - netWorth
-      - completeness
-      - hasData
-      - items
+        - referenceDate
+        - grossAssets
+        - liabilities
+        - netWorth
+        - completeness
+        - hasData
+        - items
       properties:
         referenceDate:
           type: string
@@ -5203,30 +5350,30 @@ components:
         completeness:
           type: string
           enum:
-          - COMPLETE
-          - PARTIAL
-          - ESTIMATED
+            - COMPLETE
+            - PARTIAL
+            - ESTIMATED
         hasData:
           type: boolean
           description: Indica se há ao menos uma fonte incluída na consolidação.
         items:
           type: array
           items:
-            $ref: '#/components/schemas/WealthItem'
+            $ref: "#/components/schemas/WealthItem"
     WealthSnapshotSummary:
       type: object
       required:
-      - id
-      - referenceDate
-      - capturedAt
-      - trigger
-      - completeness
-      - grossAssets
-      - liabilities
-      - netWorth
-      - itemCount
-      - includedItemCount
-      - hasPartialData
+        - id
+        - referenceDate
+        - capturedAt
+        - trigger
+        - completeness
+        - grossAssets
+        - liabilities
+        - netWorth
+        - itemCount
+        - includedItemCount
+        - hasPartialData
       properties:
         id:
           type: string
@@ -5240,14 +5387,14 @@ components:
         trigger:
           type: string
           enum:
-          - SCHEDULED
-          - MANUAL
+            - SCHEDULED
+            - MANUAL
         completeness:
           type: string
           enum:
-          - COMPLETE
-          - PARTIAL
-          - ESTIMATED
+            - COMPLETE
+            - PARTIAL
+            - ESTIMATED
         grossAssets:
           type: string
         liabilities:
@@ -5263,21 +5410,21 @@ components:
     WealthSnapshotItem:
       type: object
       required:
-      - sourceType
-      - description
-      - value
-      - currency
-      - included
-      - stale
+        - sourceType
+        - description
+        - value
+        - currency
+        - included
+        - stale
       properties:
         sourceType:
           type: string
           enum:
-          - ACCOUNT
-          - CARD
-          - INVESTMENT
-          - MANUAL_ASSET
-          - MANUAL_LIABILITY
+            - ACCOUNT
+            - CARD
+            - INVESTMENT
+            - MANUAL_ASSET
+            - MANUAL_LIABILITY
         sourceId:
           type: [string, "null"]
           format: uuid
@@ -5303,15 +5450,15 @@ components:
           type: boolean
     WealthSnapshot:
       allOf:
-      - $ref: '#/components/schemas/WealthSnapshotSummary'
-      - type: object
-        required:
-        - items
-        properties:
-          items:
-            type: array
+        - $ref: "#/components/schemas/WealthSnapshotSummary"
+        - type: object
+          required:
+            - items
+          properties:
             items:
-              $ref: '#/components/schemas/WealthSnapshotItem'
+              type: array
+              items:
+                $ref: "#/components/schemas/WealthSnapshotItem"
     WealthSnapshotCaptureRequest:
       type: object
       properties:
@@ -5321,10 +5468,10 @@ components:
     InvestmentClassSlice:
       type: object
       required:
-      - assetClass
-      - value
-      - percentage
-      - positionCount
+        - assetClass
+        - value
+        - percentage
+        - positionCount
       properties:
         assetClass:
           type: string
@@ -5337,11 +5484,11 @@ components:
     InvestmentHistoryPoint:
       type: object
       required:
-      - snapshotId
-      - referenceDate
-      - totalValue
-      - completeness
-      - allocation
+        - snapshotId
+        - referenceDate
+        - totalValue
+        - completeness
+        - allocation
       properties:
         snapshotId:
           type: string
@@ -5354,32 +5501,32 @@ components:
         completeness:
           type: string
           enum:
-          - COMPLETE
-          - PARTIAL
-          - ESTIMATED
+            - COMPLETE
+            - PARTIAL
+            - ESTIMATED
         allocation:
           type: array
           items:
-            $ref: '#/components/schemas/InvestmentClassSlice'
+            $ref: "#/components/schemas/InvestmentClassSlice"
     WealthItem:
       type: object
       required:
-      - sourceType
-      - sourceId
-      - description
-      - value
-      - included
-      - origin
-      - stale
+        - sourceType
+        - sourceId
+        - description
+        - value
+        - included
+        - origin
+        - stale
       properties:
         sourceType:
           type: string
           enum:
-          - ACCOUNT
-          - CARD
-          - INVESTMENT
-          - MANUAL_ASSET
-          - MANUAL_LIABILITY
+            - ACCOUNT
+            - CARD
+            - INVESTMENT
+            - MANUAL_ASSET
+            - MANUAL_LIABILITY
         sourceId:
           type: string
           format: uuid
@@ -5396,9 +5543,9 @@ components:
         origin:
           type: string
           enum:
-          - PROVIDER
-          - MANUAL
-          - IMPORTED
+            - PROVIDER
+            - MANUAL
+            - IMPORTED
           description: Origem do item; IMPORTED é usado por contas/cartões importados.
         referenceDate:
           type: string
@@ -5409,12 +5556,12 @@ components:
     WealthManualItem:
       type: object
       required:
-      - id
-      - kind
-      - type
-      - description
-      - referenceValue
-      - referenceDate
+        - id
+        - kind
+        - type
+        - description
+        - referenceValue
+        - referenceDate
       properties:
         id:
           type: string
@@ -5422,8 +5569,8 @@ components:
         kind:
           type: string
           enum:
-          - ASSET
-          - LIABILITY
+            - ASSET
+            - LIABILITY
         type:
           type: string
           maxLength: 60
@@ -5439,17 +5586,17 @@ components:
     WealthManualItemRequest:
       type: object
       required:
-      - kind
-      - type
-      - description
-      - referenceValue
-      - referenceDate
+        - kind
+        - type
+        - description
+        - referenceValue
+        - referenceDate
       properties:
         kind:
           type: string
           enum:
-          - ASSET
-          - LIABILITY
+            - ASSET
+            - LIABILITY
         type:
           type: string
           maxLength: 60
@@ -5467,27 +5614,27 @@ components:
     WealthManualItemList:
       type: object
       required:
-      - items
+        - items
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/WealthManualItem'
+            $ref: "#/components/schemas/WealthManualItem"
     Goal:
       type: object
       required:
-      - id
-      - name
-      - type
-      - targetAmount
-      - status
-      - progressRule
-      - currentValue
-      - percentage
-      - remainingAmount
-      - unallocatedAmount
-      - excessAmount
-      - allocations
+        - id
+        - name
+        - type
+        - targetAmount
+        - status
+        - progressRule
+        - currentValue
+        - percentage
+        - remainingAmount
+        - unallocatedAmount
+        - excessAmount
+        - allocations
       properties:
         id:
           type: string
@@ -5502,10 +5649,10 @@ components:
         type:
           type: string
           enum:
-          - EMERGENCY_FUND
-          - TRAVEL
-          - PLANNED_PURCHASE
-          - NET_WORTH
+            - EMERGENCY_FUND
+            - TRAVEL
+            - PLANNED_PURCHASE
+            - NET_WORTH
         targetAmount:
           type: string
         targetDate:
@@ -5514,17 +5661,17 @@ components:
         status:
           type: string
           enum:
-          - ACTIVE
-          - ACHIEVED
-          - PAUSED
-          - ARCHIVED
-          - OVERDUE
-          - CHANGED
+            - ACTIVE
+            - ACHIEVED
+            - PAUSED
+            - ARCHIVED
+            - OVERDUE
+            - CHANGED
         progressRule:
           type: string
           enum:
-          - ALLOCATIONS
-          - NET_WORTH
+            - ALLOCATIONS
+            - NET_WORTH
         changedAt:
           type: string
           format: date-time
@@ -5547,14 +5694,14 @@ components:
         allocations:
           type: array
           items:
-            $ref: '#/components/schemas/GoalAllocation'
+            $ref: "#/components/schemas/GoalAllocation"
     GoalAllocation:
       type: object
       required:
-      - id
-      - sourceType
-      - allocationMode
-      - contributionAmount
+        - id
+        - sourceType
+        - allocationMode
+        - contributionAmount
       properties:
         id:
           type: string
@@ -5562,10 +5709,10 @@ components:
         sourceType:
           type: string
           enum:
-          - MANUAL
-          - ACCOUNT
-          - INVESTMENT
-          - MANUAL_ASSET
+            - MANUAL
+            - ACCOUNT
+            - INVESTMENT
+            - MANUAL_ASSET
         sourceId:
           type: string
           format: uuid
@@ -5575,8 +5722,8 @@ components:
         allocationMode:
           type: string
           enum:
-          - FIXED_AMOUNT
-          - PERCENTAGE
+            - FIXED_AMOUNT
+            - PERCENTAGE
         allocatedAmount:
           type: string
         percentage:
@@ -5590,11 +5737,11 @@ components:
     GoalProgressEntry:
       type: object
       required:
-      - referenceDate
-      - currentValue
-      - percentage
-      - remainingAmount
-      - ruleVersion
+        - referenceDate
+        - currentValue
+        - percentage
+        - remainingAmount
+        - ruleVersion
       properties:
         referenceDate:
           type: string
@@ -5610,13 +5757,13 @@ components:
     GoalProgressPage:
       type: object
       required:
-      - items
-      - hasMore
+        - items
+        - hasMore
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/GoalProgressEntry'
+            $ref: "#/components/schemas/GoalProgressEntry"
         nextCursor:
           type: string
         hasMore:
@@ -5624,10 +5771,10 @@ components:
     GoalRequest:
       type: object
       required:
-      - name
-      - type
-      - targetAmount
-      - progressRule
+        - name
+        - type
+        - targetAmount
+        - progressRule
       properties:
         name:
           type: string
@@ -5641,10 +5788,10 @@ components:
         type:
           type: string
           enum:
-          - EMERGENCY_FUND
-          - TRAVEL
-          - PLANNED_PURCHASE
-          - NET_WORTH
+            - EMERGENCY_FUND
+            - TRAVEL
+            - PLANNED_PURCHASE
+            - NET_WORTH
         targetAmount:
           type: string
         targetDate:
@@ -5653,38 +5800,38 @@ components:
         progressRule:
           type: string
           enum:
-          - ALLOCATIONS
-          - NET_WORTH
+            - ALLOCATIONS
+            - NET_WORTH
         allocations:
           type: array
           items:
-            $ref: '#/components/schemas/GoalAllocationRequest'
+            $ref: "#/components/schemas/GoalAllocationRequest"
     GoalAllocationRequest:
       type: object
       required:
-      - sourceType
-      - allocationMode
+        - sourceType
+        - allocationMode
       oneOf:
-      - required:
-        - allocatedAmount
-      - required:
-        - percentage
+        - required:
+            - allocatedAmount
+        - required:
+            - percentage
       properties:
         sourceType:
           type: string
           enum:
-          - MANUAL
-          - ACCOUNT
-          - INVESTMENT
-          - MANUAL_ASSET
+            - MANUAL
+            - ACCOUNT
+            - INVESTMENT
+            - MANUAL_ASSET
         sourceId:
           type: string
           format: uuid
         allocationMode:
           type: string
           enum:
-          - FIXED_AMOUNT
-          - PERCENTAGE
+            - FIXED_AMOUNT
+            - PERCENTAGE
         allocatedAmount:
           type: string
         percentage:
@@ -5693,20 +5840,20 @@ components:
     GoalStatusRequest:
       type: object
       required:
-      - status
+        - status
       properties:
         status:
           type: string
           enum:
-          - ACTIVE
-          - PAUSED
-          - ARCHIVED
+            - ACTIVE
+            - PAUSED
+            - ARCHIVED
     GoalList:
       type: object
       required:
-      - items
+        - items
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/Goal'
+            $ref: "#/components/schemas/Goal"

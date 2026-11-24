@@ -1,14 +1,14 @@
-import { accountsApi, categoriesApi, connectionsApi, syncApi } from '@/lib/api/finance'
+import { accountsApi, categoriesApi, syncApi } from '@/lib/api/finance'
 import { useMemo, useState } from 'react'
 
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RefreshCw } from 'lucide-react'
+import { Eye, EyeOff, RefreshCw } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import { PageHeader } from '@/components/ui/page-header'
-import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/tabs'
 import {
   dashboardApi,
   type DashboardBucket,
@@ -16,10 +16,7 @@ import {
   type DashboardFilters as DashboardFiltersValue,
   type DashboardPeriod,
 } from '@/features/dashboard/api'
-import {
-  CategoryChart,
-  type CategoryDirection,
-} from '@/features/dashboard/components/CategoryChart'
+import type { CategoryDirection } from '@/features/dashboard/components/CategoryChart'
 import {
   DashboardLiveRegion,
   DashboardSection,
@@ -27,28 +24,35 @@ import {
 import { DashboardAttention } from '@/features/dashboard/components/DashboardAttention'
 import { DashboardEmptyOnboarding } from '@/features/dashboard/components/DashboardEmptyOnboarding'
 import { DashboardCategoryDrawer } from '@/features/dashboard/components/DashboardCategoryDrawer'
-import { DashboardDrillDownDrawer } from '@/features/dashboard/components/DashboardDrillDownDrawer'
+import {
+  DashboardDrillDownDrawer,
+  type DrillDescription,
+} from '@/features/dashboard/components/DashboardDrillDownDrawer'
 import { DashboardFilters } from '@/features/dashboard/components/DashboardFilters'
+import { DashboardHero } from '@/features/dashboard/components/DashboardHero'
 import { DashboardMovements } from '@/features/dashboard/components/DashboardMovements'
-import { DashboardOverview } from '@/features/dashboard/components/DashboardOverview'
+import {
+  DashboardPrimaryChart,
+  type ChartView,
+} from '@/features/dashboard/components/DashboardPrimaryChart'
 import {
   DashboardEmptyPeriod,
   DashboardError,
   DashboardLoading,
   DashboardPartialError,
 } from '@/features/dashboard/components/DashboardStates'
-import { TimeSeriesChart } from '@/features/dashboard/components/TimeSeriesChart'
+import { useValueVisibility, ValueVisibilityProvider } from '@/features/dashboard/visibility'
 import { categoryDisplayName, formatPeriodLabel } from '@/features/dashboard/format'
+import { formatLongMonthYear, formatMoney, toFiniteNumber } from '@/lib/format'
+import { queryKeys } from '@/lib/query-keys'
 
 import { ApiError } from '@/lib/api/problem'
-import { formatLongMonthYear, formatMoney, formatPercent, toFiniteNumber } from '@/lib/format'
-import { queryKeys } from '@/lib/query-keys'
 
 interface DrillDown {
   readonly kind: 'category' | 'period'
   readonly title: string
-  readonly description: string
   readonly filters: DashboardFiltersValue
+  readonly drill: DrillDescription
 }
 
 const PERIODS: readonly DashboardPeriod[] = ['WEEK', 'MONTH', 'YEAR']
@@ -91,6 +95,24 @@ function searchParamsFromFilters(filters: DashboardFiltersValue): URLSearchParam
   return params
 }
 
+/** Mantém o período/filtros aplicáveis ao abrir transações a partir da atenção. */
+function transactionHrefFor(
+  filters: DashboardFiltersValue,
+  summary: { periodStart: string; periodEnd: string },
+): string {
+  const params = new URLSearchParams()
+  params.set('from', summary.periodStart)
+  params.set('to', summary.periodEnd)
+  if (filters.categoryId) params.set('categoryId', filters.categoryId)
+  if (filters.type) params.set('type', filters.type)
+  if (filters.origin) params.set('origin', filters.origin)
+  if (filters.minAmount) params.set('minAmount', filters.minAmount)
+  if (filters.maxAmount) params.set('maxAmount', filters.maxAmount)
+  const accountIds = filters.accountIds ?? []
+  if (accountIds.length === 1 && accountIds[0]) params.set('accountId', accountIds[0])
+  return `/transactions?${params.toString()}`
+}
+
 function hasAdvancedFilters(filters: DashboardFiltersValue): boolean {
   return Boolean(
     (filters.accountIds ?? []).length > 0 ||
@@ -121,19 +143,28 @@ function previousMonthRange(start: string): { from: string; to: string; label: s
   }
 }
 
-/**
- * Dashboard: resultado, indicadores, atenção, evolução, categorias e últimas
- * movimentações. Cada total vem do endpoint de reporting; o frontend apenas
- * formata, organiza e abre o drill-down correspondente.
- */
 export function DashboardPage() {
+  return (
+    <ValueVisibilityProvider>
+      <DashboardContent />
+    </ValueVisibilityProvider>
+  )
+}
+
+/**
+ * Dashboard: saldo-âncora, composição do resultado, atenção acionável, um único
+ * gráfico e últimas movimentações. Cada total vem do endpoint de reporting; o
+ * frontend apenas formata, organiza e abre o drill-down correspondente.
+ */
+function DashboardContent() {
   const [searchParams, setSearchParams] = useSearchParams()
   const queryClient = useQueryClient()
+  const { hidden, toggle } = useValueVisibility()
   const filters = useMemo(() => filtersFromSearchParams(searchParams), [searchParams])
   const period = filters.period ?? 'MONTH'
 
+  const [chartView, setChartView] = useState<ChartView>('evolution')
   const [drillDown, setDrillDown] = useState<DrillDown | null>(null)
-  const [categoryDirection, setCategoryDirection] = useState<CategoryDirection>('EXPENSE')
   const [categoryDrawerOpen, setCategoryDrawerOpen] = useState(false)
   const [categoryDrawerDirection, setCategoryDrawerDirection] =
     useState<CategoryDirection>('EXPENSE')
@@ -146,14 +177,18 @@ export function DashboardPage() {
   const categoriesQuery = useQuery({
     queryKey: queryKeys.dashboardCategoriesFor(filters, 'EXPENSE'),
     queryFn: () => dashboardApi.categories(filters, 'EXPENSE'),
+    enabled:
+      chartView === 'expense' || (categoryDrawerOpen && categoryDrawerDirection === 'EXPENSE'),
   })
   const incomeCategoriesQuery = useQuery({
     queryKey: queryKeys.dashboardCategoriesFor(filters, 'INCOME'),
     queryFn: () => dashboardApi.categories(filters, 'INCOME'),
+    enabled: chartView === 'income' || (categoryDrawerOpen && categoryDrawerDirection === 'INCOME'),
   })
   const timeseriesQuery = useQuery({
     queryKey: queryKeys.dashboardTimeseriesFor(filters),
     queryFn: () => dashboardApi.timeseries(filters),
+    enabled: chartView === 'evolution',
   })
   const accountsQuery = useQuery({ queryKey: queryKeys.accounts, queryFn: accountsApi.accounts })
   const categoryListQuery = useQuery({
@@ -161,16 +196,13 @@ export function DashboardPage() {
     queryFn: categoriesApi.categories,
   })
   const syncStatusQuery = useQuery({ queryKey: queryKeys.syncStatus, queryFn: syncApi.syncStatus })
-  const connectionsQuery = useQuery({
-    queryKey: queryKeys.connections,
-    queryFn: connectionsApi.connections,
-  })
 
   const recentQuery = useInfiniteQuery({
     queryKey: queryKeys.dashboardEntriesFor('recent', filters),
     queryFn: ({ pageParam }) => dashboardApi.entries(filters, pageParam, 10),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => (last.hasMore ? (last.nextCursor ?? undefined) : undefined),
+    enabled: summaryQuery.isSuccess,
   })
 
   const drillFilters = drillDown?.filters
@@ -206,32 +238,44 @@ export function DashboardPage() {
   const buckets = timeseriesQuery.data ?? []
   const recentEntries = recentQuery.data?.pages.flatMap((page) => page.items) ?? []
   const drillEntries = drillQuery.data?.pages.flatMap((page) => page.items) ?? []
+  // Derivado do resumo e das entradas recentes; não depende de uma query lazy de categorias.
   const emptyPeriod =
     summary !== undefined &&
     Number(summary.income) === 0 &&
     Number(summary.expenses) === 0 &&
-    Number(summary.investmentContributions ?? 0) === 0 &&
-    Number(summary.investmentWithdrawals ?? 0) === 0 &&
-    categories.length === 0 &&
     (summary.pendingCount ?? 0) === 0 &&
-    !recentQuery.isLoading &&
-    recentEntries.length === 0
-  const noConnectionsOrImportedData =
-    (connectionsQuery.data?.items.length ?? 0) === 0 &&
-    (accountsQuery.data?.items.length ?? 0) === 0
+    recentQuery.isSuccess &&
+    recentEntries.length === 0 &&
+    (summary.investmentContributions ?? '0.00') === '0.00' &&
+    (summary.investmentWithdrawals ?? '0.00') === '0.00'
+  const noAccountsOrConnections =
+    accountsQuery.isSuccess &&
+    (accountsQuery.data?.items.length ?? 0) === 0 &&
+    (summary?.balanceQuality.connectionCount ?? 0) === 0 &&
+    (summary?.balanceQuality.manualAccountCount ?? 0) === 0
   const filtered = hasAdvancedFilters(filters)
+  const accountFiltered = (filters.accountIds ?? []).length > 0
+  const noEligibleBalanceAccounts =
+    summary !== undefined &&
+    summary.balanceQuality.connectionCount === 0 &&
+    summary.balanceQuality.manualAccountCount === 0
   const periodLabel = summary
     ? formatPeriodLabel(summary.periodStart, summary.periodEnd)
     : 'Período selecionado'
+  const transactionHref = summary ? transactionHrefFor(filters, summary) : '/transactions'
   const previousMonth =
     emptyPeriod && !filtered && period === 'MONTH' && summary
       ? previousMonthRange(summary.periodStart)
       : null
 
   const announcement = summaryQuery.isFetching
-    ? 'Atualizando dashboard…'
+    ? hidden
+      ? 'Atualizando dashboard. Valores ocultos.'
+      : 'Atualizando dashboard…'
     : summary
-      ? `Dashboard atualizado. Receitas ${formatMoney(summary.income, 'BRL')}, despesas ${formatMoney(summary.expenses, 'BRL')}, resultado ${formatMoney(summary.periodResult, 'BRL')}.`
+      ? hidden
+        ? 'Dashboard atualizado. Valores ocultos.'
+        : `Dashboard atualizado. Receitas ${formatMoney(summary.income, 'BRL')}, despesas ${formatMoney(summary.expenses, 'BRL')}, resultado ${formatMoney(summary.periodResult, 'BRL')}.`
       : 'Carregando dashboard…'
 
   function applyFilters(next: DashboardFiltersValue) {
@@ -262,8 +306,14 @@ export function DashboardPage() {
     setDrillDown({
       kind: 'category',
       title: `Categoria: ${categoryDisplayName(category.categoryName, direction)}`,
-      description: `${formatMoney(category.amount, 'BRL')} em ${category.transactionCount} lançamento(s) · ${formatPercent(share, { maximumFractionDigits: 1 })} das ${noun}`,
       filters: { ...filters, categoryId: category.categoryId, direction },
+      drill: {
+        kind: 'category',
+        amount: category.amount,
+        count: category.transactionCount,
+        share,
+        noun,
+      },
     })
   }
 
@@ -271,14 +321,19 @@ export function DashboardPage() {
     setDrillDown({
       kind: 'period',
       title: `Período: ${bucket.label}`,
-      description: `Receitas ${formatMoney(bucket.income, 'BRL')} · Despesas ${formatMoney(bucket.expenses, 'BRL')} · Resultado ${formatMoney(bucket.result, 'BRL')}`,
       filters: { ...filters, from: bucket.start, to: previousDay(bucket.end) },
+      drill: {
+        kind: 'period',
+        income: bucket.income,
+        expenses: bucket.expenses,
+        result: bucket.result,
+      },
     })
   }
 
   const header = (
     <PageHeader
-      overline="Visão geral"
+      overline="Início"
       title="Dashboard"
       description="Sua situação financeira no período."
       meta={
@@ -288,16 +343,26 @@ export function DashboardPage() {
         </>
       }
       actions={
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={refresh}
-          loading={summaryQuery.isFetching}
-          loadingLabel="Atualizando…"
-          leadingIcon={<RefreshCw aria-hidden="true" className="size-4" />}
-        >
-          Atualizar dados
-        </Button>
+        <>
+          <IconButton
+            label={hidden ? 'Mostrar valores' : 'Ocultar valores'}
+            aria-pressed={hidden}
+            variant="secondary"
+            onClick={toggle}
+          >
+            {hidden ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+          </IconButton>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={refresh}
+            loading={summaryQuery.isFetching}
+            loadingLabel="Atualizando…"
+            leadingIcon={<RefreshCw aria-hidden="true" className="size-4" />}
+          >
+            Atualizar dados
+          </Button>
+        </>
       }
     />
   )
@@ -314,7 +379,7 @@ export function DashboardPage() {
 
   if (summaryQuery.isLoading) {
     return (
-      <div className="space-y-5">
+      <div className="space-y-6">
         {header}
         {filtersBar}
         <DashboardLoading />
@@ -337,7 +402,18 @@ export function DashboardPage() {
   }
 
   const nameCoverageIssue =
-    categoriesQuery.isSuccess && (accountsQuery.isError || categoryListQuery.isError)
+    summaryQuery.isSuccess && (accountsQuery.isError || categoryListQuery.isError)
+
+  if (noAccountsOrConnections) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <DashboardLiveRegion message={announcement} />
+        {filtersBar}
+        <DashboardEmptyOnboarding />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -356,15 +432,22 @@ export function DashboardPage() {
         />
       ) : null}
 
-      {noConnectionsOrImportedData && !filtered ? <DashboardEmptyOnboarding /> : null}
+      <DashboardHero
+        summary={summary}
+        periodLabel={periodLabel}
+        accountFiltered={accountFiltered}
+        emptyPeriod={emptyPeriod}
+        filtered={filtered}
+        noEligibleBalanceAccounts={noEligibleBalanceAccounts}
+      />
 
-      <DashboardOverview summary={summary} periodLabel={periodLabel} />
       <DashboardAttention
         summary={summary}
         syncStatus={syncStatusQuery.data}
         syncError={syncStatusQuery.isError}
         syncLoading={syncStatusQuery.isLoading}
         onRetrySync={() => void syncStatusQuery.refetch()}
+        transactionHref={transactionHref}
       />
 
       {emptyPeriod ? (
@@ -381,111 +464,56 @@ export function DashboardPage() {
         />
       ) : (
         <>
-          <DashboardSection
-            id="timeseries"
-            title="Evolução financeira"
-            description="Receitas, despesas e resultado por período; selecione uma série ou ponto para detalhar."
-          >
-            {timeseriesQuery.isLoading ? (
-              <p role="status" className="text-body-sm text-ink-muted">
-                Carregando evolução temporal…
-              </p>
-            ) : null}
-            {timeseriesQuery.isError ? (
-              <DashboardPartialError
-                title="Evolução temporal indisponível"
-                message="Os indicadores acima continuam válidos. Tente carregar a série novamente."
-                onRetry={() => void timeseriesQuery.refetch()}
-              />
-            ) : null}
-            {timeseriesQuery.isSuccess ? (
-              <TimeSeriesChart
-                buckets={buckets}
-                selectedStart={drillDown?.filters.from}
-                onDrillDown={drillBucket}
-              />
-            ) : null}
-          </DashboardSection>
-
-          <DashboardSection
-            id="categories"
-            title="Categorias"
-            description="Despesas e receitas por categoria. Selecione para detalhar."
-          >
-            <Tabs
-              value={categoryDirection}
-              onValueChange={(value) => setCategoryDirection(value as CategoryDirection)}
+          <div data-dashboard-block="chart">
+            <DashboardSection
+              id="primary-chart"
+              title="Análise do período"
+              description="Um gráfico por vez. Alterne entre evolução, despesas e receitas para analisar o mesmo recorte."
             >
-              <TabList label="Categorias de despesas e receitas">
-                <Tab value="EXPENSE">Despesas</Tab>
-                <Tab value="INCOME">Receitas</Tab>
-              </TabList>
+              <DashboardPrimaryChart
+                view={chartView}
+                onViewChange={setChartView}
+                buckets={buckets}
+                categories={categories}
+                incomeCategories={incomeCategories}
+                selectedCategoryId={drillDown?.filters.categoryId}
+                selectedStart={drillDown?.filters.from}
+                timeseries={{
+                  isLoading: timeseriesQuery.isLoading,
+                  isError: timeseriesQuery.isError,
+                  onRetry: () => void timeseriesQuery.refetch(),
+                }}
+                expenseCategories={{
+                  isLoading: categoriesQuery.isLoading,
+                  isError: categoriesQuery.isError,
+                  onRetry: () => void categoriesQuery.refetch(),
+                }}
+                incomeCategoriesState={{
+                  isLoading: incomeCategoriesQuery.isLoading,
+                  isError: incomeCategoriesQuery.isError,
+                  onRetry: () => void incomeCategoriesQuery.refetch(),
+                }}
+                onDrillDownBucket={drillBucket}
+                onDrillDownCategory={drillCategory}
+                onShowAllCategories={(direction) => {
+                  setCategoryDrawerDirection(direction)
+                  setCategoryDrawerOpen(true)
+                }}
+              />
+            </DashboardSection>
+          </div>
 
-              <TabPanel value="EXPENSE">
-                {categoriesQuery.isLoading ? (
-                  <p role="status" className="text-body-sm text-ink-muted">
-                    Carregando categorias…
-                  </p>
-                ) : null}
-                {categoriesQuery.isError ? (
-                  <DashboardPartialError
-                    title="Distribuição de despesas indisponível"
-                    message="O total de despesas continua válido. Tente carregar a distribuição novamente."
-                    onRetry={() => void categoriesQuery.refetch()}
-                  />
-                ) : null}
-                {categoriesQuery.isSuccess ? (
-                  <CategoryChart
-                    categories={categories}
-                    direction="EXPENSE"
-                    selectedCategoryId={drillDown?.filters.categoryId}
-                    onDrillDown={(category) => drillCategory(category, 'EXPENSE')}
-                    onShowAll={() => {
-                      setCategoryDrawerDirection('EXPENSE')
-                      setCategoryDrawerOpen(true)
-                    }}
-                  />
-                ) : null}
-              </TabPanel>
-
-              <TabPanel value="INCOME">
-                {incomeCategoriesQuery.isLoading ? (
-                  <p role="status" className="text-body-sm text-ink-muted">
-                    Carregando receitas…
-                  </p>
-                ) : null}
-                {incomeCategoriesQuery.isError ? (
-                  <DashboardPartialError
-                    title="Distribuição de receitas indisponível"
-                    message="O total de receitas continua válido. Tente carregar a distribuição novamente."
-                    onRetry={() => void incomeCategoriesQuery.refetch()}
-                  />
-                ) : null}
-                {incomeCategoriesQuery.isSuccess ? (
-                  <CategoryChart
-                    categories={incomeCategories}
-                    direction="INCOME"
-                    selectedCategoryId={drillDown?.filters.categoryId}
-                    onDrillDown={(category) => drillCategory(category, 'INCOME')}
-                    onShowAll={() => {
-                      setCategoryDrawerDirection('INCOME')
-                      setCategoryDrawerOpen(true)
-                    }}
-                  />
-                ) : null}
-              </TabPanel>
-            </Tabs>
-          </DashboardSection>
-
-          <DashboardMovements
-            entries={recentEntries}
-            accountNames={accountNames}
-            categoryNames={categoryNames}
-            isLoading={recentQuery.isLoading}
-            isError={recentQuery.isError}
-            onOpenAll={() => setRecentDrawerOpen(true)}
-            onRetry={() => void recentQuery.refetch()}
-          />
+          <div data-dashboard-block="movements">
+            <DashboardMovements
+              entries={recentEntries}
+              accountNames={accountNames}
+              categoryNames={categoryNames}
+              isLoading={recentQuery.isLoading}
+              isError={recentQuery.isError}
+              onOpenAll={() => setRecentDrawerOpen(true)}
+              onRetry={() => void recentQuery.refetch()}
+            />
+          </div>
         </>
       )}
 
@@ -501,7 +529,7 @@ export function DashboardPage() {
         open={Boolean(drillDown)}
         onClose={() => setDrillDown(null)}
         title={drillDown?.title ?? 'Detalhamento'}
-        description={drillDown?.description}
+        drill={drillDown?.drill}
         entries={drillEntries}
         accountNames={accountNames}
         categoryNames={categoryNames}

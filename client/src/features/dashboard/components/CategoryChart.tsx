@@ -5,8 +5,9 @@ import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table'
 import { categoryVisual, otherCategoryVisual } from '@/features/categories/visuals'
 import type { DashboardCategory } from '@/features/dashboard/api'
 import { categoryDisplayName } from '@/features/dashboard/format'
+import { MoneyText } from '@/features/dashboard/visibility'
 import { buildDonutGradient } from '@/lib/donut'
-import { addDecimals, formatMoney, formatPercent, toFiniteNumber } from '@/lib/format'
+import { addDecimals, formatPercent, toFiniteNumber } from '@/lib/format'
 
 export type CategoryDirection = 'EXPENSE' | 'INCOME'
 
@@ -87,29 +88,17 @@ export function CategoryChart({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-caption text-ink-muted">Total de {noun} no período</p>
-          <p className="numeric text-metric-md font-semibold text-ink">
-            {formatMoney(total, 'BRL')}
-          </p>
-        </div>
-      </div>
-
       <div className="grid gap-5 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:items-center">
         <figure className="mx-auto w-full max-w-[15rem]">
           <div
             role="img"
-            aria-label={`Composição de ${noun} por categoria. Total ${formatMoney(total, 'BRL')}.`}
+            aria-label={`Composição de ${noun} por categoria.`}
             className="relative aspect-square w-full rounded-full"
             style={{ background: donutSegments }}
           >
             <div className="absolute inset-[22%] flex flex-col items-center justify-center rounded-full bg-surface text-center">
               <span className="text-caption text-ink-muted">
                 {income ? 'Receitas' : 'Despesas'}
-              </span>
-              <span className="numeric text-body-sm font-semibold text-ink">
-                {formatMoney(total, 'BRL')}
               </span>
             </div>
           </div>
@@ -174,7 +163,9 @@ export function CategoryChart({
                     {categoryDisplayName(category.categoryName, direction)}
                   </span>
                 </TD>
-                <TD className="numeric text-right">{formatMoney(category.amount, 'BRL')}</TD>
+                <TD className="numeric text-right">
+                  <MoneyText value={category.amount} />
+                </TD>
                 <TD className="numeric text-right text-ink-muted">
                   {formatPercent(share(category.amount, totalNumber), {
                     maximumFractionDigits: 1,
@@ -220,9 +211,7 @@ function CategoryRow({
       <span className="min-w-0 flex-1 truncate text-body-sm font-medium text-ink">
         {slice.name}
       </span>
-      <span className="numeric text-body-sm font-semibold text-ink">
-        {formatMoney(slice.amount, 'BRL')}
-      </span>
+      <MoneyText value={slice.amount} className="numeric text-body-sm font-semibold text-ink" />
       <span className="w-12 text-right text-caption text-ink-muted">
         {formatPercent(share(slice.amount, totalNumber), { maximumFractionDigits: 1 })}
       </span>

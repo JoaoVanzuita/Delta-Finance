@@ -163,6 +163,10 @@ class FinalDashboardIT extends PostgresTestBase {
     assertThat(week.has("cashFlow")).isFalse();
     assertThat(week.path("currentBalance").asString()).isEqualTo("1000.00");
     assertThat(week.path("cardOutstandingBalance").asString()).isEqualTo("220.00");
+    assertThat(week.path("balanceQuality").path("coverageState").asString()).isNotBlank();
+    assertThat(week.path("balanceQuality").path("freshnessState").asString()).isNotBlank();
+    assertThat(week.has("nextInvoice")).isTrue();
+    assertThat(week.path("nextInvoice").isNull() || week.path("nextInvoice").isObject()).isTrue();
 
     JsonNode year = summary("from=2026-01-01&to=2026-12-31");
     assertThat(year.path("income").asString()).isEqualTo("1000.00");

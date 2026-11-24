@@ -1,10 +1,20 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AppShell } from '@/components/layout/AppShell'
+import { NAVIGATION_GROUPS } from '@/components/layout/navigation'
 import { expectNoA11yViolations } from '@/test/axe'
 import { renderWithProviders } from '@/test/render'
+
+function mobileViewport() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
+}
 
 describe('AppShell', () => {
   afterEach(() => {
@@ -28,7 +38,7 @@ describe('AppShell', () => {
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('organiza os destinos em cinco grupos visíveis no desktop', () => {
+  it('organiza os treze destinos em cinco grupos, com Configurações ao final', () => {
     renderWithProviders(
       <AppShell>
         <h1>Conteúdo</h1>
@@ -36,20 +46,35 @@ describe('AppShell', () => {
       { route: '/dashboard' },
     )
 
-    for (const group of ['Visão geral', 'Meu dinheiro', 'Planejar', 'Organizar', 'Configurações']) {
+    for (const group of [
+      'Início',
+      'Movimentações',
+      'Contas e cartões',
+      'Planejamento',
+      'Configurações',
+    ]) {
       expect(screen.getByText(group)).toBeInTheDocument()
     }
+    expect(NAVIGATION_GROUPS).toHaveLength(5)
+    expect(NAVIGATION_GROUPS[4]?.label).toBe('Configurações')
+    expect(NAVIGATION_GROUPS[4]?.kind).toBe('admin')
+    expect(NAVIGATION_GROUPS.flatMap((group) => group.items)).toHaveLength(13)
+
     const navigation = screen.getByRole('navigation', { name: 'Navegação principal' })
     expect(navigation.querySelectorAll('a')).toHaveLength(13)
-    expect(screen.getByRole('link', { name: 'Preferências' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Instituições conectadas' })).toHaveAttribute(
       'href',
-      '/settings/preferences',
+      '/settings/integration',
+    )
+    expect(screen.getByRole('link', { name: 'Reconciliação' })).toHaveAttribute(
+      'href',
+      '/reconciliation',
     )
   })
 
-  it('mostra indicador de ação necessária quando disponível', () => {
-    renderWithProviders(
-      <AppShell actionCounts={{ '/transactions': 3 }}>
+  it('mostra contador de ação necessária e omite badge quando zero', () => {
+    const { unmount } = renderWithProviders(
+      <AppShell actionCounts={{ '/reconciliation': 3, '/transactions': 0 }}>
         <h1>Conteúdo</h1>
       </AppShell>,
       { route: '/dashboard' },
@@ -57,21 +82,25 @@ describe('AppShell', () => {
 
     expect(screen.getByText('Ação necessária:')).toBeInTheDocument()
     expect(screen.getByText('3')).toBeInTheDocument()
+    unmount()
+
+    renderWithProviders(
+      <AppShell actionCounts={{ '/reconciliation': 0 }}>
+        <h1>Conteúdo</h1>
+      </AppShell>,
+      { route: '/dashboard' },
+    )
+    expect(screen.queryByText('Ação necessária:')).not.toBeInTheDocument()
   })
 
-  it('usa drawer em mobile e devolve o foco ao abrir e fechar', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: false,
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }))
+  it('usa drawer mobile com grupos expansíveis e abre o grupo da rota atual', async () => {
+    mobileViewport()
     const user = userEvent.setup()
     renderWithProviders(
       <AppShell>
         <h1>Conteúdo</h1>
       </AppShell>,
-      { route: '/dashboard' },
+      { route: '/cards' },
     )
 
     expect(
@@ -82,8 +111,16 @@ describe('AppShell', () => {
 
     await user.click(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('dialog', { name: 'Navegação' })).toBeInTheDocument()
-    expect(screen.getByRole('navigation', { name: 'Navegação principal' })).toBeInTheDocument()
+    const drawer = screen.getByRole('dialog', { name: 'Navegação' })
+    expect(within(drawer).getByRole('navigation', { name: 'Navegação principal' })).toBeVisible()
+
+    // Grupo da rota atual aberto; os demais acessíveis em uma interação.
+    expect(within(drawer).getByRole('link', { name: 'Cartões' })).toBeVisible()
+    const movimentacoes = within(drawer).getByRole('button', { name: /Movimentações/ })
+    expect(movimentacoes).toHaveAttribute('aria-expanded', 'false')
+    await user.click(movimentacoes)
+    expect(movimentacoes).toHaveAttribute('aria-expanded', 'true')
+    expect(within(drawer).getByRole('link', { name: 'Transações' })).toBeVisible()
 
     fireEvent.keyDown(document, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -91,23 +128,30 @@ describe('AppShell', () => {
   })
 
   it('fecha o drawer ao navegar', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: false,
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }))
+    mobileViewport()
     const user = userEvent.setup()
     renderWithProviders(
       <AppShell>
         <h1>Conteúdo</h1>
       </AppShell>,
-      { route: '/dashboard' },
+      { route: '/accounts' },
     )
 
     await user.click(screen.getByRole('button', { name: 'Abrir navegação' }))
-    await user.click(screen.getByRole('link', { name: 'Contas' }))
+    await user.click(screen.getByRole('link', { name: 'Cartões' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('mantém “Cartões” ativo no contexto de fatura', () => {
+    renderWithProviders(
+      <AppShell>
+        <h1>Conteúdo</h1>
+      </AppShell>,
+      { route: '/invoices/inv-open' },
+    )
+
+    expect(screen.getByRole('link', { name: 'Cartões' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
   })
 
   it('não tem violações WCAG 2.1 A/AA', async () => {

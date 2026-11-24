@@ -136,6 +136,33 @@ class InternalMatchIT extends PostgresTestBase {
   }
 
   @Test
+  void statusDeSincronizacaoExpoeContadorDeReconciliacaoEscopadoPorUsuario() throws Exception {
+    String wallet = createAccount("CASH", "Carteira");
+    createTransaction("DEBIT", bankAccountId, "-100.00", "2026-10-22");
+    createTransaction("CREDIT", wallet, "100.00", "2026-10-22");
+    assertThat(internalMatches("PENDING").path("items")).hasSize(1);
+
+    JsonNode aliceStatus =
+        json(
+            alice
+                .get("/api/v1/sync/status")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(aliceStatus.path("pendingInternalMatches").asLong()).isEqualTo(1);
+
+    JsonNode bobStatus =
+        json(
+            bob.get("/api/v1/sync/status")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(bobStatus.path("pendingInternalMatches").asLong()).isZero();
+  }
+
+  @Test
   void sugereConfirmaEExcluiTransferenciaInterna() throws Exception {
     String wallet = createAccount("CASH", "Carteira");
     String debit = createTransaction("DEBIT", bankAccountId, "-100.00", "2026-10-22");

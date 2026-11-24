@@ -12,10 +12,13 @@ import com.deltafinance.support.PluggyStub.AccountFixture;
 import com.deltafinance.support.PluggyStub.TransactionFixture;
 import com.deltafinance.support.PostgresTestBase;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -498,6 +501,195 @@ class DashboardIT extends PostgresTestBase {
     alice
         .get("/api/v1/dashboard/summary?from=2026-10-01&to=2026-10-31&accountId=" + bobBankId())
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void resumoExpoeQualidadeDoSaldoSemAlterarTotais() throws Exception {
+    JsonNode summary = summary(alice, "from=2026-10-01&to=2026-10-31");
+    JsonNode quality = summary.path("balanceQuality");
+
+    assertThat(quality.isObject()).isTrue();
+    assertThat(quality.path("coverageState").asString())
+        .isIn("COMPLETE", "PARTIAL", "UNKNOWN", "ERROR", "NOT_APPLICABLE");
+    assertThat(quality.path("freshnessState").asString())
+        .isIn("CURRENT", "POSSIBLY_OUTDATED", "UNKNOWN");
+    assertThat(quality.path("connectionCount").asInt()).isGreaterThanOrEqualTo(0);
+    assertThat(quality.path("manualAccountCount").asInt()).isGreaterThanOrEqualTo(0);
+    assertThat(
+            quality.path("completeCount").asInt()
+                + quality.path("partialCount").asInt()
+                + quality.path("unknownCount").asInt()
+                + quality.path("errorCount").asInt())
+        .isEqualTo(quality.path("connectionCount").asInt());
+    assertThat(summary.has("nextInvoice")).isTrue();
+
+    // A extensão é qualificadora: os valores existentes continuam idênticos.
+    assertThat(summary.path("currentBalance").asString()).isEqualTo("1850.00");
+    assertThat(summary.path("periodResult").asString()).isEqualTo("390.00");
+    assertThat(summary.path("income").asString()).isEqualTo("1000.00");
+    assertThat(summary.path("expenses").asString()).isEqualTo("610.00");
+  }
+
+  @Test
+  void qualidadeDoSaldoSoMudaComFiltroDeConta() throws Exception {
+    String base = "from=2026-10-01&to=2026-10-31";
+    JsonNode reference = summary(alice, base).path("balanceQuality");
+    for (String query :
+        List.of(
+            base + "&period=YEAR",
+            base + "&categoryId=00000000-0000-0000-0000-000000000000",
+            base + "&type=DEBIT",
+            base + "&origin=IMPORTED",
+            base + "&minAmount=50&maxAmount=500")) {
+      assertThat(summary(alice, query).path("balanceQuality"))
+          .as("filtro que não é de conta: %s", query)
+          .isEqualTo(reference);
+    }
+
+    JsonNode manualOnly = summary(alice, base + "&accountId=" + aliceCashId).path("balanceQuality");
+    assertThat(manualOnly.path("coverageState").asString()).isEqualTo("NOT_APPLICABLE");
+    assertThat(manualOnly.path("connectionCount").asInt()).isZero();
+    assertThat(manualOnly.path("manualAccountCount").asInt()).isEqualTo(1);
+  }
+
+  @Test
+  void coberturaParcialErroEUnknownTemPrecedenciaSemFundirFrescor() throws Exception {
+    String base = "from=2026-10-01&to=2026-10-31";
+    jdbcTemplate.update(
+        "update financial_account set balance_reference_at = now() - interval '3 days'");
+
+    assertThat(summary(alice, base).path("balanceQuality").path("freshnessState").asString())
+        .isEqualTo("POSSIBLY_OUTDATED");
+    assertThat(summary(alice, base).path("balanceQuality").path("freshnessReason").asString())
+        .isEqualTo("REFERENCE_STALE");
+
+    jdbcTemplate.update(
+        "update connection_product_status set import_status = 'PARTIAL' where product = 'ACCOUNTS'");
+    JsonNode partial = summary(alice, base).path("balanceQuality");
+    assertThat(partial.path("coverageState").asString()).isEqualTo("PARTIAL");
+    assertThat(partial.path("partialCount").asInt()).isEqualTo(1);
+    // Frescor permanece independente: o saldo conhecido está desatualizado, não parcial.
+    assertThat(partial.path("freshnessState").asString()).isEqualTo("POSSIBLY_OUTDATED");
+
+    jdbcTemplate.update(
+        "update connection_product_status set origin_availability = 'ERROR'"
+            + " where product = 'ACCOUNTS'");
+    assertThat(summary(alice, base).path("balanceQuality").path("coverageState").asString())
+        .isEqualTo("ERROR");
+
+    jdbcTemplate.update(
+        "update connection_product_status set origin_availability = 'UNKNOWN',"
+            + " import_status = 'UNKNOWN' where product = 'ACCOUNTS'");
+    assertThat(summary(alice, base).path("balanceQuality").path("coverageState").asString())
+        .isEqualTo("UNKNOWN");
+  }
+
+  @Test
+  void referenciaAusenteMantemFrescorUnknown() throws Exception {
+    String base = "from=2026-10-01&to=2026-10-31";
+    jdbcTemplate.update("update financial_account set balance_reference_at = null");
+
+    JsonNode quality = summary(alice, base).path("balanceQuality");
+    assertThat(quality.path("freshnessState").asString()).isEqualTo("UNKNOWN");
+    assertThat(quality.path("freshnessReason").asString()).isEqualTo("REFERENCE_MISSING");
+  }
+
+  @Test
+  void faturaComSaldoZeradoNaoEntraComoProxima() throws Exception {
+    JsonNode invoice = invoices().path("items").get(0);
+    String invoiceId = invoice.path("id").asString();
+    UUID invoiceUuid = UUID.fromString(invoiceId);
+    String outstanding = invoice.path("outstanding").asString();
+    LocalDate today = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
+
+    jdbcTemplate.update("update invoice set status = 'PAID' where id <> ?", invoiceUuid);
+    alice
+        .post(
+            "/api/v1/invoices/" + invoiceId + "/payments",
+            Map.of(
+                "paymentAccountId", aliceCashId,
+                "amount", outstanding,
+                "paidOn", "2026-10-20"))
+        .andExpect(status().isCreated());
+    jdbcTemplate.update(
+        "update invoice set status = 'CLOSED', due_date = ? where id = ?",
+        today.plusDays(3),
+        invoiceUuid);
+
+    assertThat(summary(alice, "from=2026-10-01&to=2026-10-31").path("nextInvoice").isNull())
+        .isTrue();
+  }
+
+  @Test
+  void proximaFaturaRespeitaJanelaDeSeteDiasVencimentoPagamentoEFiltroDeCartao() throws Exception {
+    String invoiceId = invoices().path("items").get(0).path("id").asString();
+    UUID invoiceUuid = UUID.fromString(invoiceId);
+    String base = "from=2026-10-01&to=2026-10-31";
+    LocalDate today = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
+
+    // Isola a fatura em análise: qualquer outra fatura em aberto não pode ser a próxima.
+    jdbcTemplate.update("update invoice set status = 'PAID' where id <> ?", invoiceUuid);
+    jdbcTemplate.update(
+        "update invoice set status = 'CLOSED', due_date = ? where id = ?",
+        today.plusDays(7),
+        invoiceUuid);
+
+    JsonNode dueInSeven = summary(alice, base).path("nextInvoice");
+    assertThat(dueInSeven.isObject()).isTrue();
+    assertThat(dueInSeven.path("invoiceId").asString()).isEqualTo(invoiceId);
+    assertThat(dueInSeven.path("cardAccountId").asString()).isEqualTo(aliceCardId);
+    assertThat(dueInSeven.path("daysUntilDue").asInt()).isEqualTo(7);
+    assertThat(dueInSeven.path("overdue").asBoolean()).isFalse();
+    assertThat(new BigDecimal(dueInSeven.path("outstanding").asString()).signum()).isGreaterThan(0);
+
+    // Fora da janela de 7 dias corridos.
+    jdbcTemplate.update(
+        "update invoice set status = 'CLOSED', due_date = ? where id = ?",
+        today.plusDays(8),
+        invoiceUuid);
+    assertThat(summary(alice, base).path("nextInvoice").isNull()).isTrue();
+
+    // Hoje e vencida.
+    jdbcTemplate.update(
+        "update invoice set status = 'CLOSED', due_date = ? where id = ?", today, invoiceUuid);
+    JsonNode dueToday = summary(alice, base).path("nextInvoice");
+    assertThat(dueToday.path("daysUntilDue").asInt()).isZero();
+    assertThat(dueToday.path("overdue").asBoolean()).isFalse();
+
+    jdbcTemplate.update(
+        "update invoice set status = 'OVERDUE', due_date = ? where id = ?",
+        today.minusDays(1),
+        invoiceUuid);
+    JsonNode overdue = summary(alice, base).path("nextInvoice");
+    assertThat(overdue.path("daysUntilDue").asInt()).isEqualTo(-1);
+    assertThat(overdue.path("overdue").asBoolean()).isTrue();
+
+    // Paga não entra mesmo com vencimento próximo.
+    jdbcTemplate.update(
+        "update invoice set status = 'PAID', due_date = ? where id = ?",
+        today.plusDays(2),
+        invoiceUuid);
+    assertThat(summary(alice, base).path("nextInvoice").isNull()).isTrue();
+
+    // Filtro de cartão recorta a próxima fatura; sem cartão no recorte, fica nula.
+    jdbcTemplate.update(
+        "update invoice set status = 'CLOSED', due_date = ? where id = ?",
+        today.plusDays(2),
+        invoiceUuid);
+    assertThat(summary(alice, base + "&accountId=" + aliceCardId).path("nextInvoice").isObject())
+        .isTrue();
+    assertThat(summary(alice, base + "&accountId=" + aliceCashId).path("nextInvoice").isNull())
+        .isTrue();
+  }
+
+  @Test
+  void qualidadeEFaturaSaoIsoladasEntreUsuarios() throws Exception {
+    JsonNode aliceSummary = summary(alice, "from=2026-10-01&to=2026-10-31");
+    JsonNode bobSummary = summary(bob, "from=2026-10-01&to=2026-10-31");
+
+    assertThat(aliceSummary.path("balanceQuality").path("manualAccountCount").asInt()).isEqualTo(1);
+    assertThat(bobSummary.path("balanceQuality").path("manualAccountCount").asInt()).isZero();
+    assertThat(bobSummary.path("nextInvoice").isNull()).isTrue();
   }
 
   private String bobBankId() throws Exception {

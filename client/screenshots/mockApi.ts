@@ -53,6 +53,8 @@ export interface MockApiOptions {
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
+const FIXTURE_TODAY = '2026-10-27'
+
 function notFound(route: Route): Promise<void> {
   return json(route, 404, {
     type: 'urn:delta-finance:error:not_found',
@@ -63,9 +65,53 @@ function notFound(route: Route): Promise<void> {
   })
 }
 
+function daysUntil(from: string, dueDate: string): number {
+  const start = Date.parse(`${from}T12:00:00Z`)
+  const end = Date.parse(`${dueDate}T12:00:00Z`)
+  return Math.round((end - start) / 86_400_000)
+}
+
+function nextInvoiceFor(db: Db) {
+  const horizon = new Date(Date.parse(`${FIXTURE_TODAY}T12:00:00Z`) + 7 * 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+  const eligible = db.invoices
+    .filter(
+      (invoice) =>
+        invoice.status !== 'PAID' && Number(invoice.outstanding) > 0 && invoice.dueDate <= horizon,
+    )
+    .sort((left, right) => left.dueDate.localeCompare(right.dueDate))
+  const invoice = eligible[0]
+  if (!invoice) return null
+  const card = db.accounts.find((account) => account.id === invoice.cardAccountId)
+  const cardLabel = card?.alias ?? card?.institutionName ?? 'Cartão'
+  return {
+    invoiceId: invoice.id,
+    cardAccountId: invoice.cardAccountId,
+    cardLabel,
+    dueDate: invoice.dueDate,
+    outstanding: invoice.outstanding,
+    status: invoice.status,
+    overdue: invoice.dueDate < FIXTURE_TODAY,
+    daysUntilDue: daysUntil(FIXTURE_TODAY, invoice.dueDate),
+  }
+}
+
 /** Resumo do dashboard coerente com as contas/cartões do banco de teste. */
 function dashboardSummary(db: Db) {
-  const empty = db.accounts.length === 0 && db.transactions.length === 0
+  const empty = db.accounts.length === 0
+  const emptyPeriod = db.transactions.length === 0
+  const pendingTransactions = db.transactions.filter(
+    (transaction) => transaction.status === 'PENDING',
+  )
+  const pendingIncome = pendingTransactions
+    .filter((transaction) => Number(transaction.amount) > 0)
+    .reduce((sum, transaction) => sum + Number(transaction.amount), 0)
+    .toFixed(2)
+  const pendingExpenses = pendingTransactions
+    .filter((transaction) => Number(transaction.amount) < 0)
+    .reduce((sum, transaction) => sum + Math.abs(Number(transaction.amount)), 0)
+    .toFixed(2)
   const activeBrlAccounts = db.accounts.filter(
     (account) =>
       account.status === 'ACTIVE' &&
@@ -75,25 +121,65 @@ function dashboardSummary(db: Db) {
   const currentBalance = activeBrlAccounts
     .reduce((sum, account) => sum + Number(account.currentBalance), 0)
     .toFixed(2)
+  const importedBalanceAccounts = activeBrlAccounts.filter(
+    (account) => account.origin === 'IMPORTED',
+  )
+  const manualAccountCount = activeBrlAccounts.filter(
+    (account) => account.origin !== 'IMPORTED',
+  ).length
+  const connectionCount = importedBalanceAccounts.length > 0 ? 1 : 0
+  const partial = db.qualityMode === 'partial' && connectionCount > 0
+  const coverageState = partial ? 'PARTIAL' : connectionCount > 0 ? 'COMPLETE' : 'NOT_APPLICABLE'
 
   return {
     periodStart: '2026-10-01',
     periodEnd: '2026-10-31',
-    periodResult: empty ? '0.00' : '12627.90',
+    periodResult: emptyPeriod ? '0.00' : '12627.90',
     currentBalance,
-    currentBalanceReferenceAt: empty ? null : '2026-10-27T09:30:00Z',
-    income: empty ? '0.00' : '16200.00',
-    expenses: empty ? '0.00' : '3572.10',
-    pendingCount: empty ? 0 : 1,
-    pendingIncome: '0.00',
-    pendingExpenses: empty ? '0.00' : '99.90',
+    currentBalanceReferenceAt: empty
+      ? null
+      : db.qualityMode === 'stale'
+        ? '2026-10-20T09:30:00Z'
+        : '2026-10-27T09:30:00Z',
+    income: emptyPeriod ? '0.00' : '16200.00',
+    expenses: emptyPeriod ? '0.00' : '3572.10',
+    pendingCount: pendingTransactions.length,
+    pendingIncome,
+    pendingExpenses,
     pendingInternalMatches: db.internalMatches.length,
     lastSuccessfulSyncAt: empty ? null : '2026-10-27T09:30:00Z',
     cardOutstandingBalance: cardOverview(db).totalOutstanding,
-    investmentContributions: empty ? '0.00' : '3000.00',
-    investmentWithdrawals: empty ? '0.00' : '500.00',
-    netInvestmentContributions: empty ? '0.00' : '2500.00',
+    investmentContributions: emptyPeriod ? '0.00' : '3000.00',
+    investmentWithdrawals: emptyPeriod ? '0.00' : '500.00',
+    netInvestmentContributions: emptyPeriod ? '0.00' : '2500.00',
     investmentTrackingAvailable: !empty,
+    balanceQuality: {
+      coverageState,
+      coverageReason: partial
+        ? 'COVERAGE_PARTIAL'
+        : connectionCount > 0
+          ? null
+          : 'NO_CONNECTED_ACCOUNTS',
+      connectionCount,
+      completeCount: partial ? 0 : connectionCount,
+      partialCount: partial ? 1 : 0,
+      unknownCount: 0,
+      errorCount: 0,
+      actionRequiredCount: 0,
+      temporaryErrorCount: 0,
+      manualAccountCount,
+      freshnessState: empty
+        ? 'UNKNOWN'
+        : db.qualityMode === 'stale'
+          ? 'POSSIBLY_OUTDATED'
+          : 'CURRENT',
+      freshnessReason: empty
+        ? 'REFERENCE_MISSING'
+        : db.qualityMode === 'stale'
+          ? 'REFERENCE_STALE'
+          : null,
+    },
+    nextInvoice: emptyPeriod ? null : nextInvoiceFor(db),
   }
 }
 
@@ -736,6 +822,7 @@ export async function installMockApi(
         integrations: [db.integration],
         connections: db.connections,
         pendingJobs: 1,
+        pendingInternalMatches: db.internalMatches.length,
       })
     }
     if (path === '/sync/runs' && method === 'GET') {
@@ -859,7 +946,7 @@ export async function installMockApi(
       return json(route, 200, dashboardSummary(db))
     }
     if (path === '/dashboard/categories') {
-      if (db.accounts.length === 0 && db.transactions.length === 0) {
+      if (db.transactions.length === 0) {
         return json(route, 200, [])
       }
       if (url.searchParams.get('direction') === 'INCOME') {
@@ -902,7 +989,7 @@ export async function installMockApi(
       ])
     }
     if (path === '/dashboard/timeseries') {
-      if (db.accounts.length === 0 && db.transactions.length === 0) {
+      if (db.transactions.length === 0) {
         return json(route, 200, [])
       }
       return json(route, 200, [
@@ -933,7 +1020,7 @@ export async function installMockApi(
       ])
     }
     if (path === '/reports/entries') {
-      if (db.accounts.length === 0 && db.transactions.length === 0) {
+      if (db.transactions.length === 0) {
         return json(route, 200, { items: [], hasMore: false })
       }
       const categoryId = url.searchParams.get('categoryId')

@@ -10,4 +10,5 @@ public record SyncStatusResponse(
     List<IntegrationView> integrations,
     List<ConnectionView> connections,
     long pendingJobs,
-    ConnectionOverallQuality overallQuality) {}
+    ConnectionOverallQuality overallQuality,
+    long pendingInternalMatches) {}

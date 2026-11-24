@@ -5,6 +5,7 @@ import {
   invalidateAccountViews,
   invalidateCardViews,
   invalidateCategoryViews,
+  invalidateDashboard,
   invalidateGoalViews,
   invalidateIntegrationViews,
   invalidateInvestmentViews,
@@ -110,5 +111,12 @@ describe('invalidação compartilhada', () => {
     ]) {
       expect(keys).toContain(JSON.stringify(expected))
     }
+  })
+
+  it('mantém o contador de Reconciliação atualizado após mutações do dashboard', async () => {
+    const { client, spy } = spyClient()
+    await invalidateDashboard(client)
+    const keys = invalidatedPrefixes(spy)
+    expect(keys).toContain(JSON.stringify(queryKeys.syncStatus))
   })
 })

@@ -1,10 +1,11 @@
 import { useId, useMemo, useState } from 'react'
-import { formatCompactCurrency, formatShortMonthYear } from '@/lib/format'
+import { formatShortMonthYear } from '@/lib/format'
 
 import { Button } from '@/components/ui/button'
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table'
 import type { DashboardBucket } from '@/features/dashboard/api'
-import { addDecimals, formatMoney, toFiniteNumber } from '@/lib/format'
+import { MoneyText, useValueVisibility } from '@/features/dashboard/visibility'
+import { addDecimals, toFiniteNumber } from '@/lib/format'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 
 interface TimeSeriesChartProps {
@@ -74,6 +75,7 @@ interface ChartBucket extends DashboardBucket {
  * mantém todos os buckets originais e os totais.
  */
 export function TimeSeriesChart({ buckets, selectedStart, onDrillDown }: TimeSeriesChartProps) {
+  const { hidden, formatMoney, formatCompact } = useValueVisibility()
   const [visible, setVisible] = useState<Record<SeriesKey, boolean>>({
     income: true,
     expenses: true,
@@ -181,7 +183,7 @@ export function TimeSeriesChart({ buckets, selectedStart, onDrillDown }: TimeSer
             .map((series) => series.label.toLowerCase())
             .join(
               ', ',
-            )} em ${chartBuckets.length} período(s). Consulte a tabela e os pontos navegáveis para os valores exatos.`}
+            )} em ${chartBuckets.length} período(s). Consulte a tabela e os pontos navegáveis para os valores exatos.${hidden ? ' Valores ocultos.' : ''}`}
         >
           {ticks.map((tick) => (
             <g key={tick}>
@@ -309,16 +311,20 @@ export function TimeSeriesChart({ buckets, selectedStart, onDrillDown }: TimeSer
             <dl className="mt-1 space-y-0.5">
               <div className="flex justify-between gap-2">
                 <dt className="text-income">Receitas</dt>
-                <dd className="numeric text-ink">{formatMoney(active.income, 'BRL')}</dd>
+                <dd className="numeric text-ink">
+                  <MoneyText value={active.income} />
+                </dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-expense">Despesas</dt>
-                <dd className="numeric text-ink">{formatMoney(active.expenses, 'BRL')}</dd>
+                <dd className="numeric text-ink">
+                  <MoneyText value={active.expenses} />
+                </dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-ink-muted">Resultado</dt>
                 <dd className="numeric font-semibold text-ink">
-                  {formatMoney(active.result, 'BRL')}
+                  <MoneyText value={active.result} />
                 </dd>
               </div>
             </dl>
@@ -352,13 +358,13 @@ export function TimeSeriesChart({ buckets, selectedStart, onDrillDown }: TimeSer
                     {bucket.label}
                   </TH>
                   <TD className="numeric text-right text-income">
-                    {formatMoney(bucket.income, 'BRL')}
+                    <MoneyText value={bucket.income} />
                   </TD>
                   <TD className="numeric text-right text-expense">
-                    {formatMoney(bucket.expenses, 'BRL')}
+                    <MoneyText value={bucket.expenses} />
                   </TD>
                   <TD className="numeric text-right font-semibold text-ink">
-                    {formatMoney(bucket.result, 'BRL')}
+                    <MoneyText value={bucket.result} />
                   </TD>
                   <TD className="text-right">
                     <Button
@@ -420,8 +426,4 @@ function buildTicks(minimum: number, maximum: number, count: number): number[] {
     { length: count + 1 },
     (_, index) => minimum + ((maximum - minimum) / count) * index,
   )
-}
-
-function formatCompact(value: number): string {
-  return formatCompactCurrency(value)
 }

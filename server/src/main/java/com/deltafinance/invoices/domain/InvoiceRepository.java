@@ -1,6 +1,7 @@
 package com.deltafinance.invoices.domain;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +17,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
   List<Invoice> findByUserIdAndCardAccountIdOrderByCycleStartDesc(UUID userId, UUID cardAccountId);
 
   List<Invoice> findByUserIdOrderByDueDateAsc(UUID userId);
+
+  List<Invoice> findByUserIdAndCardAccountIdInOrderByDueDateAsc(
+      UUID userId, Collection<UUID> cardAccountIds);
 
   List<Invoice> findByUserIdAndCardAccountIdOrderByDueDateAsc(UUID userId, UUID cardAccountId);
 }

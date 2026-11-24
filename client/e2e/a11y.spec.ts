@@ -29,6 +29,21 @@ const SUMMARY = {
   pendingInternalMatches: 0,
   lastSuccessfulSyncAt: null,
   cardOutstandingBalance: '0.00',
+  balanceQuality: {
+    coverageState: 'NOT_APPLICABLE',
+    coverageReason: 'NO_CONNECTED_ACCOUNTS',
+    connectionCount: 0,
+    completeCount: 0,
+    partialCount: 0,
+    unknownCount: 0,
+    errorCount: 0,
+    actionRequiredCount: 0,
+    temporaryErrorCount: 0,
+    manualAccountCount: 0,
+    freshnessState: 'UNKNOWN',
+    freshnessReason: 'REFERENCE_MISSING',
+  },
+  nextInvoice: null,
 }
 
 async function installStub(page: Page) {

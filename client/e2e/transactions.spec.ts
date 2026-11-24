@@ -42,13 +42,19 @@ const TRANSACTIONS = {
   hasMore: false,
 }
 
-async function installStub(page: Page) {
+interface ApiState {
+  correctedCategoryId?: string
+}
+
+async function installStub(page: Page): Promise<ApiState> {
+  const state: ApiState = {}
   await page
     .context()
     .addCookies([{ name: 'XSRF-TOKEN', value: 'csrf-token', domain: '127.0.0.1', path: '/' }])
 
   await page.route('**/api/v1/**', async (route) => {
-    const url = new URL(route.request().url())
+    const request = route.request()
+    const url = new URL(request.url())
     const path = url.pathname.replace('/api/v1', '')
 
     if (path === '/auth/csrf') return route.fulfill({ status: 204 })
@@ -97,16 +103,31 @@ async function installStub(page: Page) {
         body: JSON.stringify(TRANSACTIONS),
       })
     }
+    if (path === '/transactions/tx-1' && request.method() === 'PATCH') {
+      const body = (request.postDataJSON() ?? {}) as { categoryId?: string }
+      state.correctedCategoryId = body.categoryId
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...TRANSACTIONS.items[0],
+          categoryId: body.categoryId ?? 'cat-1',
+          categoryName: 'Salário',
+          editedFields: ['categoryId'],
+        }),
+      })
+    }
     return route.fulfill({
       status: 404,
       contentType: 'application/problem+json',
       body: JSON.stringify({ code: 'NOT_FOUND', detail: 'Não encontrado.' }),
     })
   })
+  return state
 }
 
 test('busca local, filtros na URL e detalhe em drawer', async ({ page }) => {
-  await installStub(page)
+  const state = await installStub(page)
   await page.goto('/transactions')
 
   await expect(page.getByRole('heading', { level: 1, name: 'Transações' })).toBeVisible()
@@ -140,5 +161,10 @@ test('busca local, filtros na URL e detalhe em drawer', async ({ page }) => {
 
   await page.getByRole('button', { name: /Ações de Conta de luz/ }).click()
   await page.getByRole('button', { name: 'Corrigir transação' }).click()
-  await expect(page.getByRole('dialog', { name: 'Corrigir transação' })).toBeVisible()
+  const correction = page.getByRole('dialog', { name: 'Corrigir transação' })
+  await expect(correction).toBeVisible()
+  await correction.getByLabel('Categoria').selectOption('cat-2')
+  await correction.getByRole('button', { name: 'Salvar correção' }).click()
+  await expect(correction).toBeHidden()
+  expect(state.correctedCategoryId).toBe('cat-2')
 })

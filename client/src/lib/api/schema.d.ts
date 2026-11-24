@@ -1981,6 +1981,54 @@ export interface components {
             netInvestmentContributions?: string;
             /** @description true quando existe ao menos uma conexão com investimentos importados e o indicador pode ser exibido. */
             investmentTrackingAvailable?: boolean;
+            balanceQuality: components["schemas"]["DashboardBalanceQuality"];
+            /** @description Próxima fatura não paga com saldo em aberto e vencimento em até 7 dias corridos ou já vencida; nula quando não aplicável. */
+            nextInvoice: components["schemas"]["DashboardInvoiceAttention"] | null;
+        };
+        /** @description Cobertura e frescor do saldo em contas incluído no filtro atual. Cobertura parcial/desconhecida não transforma o saldo em zero nem em total completo; frescor vencido não transforma o total conhecido em parcial. */
+        DashboardBalanceQuality: {
+            /**
+             * @description Agrega a cobertura das conexões que contribuem para o saldo filtrado; NOT_APPLICABLE quando só há contas manuais ou nenhuma conta elegível.
+             * @enum {string}
+             */
+            coverageState: "COMPLETE" | "PARTIAL" | "UNKNOWN" | "ERROR" | "NOT_APPLICABLE";
+            /** @description Código estável do pior estado de cobertura; nulo quando completa. */
+            coverageReason: string | null;
+            /** @description Conexões que contribuem para as contas elegíveis do saldo filtrado. */
+            connectionCount: number;
+            completeCount: number;
+            partialCount: number;
+            unknownCount: number;
+            errorCount: number;
+            actionRequiredCount: number;
+            temporaryErrorCount: number;
+            /** @description Contas manuais elegíveis incluídas no saldo filtrado. */
+            manualAccountCount: number;
+            /**
+             * @description Estado de frescor independente da cobertura.
+             * @enum {string}
+             */
+            freshnessState: "CURRENT" | "POSSIBLY_OUTDATED" | "UNKNOWN";
+            /** @description Código estável do motivo de frescor; nulo quando atual. */
+            freshnessReason: string | null;
+        };
+        DashboardInvoiceAttention: {
+            /** Format: uuid */
+            invoiceId: string;
+            /** Format: uuid */
+            cardAccountId: string;
+            /** @description Alias ou instituição do cartão; fallback "Cartão". */
+            cardLabel: string;
+            /** Format: date */
+            dueDate: string;
+            /** @description Saldo em aberto maior que zero. */
+            outstanding: string;
+            /** @description Status existente da fatura. */
+            status: string;
+            /** @description true quando o vencimento é anterior a hoje em America/Sao_Paulo. */
+            overdue: boolean;
+            /** @description Dias até o vencimento; negativo quando vencida, zero hoje. */
+            daysUntilDue: number;
         };
         DashboardCategory: {
             /** Format: uuid */
@@ -2076,6 +2124,8 @@ export interface components {
             connections?: components["schemas"]["Connection"][];
             pendingJobs?: number;
             overallQuality?: components["schemas"]["ConnectionOverallQuality"];
+            /** @description Movimentos internos aguardando confirmação do usuário; base do contador global de Reconciliação. */
+            pendingInternalMatches?: number;
         };
         DeleteAccountRequest: {
             password: string;

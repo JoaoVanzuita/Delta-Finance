@@ -40,6 +40,7 @@ test('estados interativos mantêm acessibilidade', async ({ page }) => {
 
   await page.goto('/dashboard')
   await page.waitForLoadState('networkidle')
+  await page.getByRole('tab', { name: 'Despesas' }).click()
   await page.getByRole('button', { name: 'Feira' }).first().click()
   await page.getByText('Categoria: Feira').waitFor({ timeout: 5_000 })
   const drawer = await new AxeBuilder({ page: page as never }).withTags(WCAG_TAGS).analyze()

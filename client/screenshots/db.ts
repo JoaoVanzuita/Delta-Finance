@@ -373,6 +373,8 @@ export interface SyncRun {
 
 /** Banco de dados de teste completo. */
 export interface Db {
+  /** Estado sintético de qualidade para capturas de desatualizado/parcial. */
+  qualityMode?: 'stale' | 'partial'
   user: User
   accounts: Account[]
   categories: Category[]
@@ -1419,4 +1421,38 @@ export function emptyDb(): Db {
       coverage: [],
     },
   }
+}
+
+/** Contas e conexões existem, mas o período não tem movimentações. */
+export function emptyPeriodDb(): Db {
+  const base = seedDb()
+  return {
+    ...base,
+    transactions: [],
+    internalMatches: [],
+    invoices: [],
+    cardOverviewItems: [],
+  }
+}
+
+/** Operação em dia: sem pendências, faturas vencendo ou movimentos internos abertos. */
+export function allClearDb(): Db {
+  const base = seedDb()
+  return {
+    ...base,
+    transactions: base.transactions.filter((transaction) => transaction.status !== 'PENDING'),
+    internalMatches: [],
+    invoices: [],
+    cardOverviewItems: [],
+  }
+}
+
+/** Saldo com referência antiga, mas cobertura completa. */
+export function staleDb(): Db {
+  return { ...seedDb(), qualityMode: 'stale' }
+}
+
+/** Saldo com cobertura parcial e frescor atual. */
+export function partialDb(): Db {
+  return { ...seedDb(), qualityMode: 'partial' }
 }

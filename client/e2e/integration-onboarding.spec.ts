@@ -70,6 +70,21 @@ const SUMMARY = {
   investmentWithdrawals: '0.00',
   netInvestmentContributions: '0.00',
   investmentTrackingAvailable: true,
+  balanceQuality: {
+    coverageState: 'NOT_APPLICABLE',
+    coverageReason: 'NO_CONNECTED_ACCOUNTS',
+    connectionCount: 0,
+    completeCount: 0,
+    partialCount: 0,
+    unknownCount: 0,
+    errorCount: 0,
+    actionRequiredCount: 0,
+    temporaryErrorCount: 0,
+    manualAccountCount: 0,
+    freshnessState: 'UNKNOWN',
+    freshnessReason: 'REFERENCE_MISSING',
+  },
+  nextInvoice: null,
 }
 
 function quality(state: StubState['qualityState']) {

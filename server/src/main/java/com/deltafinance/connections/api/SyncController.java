@@ -9,6 +9,7 @@ import com.deltafinance.connections.application.SyncQueryService;
 import com.deltafinance.connections.application.SyncRunView;
 import com.deltafinance.integrations.application.IntegrationService;
 import com.deltafinance.integrations.application.IntegrationView;
+import com.deltafinance.reconciliation.application.InternalMatchService;
 import com.deltafinance.security.AuthenticatedUser;
 import com.deltafinance.shared.pagination.CursorPage;
 import java.util.List;
@@ -28,6 +29,7 @@ public class SyncController {
   private final IntegrationService integrationService;
   private final ConnectionService connectionService;
   private final ConnectionQualityService qualityService;
+  private final InternalMatchService internalMatchService;
   private final AuthenticatedUser authenticatedUser;
 
   public SyncController(
@@ -36,12 +38,14 @@ public class SyncController {
       IntegrationService integrationService,
       ConnectionService connectionService,
       ConnectionQualityService qualityService,
+      InternalMatchService internalMatchService,
       AuthenticatedUser authenticatedUser) {
     this.syncJobService = syncJobService;
     this.syncQueryService = syncQueryService;
     this.integrationService = integrationService;
     this.connectionService = connectionService;
     this.qualityService = qualityService;
+    this.internalMatchService = internalMatchService;
     this.authenticatedUser = authenticatedUser;
   }
 
@@ -57,7 +61,11 @@ public class SyncController {
                 .filter(java.util.Objects::nonNull)
                 .toList());
     return new SyncStatusResponse(
-        integrations, connections, syncJobService.pendingCount(userId), overall);
+        integrations,
+        connections,
+        syncJobService.pendingCount(userId),
+        overall,
+        internalMatchService.countPending(userId));
   }
 
   @GetMapping("/runs")

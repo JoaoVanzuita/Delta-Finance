@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CategoryIcon } from '@/features/categories/CategoryIcon'
 import type { ReportEntry } from '@/features/dashboard/api'
-import { formatDate, formatMoney } from '@/lib/format'
+import { MoneyText } from '@/features/dashboard/visibility'
+import { formatDate } from '@/lib/format'
 
 import { entryHref } from '../entry-link'
 
@@ -105,7 +106,7 @@ export function DashboardMovements({
 
       {!isLoading && !isError && entries.length > 0 ? (
         <ul className="divide-y divide-line rounded-card border border-line bg-surface">
-          {entries.slice(0, 8).map((entry) => {
+          {entries.slice(0, 6).map((entry) => {
             const categoryName = entry.categoryId
               ? (categoryNames.get(entry.categoryId) ?? 'Sem categoria')
               : 'Sem categoria'
@@ -153,7 +154,7 @@ export function DashboardMovements({
                       amount < 0 ? 'text-expense' : 'text-income',
                     ].join(' ')}
                   >
-                    {formatMoney(entry.amount, 'BRL')}
+                    <MoneyText value={entry.amount} />
                   </span>
                 </Link>
               </li>

@@ -3,8 +3,9 @@ import { Drawer } from '@/components/ui/drawer'
 import { CategoryIcon } from '@/features/categories/CategoryIcon'
 import type { DashboardCategory } from '@/features/dashboard/api'
 import { categoryDisplayName } from '@/features/dashboard/format'
+import { MoneyText, useValueVisibility } from '@/features/dashboard/visibility'
 import type { CategoryDirection } from './CategoryChart'
-import { addDecimals, formatMoney, formatPercent, toFiniteNumber } from '@/lib/format'
+import { addDecimals, formatPercent, toFiniteNumber } from '@/lib/format'
 
 interface DashboardCategoryDrawerProps {
   readonly open: boolean
@@ -25,13 +26,14 @@ export function DashboardCategoryDrawer({
   const total = addDecimals(categories.map((category) => category.amount))
   const totalNumber = toFiniteNumber(total)
   const income = direction === 'INCOME'
+  const { formatMoney } = useValueVisibility()
 
   return (
     <Drawer
       open={open}
       onClose={onClose}
       title={income ? 'Receitas por categoria' : 'Despesas por categoria'}
-      description={`Total de ${formatMoney(total, 'BRL')} no período`}
+      description={`Total de ${formatMoney(total)} no período`}
       width="md"
       footer={
         <Button type="button" variant="secondary" onClick={onClose}>
@@ -62,7 +64,7 @@ export function DashboardCategoryDrawer({
                 </p>
               </div>
               <span className="numeric text-body-sm font-semibold text-ink">
-                {formatMoney(category.amount, 'BRL')}
+                <MoneyText value={category.amount} />
               </span>
             </button>
           </li>

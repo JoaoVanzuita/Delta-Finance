@@ -95,6 +95,13 @@ class QueryBudgetIT extends PostgresTestBase {
   }
 
   @Test
+  void dashboardResumeComCoberturaEFaturaDentroDoOrcamentoDeConsultas() throws Exception {
+    long queries =
+        countQueries(() -> alice.get("/api/v1/dashboard/summary?period=MONTH&accountId=" + cardId));
+    assertThat(queries).as("queries do dashboard com cobertura/fatura: %s", queries).isLessThan(80);
+  }
+
+  @Test
   void listaEDetalheDeFaturaDentroDoOrcamento() throws Exception {
     long listQueries = countQueries(() -> alice.get("/api/v1/cards/" + cardId + "/invoices"));
     long detailQueries = countQueries(() -> alice.get("/api/v1/invoices/" + invoiceId));

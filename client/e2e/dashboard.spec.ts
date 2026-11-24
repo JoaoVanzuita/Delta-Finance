@@ -1,11 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * E2E do dashboard (T103).
+ * E2E do dashboard (F03).
  *
- * Prova a hierarquia do período, filtros na URL, séries acessíveis, drill-down
- * contextual e que uma transação pendente entra nos totais uma única vez após a
- * efetivação. O stub segue o contrato de `/dashboard/*` e `/reports/entries`.
+ * Prova a primeira dobra com saldo-âncora, um único gráfico, atenção acionável,
+ * filtros na URL, drill-down sem refetch do resumo e ocultação de valores.
  */
 
 const USER = {
@@ -29,7 +28,7 @@ const ACCOUNTS = {
       id: 'acc-card',
       type: 'CREDIT',
       origin: 'IMPORTED',
-      alias: 'Cartão',
+      alias: 'Cartão Alfa',
       currency: 'BRL',
       currentBalance: '0.00',
       status: 'ACTIVE',
@@ -44,12 +43,35 @@ const CATEGORY_LIST = {
   ],
 }
 
+const BALANCE_QUALITY = {
+  coverageState: 'NOT_APPLICABLE',
+  coverageReason: 'NO_CONNECTED_ACCOUNTS',
+  connectionCount: 0,
+  completeCount: 0,
+  partialCount: 0,
+  unknownCount: 0,
+  errorCount: 0,
+  actionRequiredCount: 0,
+  temporaryErrorCount: 0,
+  manualAccountCount: 1,
+  freshnessState: 'CURRENT',
+  freshnessReason: null,
+}
+
+interface StubOptions {
+  readonly summary?: Record<string, unknown>
+  readonly nextInvoice?: Record<string, unknown> | null
+  readonly pendingInternalMatches?: number
+  readonly connections?: Array<Record<string, unknown>>
+  readonly delaySummaryMs?: number
+}
+
 interface StubState {
   summaryCalls: number
   summaryUrls: string[]
 }
 
-async function installStub(page: Page): Promise<StubState> {
+async function installStub(page: Page, options: StubOptions = {}): Promise<StubState> {
   const state: StubState = { summaryCalls: 0, summaryUrls: [] }
 
   await page
@@ -97,7 +119,7 @@ async function installStub(page: Page): Promise<StubState> {
               connectionCount: 1,
             },
           ],
-          connections: [
+          connections: options.connections ?? [
             {
               id: 'conn-1',
               institutionName: 'Banco Alfa',
@@ -107,30 +129,63 @@ async function installStub(page: Page): Promise<StubState> {
             },
           ],
           pendingJobs: 0,
+          pendingInternalMatches: options.pendingInternalMatches ?? 0,
         }),
       })
     }
     if (path === '/dashboard/summary') {
       state.summaryCalls += 1
       state.summaryUrls.push(url.search)
-      const posted = state.summaryCalls > 1
+      const from = url.searchParams.get('from')
+      const to = url.searchParams.get('to')
+      if (from && to) {
+        const start = Date.parse(`${from}T12:00:00Z`)
+        const end = Date.parse(`${to}T12:00:00Z`)
+        const days = Math.round((end - start) / 86_400_000) + 1
+        if (start > end || days > 366) {
+          return route.fulfill({
+            status: 422,
+            contentType: 'application/problem+json',
+            body: JSON.stringify({
+              type: 'urn:delta-finance:error:validation',
+              title: 'Validation Error',
+              status: 422,
+              code: 'VALIDATION_ERROR',
+              detail:
+                start > end
+                  ? 'A data inicial deve ser anterior à data final.'
+                  : 'O intervalo máximo é de 366 dias.',
+            }),
+          })
+        }
+      }
+      if (options.delaySummaryMs) {
+        await new Promise((resolve) => setTimeout(resolve, options.delaySummaryMs))
+      }
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
           periodStart: '2026-10-01',
           periodEnd: '2026-10-31',
-          periodResult: posted ? '470.00' : '500.00',
+          periodResult: '500.00',
           currentBalance: '1100.00',
           currentBalanceReferenceAt: '2026-10-23T12:00:00Z',
           income: '1000.00',
-          expenses: posted ? '530.00' : '500.00',
-          pendingCount: posted ? 0 : 1,
+          expenses: '500.00',
+          pendingCount: 1,
           pendingIncome: '0.00',
-          pendingExpenses: posted ? '0.00' : '30.00',
-          pendingInternalMatches: 0,
+          pendingExpenses: '30.00',
+          pendingInternalMatches: options.pendingInternalMatches ?? 0,
           lastSuccessfulSyncAt: '2026-10-23T12:00:00Z',
           cardOutstandingBalance: '310.00',
+          investmentContributions: '0.00',
+          investmentWithdrawals: '0.00',
+          netInvestmentContributions: '0.00',
+          investmentTrackingAvailable: false,
+          balanceQuality: BALANCE_QUALITY,
+          nextInvoice: options.nextInvoice ?? null,
+          ...options.summary,
         }),
       })
     }
@@ -138,20 +193,31 @@ async function installStub(page: Page): Promise<StubState> {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify([
-          {
-            categoryId: 'cat-feira',
-            categoryName: 'Feira',
-            amount: '200.00',
-            transactionCount: 1,
-          },
-          {
-            categoryId: '00000000-0000-0000-0000-000000000000',
-            categoryName: 'Sem categoria',
-            amount: '300.00',
-            transactionCount: 3,
-          },
-        ]),
+        body: JSON.stringify(
+          url.searchParams.get('direction') === 'INCOME'
+            ? [
+                {
+                  categoryId: 'cat-salario',
+                  categoryName: 'Salário',
+                  amount: '1000.00',
+                  transactionCount: 1,
+                },
+              ]
+            : [
+                {
+                  categoryId: 'cat-feira',
+                  categoryName: 'Feira',
+                  amount: '200.00',
+                  transactionCount: 1,
+                },
+                {
+                  categoryId: '00000000-0000-0000-0000-000000000000',
+                  categoryName: 'Sem categoria',
+                  amount: '300.00',
+                  transactionCount: 3,
+                },
+              ],
+        ),
       })
     }
     if (path === '/dashboard/timeseries') {
@@ -180,7 +246,6 @@ async function installStub(page: Page): Promise<StubState> {
     }
     if (path === '/reports/entries') {
       const categoryId = url.searchParams.get('categoryId')
-      const posted = state.summaryCalls > 1
       const items = [
         {
           id: 'entry-feira',
@@ -194,22 +259,6 @@ async function installStub(page: Page): Promise<StubState> {
           accountId: 'acc-cash',
           type: 'DEBIT',
         },
-        ...(posted
-          ? [
-              {
-                id: 'tx-pending',
-                source: 'TRANSACTION',
-                sourceId: 'tx-pending',
-                origin: 'IMPORTED',
-                occurredOn: '2026-10-06',
-                amount: '-30.00',
-                description: 'Pendente efetivada',
-                categoryId: 'cat-outros',
-                accountId: 'acc-cash',
-                type: 'DEBIT',
-              },
-            ]
-          : []),
       ]
       return route.fulfill({
         status: 200,
@@ -217,6 +266,31 @@ async function installStub(page: Page): Promise<StubState> {
         body: JSON.stringify({
           items: categoryId === 'cat-feira' ? items.slice(0, 1) : items,
           hasMore: false,
+        }),
+      })
+    }
+    if (path.startsWith('/invoices/')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'inv-1',
+          cardAccountId: 'acc-card',
+          cycleStart: '2026-10-06',
+          cycleEnd: '2026-11-05',
+          closingDate: '2026-11-05',
+          dueDate: '2026-10-25',
+          status: 'OPEN',
+          total: '220.00',
+          paymentsTotal: '0.00',
+          outstanding: '220.00',
+          appliedCredit: '0.00',
+          source: 'LOCAL',
+          hasAdjustments: false,
+          adjustmentCount: 0,
+          missingPurchases: false,
+          items: [],
+          payments: [],
         }),
       })
     }
@@ -230,7 +304,9 @@ async function installStub(page: Page): Promise<StubState> {
   return state
 }
 
-test('mantém hierarquia e leitura no tema escuro em 390 px', async ({ page }) => {
+test('primeira dobra tem saldo-âncora, até quatro blocos e um único gráfico em 390 px', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.addInitScript((userId) => {
     localStorage.setItem('delta.prefs.active', userId)
@@ -241,11 +317,16 @@ test('mantém hierarquia e leitura no tema escuro em 390 px', async ({ page }) =
   await page.goto('/dashboard')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Resultado do período' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Saldo em contas' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 3, name: 'Resultado do período' })).toBeVisible()
+  await expect(page.getByText(/R\$\s*1\.100,00/).first()).toBeVisible()
+  await expect(page.getByText(/Não é fluxo de caixa/)).toBeVisible()
+  await expect(page.getByText('Aportes no período')).toHaveCount(0)
   await expect(page.getByRole('img', { name: /Evolução de receitas/i })).toHaveAttribute(
     'viewBox',
     '0 0 380 250',
   )
+  expect(await page.locator('[data-dashboard-block]').count()).toBeLessThanOrEqual(4)
   await expect(page.getByRole('button', { name: 'Abrir navegação' })).toBeVisible()
 
   const overflow = await page.evaluate(() => ({
@@ -255,54 +336,217 @@ test('mantém hierarquia e leitura no tema escuro em 390 px', async ({ page }) =
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1)
 })
 
-test('mostra totais separados, filtra pela URL e detalha categoria sem perder contexto', async ({
+test('filtra pela URL, detalha categoria sem refazer o resumo e mantém back/forward', async ({
   page,
 }) => {
   const state = await installStub(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
 
   await page.goto('/dashboard')
   await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Resultado do período' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 3, name: 'Receitas' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 3, name: 'Despesas' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 3, name: 'Saldo em contas' })).toBeVisible()
-  await expect(
-    page.getByRole('heading', { level: 3, name: 'Saldo devedor de cartões' }),
-  ).toBeVisible()
-  await expect(page.getByText(/R\$\s*500,00/).first()).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Saldo em contas' })).toBeVisible()
   await expect(page.getByText(/R\$\s*1\.100,00/).first()).toBeVisible()
-  await expect(page.getByText(/R\$\s*310,00/).first()).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Acompanhar cartões' })).toBeVisible()
-  await expect(page.getByText(/Total de despesas no período/)).toBeVisible()
   await expect(page.getByRole('img', { name: /Evolução de receitas/i })).toBeVisible()
   await expect(page.getByText('Feira da semana').first()).toBeVisible()
+
+  const summaryCallsBeforeDrill = state.summaryCalls
+  await page.getByRole('tab', { name: 'Despesas' }).click()
+  await expect(page.getByRole('img', { name: /Composição de despesas/i })).toBeVisible()
+  await expect(page.getByRole('img', { name: /Evolução de receitas/i })).toHaveCount(0)
+  await expect(page.getByText(/Total de despesas no período/)).toHaveCount(0)
 
   await page.getByRole('button', { name: /Feira/ }).first().click()
   await expect(page.getByRole('dialog', { name: 'Categoria: Feira' })).toBeVisible()
   await expect(page.getByText(/R\$\s*200,00 em 1 lançamento/)).toBeVisible()
-  await expect(page.getByText('Feira da semana').last()).toBeVisible()
+  expect(state.summaryCalls).toBe(summaryCallsBeforeDrill)
   await page.getByRole('button', { name: 'Fechar' }).click()
   await expect(page.getByRole('dialog', { name: 'Categoria: Feira' })).toBeHidden()
 
   await page.getByRole('button', { name: 'Ano' }).click()
   await expect(page).toHaveURL(/period=YEAR/)
-  await expect(page.getByText(/R\$\s*470,00/).first()).toBeVisible()
-  await expect(page.getByText(/R\$\s*530,00/).first()).toBeVisible()
-  await expect(page.getByText('Nenhuma pendência crítica')).toBeVisible()
+  await expect
+    .poll(() => state.summaryUrls.some((search) => search.includes('period=YEAR')))
+    .toBe(true)
 
   await page.getByRole('button', { name: /Filtros/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Filtros do dashboard' })
-  await expect(dialog).toBeVisible()
   await dialog.getByRole('checkbox', { name: 'Carteira' }).check()
   await dialog.getByRole('button', { name: 'Aplicar filtros' }).click()
   await expect(page).toHaveURL(/accountId=acc-cash/)
   await expect(page.getByText('Conta: Carteira')).toBeVisible()
-  expect(state.summaryUrls.some((search) => search.includes('accountId=acc-cash'))).toBe(true)
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Saldo em contas selecionadas' }),
+  ).toBeVisible()
 
   await page.goBack()
   await expect(page).not.toHaveURL(/accountId=acc-cash/)
+})
 
-  await page.getByRole('button', { name: 'Atualizar dados' }).click()
-  await expect(page.getByText(/R\$\s*470,00/).first()).toBeVisible()
-  await expect(page.getByText(/fluxo de caixa/i)).toHaveCount(0)
+test('atenção mostra fatura próxima e ação única, sem “sem categoria”', async ({ page }) => {
+  await installStub(page, {
+    nextInvoice: {
+      invoiceId: 'inv-1',
+      cardAccountId: 'acc-card',
+      cardLabel: 'Cartão Alfa',
+      dueDate: '2026-10-25',
+      outstanding: '220.00',
+      status: 'OPEN',
+      overdue: false,
+      daysUntilDue: 2,
+    },
+  })
+  await page.goto('/dashboard')
+
+  const attention = page.getByRole('region', { name: 'Precisa de atenção' })
+  await expect(attention.getByText('Fatura de Cartão Alfa')).toBeVisible()
+  await expect(attention.getByText('Vence em 2 dia(s).', { exact: false })).toBeVisible()
+  await expect(attention.getByRole('link', { name: 'Revisar fatura' })).toHaveAttribute(
+    'href',
+    '/invoices/inv-1',
+  )
+  await expect(attention.getByText(/sem categoria/i)).toHaveCount(0)
+})
+
+test('ocultar valores mascara texto, acessibilidade e persiste por usuário sem refetch', async ({
+  page,
+}) => {
+  const state = await installStub(page)
+  await page.addInitScript((userId) => {
+    localStorage.setItem('delta.prefs.active', userId)
+  }, USER.id)
+  await page.goto('/dashboard')
+
+  await expect(page.getByText(/R\$\s*1\.100,00/).first()).toBeVisible()
+  const callsBefore = state.summaryCalls
+  await page.getByRole('button', { name: 'Ocultar valores' }).click()
+
+  await expect(page.getByRole('button', { name: 'Mostrar valores' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(page.getByText('R$ ••••').first()).toBeVisible()
+  await expect(page.getByText(/R\$\s*1\.100,00/)).toHaveCount(0)
+  await expect(page.getByText(/R\$\s*500,00/)).toHaveCount(0)
+
+  const scan = () =>
+    page.evaluate(
+      (needles) => {
+        const attributeValues = Array.from(document.querySelectorAll('*')).flatMap((element) =>
+          ['aria-label', 'title', 'alt', 'aria-valuetext']
+            .map((attribute) => element.getAttribute(attribute))
+            .filter((value): value is string => Boolean(value)),
+        )
+        const text = document.body.textContent ?? ''
+        return needles.filter(
+          (needle) =>
+            text.includes(needle) || attributeValues.some((value) => value.includes(needle)),
+        )
+      },
+      [
+        '6.682,10',
+        '16.200,00',
+        '3.572,10',
+        '12.627,90',
+        '1.070,00',
+        '310,00',
+        '99,90',
+        '2.500,00',
+        '232,10',
+        '540,00',
+        '300,00',
+        '200,00',
+        '250,00',
+      ],
+    )
+  expect(await scan()).toEqual([])
+  await expect(page.getByText('Dados manuais')).toBeVisible()
+
+  // Tooltip da série aberto por teclado.
+  await page
+    .getByRole('button', { name: /Ativar detalhamento/i })
+    .first()
+    .focus()
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: /R\$ ••••/ })
+      .first(),
+  ).toBeVisible()
+  expect(await scan()).toEqual([])
+
+  // Drawer real de categorias aberto.
+  await page.getByRole('tab', { name: 'Despesas' }).click()
+  await page.getByRole('button', { name: 'Ver todas as categorias' }).click()
+  const categoryDrawer = page.getByRole('dialog', { name: 'Despesas por categoria' })
+  await expect(categoryDrawer).toBeVisible()
+  await expect(categoryDrawer.getByText(/Total de R\$ ••••/)).toBeVisible()
+  expect(await scan()).toEqual([])
+  await categoryDrawer.getByRole('button', { name: 'Fechar' }).first().click()
+  await expect(categoryDrawer).toBeHidden()
+  expect(state.summaryCalls).toBe(callsBefore)
+
+  await page.reload()
+  await expect(page.getByText('R$ ••••').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mostrar valores' })).toBeVisible()
+  await page.getByRole('button', { name: 'Mostrar valores' }).click()
+  await expect(page.getByText(/R\$\s*1\.100,00/).first()).toBeVisible()
+})
+
+test('intervalos inválidos produzem erro explicável e preservam a conta válida', async ({
+  page,
+}) => {
+  await installStub(page)
+  await page.goto('/dashboard?from=2026-11-20&to=2026-11-01&accountId=acc-cash')
+
+  await expect(
+    page.getByRole('heading', { name: 'Não foi possível carregar o dashboard' }),
+  ).toBeVisible()
+  await expect(
+    page
+      .getByRole('alert')
+      .filter({ hasText: 'A data inicial deve ser anterior à data final.' })
+      .first(),
+  ).toBeVisible()
+  await expect(page).toHaveURL(/accountId=acc-cash/)
+
+  await page.goto('/dashboard?from=2025-01-01&to=2026-12-31')
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'O intervalo máximo é de 366 dias.' }).first(),
+  ).toBeVisible()
+
+  await page.goto('/dashboard?period=INVALID&accountId=acc-cash')
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Saldo em contas selecionadas' }),
+  ).toBeVisible()
+  await expect(page).toHaveURL(/accountId=acc-cash/)
+})
+
+test('skeleton e conteúdo final mantêm as mesmas bordas horizontais', async ({ page }) => {
+  await installStub(page, { delaySummaryMs: 1500 })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/dashboard')
+
+  const skeletonHero = page.getByTestId('dashboard-skeleton-hero')
+  await expect(skeletonHero).toBeVisible()
+  const skeletons = {
+    hero: skeletonHero,
+    attention: page.getByTestId('dashboard-skeleton-attention'),
+    chart: page.getByTestId('dashboard-skeleton-chart'),
+    movements: page.getByTestId('dashboard-skeleton-movements'),
+  }
+  const skeletonBoxes = Object.fromEntries(
+    await Promise.all(
+      Object.entries(skeletons).map(async ([key, locator]) => [key, await locator.boundingBox()]),
+    ),
+  )
+
+  await expect(page.getByRole('heading', { level: 2, name: 'Saldo em contas' })).toBeVisible()
+  for (const key of ['hero', 'attention', 'chart', 'movements'] as const) {
+    const finalBox = await page.locator(`[data-dashboard-block="${key}"]`).boundingBox()
+    const skeletonBox = skeletonBoxes[key]
+    expect(skeletonBox).not.toBeNull()
+    expect(finalBox).not.toBeNull()
+    expect(Math.abs((skeletonBox?.x ?? 0) - (finalBox?.x ?? 0))).toBeLessThanOrEqual(2)
+    expect(Math.abs((skeletonBox?.width ?? 0) - (finalBox?.width ?? 0))).toBeLessThanOrEqual(2)
+  }
 })

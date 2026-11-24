@@ -425,14 +425,18 @@ Consolidação financeira com totais, categorias, série temporal e drill-down.
   `BANK`/`CASH`/`WALLET` em BRL), `cardOutstandingBalance` (cartões em BRL;
   outras moedas não entram no consolidado), pendentes
   (`pendingCount`/`pendingIncome`/`pendingExpenses`), `pendingInternalMatches`,
-  `lastSuccessfulSyncAt` e o indicador de investimentos
-  (`investmentContributions`, `investmentWithdrawals`,
-  `netInvestmentContributions`, `investmentTrackingAvailable`).
-- **Aportes no Dashboard:** o indicador usa o mesmo relatório de
-  `GET /api/v1/investments/contributions`, respeita o período selecionado e não
-  entra em receitas nem despesas. Créditos em conta marcada como investimento
-  deixam de ser receita mesmo sem conciliação confirmada; categorias `INCOME`
-  (proventos) continuam entrando.
+  `lastSuccessfulSyncAt`, `balanceQuality` (cobertura/frescor independentes das
+  conexões que compõem o saldo filtrado) e `nextInvoice` (fatura não paga com
+  saldo em aberto e vencimento em até 7 dias/vencida). O indicador de
+  investimentos continua no contrato (`investmentContributions`,
+  `investmentWithdrawals`, `netInvestmentContributions`,
+  `investmentTrackingAvailable`), mas não aparece na primeira dobra do Dashboard.
+- **Aportes/resgates:** continuam vindo de
+  `GET /api/v1/investments/contributions`, respeitam o período e não entram em
+  receitas nem despesas. A UI os apresenta no grupo Planejamento, não como faixa
+  na primeira dobra. Créditos em conta marcada como investimento deixam de ser
+  receita mesmo sem conciliação confirmada; categorias `INCOME` (proventos)
+  continuam entrando.
 - **Categorias** (`GET /api/v1/dashboard/categories`): distribuição de despesas
   (`direction=EXPENSE`, padrão) ou receitas (`direction=INCOME`). Transferências
   internas, Aplicações e Resgates continuam fora dos dois totais; transferências
@@ -440,7 +444,9 @@ Consolidação financeira com totais, categorias, série temporal e drill-down.
   conciliadas como movimento interno. Categorias usadas nos dois sentidos são
   rotuladas pelo gráfico (`Outros gastos`/`Outras receitas`,
   `Transferências externas (saídas)`/`(entradas)`), sem duplicar valores.
-- **Série temporal** (`GET /api/v1/dashboard/timeseries`): buckets por período.
+- **Série temporal** (`GET /api/v1/dashboard/timeseries`): buckets por período,
+  exibidos somente quando a aba Evolução está ativa. Categorias e série são lazy
+  por aba; abrir drawer não refaz o resumo.
 - **Drill-down** (`GET /api/v1/reports/entries`): projeção `ReportEntry`
   (`TRANSACTION`/`INVOICE_ITEM`) com a mesma regra dos totais; a soma da lista é
   idêntica ao indicador. Aceita `direction=EXPENSE|INCOME` para que o detalhe de
@@ -607,7 +613,9 @@ Componentes compartilhados que sustentam os módulos acima.
   contém dados financeiros. A tela `/settings/preferences` aplica a escolha
   imediatamente, com prévia e contraste preservado.
 - **Configurações** (`features/settings`): navegação secundária compartilhada
-  entre Preferências, Integração, Privacidade e Conta, com URLs independentes.
+  entre Preferências, Instituições conectadas, Privacidade e Conta, com URLs
+  independentes. A navegação principal usa os grupos Início, Movimentações,
+  Contas e cartões, Planejamento e Configurações.
 - **Performance** (`app/lazy-pages.ts`, `RootLayout`, `AuthenticatedLayout`):
   páginas de negócio carregadas sob demanda por rota, com fallback de esqueleto
   dentro dos layouts. O chunk principal passou a ficar abaixo do limite de aviso

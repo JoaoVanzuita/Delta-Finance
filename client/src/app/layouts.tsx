@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 
+import { useQuery } from '@tanstack/react-query'
 import { Navigate, Outlet } from 'react-router'
 
 import { AppShell } from '@/components/layout/AppShell'
@@ -9,6 +10,8 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { SessionExpiredBanner } from '@/features/auth/components/SessionExpiredBanner'
 import { useSession } from '@/features/auth/hooks/useSession'
+import { syncApi } from '@/lib/api/finance'
+import { queryKeys } from '@/lib/query-keys'
 
 import { HomePage } from './HomePage'
 import { NotFoundPage } from './NotFoundPage'
@@ -78,12 +81,31 @@ export function NotFoundRoute() {
 export function AuthenticatedLayout() {
   return (
     <ProtectedRoute>
-      <AppShell>
-        <SessionExpiredBanner />
-        <Suspense fallback={<RouteLoading />}>
-          <Outlet />
-        </Suspense>
-      </AppShell>
+      <AuthenticatedShell />
     </ProtectedRoute>
+  )
+}
+
+/**
+ * Shell autenticado.
+ *
+ * `syncStatus` usa a query key e o cache existentes (30 s). Falha ou ausência do
+ * status resulta em contador zero, sem bloquear a navegação.
+ */
+function AuthenticatedShell() {
+  const syncStatusQuery = useQuery({
+    queryKey: queryKeys.syncStatus,
+    queryFn: syncApi.syncStatus,
+    staleTime: 30_000,
+  })
+  const pendingInternalMatches = syncStatusQuery.data?.pendingInternalMatches ?? 0
+
+  return (
+    <AppShell actionCounts={{ '/reconciliation': pendingInternalMatches }}>
+      <SessionExpiredBanner />
+      <Suspense fallback={<RouteLoading />}>
+        <Outlet />
+      </Suspense>
+    </AppShell>
   )
 }

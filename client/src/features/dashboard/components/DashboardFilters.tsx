@@ -13,8 +13,9 @@ import {
   type DashboardPeriod,
 } from '@/features/dashboard/api'
 import type { Account, Category } from '@/lib/api/finance'
+import { useValueVisibility } from '@/features/dashboard/visibility'
 import { amountRangeError, dateRangeError, normalizeAmountInput } from '@/lib/filters'
-import { formatDate, formatMoney } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { TRANSACTION_ORIGIN_LABELS, TRANSACTION_TYPE_LABELS } from '@/lib/labels'
 
 interface DashboardFiltersProps {
@@ -67,6 +68,7 @@ export function DashboardFilters({
   categories,
   onApply,
 }: DashboardFiltersProps) {
+  const { formatMoney: formatVisibleMoney } = useValueVisibility()
   const [customOpen, setCustomOpen] = useState(Boolean(value.from || value.to))
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [fromDraft, setFromDraft] = useState(value.from ?? '')
@@ -128,14 +130,14 @@ export function DashboardFilters({
   if (value.minAmount) {
     activeChips.push({
       key: 'min',
-      label: `Valor mínimo: ${formatMoney(value.minAmount, 'BRL')}`,
+      label: `Valor mínimo: ${formatVisibleMoney(value.minAmount)}`,
       remove: () => onApply({ ...value, minAmount: undefined }),
     })
   }
   if (value.maxAmount) {
     activeChips.push({
       key: 'max',
-      label: `Valor máximo: ${formatMoney(value.maxAmount, 'BRL')}`,
+      label: `Valor máximo: ${formatVisibleMoney(value.maxAmount)}`,
       remove: () => onApply({ ...value, maxAmount: undefined }),
     })
   }

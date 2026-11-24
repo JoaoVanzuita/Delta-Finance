@@ -1,4 +1,5 @@
 import { ArrowUpRight, RefreshCw } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { Badge } from '@/components/ui/badge'
@@ -7,15 +8,54 @@ import { Drawer } from '@/components/ui/drawer'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CategoryIcon } from '@/features/categories/CategoryIcon'
 import type { ReportEntry } from '@/features/dashboard/api'
-import { formatDate, formatMoney } from '@/lib/format'
+import { MoneyText } from '@/features/dashboard/visibility'
+import { formatDate, formatPercent } from '@/lib/format'
 
 import { entryHref } from '../entry-link'
+
+/** Descrição estruturada para que a ocultação atualize o drawer aberto. */
+export type DrillDescription =
+  | {
+      readonly kind: 'category'
+      readonly amount: string
+      readonly count: number
+      readonly share: number
+      readonly noun: 'receitas' | 'despesas'
+    }
+  | {
+      readonly kind: 'period'
+      readonly income: string
+      readonly expenses: string
+      readonly result: string
+    }
+
+export function drillDescriptionNode(
+  drill: DrillDescription | undefined,
+  fallback: string,
+): ReactNode {
+  if (!drill) return fallback
+  if (drill.kind === 'category') {
+    return (
+      <>
+        <MoneyText value={drill.amount} /> em {drill.count} lançamento(s) ·{' '}
+        {formatPercent(drill.share, { maximumFractionDigits: 1 })} das {drill.noun}
+      </>
+    )
+  }
+  return (
+    <>
+      Receitas <MoneyText value={drill.income} /> · Despesas <MoneyText value={drill.expenses} /> ·
+      Resultado <MoneyText value={drill.result} />
+    </>
+  )
+}
 
 interface DashboardDrillDownDrawerProps {
   readonly open: boolean
   readonly onClose: () => void
   readonly title: string
-  readonly description?: string
+  readonly description?: ReactNode
+  readonly drill?: DrillDescription
   readonly entries: readonly ReportEntry[]
   readonly accountNames: ReadonlyMap<string, string>
   readonly categoryNames: ReadonlyMap<string, string>
@@ -33,6 +73,7 @@ export function DashboardDrillDownDrawer({
   onClose,
   title,
   description,
+  drill,
   entries,
   accountNames,
   categoryNames,
@@ -43,12 +84,18 @@ export function DashboardDrillDownDrawer({
   onLoadMore,
   onRetry,
 }: DashboardDrillDownDrawerProps) {
+  const defaultDescription = 'Entradas que compõem este total no período selecionado.'
+  const renderedDescription =
+    typeof description === 'string'
+      ? drillDescriptionNode(drill, description)
+      : (description ?? drillDescriptionNode(drill, defaultDescription))
+
   return (
     <Drawer
       open={open}
       onClose={onClose}
       title={title}
-      description={description ?? 'Entradas que compõem este total no período selecionado.'}
+      description={renderedDescription}
       width="lg"
       bodyClassName="space-y-4"
       footer={
@@ -156,7 +203,7 @@ export function DashboardDrillDownDrawer({
                       amount < 0 ? 'text-expense' : 'text-income',
                     ].join(' ')}
                   >
-                    {formatMoney(entry.amount, 'BRL')}
+                    <MoneyText value={entry.amount} />
                   </span>
                   <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
                 </Link>
