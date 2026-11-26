@@ -1,69 +1,86 @@
-import {
-  accountsApi,
-  reconciliationApi,
-  transactionsApi,
-  type InternalMatch,
-  type Transaction,
-} from '@/lib/api/finance'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Check, GitCompareArrows, X } from 'lucide-react'
 
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Drawer } from '@/components/ui/drawer'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatDate, formatMoney, subtractDecimals } from '@/lib/format'
+import {
+  reconciliationApi,
+  transactionsApi,
+  type InternalMatch,
+  type InternalMatchLegView,
+  type Transaction,
+} from '@/lib/api/finance'
+import { ApiError } from '@/lib/api/problem'
+import { cn } from '@/lib/cn'
+import { formatDate, formatMoney } from '@/lib/format'
 import { invalidateReconciliationViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
-import { cn } from '@/lib/cn'
-import { ApiError } from '@/lib/api/problem'
+import { TRANSACTION_STATUS_LABELS, TRANSACTION_TYPE_LABELS } from '@/lib/labels'
+
+const RECONCILIATION_LABELS: Record<string, string> = {
+  NONE: 'Nenhuma correspondência',
+  PENDING_MATCH: 'Aguardando confirmação',
+  MATCHED: 'Movimento interno conciliado',
+  SOURCE_REMOVED: 'Removida na origem',
+}
+
+interface DetailTarget {
+  readonly id: string
+  readonly accountName: string
+}
 
 function absoluteAmount(value: string): string {
   return value.startsWith('-') ? value.slice(1) : value
 }
 
+function dayLabel(days: number): string {
+  return days === 1 ? '1 dia' : `${days} dias`
+}
+
 /**
- * Reconciliação de movimentos internos.
+ * Reconciliação como fila de exceções.
  *
- * Mostra as duas pernas, conta, data, valor e diferença. Confirmação só é
- * liberada quando ambas as transações estão disponíveis e na mesma moeda.
- * Score e versão de critérios ficam em detalhes técnicos recolhidos.
+ * As duas pernas vêm da própria sugestão (`match.debit`/`match.credit`), decifradas e
+ * calculadas no backend. A tela nunca carrega “100 transações recentes” nem recalcula
+ * diferença monetária; score e versão de critérios ficam em “Por que sugerimos?”.
  */
 export function ReconciliationPage() {
   const queryClient = useQueryClient()
-  const matchesQuery = useQuery({
-    queryKey: queryKeys.internalMatches,
-    queryFn: () => reconciliationApi.internalMatches('PENDING'),
-  })
-  const transactionsQuery = useQuery({
-    queryKey: queryKeys.transactionReconciliation,
-    queryFn: () => transactionsApi.transactions({ limit: 100 }),
-  })
-  const accountsQuery = useQuery({ queryKey: queryKeys.accounts, queryFn: accountsApi.accounts })
+  const [detail, setDetail] = useState<DetailTarget | null>(null)
+  const [decision, setDecision] = useState<string | null>(null)
 
+  const matchesQuery = useInfiniteQuery({
+    queryKey: queryKeys.internalMatches,
+    queryFn: ({ pageParam }) => reconciliationApi.internalMatches('PENDING', pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => (last.hasMore ? (last.nextCursor ?? undefined) : undefined),
+  })
   const confirm = useMutation({
     mutationFn: (id: string) => reconciliationApi.confirmMatch(id),
-    onSuccess: () => invalidateReconciliationViews(queryClient),
+    onSuccess: async () => {
+      setDecision(
+        'Correspondência confirmada. A transferência permanece fora de receita e despesa.',
+      )
+      await invalidateReconciliationViews(queryClient)
+    },
   })
   const reject = useMutation({
     mutationFn: (id: string) => reconciliationApi.rejectMatch(id),
-    onSuccess: () => invalidateReconciliationViews(queryClient),
+    onSuccess: async () => {
+      setDecision('Sugestão rejeitada. O par não será reapresentado nesta versão de critérios.')
+      await invalidateReconciliationViews(queryClient)
+    },
   })
 
-  const transactions = new Map(
-    (transactionsQuery.data?.items ?? []).map((transaction) => [transaction.id, transaction]),
-  )
-  const accountNames = new Map(
-    (accountsQuery.data?.items ?? []).map((account) => [
-      account.id,
-      account.alias ?? account.institutionName ?? 'Conta',
-    ]),
-  )
-
-  const matches = matchesQuery.data?.items ?? []
+  const matches = matchesQuery.data?.pages.flatMap((page) => page.items) ?? []
   const busy = confirm.isPending || reject.isPending
   const mutationError = confirm.error ?? reject.error
 
@@ -72,23 +89,43 @@ export function ReconciliationPage() {
       <PageHeader
         overline="Organizar"
         title="Reconciliação"
-        description="Transferências internas e pagamentos de fatura não são receita nem despesa; confirme quando as duas pernas corresponderem."
+        description="Transferências internas e pagamentos de fatura não são receita nem despesa. Confirme apenas quando as duas pernas corresponderem."
       />
 
       {matchesQuery.isLoading ? (
         <div className="space-y-3" role="status" aria-live="polite">
           <span className="sr-only">Carregando sugestões…</span>
-          <Skeleton className="h-52 rounded-card" />
-          <Skeleton className="h-52 rounded-card" />
+          <Skeleton className="h-64 rounded-card" />
+          <Skeleton className="h-64 rounded-card" />
         </div>
       ) : null}
 
       {matchesQuery.isError ? (
         <Alert variant="danger" title="Não foi possível carregar as sugestões">
-          {matchesQuery.error instanceof ApiError
-            ? matchesQuery.error.message
-            : 'Tente novamente em instantes.'}
+          <p>
+            {matchesQuery.error instanceof ApiError
+              ? matchesQuery.error.message
+              : 'Tente novamente em instantes.'}
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="mt-2"
+            onClick={() => void matchesQuery.refetch()}
+          >
+            Tentar novamente
+          </Button>
         </Alert>
+      ) : null}
+
+      {decision ? (
+        <p
+          role="status"
+          className="rounded-control border border-income/35 bg-income-soft p-3 text-body-sm text-ink"
+        >
+          {decision}
+        </p>
       ) : null}
 
       {mutationError ? (
@@ -103,198 +140,380 @@ export function ReconciliationPage() {
         <EmptyState
           icon={<GitCompareArrows className="size-5" />}
           title="Nenhuma sugestão pendente"
-          description="Novas sugestões aparecem após a sincronização."
+          description="Novas sugestões aparecem após a sincronização. Transferências e pagamentos de fatura já confirmados ficam fora de receita e despesa."
         />
       ) : null}
 
-      <ul className="space-y-4">
-        {matches.map((match) => {
-          const debit = transactions.get(match.debitTransactionId)
-          const credit = transactions.get(match.creditTransactionId)
-          return (
-            <li key={match.id}>
-              <MatchCard
-                match={match}
-                debit={debit}
-                credit={credit}
-                accounts={accountNames}
-                busy={busy}
-                onConfirm={() => confirm.mutate(match.id)}
-                onReject={() => reject.mutate(match.id)}
-              />
-            </li>
-          )
-        })}
+      <ul className="space-y-4" aria-label="Sugestões pendentes">
+        {matches.map((match) => (
+          <li key={match.id}>
+            <MatchCard
+              match={match}
+              busy={busy}
+              confirming={confirm.isPending && confirm.variables === match.id}
+              rejecting={reject.isPending && reject.variables === match.id}
+              onConfirm={() => confirm.mutate(match.id)}
+              onReject={() => reject.mutate(match.id)}
+              onOpenDetail={(leg) => setDetail({ id: leg.id, accountName: leg.accountName })}
+            />
+          </li>
+        ))}
       </ul>
+
+      {matchesQuery.hasNextPage ? (
+        <Button
+          type="button"
+          variant="secondary"
+          loading={matchesQuery.isFetchingNextPage}
+          loadingLabel="Carregando…"
+          onClick={() => void matchesQuery.fetchNextPage()}
+        >
+          Carregar mais sugestões
+        </Button>
+      ) : null}
+
+      <TransactionDetailDrawer detail={detail} onClose={() => setDetail(null)} />
     </div>
   )
 }
 
 function MatchCard({
   match,
-  debit,
-  credit,
-  accounts,
   busy,
+  confirming,
+  rejecting,
   onConfirm,
   onReject,
+  onOpenDetail,
 }: {
   readonly match: InternalMatch
-  readonly debit: Transaction | undefined
-  readonly credit: Transaction | undefined
-  readonly accounts: ReadonlyMap<string, string>
   readonly busy: boolean
+  readonly confirming: boolean
+  readonly rejecting: boolean
   readonly onConfirm: () => void
   readonly onReject: () => void
+  readonly onOpenDetail: (leg: InternalMatchLegView) => void
 }) {
-  const currency = debit?.currency ?? credit?.currency
+  const debit = match.debit ?? null
+  const credit = match.credit ?? null
+  const missingLeg = !debit || !credit
   const sameCurrency = Boolean(debit && credit && debit.currency === credit.currency)
   const canConfirm = Boolean(debit && credit && sameCurrency)
-  const difference =
-    debit && credit && sameCurrency
-      ? subtractDecimals(absoluteAmount(debit.amount), absoluteAmount(credit.amount))
-      : undefined
-  const hasDifference = difference !== undefined && Number(difference) !== 0
+  const difference = match.differenceAmount ?? null
+  const hasDifference = difference !== null && Number(difference) !== 0
+  const currency = debit?.currency ?? credit?.currency
 
   return (
     <Card className="space-y-4 p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-section-title font-semibold text-ink">
-            {match.kind === 'CARD_PAYMENT' ? 'Pagamento de fatura' : 'Transferência entre contas'}
-          </h2>
-          <p className="mt-1 text-caption text-ink-muted">
-            Sugestão automática. Nada é alterado antes da sua decisão.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            onClick={onConfirm}
-            disabled={busy || !canConfirm}
-            leadingIcon={<Check aria-hidden="true" className="size-4" />}
-          >
-            Confirmar correspondência
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={onReject}
-            disabled={busy}
-            leadingIcon={<X aria-hidden="true" className="size-4" />}
-          >
-            Rejeitar
-          </Button>
-        </div>
+      <div>
+        <h2 className="text-section-title font-semibold text-ink">
+          {debit && credit ? (
+            <>
+              Saída de {formatMoney(absoluteAmount(debit.amount), debit.currency)} na{' '}
+              {debit.accountName} ↔ entrada de{' '}
+              {formatMoney(absoluteAmount(credit.amount), credit.currency)} na {credit.accountName}
+            </>
+          ) : debit ? (
+            <>
+              Saída de {formatMoney(absoluteAmount(debit.amount), debit.currency)} na{' '}
+              {debit.accountName} ↔ entrada indisponível
+            </>
+          ) : credit ? (
+            <>
+              Saída indisponível ↔ entrada de{' '}
+              {formatMoney(absoluteAmount(credit.amount), credit.currency)} na {credit.accountName}
+            </>
+          ) : (
+            <>Correspondência com pernas indisponíveis</>
+          )}
+        </h2>
+        <p className="mt-1 text-caption text-ink-muted">
+          {match.kind === 'CARD_PAYMENT' ? 'Pagamento de fatura' : 'Transferência entre contas'} ·
+          sugestão automática. Nada é alterado antes da sua decisão.
+        </p>
       </div>
 
-      {!canConfirm ? (
-        <Alert variant="warning" title="Dados insuficientes para confirmar">
-          {!debit || !credit
-            ? 'Uma das transações não está disponível nos registros carregados.'
-            : 'As transações estão em moedas diferentes.'}{' '}
-          Rejeite ou atualize os dados antes de confirmar.
+      {missingLeg ? (
+        <Alert variant="warning" title="Perna indisponível">
+          Uma das transações desta sugestão não está mais disponível. A confirmação está bloqueada;
+          rejeite a sugestão ou aguarde uma nova sincronização.
+        </Alert>
+      ) : !sameCurrency ? (
+        <Alert variant="warning" title="Moedas diferentes">
+          As pernas estão em {debit?.currency} e {credit?.currency}. Nenhuma conversão é feita; a
+          confirmação está bloqueada.
         </Alert>
       ) : null}
 
       <div className="grid items-stretch gap-2 md:grid-cols-[1fr_auto_1fr]">
-        <TransactionSide label="Saída" transaction={debit} accounts={accounts} />
+        <MatchLeg label="Saída" leg={debit} onOpenDetail={onOpenDetail} />
         <div className="flex items-center justify-center text-ink-muted" aria-hidden="true">
           <ArrowRight className="size-5 rotate-90 md:rotate-0" />
         </div>
-        <TransactionSide label="Entrada" transaction={credit} accounts={accounts} />
+        <MatchLeg label="Entrada" leg={credit} onOpenDetail={onOpenDetail} />
       </div>
 
-      {debit && credit ? (
-        <div
-          className={cn(
-            'flex flex-wrap items-center justify-between gap-2 rounded-control border p-3 text-body-sm',
-            hasDifference ? 'border-warning/40 bg-warning-soft' : 'border-income/35 bg-income-soft',
-          )}
-        >
-          <span className="font-medium text-ink">
-            Diferença entre as pernas {currency ? `(${currency})` : ''}
+      <div
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-2 rounded-control border p-3 text-body-sm',
+          missingLeg || !sameCurrency
+            ? 'border-warning/40 bg-warning-soft'
+            : hasDifference
+              ? 'border-warning/40 bg-warning-soft'
+              : 'border-income/35 bg-income-soft',
+        )}
+      >
+        <span className="font-medium text-ink">
+          {missingLeg
+            ? 'Diferença indisponível'
+            : sameCurrency
+              ? difference !== null
+                ? `Diferença: ${formatMoney(difference, currency ?? 'BRL')}`
+                : 'Diferença indisponível'
+              : 'Moedas diferentes — diferença não calculada'}
+          {match.differenceDays != null ? ` · ${dayLabel(match.differenceDays)}` : ''}
+        </span>
+        {!missingLeg && sameCurrency ? (
+          <span className="text-caption text-ink-muted">
+            Valores calculados no backend, sem conversão.
           </span>
-          <span className="numeric font-semibold text-ink">
-            {sameCurrency && difference !== undefined
-              ? formatMoney(difference, currency ?? 'BRL')
-              : 'Moedas diferentes'}
-          </span>
-        </div>
+        ) : null}
+      </div>
+
+      {match.reason ? (
+        <p className="text-body-sm text-ink-muted">
+          <span className="font-medium text-ink">Motivo:</span> {match.reason}
+        </p>
       ) : null}
 
       <details className="rounded-control border border-line">
-        <summary className="min-h-11 cursor-pointer px-3 py-2 text-body-sm font-medium text-ink">
-          Detalhes técnicos da sugestão
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 py-2 text-body-sm font-medium text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas focus-visible:outline-none">
+          Por que sugerimos?
+          <span className="text-caption font-normal text-ink-muted">Score e critérios</span>
         </summary>
-        <dl className="space-y-1 border-t border-line px-3 py-2 text-caption text-ink-muted">
+        <dl className="space-y-2 border-t border-line px-3 py-3 text-caption text-ink-muted">
           <div className="flex justify-between gap-2">
-            <dt>Confiança</dt>
-            <dd className="numeric">{Number(match.score).toFixed(0)}%</dd>
+            <dt>Score determinístico</dt>
+            <dd className="numeric">{Number(match.score).toFixed(0)} de 100</dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt>Critérios</dt>
+            <dt>Versão dos critérios</dt>
             <dd>{match.criteriaVersion}</dd>
           </div>
-          {match.reason ? (
-            <div>
-              <dt>Motivo</dt>
-              <dd>{match.reason}</dd>
-            </div>
-          ) : null}
+          <div>
+            <dt>Tolerância e janela</dt>
+            <dd>
+              Até 0,5% do maior valor (mínimo R$ 0,01); ±3 dias para transferência e ±7 dias para
+              pagamento de fatura. Nenhuma sugestão é confirmada automaticamente.
+            </dd>
+          </div>
         </dl>
       </details>
+
+      <div className="flex flex-col gap-2 border-t border-line pt-3 sm:flex-row sm:justify-end">
+        <Button
+          type="button"
+          onClick={onConfirm}
+          disabled={busy || !canConfirm}
+          loading={confirming}
+          loadingLabel="Confirmando…"
+          leadingIcon={<Check aria-hidden="true" className="size-4" />}
+        >
+          Confirmar correspondência
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={onReject}
+          disabled={busy}
+          loading={rejecting}
+          loadingLabel="Rejeitando…"
+          leadingIcon={<X aria-hidden="true" className="size-4" />}
+        >
+          Rejeitar
+        </Button>
+      </div>
     </Card>
   )
 }
 
-function TransactionSide({
+function MatchLeg({
   label,
-  transaction,
-  accounts,
+  leg,
+  onOpenDetail,
 }: {
   readonly label: string
-  readonly transaction: Transaction | undefined
-  readonly accounts: ReadonlyMap<string, string>
+  readonly leg: InternalMatchLegView | null
+  readonly onOpenDetail: (leg: InternalMatchLegView) => void
 }) {
   return (
-    <div className="rounded-control border border-line bg-surface-muted p-3">
+    <div className="flex flex-col rounded-control border border-line bg-surface-muted p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-caption font-semibold tracking-[0.04em] text-ink-muted uppercase">
           {label}
         </p>
-        {transaction ? (
-          <Badge variant={transaction.status === 'PENDING' ? 'warning' : 'neutral'}>
-            {transaction.status === 'PENDING' ? 'Pendente' : 'Efetivada'}
+        {leg ? (
+          <Badge variant={leg.status === 'PENDING' ? 'warning' : 'neutral'}>
+            {TRANSACTION_STATUS_LABELS[leg.status] ?? leg.status}
           </Badge>
         ) : null}
       </div>
-      {transaction ? (
+      {leg ? (
         <>
           <p className="mt-2 truncate text-body-sm font-medium text-ink">
-            {transaction.description || 'Sem descrição'}
+            {leg.description || 'Sem descrição'}
           </p>
           <p className="mt-1 text-caption text-ink-muted">
-            {formatDate(transaction.postedOn)} ·{' '}
-            {accounts.get(transaction.accountId) ?? 'Conta não identificada'}
+            {formatDate(leg.postedOn)} · {leg.accountName}
           </p>
           <p
             className={cn(
               'numeric mt-2 text-metric-sm font-semibold',
-              Number(transaction.amount) < 0 ? 'text-expense' : 'text-income',
+              leg.amount.startsWith('-') ? 'text-expense' : 'text-income',
             )}
           >
-            {formatMoney(transaction.amount, transaction.currency)}
+            {formatMoney(leg.amount, leg.currency)}
           </p>
-          <p className="mt-1 text-caption text-ink-muted">
-            {transaction.source === 'IMPORTED' ? 'Importada' : 'Manual'}
-          </p>
+          <div className="mt-auto pt-3">
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              onClick={() => onOpenDetail(leg)}
+              aria-label={`Abrir transação: ${leg.description || label}`}
+            >
+              Abrir transação
+            </Button>
+          </div>
         </>
       ) : (
         <p className="mt-2 text-body-sm text-ink-muted">Transação não disponível.</p>
       )}
+    </div>
+  )
+}
+
+function TransactionDetailDrawer({
+  detail,
+  onClose,
+}: {
+  readonly detail: DetailTarget | null
+  readonly onClose: () => void
+}) {
+  const detailQuery = useQuery({
+    queryKey: queryKeys.transactionDetail(detail?.id ?? ''),
+    queryFn: () => transactionsApi.transaction(detail?.id ?? ''),
+    enabled: Boolean(detail),
+  })
+
+  return (
+    <Drawer
+      open={Boolean(detail)}
+      onClose={onClose}
+      title="Detalhes da transação"
+      description="Consulta direta da perna da sugestão."
+      width="md"
+      footer={
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Fechar
+        </Button>
+      }
+    >
+      {detailQuery.isLoading ? (
+        <div className="space-y-3" role="status" aria-live="polite">
+          <span className="sr-only">Carregando transação…</span>
+          <Skeleton className="h-6 w-2/3" />
+          <Skeleton lines={3} />
+        </div>
+      ) : null}
+
+      {detailQuery.isError ? (
+        <Alert variant="danger" title="Não foi possível carregar a transação">
+          <p>
+            {detailQuery.error instanceof ApiError
+              ? detailQuery.error.message
+              : 'Tente novamente em instantes.'}
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="mt-2 min-h-11"
+            onClick={() => void detailQuery.refetch()}
+          >
+            Tentar novamente
+          </Button>
+        </Alert>
+      ) : null}
+
+      {detailQuery.data ? (
+        <TransactionDetail
+          transaction={detailQuery.data}
+          accountName={detail?.accountName ?? 'Conta não identificada'}
+        />
+      ) : null}
+    </Drawer>
+  )
+}
+
+function TransactionDetail({
+  transaction,
+  accountName,
+}: {
+  readonly transaction: Transaction
+  readonly accountName: string
+}) {
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="text-section-title font-semibold text-ink">
+            {transaction.description || 'Sem descrição'}
+          </h3>
+          <p className="mt-1 text-caption text-ink-muted">
+            {formatDate(transaction.postedOn)} ·{' '}
+            {TRANSACTION_TYPE_LABELS[transaction.type] ?? transaction.type}
+          </p>
+        </div>
+        <p
+          className={cn(
+            'numeric text-metric-sm font-semibold',
+            transaction.amount.startsWith('-') ? 'text-expense' : 'text-income',
+          )}
+        >
+          {formatMoney(transaction.amount, transaction.currency)}
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-1">
+        <Badge variant={transaction.status === 'PENDING' ? 'warning' : 'neutral'}>
+          {TRANSACTION_STATUS_LABELS[transaction.status] ?? transaction.status}
+        </Badge>
+        <Badge variant="neutral">
+          {transaction.source === 'IMPORTED' ? 'Importada' : 'Manual'}
+        </Badge>
+        {transaction.currency !== 'BRL' ? (
+          <Badge variant="warning">Moeda {transaction.currency}</Badge>
+        ) : null}
+      </div>
+
+      <dl className="grid gap-x-4 gap-y-2 rounded-card border border-line bg-surface-muted p-4 text-body-sm sm:grid-cols-[160px_1fr]">
+        <dt className="text-ink-muted">Conta</dt>
+        <dd className="text-ink">{accountName}</dd>
+        <dt className="text-ink-muted">Status</dt>
+        <dd className="text-ink">
+          {TRANSACTION_STATUS_LABELS[transaction.status] ?? transaction.status}
+        </dd>
+        <dt className="text-ink-muted">Reconciliação</dt>
+        <dd className="text-ink">
+          {transaction.reconciliationState
+            ? (RECONCILIATION_LABELS[transaction.reconciliationState] ??
+              transaction.reconciliationState)
+            : 'Não informada'}
+        </dd>
+        <dt className="text-ink-muted">Moeda</dt>
+        <dd className="text-ink">{transaction.currency}</dd>
+      </dl>
     </div>
   )
 }

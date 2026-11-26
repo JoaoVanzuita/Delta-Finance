@@ -60,6 +60,11 @@ export const CategoriesPage = lazy(() =>
     default: module.CategoriesPage,
   })),
 )
+export const CategorizationRulesPage = lazy(() =>
+  import('@/features/categorization/pages/CategorizationRulesPage').then((module) => ({
+    default: module.CategorizationRulesPage,
+  })),
+)
 export const ReconciliationPage = lazy(() =>
   import('@/features/reconciliation/pages/ReconciliationPage').then((module) => ({
     default: module.ReconciliationPage,

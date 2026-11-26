@@ -20,6 +20,7 @@ import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Categorias predefinidas e personalizadas por usuário.
@@ -60,6 +61,7 @@ public class CategoryService {
   private final IndexHmacService hmacService;
   private final AuditService auditService;
   private final JdbcTemplate jdbcTemplate;
+  private final CategoryMovementGuard movementGuard;
 
   public CategoryService(
       CategoryRepository categoryRepository,
@@ -67,13 +69,15 @@ public class CategoryService {
       EncryptedValueReader encryptedValueReader,
       IndexHmacService hmacService,
       AuditService auditService,
-      JdbcTemplate jdbcTemplate) {
+      JdbcTemplate jdbcTemplate,
+      CategoryMovementGuard movementGuard) {
     this.categoryRepository = categoryRepository;
     this.cryptoService = cryptoService;
     this.encryptedValueReader = encryptedValueReader;
     this.hmacService = hmacService;
     this.auditService = auditService;
     this.jdbcTemplate = jdbcTemplate;
+    this.movementGuard = movementGuard;
   }
 
   public List<CategoryView> list(UUID userId) {
@@ -89,6 +93,7 @@ public class CategoryService {
         .toList();
   }
 
+  @Transactional
   public CategoryView create(UUID userId, String name, String kindValue) {
     String displayName = requireName(name);
     CategoryKind kind = parseKind(kindValue);
@@ -97,6 +102,9 @@ public class CategoryService {
     if (existing.isPresent()) {
       Category category = existing.get();
       if (!category.isActive()) {
+        if (category.getKind() != kind) {
+          movementGuard.validateKindChange(userId, category.getId(), kind);
+        }
         category.activate();
         category.changeKind(kind);
         return toView(categoryRepository.save(category));
@@ -117,11 +125,15 @@ public class CategoryService {
     return toView(category);
   }
 
+  @Transactional
   public CategoryView update(UUID userId, UUID categoryId, String name, String kindValue) {
     Category category = requireCategory(userId, categoryId);
     requireCustomCategory(category);
     String displayName = requireName(name);
     CategoryKind kind = parseKind(kindValue);
+    if (category.getKind() != kind) {
+      movementGuard.validateKindChange(userId, categoryId, kind);
+    }
     byte[] hash = hmacService.hmac("category", normalize(displayName));
     categoryRepository
         .findByUserIdAndNormalizedNameHash(userId, hash)
@@ -139,11 +151,13 @@ public class CategoryService {
   }
 
   /** Desativa e reatribui (ou remove a categoria) das transações sem apagar lançamentos. */
+  @Transactional
   public void deactivate(UUID userId, UUID categoryId, UUID reassignTo) {
     deactivate(userId, categoryId, reassignTo, false);
   }
 
   /** Caminho interno para consolidar uma categoria legada da taxonomia. */
+  @Transactional
   void deactivatePredefined(UUID userId, UUID categoryId, UUID reassignTo) {
     deactivate(userId, categoryId, reassignTo, true);
   }
@@ -161,15 +175,22 @@ public class CategoryService {
       if (!target.isActive()) {
         throw new ValidationException("reassignTo", "A categoria de destino deve estar ativa.");
       }
+      movementGuard.validateReassignment(userId, categoryId, target.getKind());
+    } else {
+      movementGuard.validateRemoval(userId, categoryId);
     }
     jdbcTemplate.update(
         """
         UPDATE transaction
            SET category_id = ?,
+               category_source = 'USER_OVERRIDE',
+               category_rule_id = null,
+               category_rule_version = null,
                edited_fields = CASE
                  WHEN 'category' = ANY(edited_fields) THEN edited_fields
                  ELSE array_append(edited_fields, 'category')
                END,
+               version = version + 1,
                updated_at = now()
          WHERE user_id = ? AND category_id = ?
         """,
@@ -190,6 +211,18 @@ public class CategoryService {
     Category category = requireCategory(userId, categoryId);
     if (!category.isActive()) {
       throw new ValidationException("categoryId", "A categoria está inativa.");
+    }
+    return category;
+  }
+
+  /** Variante usada pela categorização com código estável {@code CATEGORY_INACTIVE}. */
+  public Category requireActiveForCategorization(UUID userId, UUID categoryId) {
+    Category category = requireCategory(userId, categoryId);
+    if (!category.isActive()) {
+      throw new com.deltafinance.shared.errors.ApiException(
+          org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY,
+          com.deltafinance.shared.errors.ErrorCode.CATEGORY_INACTIVE,
+          "A categoria está inativa.");
     }
     return category;
   }

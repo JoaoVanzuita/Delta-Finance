@@ -14,6 +14,19 @@ export const queryKeys = {
 
   transactions: ['transactions'] as const,
   transactionFilters: (filters: Record<string, unknown>) => ['transactions', filters] as const,
+  transactionSearch: (filters: Record<string, unknown>) =>
+    ['transactions', 'search', filters] as const,
+  transactionDetail: (id: string) => ['transactions', 'detail', id] as const,
+  transactionCategoryHistory: (id: string) => ['transactions', 'category-history', id] as const,
+  categorizationRules: ['categorizationRules'] as const,
+  categorizationRule: (id: string) => ['categorizationRules', id] as const,
+  categorizationBatch: (id: string) => ['categorizationBatches', id] as const,
+  categorizationBatchItems: (id: string) => ['categorizationBatches', id, 'items'] as const,
+  categorizationBatchItemsFull: (id: string) =>
+    ['categorizationBatches', id, 'items', 'full'] as const,
+  categorizationBatchPreview: (request: unknown) =>
+    ['categorizationBatches', 'preview', request] as const,
+  categorizationRulePreview: (id: string) => ['categorizationRules', id, 'preview'] as const,
   transactionRefundOriginals: (accountId: string) =>
     ['transactions', 'refund-originals', accountId] as const,
   transactionReconciliation: ['transactions', 'reconciliation'] as const,

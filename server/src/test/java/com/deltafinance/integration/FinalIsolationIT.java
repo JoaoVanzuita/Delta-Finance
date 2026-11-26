@@ -216,6 +216,103 @@ class FinalIsolationIT extends PostgresTestBase {
     bob.get("/api/v1/auth/me").andExpect(status().isOk());
   }
 
+  @Test
+  void buscaDetalheLoteRegraEHistoricoNaoCruzamTitulares() throws Exception {
+    String category =
+        json(alice
+                .post("/api/v1/categories", Map.of("name", "Iso categoria", "kind", "EXPENSE"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    String rule =
+        json(alice
+                .post(
+                    "/api/v1/categorization-rules",
+                    Map.of(
+                        "name",
+                        "Iso regra",
+                        "matcherKind",
+                        "TOKEN",
+                        "matcherValue",
+                        "padaria",
+                        "categoryId",
+                        category))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    String padariaId = transactionIdByDescription(alice, "Padaria Alice");
+    String batch =
+        json(alice
+                .post(
+                    "/api/v1/transactions/category-batches/preview",
+                    Map.of(
+                        "mode",
+                        "SELECTION",
+                        "categoryId",
+                        category,
+                        "transactionIds",
+                        java.util.List.of(padariaId)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+
+    // Busca A/B: cada titular só vê o próprio resultado, mesmo com termo comum.
+    JsonNode aliceSearch =
+        json(
+            alice
+                .get("/api/v1/transactions?q=alice")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    JsonNode bobSearch =
+        json(
+            bob.get("/api/v1/transactions?q=alice")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(aliceSearch.path("items")).isNotEmpty();
+    assertThat(bobSearch.path("items")).isEmpty();
+
+    // Detalhe, histórico, lote e regra de Alice: 404 para Bob, sem metadados.
+    bob.get("/api/v1/transactions/" + aliceTransactionId).andExpect(status().isNotFound());
+    bob.get("/api/v1/transactions/" + aliceTransactionId + "/category-history")
+        .andExpect(status().isNotFound());
+    bob.get("/api/v1/transactions/category-batches/" + batch).andExpect(status().isNotFound());
+    bob.get("/api/v1/transactions/category-batches/" + batch + "/items")
+        .andExpect(status().isNotFound());
+    bob.post("/api/v1/transactions/category-batches/" + batch + "/apply", null)
+        .andExpect(status().isNotFound());
+    bob.post("/api/v1/transactions/category-batches/" + batch + "/undo", null)
+        .andExpect(status().isNotFound());
+    bob.get("/api/v1/categorization-rules/" + rule).andExpect(status().isNotFound());
+    bob.patch(
+            "/api/v1/categorization-rules/" + rule,
+            Map.of("name", "Invadida", "categoryId", category))
+        .andExpect(status().isNotFound());
+    bob.post("/api/v1/categorization-rules/" + rule + "/preview", null)
+        .andExpect(status().isNotFound());
+    bob.delete("/api/v1/categorization-rules/" + rule).andExpect(status().isNotFound());
+
+    // Alice continua podendo aplicar e reverter o próprio lote.
+    alice
+        .post("/api/v1/transactions/category-batches/" + batch + "/apply", null)
+        .andExpect(status().isOk());
+    alice
+        .post("/api/v1/transactions/category-batches/" + batch + "/undo", null)
+        .andExpect(status().isOk());
+  }
+
   private void configureAndSync(
       AuthTestClient client, String clientId, String clientSecret, String itemId) throws Exception {
     client

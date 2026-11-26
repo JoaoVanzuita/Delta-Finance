@@ -38,6 +38,13 @@ select count(*) from app_user;
 select count(*) from financial_account;
 select count(*) from transaction;
 select count(*) from invoice;
+select status, key_version, key_fingerprint, processed_count, total_count, last_error_code
+  from transaction_search_index_state
+ order by updated_at desc;
+select key_version, count(*) as tokens
+  from transaction_search_token
+ group by key_version
+ order by key_version;
 ```
 
 - Login com conta de teste.
@@ -45,13 +52,58 @@ select count(*) from invoice;
 - Leitura de um campo cifrado (apelido/descrição).
 - Uma sincronização com dados já importados.
 
-## 4. Sem key ring
+## 4. Índice de busca após restore
+
+`transaction_search_token` é uma projeção derivada: pode ser apagada e
+reconstruída sem perda financeira. `transaction_search_index_state` é
+operacional e também pode ser recriado.
+
+1. Confirme o key ring e as versões ativas:
+
+```bash
+curl -fsS http://localhost:8080/actuator/health/readiness
+```
+
+2. Compare `transaction_search_index_state.key_version` com as versões de
+   índice presentes no key ring e com `DELTA_INDEX_KEY_VERSION`.
+3. Confira a cobertura contra a contagem atual:
+
+```sql
+select s.user_id, s.status, s.key_version, s.processed_count, s.total_count,
+       (select count(*) from transaction t where t.user_id = s.user_id) as current_total,
+       (s.status = 'COMPLETED'
+        and s.processed_count = (select count(*) from transaction t where t.user_id = s.user_id)
+       ) as full_confirmed
+  from transaction_search_index_state s
+ order by s.user_id;
+```
+
+4. Decida:
+
+| Situação                                                        | Ação                                                                 |
+| --------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `key_version` existe no key ring e `full_confirmed = true` e `key_fingerprint` confere | manter; validar uma busca de teste |
+| `key_version` existe, mas `processed_count < current_total` ou `key_fingerprint` ausente/divergente | manter e deixar o backfill/rebuild concluir; cobertura fica `PARTIAL` |
+| `key_version` não existe no key ring                            | parar o backfill, apagar os tokens e reconstruir com a versão ativa   |
+| tokens ausentes/inconsistentes ou estado `FAILED`/`UNAVAILABLE` | reconstruir o índice antes de liberar a busca                         |
+| dump anterior à `V025`                                          | migrations criam as tabelas vazias; o backfill reconstrói o histórico |
+
+A reconstrução (reset de estado e `delete` de tokens) está em
+[`search-index.md`](search-index.md), seção 5. Execute com o servidor parado ou
+com `DELTA_SEARCH_BACKFILL_ENABLED=false`, e só habilite o backfill depois.
+
+> Não declare cobertura `FULL` após o restore apenas porque o backup era
+> íntegro. `FULL` exige `status = COMPLETED` na versão ativa e
+> `processed_count == total_count` **atual**. Tokens de versão ausente não são
+> consultáveis.
+
+## 5. Sem key ring
 
 Se o key ring correto não estiver disponível, os campos cifrados permanecem
 ilegíveis e **não há recuperação**. Não tente quebrar a cifra; restaure o key
 ring do backup separado. O ensaio `BackupRestoreIT` comprova essa propriedade.
 
-## 5. Falhas
+## 6. Falhas
 
 | Sintoma               | Ação                                            |
 | --------------------- | ----------------------------------------------- |
@@ -60,9 +112,15 @@ ring do backup separado. O ensaio `BackupRestoreIT` comprova essa propriedade.
 | readiness vermelho    | verificar datasource, Flyway e key ring         |
 | dados ilegíveis       | key ring divergente; restaurar o correspondente |
 | migração pendente     | subir a versão de código compatível com o dump  |
+| `SEARCH_INDEX_UNAVAILABLE` | `key_version` ausente ou sem tokens; reconstruir o índice |
+| cobertura `UNKNOWN`   | linha/estado ausente; reiniciar com backfill habilitado |
+| tokens de versão antiga | manter a chave antiga até reindexar e limpar; ver `key-rotation.md` |
 
-## 6. Encerrar
+## 7. Encerrar
 
 - Reative o scheduler e confirme a fila.
+- Confirme o backfill de busca e a cobertura; não anuncie `FULL` antes de
+  `processed_count == total_count`.
 - Rode o backup pós-restauração.
-- Registre no incidente: backup usado, key ring, horário, contagens e validações.
+- Registre no incidente: backup usado, key ring, horário, contagens, versões de
+  índice e validações.

@@ -6,6 +6,7 @@
 **/.vite/
 **/.nyc_output/
 **/playwright-report/
+**/playwright-report-live/
 **/test-results/
 **/blob-report/
 **/junit-results/
@@ -39,10 +40,12 @@ dist/
 docs/reviews/
 docs/plans/
 docs/roadmap
+qa/
 
 # Logs
 *.log
 logs/
+qa/logs/
 
 # Ferramentas e IDEs
 .idea/

@@ -5,7 +5,7 @@ export const buttonVariants = cva(
     'inline-flex items-center justify-center gap-2 rounded-control font-semibold',
     'transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
-    'disabled:pointer-events-none disabled:bg-disabled disabled:text-on-disabled disabled:shadow-none',
+    'disabled:pointer-events-none disabled:bg-disabled disabled:text-ink disabled:shadow-none',
   ],
   {
     variants: {

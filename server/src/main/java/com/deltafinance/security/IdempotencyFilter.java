@@ -65,7 +65,15 @@ public class IdempotencyFilter extends OncePerRequestFilter {
           new ProtectedOperation("POST", "^/api/v1/invoices/[^/]+/items$"),
           new ProtectedOperation("PATCH", "^/api/v1/invoice-items/[^/]+$"),
           new ProtectedOperation("DELETE", "^/api/v1/invoice-items/[^/]+$"),
-          new ProtectedOperation("POST", "^/api/v1/invoices/[^/]+/payments$"));
+          new ProtectedOperation("POST", "^/api/v1/invoices/[^/]+/payments$"),
+          new ProtectedOperation("POST", "^/api/v1/transactions/category-batches/preview$"),
+          new ProtectedOperation("POST", "^/api/v1/transactions/category-batches/[^/]+/apply$"),
+          new ProtectedOperation("POST", "^/api/v1/transactions/category-batches/[^/]+/undo$"),
+          new ProtectedOperation("POST", "^/api/v1/categorization-rules$"),
+          new ProtectedOperation("PATCH", "^/api/v1/categorization-rules/[^/]+$"),
+          new ProtectedOperation("DELETE", "^/api/v1/categorization-rules/[^/]+$"),
+          new ProtectedOperation("POST", "^/api/v1/categorization-rules/[^/]+/preview$"),
+          new ProtectedOperation("POST", "^/api/v1/categorization-rules/[^/]+/revert$"));
 
   private final JdbcTemplate jdbcTemplate;
   private final CryptoService cryptoService;

@@ -98,6 +98,8 @@ export interface Transaction {
   accountId: string
   categoryId?: string
   categoryName?: string
+  categorySource?: string
+  providerCategory?: string
   source: 'IMPORTED' | 'MANUAL'
   type: 'DEBIT' | 'CREDIT' | 'TRANSFER' | 'REFUND' | 'CHARGEBACK' | 'ADJUSTMENT'
   status: 'PENDING' | 'POSTED' | 'SOURCE_REMOVED' | 'RECONCILED'
@@ -543,6 +545,8 @@ function transactions(): Transaction[] {
       amount: '-2500.00',
       currency: 'BRL',
       description: 'Aluguel',
+      categorySource: 'PROVIDER',
+      providerCategory: 'Housing',
     },
     {
       id: 'tx-saude',
@@ -570,6 +574,8 @@ function transactions(): Transaction[] {
       amount: '-232.10',
       currency: 'BRL',
       description: 'Feira da semana',
+      categorySource: 'USER_OVERRIDE',
+      providerCategory: 'Groceries',
     },
     {
       id: 'tx-transfer-saida',

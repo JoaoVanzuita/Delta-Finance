@@ -130,6 +130,46 @@ class FinalFinancialRulesIT extends PostgresTestBase {
     assertThat(adjustment.path("adjustmentReason").asString()).isEqualTo("Correção de extrato");
   }
 
+  @Test
+  void correcaoDeCategoriaNaoAlteraValorStatusNemTotais() throws Exception {
+    createTransaction("CREDIT", bankId, "500.00", "Salário", "2026-10-01", null, null);
+    String expense =
+        createTransaction("DEBIT", bankId, "100.00", "Mercado", "2026-10-02", null, null);
+    JsonNode beforeSummary = summary("from=2026-10-01&to=2026-10-31");
+    JsonNode before = find(transactions(), expense);
+
+    String otherCategory =
+        json(alice
+                .post("/api/v1/categories", Map.of("name", "Outra final", "kind", "EXPENSE"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    alice
+        .patch("/api/v1/transactions/" + expense, Map.of("categoryId", otherCategory))
+        .andExpect(status().isOk());
+
+    JsonNode afterSummary = summary("from=2026-10-01&to=2026-10-31");
+    assertThat(afterSummary.path("income").asString())
+        .isEqualTo(beforeSummary.path("income").asString());
+    assertThat(afterSummary.path("expenses").asString())
+        .isEqualTo(beforeSummary.path("expenses").asString());
+    assertThat(afterSummary.path("periodResult").asString())
+        .isEqualTo(beforeSummary.path("periodResult").asString());
+    assertThat(afterSummary.path("currentBalance").asString())
+        .isEqualTo(beforeSummary.path("currentBalance").asString());
+
+    JsonNode after = find(transactions(), expense);
+    assertThat(after.path("amount").asString()).isEqualTo(before.path("amount").asString());
+    assertThat(after.path("status").asString()).isEqualTo(before.path("status").asString());
+    assertThat(after.path("type").asString()).isEqualTo(before.path("type").asString());
+    assertThat(after.path("currency").asString()).isEqualTo(before.path("currency").asString());
+    assertThat(after.path("categoryName").asString()).isEqualTo("Outra final");
+    assertThat(after.path("categorySource").asString()).isEqualTo("USER_OVERRIDE");
+  }
+
   private String createAccount(String type, String alias, String balance) throws Exception {
     return json(alice
             .post(

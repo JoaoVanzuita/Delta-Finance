@@ -369,6 +369,31 @@ export const CAPTURES: readonly Capture[] = [
   // ── Transações ────────────────────────────────────────────────────
   { slug: '22-transactions', name: 'Transações', route: '/transactions', dark: true },
   {
+    slug: '22-transactions-search',
+    name: 'Transações — busca no histórico',
+    route: '/transactions?q=aluguel',
+    viewports: ['desktop', 'desktop-wide', 'tablet-wide', 'tablet', 'mobile-sm', 'mobile'],
+    darkViewports: ['desktop', 'mobile'],
+  },
+  {
+    slug: '22-transactions-search-empty',
+    name: 'Transações — busca sem resultados',
+    route: '/transactions?q=zzzz',
+    viewports: ['desktop', 'mobile'],
+  },
+  {
+    slug: '22-transactions-search-partial',
+    name: 'Transações — busca parcial',
+    route: '/transactions?q=aluguel&partial=true',
+    viewports: ['desktop', 'mobile'],
+  },
+  {
+    slug: '22-transactions-search-error',
+    name: 'Transações — índice indisponível',
+    route: '/transactions?q=erro',
+    viewports: ['desktop', 'mobile'],
+  },
+  {
     slug: '22-transactions-actions',
     name: 'Transações — menu de ações',
     route: '/transactions',
@@ -392,7 +417,7 @@ export const CAPTURES: readonly Capture[] = [
     dark: true,
     setup: async (page) => {
       await page
-        .getByRole('button', { name: /Ações de/ })
+        .getByRole('button', { name: /Ações de Aluguel/ })
         .first()
         .click()
       await page.getByRole('button', { name: 'Ver detalhes' }).click()
@@ -412,6 +437,19 @@ export const CAPTURES: readonly Capture[] = [
         .click()
       await page.getByRole('button', { name: 'Corrigir transação' }).click()
       await page.getByRole('dialog').waitFor({ timeout: 5000 })
+    },
+  },
+  {
+    slug: '22-transactions-batch-preview',
+    name: 'Transações — prévia de lote',
+    route: '/transactions',
+    variantMode: 'state',
+    fullPage: false,
+    setup: async (page) => {
+      await page.getByLabel('Selecionar Aluguel').check()
+      await page.getByLabel('Categoria de destino').selectOption({ label: 'Alimentação' })
+      await page.getByRole('button', { name: 'Revisar e aplicar' }).click()
+      await page.getByRole('dialog', { name: 'Prévia do lote' }).waitFor({ timeout: 5000 })
     },
   },
   { slug: '23-transaction-new', name: 'Novo lançamento manual', route: '/transactions/new' },
@@ -449,6 +487,25 @@ export const CAPTURES: readonly Capture[] = [
     },
   },
   { slug: '25-reconciliation', name: 'Reconciliação', route: '/reconciliation' },
+  {
+    slug: '30-categories-rules',
+    name: 'Regras de categorização',
+    route: '/categories/rules',
+    dark: true,
+  },
+  {
+    slug: '30-categories-rules-preview',
+    name: 'Regras — preview em transações',
+    route: '/categories/rules',
+    variantMode: 'state',
+    fullPage: false,
+    setup: async (page) => {
+      await page.getByRole('button', { name: 'Testar' }).click()
+      await page.getByRole('dialog', { name: 'Testar regra em transações' }).waitFor({
+        timeout: 5000,
+      })
+    },
+  },
 
   // ── Investimentos, patrimônio e metas ─────────────────────────────
   { slug: '26-investments', name: 'Investimentos', route: '/investments', dark: true },

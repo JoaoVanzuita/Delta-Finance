@@ -68,6 +68,10 @@ public class SalaryCategoryBackfillService {
     for (Transaction transaction : transactionRepository.findByUserIdOrderByCreatedAtDesc(userId)) {
       if (transaction.getType() != TransactionType.CREDIT
           || transaction.hasEdited("category")
+          || transaction.getCategorySource()
+              == com.deltafinance.transactions.domain.CategorySource.USER_RULE
+          || transaction.getCategorySource()
+              == com.deltafinance.transactions.domain.CategorySource.USER_OVERRIDE
           || salaryId.equals(transaction.getCategoryId())) {
         continue;
       }
@@ -100,6 +104,8 @@ public class SalaryCategoryBackfillService {
       amount = amount.add(value);
       if (!dryRun) {
         transaction.setCategoryId(salaryId);
+        transaction.applyCategoryProvenance(
+            com.deltafinance.transactions.domain.CategorySource.DEFAULT_TAXONOMY, null, null);
         transactionRepository.save(transaction);
         auditService.record(
             userId,

@@ -33,6 +33,9 @@ class KeyRotationIT extends PostgresTestBase {
   private TestUser user;
   private UUID categoryId;
   private UUID accountId;
+  private UUID transactionId;
+  private UUID ruleId;
+  private UUID correctionId;
   private UUID manualItemId;
   private UUID goalId;
   private UUID allocationId;
@@ -51,6 +54,9 @@ class KeyRotationIT extends PostgresTestBase {
     user = TestDataFactory.createUser(jdbcTemplate, passwordEncoder, "rotation");
     categoryId = UUID.randomUUID();
     accountId = UUID.randomUUID();
+    transactionId = UUID.randomUUID();
+    ruleId = UUID.randomUUID();
+    correctionId = UUID.randomUUID();
     Timestamp now = Timestamp.from(Instant.now());
     jdbcTemplate.update(
         """
@@ -82,6 +88,74 @@ class KeyRotationIT extends PostgresTestBase {
             new CryptoContext(user.id(), "financial_account", "display_name", accountId)),
         now,
         now);
+    jdbcTemplate.update(
+        """
+        insert into transaction
+          (id, user_id, account_id, category_id, source, type, status, posted_on, currency,
+           amount_source_enc, amount_effective_enc, description_source_enc,
+           description_effective_enc, provider_category_enc, created_at, updated_at, version)
+        values (?, ?, ?, ?, 'IMPORTED', 'DEBIT', 'POSTED', '2026-10-01', 'BRL', ?, ?, ?, ?, ?, ?, ?, 0)
+        """,
+        transactionId,
+        user.id(),
+        accountId,
+        categoryId,
+        cryptoService.encrypt(
+            "10.00", new CryptoContext(user.id(), "transaction", "amount_source", transactionId)),
+        cryptoService.encrypt(
+            "10.00",
+            new CryptoContext(user.id(), "transaction", "amount_effective", transactionId)),
+        cryptoService.encrypt(
+            "Descrição rotacionada",
+            new CryptoContext(user.id(), "transaction", "description_source", transactionId)),
+        cryptoService.encrypt(
+            "Descrição rotacionada",
+            new CryptoContext(user.id(), "transaction", "description_effective", transactionId)),
+        cryptoService.encrypt(
+            "Categoria do provedor",
+            new CryptoContext(user.id(), "transaction", "provider_category", transactionId)),
+        now,
+        now);
+    jdbcTemplate.update(
+        """
+        insert into categorization_rule
+          (id, user_id, name_enc, matcher_kind, matcher_value_enc, category_id, priority,
+           definition_version, active, created_at, updated_at, version)
+        values (?, ?, ?, 'TOKEN', ?, ?, 500, 1, true, ?, ?, 0)
+        """,
+        ruleId,
+        user.id(),
+        cryptoService.encrypt(
+            "Regra rotacionada",
+            new CryptoContext(user.id(), "categorization_rule", "name", ruleId)),
+        cryptoService.encrypt(
+            "padaria",
+            new CryptoContext(user.id(), "categorization_rule", "matcher_value", ruleId)),
+        categoryId,
+        now,
+        now);
+    jdbcTemplate.update(
+        """
+        insert into transaction_correction
+          (id, user_id, transaction_id, field_name, old_value_enc, new_value_enc, changed_at,
+           created_at, updated_at, version, reason_enc)
+        values (?, ?, ?, 'category', ?, ?, ?, ?, ?, 0, ?)
+        """,
+        correctionId,
+        user.id(),
+        transactionId,
+        cryptoService.encrypt(
+            "Categoria anterior",
+            new CryptoContext(user.id(), "transaction_correction", "old_value", correctionId)),
+        cryptoService.encrypt(
+            "Categoria nova",
+            new CryptoContext(user.id(), "transaction_correction", "new_value", correctionId)),
+        now,
+        now,
+        now,
+        cryptoService.encrypt(
+            "Motivo rotacionado",
+            new CryptoContext(user.id(), "transaction_correction", "reason", correctionId)));
     manualItemId = UUID.randomUUID();
     goalId = UUID.randomUUID();
     allocationId = UUID.randomUUID();
@@ -362,6 +436,9 @@ class KeyRotationIT extends PostgresTestBase {
                 new CryptoContext(user.id(), "pluggy_connection", "display_name", connectionId)))
         .isEqualTo("Conexão exibida");
     assertRotated(connectionId, "pluggy_connection", "display_name");
+    assertRotated(transactionId, "transaction", "provider_category");
+    assertRotated(ruleId, "categorization_rule", "name", "matcher_value");
+    assertRotated(correctionId, "transaction_correction", "old_value", "new_value", "reason");
     assertRotated(
         manualItemId, "manual_asset_liability", "description", "reference_value", "notes");
     assertRotated(goalId, "financial_goal", "name", "description", "notes", "target_amount");

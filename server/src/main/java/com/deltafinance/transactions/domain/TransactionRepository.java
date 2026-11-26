@@ -37,28 +37,36 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
 
   List<Transaction> findByUserIdOrderByCreatedAtDesc(UUID userId);
 
+  long countByUserId(UUID userId);
+
+  List<Transaction> findByUserIdAndIdIn(UUID userId, Collection<UUID> ids);
+
   @Query(
       """
       select t from Transaction t
       where t.userId = :userId
         and (:accountId is null or t.accountId = :accountId)
         and (:categoryId is null or t.categoryId = :categoryId)
+        and (:uncategorized = false or t.categoryId is null)
         and (:status is null or t.status = :status)
         and (:type is null or t.type = :type)
         and (:source is null or t.source = :source)
         and t.postedOn >= :from
         and t.postedOn <= :to
+        and (:currency is null or t.currency = :currency)
       order by t.postedOn desc, t.id desc
       """)
   List<Transaction> findPage(
       @Param("userId") UUID userId,
       @Param("accountId") UUID accountId,
       @Param("categoryId") UUID categoryId,
+      @Param("uncategorized") boolean uncategorized,
       @Param("status") TransactionStatus status,
       @Param("type") TransactionType type,
       @Param("source") TransactionSource source,
       @Param("from") LocalDate from,
       @Param("to") LocalDate to,
+      @Param("currency") String currency,
       Pageable pageable);
 
   @Query(
@@ -67,11 +75,13 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       where t.userId = :userId
         and (:accountId is null or t.accountId = :accountId)
         and (:categoryId is null or t.categoryId = :categoryId)
+        and (:uncategorized = false or t.categoryId is null)
         and (:status is null or t.status = :status)
         and (:type is null or t.type = :type)
         and (:source is null or t.source = :source)
         and t.postedOn >= :from
         and t.postedOn <= :to
+        and (:currency is null or t.currency = :currency)
         and (
           t.postedOn < :cursorPostedOn
           or (t.postedOn = :cursorPostedOn and t.id < :cursorId)
@@ -82,14 +92,42 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       @Param("userId") UUID userId,
       @Param("accountId") UUID accountId,
       @Param("categoryId") UUID categoryId,
+      @Param("uncategorized") boolean uncategorized,
       @Param("status") TransactionStatus status,
       @Param("type") TransactionType type,
       @Param("source") TransactionSource source,
       @Param("from") LocalDate from,
       @Param("to") LocalDate to,
+      @Param("currency") String currency,
       @Param("cursorPostedOn") LocalDate cursorPostedOn,
       @Param("cursorId") UUID cursorId,
       Pageable pageable);
+
+  @Query(
+      """
+      select count(t) from Transaction t
+      where t.userId = :userId
+        and (:accountId is null or t.accountId = :accountId)
+        and (:categoryId is null or t.categoryId = :categoryId)
+        and (:uncategorized = false or t.categoryId is null)
+        and (:status is null or t.status = :status)
+        and (:type is null or t.type = :type)
+        and (:source is null or t.source = :source)
+        and t.postedOn >= :from
+        and t.postedOn <= :to
+        and (:currency is null or t.currency = :currency)
+      """)
+  long countFiltered(
+      @Param("userId") UUID userId,
+      @Param("accountId") UUID accountId,
+      @Param("categoryId") UUID categoryId,
+      @Param("uncategorized") boolean uncategorized,
+      @Param("status") TransactionStatus status,
+      @Param("type") TransactionType type,
+      @Param("source") TransactionSource source,
+      @Param("from") LocalDate from,
+      @Param("to") LocalDate to,
+      @Param("currency") String currency);
 
   /**
    * Candidatos para relatórios: apenas metadados claros são filtrados no banco; valor, descrição e

@@ -65,6 +65,22 @@ class IndexHmacServiceTest {
     assertThat(service.ipHash("203.0.113.10")).isNotEqualTo(service.ipHash("unknown"));
   }
 
+  @Test
+  void searchTokenSeparaUsuarioVersaoEContexto() {
+    UUID alice = UUID.randomUUID();
+    UUID bob = UUID.randomUUID();
+
+    byte[] token = service.searchToken(alice, 1, "mercado");
+    assertThat(token).hasSize(32);
+    assertThat(token).isEqualTo(service.searchToken(alice, 1, "mercado"));
+    assertThat(token).isNotEqualTo(service.searchToken(bob, 1, "mercado"));
+    assertThat(token).isNotEqualTo(service.searchToken(alice, 2, "mercado"));
+    assertThat(token)
+        .isNotEqualTo(service.hmac(1, "transaction-search", alice + "\u001f" + "outro"));
+    assertThat(service.availableIndexVersions(3)).containsExactly(2, 1);
+    assertThat(service.availableIndexVersions(1)).containsExactly(2);
+  }
+
   private static KeyRing keyRing() {
     return new KeyRing(
         Map.of(1, key((byte) 0x11), 2, key((byte) 0x22)),

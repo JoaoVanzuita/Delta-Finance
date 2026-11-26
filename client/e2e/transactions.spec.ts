@@ -97,6 +97,19 @@ async function installStub(page: Page): Promise<ApiState> {
       })
     }
     if (path === '/transactions') {
+      const q = url.searchParams.get('q')
+      if (q === 'luz') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            items: [TRANSACTIONS.items[0]],
+            hasMore: false,
+            total: 1,
+            coverage: { status: 'FULL', indexedCount: 2, totalCount: 2 },
+          }),
+        })
+      }
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -126,7 +139,7 @@ async function installStub(page: Page): Promise<ApiState> {
   return state
 }
 
-test('busca local, filtros na URL e detalhe em drawer', async ({ page }) => {
+test('busca global, filtros na URL e detalhe em drawer', async ({ page }) => {
   const state = await installStub(page)
   await page.goto('/transactions')
 
@@ -134,11 +147,12 @@ test('busca local, filtros na URL e detalhe em drawer', async ({ page }) => {
   await expect(page.getByText('Conta de luz')).toBeVisible()
   await expect(page.getByText('Salário do mês')).toBeVisible()
 
-  await page.getByLabel('Buscar nas transações carregadas').fill('luz')
+  await page.getByRole('searchbox').fill('luz')
   await expect(page.getByText('Conta de luz')).toBeVisible()
   await expect(page.getByText('Salário do mês')).toBeHidden()
-  await expect(page.getByText(/Busca local em 2 transação/)).toBeVisible()
-  await page.getByLabel('Buscar nas transações carregadas').fill('')
+  await expect(page.getByText(/busca em todo o histórico/)).toBeVisible()
+  await page.getByRole('searchbox').fill('')
+  await expect(page.getByText('Salário do mês')).toBeVisible()
 
   await page.getByRole('button', { name: /Filtros/ }).click()
   const filters = page.getByRole('dialog', { name: 'Filtros de transações' })
@@ -154,7 +168,7 @@ test('busca local, filtros na URL e detalhe em drawer', async ({ page }) => {
   const drawer = page.getByRole('dialog', { name: 'Detalhes da transação' })
   await expect(drawer).toBeVisible()
   await expect(drawer.getByText('Conta Casa')).toBeVisible()
-  await expect(drawer.getByText('Feira')).toBeVisible()
+  await expect(drawer.getByRole('definition').filter({ hasText: 'Feira' }).first()).toBeVisible()
   await expect(drawer.getByText('Manual').first()).toBeVisible()
   await drawer.getByRole('button', { name: 'Fechar' }).first().click()
   await expect(drawer).toBeHidden()
@@ -163,7 +177,7 @@ test('busca local, filtros na URL e detalhe em drawer', async ({ page }) => {
   await page.getByRole('button', { name: 'Corrigir transação' }).click()
   const correction = page.getByRole('dialog', { name: 'Corrigir transação' })
   await expect(correction).toBeVisible()
-  await correction.getByLabel('Categoria').selectOption('cat-2')
+  await correction.getByLabel('Categoria', { exact: true }).selectOption('cat-2')
   await correction.getByRole('button', { name: 'Salvar correção' }).click()
   await expect(correction).toBeHidden()
   expect(state.correctedCategoryId).toBe('cat-2')

@@ -47,6 +47,14 @@ const IDEMPOTENT_OPERATIONS: ReadonlyArray<{
   { method: 'PATCH', path: /^\/invoice-items\/[^/]+$/ },
   { method: 'DELETE', path: /^\/invoice-items\/[^/]+$/ },
   { method: 'POST', path: /^\/invoices\/[^/]+\/payments$/ },
+  { method: 'POST', path: /^\/transactions\/category-batches\/preview$/ },
+  { method: 'POST', path: /^\/transactions\/category-batches\/[^/]+\/apply$/ },
+  { method: 'POST', path: /^\/transactions\/category-batches\/[^/]+\/undo$/ },
+  { method: 'POST', path: /^\/categorization-rules$/ },
+  { method: 'PATCH', path: /^\/categorization-rules\/[^/]+$/ },
+  { method: 'DELETE', path: /^\/categorization-rules\/[^/]+$/ },
+  { method: 'POST', path: /^\/categorization-rules\/[^/]+\/preview$/ },
+  { method: 'POST', path: /^\/categorization-rules\/[^/]+\/revert$/ },
 ]
 
 /** Indica se a operação aceita `Idempotency-Key` no backend. */

@@ -30,7 +30,26 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Ciclos, itens, pagamentos, crédito e faturas sem duplicação de compras (T122). */
 @AutoConfigureMockMvc
+@org.springframework.context.annotation.Import(InvoiceIT.FixedClock.class)
 class InvoiceIT extends PostgresTestBase {
+
+  /**
+   * Congela o calendário em 25/10/2026.
+   *
+   * <p>As datas das fixtures são fixas em outubro/2026; com o relógio real a fatura do ciclo já
+   * estaria vencida e a janela diária deixaria de cobrir as compras, quebrando os cenários de
+   * suspensão/reativação e de estorno. O fuso acompanha o padrão da aplicação.
+   */
+  @org.springframework.boot.test.context.TestConfiguration
+  static class FixedClock {
+    @org.springframework.context.annotation.Bean
+    @org.springframework.context.annotation.Primary
+    com.deltafinance.shared.time.Clock fixedClock() {
+      return com.deltafinance.shared.time.Clock.fixed(
+          java.time.Instant.parse("2026-10-25T12:00:00Z"),
+          java.time.ZoneId.of("America/Sao_Paulo"));
+    }
+  }
 
   private static final PluggyStub PLUGGY = new PluggyStub();
   private static final String ALICE = "alice.faturas";

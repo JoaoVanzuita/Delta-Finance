@@ -14,4 +14,6 @@ public interface CategoryRepository extends JpaRepository<Category, UUID> {
   Optional<Category> findByUserIdAndPredefinedKey(UUID userId, String predefinedKey);
 
   List<Category> findByUserIdOrderByNameEncAsc(UUID userId);
+
+  List<Category> findByUserIdAndIdIn(UUID userId, java.util.Collection<UUID> ids);
 }

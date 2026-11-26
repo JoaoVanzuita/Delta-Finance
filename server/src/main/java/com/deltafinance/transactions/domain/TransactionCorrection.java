@@ -3,12 +3,19 @@ package com.deltafinance.transactions.domain;
 import com.deltafinance.shared.persistence.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Auditoria de uma correção de campo de transação pelo usuário. */
+/**
+ * Auditoria de uma correção de campo de transação pelo usuário.
+ *
+ * <p>Para correções de categoria, guarda também origem e categorias antes/depois. O valor cifrado
+ * pode ser nulo quando a correção é "sem categoria" (clear category).
+ */
 @Entity
 @Table(name = "transaction_correction")
 public class TransactionCorrection extends BaseEntity {
@@ -25,11 +32,38 @@ public class TransactionCorrection extends BaseEntity {
   @Column(name = "old_value_enc", columnDefinition = "bytea")
   private byte[] oldValueEnc;
 
-  @Column(name = "new_value_enc", nullable = false, columnDefinition = "bytea")
+  @Column(name = "new_value_enc", columnDefinition = "bytea")
   private byte[] newValueEnc;
 
   @Column(name = "changed_at", nullable = false)
   private Instant changedAt;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "origin", length = 24)
+  private CorrectionOrigin origin;
+
+  @Column(name = "old_category_id")
+  private UUID oldCategoryId;
+
+  @Column(name = "new_category_id")
+  private UUID newCategoryId;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "category_source_before", length = 24)
+  private CategorySource categorySourceBefore;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "category_source_after", length = 24)
+  private CategorySource categorySourceAfter;
+
+  @Column(name = "category_rule_id")
+  private UUID categoryRuleId;
+
+  @Column(name = "categorization_batch_id")
+  private UUID categorizationBatchId;
+
+  @Column(name = "reason_enc", columnDefinition = "bytea")
+  private byte[] reasonEnc;
 
   protected TransactionCorrection() {
     // Hibernate
@@ -48,8 +82,27 @@ public class TransactionCorrection extends BaseEntity {
     this.transactionId = Objects.requireNonNull(transactionId, "transactionId");
     this.fieldName = Objects.requireNonNull(fieldName, "fieldName");
     this.oldValueEnc = oldValueEnc;
-    this.newValueEnc = Objects.requireNonNull(newValueEnc, "newValueEnc");
+    this.newValueEnc = newValueEnc;
     this.changedAt = Objects.requireNonNull(changedAt, "changedAt");
+  }
+
+  /** Preenche os metadados de categoria/origem exigidos pela F04. */
+  public TransactionCorrection withCategoryProvenance(
+      CorrectionOrigin origin,
+      UUID oldCategoryId,
+      UUID newCategoryId,
+      CategorySource sourceBefore,
+      CategorySource sourceAfter,
+      UUID ruleId,
+      UUID batchId) {
+    this.origin = origin;
+    this.oldCategoryId = oldCategoryId;
+    this.newCategoryId = newCategoryId;
+    this.categorySourceBefore = sourceBefore;
+    this.categorySourceAfter = sourceAfter;
+    this.categoryRuleId = ruleId;
+    this.categorizationBatchId = batchId;
+    return this;
   }
 
   public UUID getUserId() {
@@ -74,5 +127,41 @@ public class TransactionCorrection extends BaseEntity {
 
   public Instant getChangedAt() {
     return changedAt;
+  }
+
+  public CorrectionOrigin getOrigin() {
+    return origin;
+  }
+
+  public UUID getOldCategoryId() {
+    return oldCategoryId;
+  }
+
+  public UUID getNewCategoryId() {
+    return newCategoryId;
+  }
+
+  public CategorySource getCategorySourceBefore() {
+    return categorySourceBefore;
+  }
+
+  public CategorySource getCategorySourceAfter() {
+    return categorySourceAfter;
+  }
+
+  public UUID getCategoryRuleId() {
+    return categoryRuleId;
+  }
+
+  public UUID getCategorizationBatchId() {
+    return categorizationBatchId;
+  }
+
+  public byte[] getReasonEnc() {
+    return reasonEnc;
+  }
+
+  public void setReasonEnc(byte[] reasonEnc) {
+    this.reasonEnc = reasonEnc;
   }
 }

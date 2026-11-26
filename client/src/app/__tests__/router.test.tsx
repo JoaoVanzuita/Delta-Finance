@@ -33,10 +33,10 @@ function routePaths(routeList: readonly RouteObject[], parentPath = ''): string[
 }
 
 describe('tabela de rotas', () => {
-  it('preserva as 26 entradas atuais, incluindo públicas, contextuais e 404', () => {
+  it('preserva as 27 entradas atuais, incluindo públicas, contextuais e 404', () => {
     const paths = routePaths(routes)
 
-    expect(paths).toHaveLength(26)
+    expect(paths).toHaveLength(27)
     expect(paths).toEqual(
       expect.arrayContaining([
         '/',
@@ -54,6 +54,7 @@ describe('tabela de rotas', () => {
         '/transactions',
         '/transactions/new',
         '/categories',
+        '/categories/rules',
         '/reconciliation',
         '/investments',
         '/wealth',

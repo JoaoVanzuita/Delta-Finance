@@ -9,9 +9,8 @@ info:
 
     monetários trafegam como strings decimais para evitar ponto flutuante. O
 
-    contrato cobre 53 caminhos e 75 operações no total: 37 do MVP, 10 de
-    investimentos da fase secundária (US8), 3 de patrimônio (US9) e 3 de metas
-    (US10).
+    contrato cobre 75 caminhos e 102 operações no total, incluindo busca global,
+    categorização, regras locais, lotes e reconciliação da F04.
 
     "
   license:
@@ -888,6 +887,32 @@ paths:
               - RECONCILED
         - $ref: "#/components/parameters/MinAmount"
         - $ref: "#/components/parameters/MaxAmount"
+        - name: q
+          in: query
+          description:
+            Termos de busca (até 5, 2–64 caracteres cada, 200 no total). Acentos e caixa não
+            diferenciam; termos são combinados com AND. Ausente preserva a lista atual.
+          schema:
+            type: string
+            maxLength: 200
+        - name: prefix
+          in: query
+          description: Prefixo habilitado para termos de 3–20 caracteres (default true).
+          schema:
+            type: boolean
+            default: true
+        - name: uncategorized
+          in: query
+          description: Filtra transações sem categoria; exclusivo com categoryId.
+          schema:
+            type: boolean
+            default: false
+        - name: currency
+          in: query
+          description: Moeda ISO-4217; não converte nem soma valores.
+          schema:
+            type: string
+            pattern: "^[A-Za-z]{3}$"
       responses:
         "200":
           description: Página de transações.
@@ -899,6 +924,28 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          description: Limite de consultas de busca excedido.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Índice de busca indisponível.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "504":
+          description: Consulta de busca excedeu o tempo limite.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
       operationId: getTransactions
     post:
       tags:
@@ -928,6 +975,20 @@ paths:
   /transactions/{id}:
     parameters:
       - $ref: "#/components/parameters/PathId"
+    get:
+      tags:
+        - Transactions
+      summary: Detalha uma transação
+      responses:
+        "200":
+          description: Transação com proveniência e sugestão somente leitura.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      operationId: getTransactionsId
     patch:
       tags:
         - Transactions
@@ -975,6 +1036,291 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
       operationId: deleteTransactionsId
+  /transactions/{id}/category-history:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    get:
+      tags:
+        - Transactions
+      summary: Histórico de categoria de uma transação
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Histórico de categoria, mais recente primeiro.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryHistoryPage"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+      operationId: getTransactionsIdCategoryHistory
+  /transactions/category-batches/preview:
+    post:
+      tags:
+        - Transactions
+      summary: Cria um preview de categorização em lote
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryBatchPreviewRequest"
+      responses:
+        "200":
+          description: Preview persistido, sem alterar transações.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryBatch"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+      operationId: postTransactionsCategoryBatchesPreview
+  /transactions/category-batches/{id}:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    get:
+      tags:
+        - Transactions
+      summary: Consulta um lote
+      responses:
+        "200":
+          description: Lote com contagens e amostra.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryBatch"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      operationId: getTransactionsCategoryBatchesId
+  /transactions/category-batches/{id}/items:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    get:
+      tags:
+        - Transactions
+      summary: Lista itens de um lote
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Itens do conjunto exibido no preview.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryBatchItemPage"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      operationId: getTransactionsCategoryBatchesIdItems
+  /transactions/category-batches/{id}/apply:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    post:
+      tags:
+        - Transactions
+      summary: Aplica um lote
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Lote aplicado por item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryBatch"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+      operationId: postTransactionsCategoryBatchesIdApply
+  /transactions/category-batches/{id}/undo:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    post:
+      tags:
+        - Transactions
+      summary: Desfaz um lote dentro de 24 horas
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Lote revertido ou parcialmente revertido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryBatch"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      operationId: postTransactionsCategoryBatchesIdUndo
+  /categorization-rules:
+    get:
+      tags:
+        - Transactions
+      summary: Lista regras locais
+      responses:
+        "200":
+          description: Regras do usuário.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategorizationRule"
+      operationId: getCategorizationRules
+    post:
+      tags:
+        - Transactions
+      summary: Cria uma regra local
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategorizationRuleRequest"
+      responses:
+        "201":
+          description: Regra criada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategorizationRule"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+      operationId: postCategorizationRules
+  /categorization-rules/{id}:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    get:
+      tags:
+        - Transactions
+      summary: Consulta uma regra
+      responses:
+        "200":
+          description: Regra decifrada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategorizationRule"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      operationId: getCategorizationRulesId
+    patch:
+      tags:
+        - Transactions
+      summary: Edita uma regra
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategorizationRuleRequest"
+      responses:
+        "200":
+          description: Regra atualizada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategorizationRule"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+      operationId: patchCategorizationRulesId
+    delete:
+      tags:
+        - Transactions
+      summary: Exclui logicamente uma regra
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Regra excluída logicamente.
+        "404":
+          $ref: "#/components/responses/NotFound"
+      operationId: deleteCategorizationRulesId
+  /categorization-rules/{id}/preview:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    post:
+      tags:
+        - Transactions
+      summary: Testa uma regra em transações (dry-run)
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "200":
+          description: Preview persistido sem alterar transações.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryBatch"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      operationId: postCategorizationRulesIdPreview
+  /categorization-rules/{id}/revert:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    post:
+      tags:
+        - Transactions
+      summary: Reverte transações ainda classificadas pela regra
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "200":
+          description: Contagem sanitizada de reversões.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reverted:
+                    type: integer
+        "404":
+          $ref: "#/components/responses/NotFound"
+      operationId: postCategorizationRulesIdRevert
   /categories:
     get:
       tags:
@@ -3622,6 +3968,59 @@ components:
           type: string
           format: uuid
           description: Perna contraparte de uma transferência manual.
+        categorySource:
+          type: string
+          enum:
+            - PROVIDER
+            - DEFAULT_TAXONOMY
+            - USER_RULE
+            - USER_OVERRIDE
+          description: Origem da categoria; ausente para legado não registrado.
+        categoryRuleId:
+          type: string
+          format: uuid
+        categoryRuleName:
+          type: string
+        categoryRuleVersion:
+          type: integer
+        categoryRulePriority:
+          type: integer
+          description: Prioridade da regra aplicada; presente apenas no detalhe.
+        categoryRuleMatcherKind:
+          type: string
+          description: Tipo da condição correspondida (MERCHANT, TOKEN ou PHRASE).
+        categoryRuleMatcherValue:
+          type: string
+          description: Condição correspondida da regra aplicada, decifrada.
+        categoryRuleCurrentVersion:
+          type: integer
+          description: Versão atual da regra; diferente da versão aplicada indica que ela mudou.
+        providerCategory:
+          type: string
+          description: Categoria bruta do provedor, decifrada; nunca um token HMAC.
+        descriptionSource:
+          type: string
+          description: Descrição original do provedor quando difere da efetiva.
+        amountSource:
+          type: string
+          description: Valor original do provedor quando difere do efetivo.
+        sourceCurrency:
+          type: string
+        externalIdMasked:
+          type: string
+          description: Apenas os últimos 4 caracteres do ID externo; o valor integral nunca é retornado.
+        suggestedCategoryId:
+          type: string
+          format: uuid
+        suggestedCategoryName:
+          type: string
+        suggestionReason:
+          type: string
+        suggestionRuleId:
+          type: string
+          format: uuid
+        suggestionRuleVersion:
+          type: integer
     TransactionPage:
       type: object
       required:
@@ -3636,6 +4035,437 @@ components:
           type: string
         hasMore:
           type: boolean
+        total:
+          type:
+            - integer
+            - "null"
+          format: int64
+          description: Contagem exata de resultados quando disponível; também usado na lista fora de busca para “Selecionar todos os N”. Pode ser nulo enquanto a contagem é calculada.
+        coverage:
+          oneOf:
+            - $ref: "#/components/schemas/SearchCoverage"
+            - type: "null"
+          description: Cobertura do índice; nula fora de busca.
+    SearchCoverage:
+      type: object
+      required:
+        - status
+        - indexedCount
+        - totalCount
+      properties:
+        status:
+          type: string
+          enum:
+            - FULL
+            - PARTIAL
+            - REBUILDING
+            - UNKNOWN
+            - UNAVAILABLE
+          description:
+            FULL só após backfill concluído e contagem conferida; PARTIAL/REBUILDING/UNKNOWN
+            nunca são apresentados como histórico completo.
+        indexedCount:
+          type: integer
+          format: int64
+          description: Transações indexadas; nunca tokens HMAC.
+        totalCount:
+          type: integer
+          format: int64
+          description: Transações atuais do usuário.
+    CategoryHistory:
+      type: object
+      required:
+        - id
+        - changedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        changedAt:
+          type: string
+          format: date-time
+        origin:
+          type: string
+          enum:
+            - USER_OVERRIDE
+            - USER_RULE
+            - BATCH
+            - BATCH_UNDO
+            - RULE_REVERT
+            - SYSTEM_BACKFILL
+        oldCategoryId:
+          type: string
+          format: uuid
+        oldCategoryName:
+          type: string
+        newCategoryId:
+          type: string
+          format: uuid
+        newCategoryName:
+          type: string
+        categorySourceBefore:
+          type: string
+          enum:
+            - PROVIDER
+            - DEFAULT_TAXONOMY
+            - USER_RULE
+            - USER_OVERRIDE
+        categorySourceAfter:
+          type: string
+          enum:
+            - PROVIDER
+            - DEFAULT_TAXONOMY
+            - USER_RULE
+            - USER_OVERRIDE
+        categoryRuleId:
+          type: string
+          format: uuid
+        categoryRuleName:
+          type: string
+        categorizationBatchId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+    CategoryHistoryPage:
+      type: object
+      required:
+        - items
+        - hasMore
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryHistory"
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+    CategoryBatchPreviewRequest:
+      type: object
+      required:
+        - mode
+        - categoryId
+      properties:
+        mode:
+          type: string
+          enum:
+            - SIMILAR
+            - SELECTION
+            - ALL_FILTER
+            - RULE
+        categoryId:
+          type: string
+          format: uuid
+        referenceTransactionId:
+          type: string
+          format: uuid
+        transactionIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        excludedTransactionIds:
+          type: array
+          description: IDs excluídos explicitamente da seleção “todos os resultados”.
+          items:
+            type: string
+            format: uuid
+        ruleId:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          format: uuid
+        categoryFilterId:
+          type: string
+          format: uuid
+        uncategorized:
+          type: boolean
+        type:
+          type: string
+        status:
+          type: string
+        origin:
+          type: string
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        currency:
+          type: string
+        q:
+          type: string
+          description: Termo de busca aplicado ao filtro do lote.
+        prefix:
+          type: boolean
+        minAmount:
+          type: string
+        maxAmount:
+          type: string
+        includeProtected:
+          type: boolean
+          description: Inclui explicitamente transações com override manual.
+    CategoryBatchItem:
+      type: object
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        previousCategoryId:
+          type: string
+          format: uuid
+        previousCategoryName:
+          type: string
+        previousCategorySource:
+          type: string
+        previousRuleId:
+          type: string
+          format: uuid
+        previousRuleVersion:
+          type: integer
+        expectedVersion:
+          type: integer
+          format: int64
+        appliedCategoryId:
+          type: string
+          format: uuid
+        result:
+          type: string
+          enum:
+            - PENDING
+            - APPLIED
+            - IGNORED_PROTECTED
+            - FAILED
+            - REVERTED
+            - UNDO_SKIPPED
+        errorCode:
+          type: string
+        description:
+          type: string
+        accountName:
+          type: string
+        amount:
+          type: string
+        currency:
+          type: string
+        status:
+          type: string
+        type:
+          type: string
+        postedOn:
+          type: string
+          format: date
+    CategoryBatchItemPage:
+      type: object
+      required:
+        - items
+        - hasMore
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryBatchItem"
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+    CategoryBatchGroup:
+      type: object
+      properties:
+        key:
+          type: string
+        count:
+          type: integer
+        total:
+          type: string
+    CategoryBatchConflict:
+      type: object
+      properties:
+        ruleId:
+          type: string
+          format: uuid
+        ruleName:
+          type: string
+        priority:
+          type: integer
+        specificity:
+          type: integer
+          description: Número de condições preenchidas (matcher, conta, tipo).
+        matchedCount:
+          type: integer
+        winnerCount:
+          type: integer
+        winner:
+          type: boolean
+        winnerReason:
+          type: string
+          description: Critério determinístico que explica a vitória (prioridade, especificidade ou antiguidade).
+    CategoryBatch:
+      type: object
+      required:
+        - id
+        - mode
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        mode:
+          type: string
+        status:
+          type: string
+        categoryId:
+          type: string
+          format: uuid
+        categoryName:
+          type: string
+        ruleId:
+          type: string
+          format: uuid
+        ruleDefinitionVersion:
+          type: integer
+        candidateCount:
+          type: integer
+        affectedCount:
+          type: integer
+        protectedCount:
+          type: integer
+        overrideCount:
+          type: integer
+        incompatibleCount:
+          type: integer
+        affectedFields:
+          type: array
+          items:
+            type: string
+          description: Campos que o lote altera (categoria/origem e, em RULE, regra/versão).
+        appliedCount:
+          type: integer
+        failedCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        previewExpiresAt:
+          type: string
+          format: date-time
+        appliedAt:
+          type: string
+          format: date-time
+        undoExpiresAt:
+          type: string
+          format: date-time
+        revertedAt:
+          type: string
+          format: date-time
+        similarityCriterion:
+          type: string
+          description: Critério determinístico usado no preview SIMILAR.
+        coverage:
+          oneOf:
+            - $ref: "#/components/schemas/SearchCoverage"
+            - type: "null"
+          description: Cobertura do índice quando o preview usa termo (ALL_FILTER); nula fora disso.
+        currencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryBatchGroup"
+        statuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryBatchGroup"
+        types:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryBatchGroup"
+        natures:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryBatchGroup"
+        conflicts:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryBatchConflict"
+        sample:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryBatchItem"
+    CategorizationRuleRequest:
+      type: object
+      required:
+        - name
+        - categoryId
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        matcherKind:
+          type: string
+          enum:
+            - MERCHANT
+            - TOKEN
+            - PHRASE
+        matcherValue:
+          type: string
+          maxLength: 120
+        categoryId:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          format: uuid
+        transactionType:
+          type: string
+        priority:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        active:
+          type: boolean
+    CategorizationRule:
+      type: object
+      required:
+        - id
+        - name
+        - categoryId
+        - priority
+        - definitionVersion
+        - active
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        matcherKind:
+          type: string
+        matcherValue:
+          type: string
+        categoryId:
+          type: string
+          format: uuid
+        categoryName:
+          type: string
+        accountId:
+          type: string
+          format: uuid
+        transactionType:
+          type: string
+        priority:
+          type: integer
+        definitionVersion:
+          type: integer
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     ManualTransactionRequest:
       type: object
       required:
@@ -3697,9 +4527,16 @@ components:
         categoryId:
           type: string
           format: uuid
+        clearCategory:
+          type: boolean
+          description: Remove a categoria com origem USER_OVERRIDE; exclusivo com categoryId.
         notes:
           type: string
           maxLength: 2000
+        reason:
+          type: string
+          maxLength: 500
+          description: Motivo opcional da correção de categoria.
         relatedTransactionId:
           type: string
           format: uuid
@@ -4189,6 +5026,53 @@ components:
         criteriaVersion:
           type: string
           description: Versão dos critérios determinísticos de sugestão.
+        debit:
+          oneOf:
+            - $ref: "#/components/schemas/InternalMatchLeg"
+            - type: "null"
+          description: Perna de saída carregada em lote pelo backend.
+        credit:
+          oneOf:
+            - $ref: "#/components/schemas/InternalMatchLeg"
+            - type: "null"
+          description: Perna de entrada carregada em lote pelo backend.
+        differenceAmount:
+          type:
+            - string
+            - "null"
+          description: Diferença absoluta calculada no backend; nula se moedas diferentes.
+        differenceDays:
+          type: integer
+          description: Diferença absoluta em dias.
+    InternalMatchLeg:
+      type: object
+      required:
+        - id
+        - accountId
+        - postedOn
+        - amount
+        - currency
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        description:
+          type: string
+        accountId:
+          type: string
+          format: uuid
+        accountName:
+          type: string
+        postedOn:
+          type: string
+          format: date
+        amount:
+          type: string
+        currency:
+          type: string
+        status:
+          type: string
     InternalMatchPage:
       type: object
       required:

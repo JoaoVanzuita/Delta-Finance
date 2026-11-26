@@ -1,14 +1,25 @@
-import { FileText, ReceiptText } from 'lucide-react'
+import { FileText, History, ReceiptText, RotateCcw } from 'lucide-react'
 import { Link } from 'react-router'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Drawer } from '@/components/ui/drawer'
-import { formatDate, formatMoney } from '@/lib/format'
+import { Alert } from '@/components/ui/alert'
+import { CategoryQuickEdit } from '@/features/transactions/components/CategoryQuickEdit'
+import { transactionsApi, type Transaction } from '@/lib/api/finance'
+import { ApiError } from '@/lib/api/problem'
+import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
+import { invalidateTransactionViews } from '@/lib/invalidation'
+import {
+  CATEGORY_CORRECTION_ORIGIN_LABELS,
+  CATEGORY_RULE_MATCHER_LABELS,
+  CATEGORY_SOURCE_LABELS,
+  TRANSACTION_STATUS_LABELS,
+  TRANSACTION_TYPE_LABELS,
+} from '@/lib/labels'
+import { queryKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/cn'
-
-import type { Transaction } from '@/lib/api/finance'
-import { TRANSACTION_STATUS_LABELS, TRANSACTION_TYPE_LABELS } from '@/lib/labels'
 
 import { DeleteManualTransaction } from './DeleteManualTransaction'
 
@@ -35,6 +46,8 @@ export function TransactionDetailDrawer({
   accountName,
   categoryName,
   onCorrect,
+  onApplySimilar,
+  onCreateRule,
 }: {
   readonly transaction: Transaction | null
   readonly open: boolean
@@ -42,31 +55,65 @@ export function TransactionDetailDrawer({
   readonly accountName?: string
   readonly categoryName?: string
   readonly onCorrect: (transaction: Transaction) => void
+  readonly onApplySimilar?: (transaction: Transaction) => void
+  readonly onCreateRule?: (transaction: Transaction) => void
 }) {
+  const queryClient = useQueryClient()
+  const transactionId = transaction?.id
+  const detailQuery = useQuery({
+    queryKey: queryKeys.transactionDetail(transactionId ?? ''),
+    queryFn: () => transactionsApi.transaction(transactionId as string),
+    enabled: open && Boolean(transactionId),
+  })
+  const historyQuery = useQuery({
+    queryKey: queryKeys.transactionCategoryHistory(transactionId ?? ''),
+    queryFn: () => transactionsApi.categoryHistory(transactionId as string),
+    enabled: open && Boolean(transactionId),
+  })
+  const display = detailQuery.data ?? transaction
+  const revert = useMutation({
+    mutationFn: (previousCategoryId: string | null) =>
+      transactionsApi.correctTransaction(transactionId as string, {
+        categoryId: previousCategoryId ?? undefined,
+        clearCategory: previousCategoryId === null,
+      }),
+    onSuccess: async () => {
+      await invalidateTransactionViews(queryClient)
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.transactionDetail(transactionId ?? ''),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.transactionCategoryHistory(transactionId ?? ''),
+        }),
+      ])
+    },
+  })
+
   return (
     <Drawer
       open={open}
       onClose={onClose}
       title="Detalhes da transação"
-      description="Origem, vínculos e correções."
+      description="Origem, proveniência e correções."
       width="md"
       footer={
         <div className="flex flex-wrap justify-between gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             Fechar
           </Button>
-          {transaction ? (
+          {display ? (
             <div className="flex flex-wrap gap-2">
-              {transaction.invoiceId ? (
+              {display.invoiceId ? (
                 <Link
-                  to={`/invoices/${transaction.invoiceId}`}
+                  to={`/invoices/${display.invoiceId}`}
                   className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-body-sm font-semibold text-ink hover:bg-surface-muted"
                 >
                   <ReceiptText aria-hidden="true" className="size-4" />
                   Abrir fatura
                 </Link>
               ) : null}
-              <Button type="button" onClick={() => onCorrect(transaction)}>
+              <Button type="button" onClick={() => onCorrect(display)}>
                 Corrigir transação
               </Button>
             </div>
@@ -74,67 +121,163 @@ export function TransactionDetailDrawer({
         </div>
       }
     >
-      {transaction ? (
+      {detailQuery.isError ? (
+        <Alert variant="danger" title="Não foi possível carregar os detalhes">
+          <p>
+            {detailQuery.error instanceof ApiError
+              ? detailQuery.error.message
+              : 'Os metadados completos da transação não puderam ser consultados.'}
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="mt-2 min-h-11"
+            onClick={() => void detailQuery.refetch()}
+          >
+            Tentar novamente
+          </Button>
+        </Alert>
+      ) : null}
+      {display ? (
         <div className="space-y-5">
           <section>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <h3 className="text-section-title font-semibold text-ink">
-                  {transaction.description || 'Sem descrição'}
+                  {display.description || 'Sem descrição'}
                 </h3>
                 <p className="mt-1 text-caption text-ink-muted">
-                  {formatDate(transaction.postedOn)} ·{' '}
-                  {TRANSACTION_TYPE_LABELS[transaction.type] ?? transaction.type}
+                  {formatDate(display.postedOn)} ·{' '}
+                  {TRANSACTION_TYPE_LABELS[display.type] ?? display.type}
                 </p>
               </div>
               <p
                 className={cn(
                   'numeric text-metric-sm font-semibold',
-                  Number(transaction.amount) < 0 ? 'text-expense' : 'text-income',
+                  Number(display.amount) < 0 ? 'text-expense' : 'text-income',
                 )}
               >
-                {formatMoney(transaction.amount, transaction.currency)}
+                {formatMoney(display.amount, display.currency)}
               </p>
             </div>
             <div className="mt-3 flex flex-wrap gap-1">
-              <Badge variant={transaction.status === 'PENDING' ? 'warning' : 'neutral'}>
-                {TRANSACTION_STATUS_LABELS[transaction.status] ?? transaction.status}
+              <Badge variant={display.status === 'PENDING' ? 'warning' : 'neutral'}>
+                {TRANSACTION_STATUS_LABELS[display.status] ?? display.status}
               </Badge>
               <Badge variant="neutral">
-                {transaction.source === 'IMPORTED' ? 'Importada' : 'Manual'}
+                {display.source === 'IMPORTED' ? 'Importada' : 'Manual'}
               </Badge>
-              {transaction.currency !== 'BRL' ? (
-                <Badge variant="warning">Moeda {transaction.currency}</Badge>
+              {display.currency !== 'BRL' ? (
+                <Badge variant="warning">Moeda {display.currency}</Badge>
               ) : null}
             </div>
           </section>
 
-          <dl className="grid gap-x-4 gap-y-2 rounded-card border border-line bg-surface-muted p-4 text-body-sm sm:grid-cols-[140px_1fr]">
+          <section className="rounded-card border border-line bg-surface-muted p-4">
+            <h4 className="mb-2 text-body-sm font-semibold text-ink">Categoria</h4>
+            <CategoryQuickEdit transaction={display} key={display.categoryId ?? 'sem-categoria'} />
+            <div className="mt-3 flex flex-wrap gap-2">
+              {display.categoryId && onApplySimilar ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="min-h-11"
+                  onClick={() => onApplySimilar(display)}
+                >
+                  Aplicar a transações semelhantes
+                </Button>
+              ) : null}
+              {onCreateRule ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="min-h-11"
+                  onClick={() => onCreateRule(display)}
+                >
+                  Criar regra
+                </Button>
+              ) : null}
+            </div>
+          </section>
+
+          <dl className="grid gap-x-4 gap-y-2 rounded-card border border-line bg-surface-muted p-4 text-body-sm sm:grid-cols-[160px_1fr]">
             <dt className="text-ink-muted">Conta</dt>
             <dd className="text-ink">{accountName ?? 'Conta não identificada'}</dd>
-            <dt className="text-ink-muted">Categoria</dt>
-            <dd className="text-ink">{categoryName ?? 'Sem categoria'}</dd>
-            <dt className="text-ink-muted">Origem</dt>
+            <dt className="text-ink-muted">Categoria efetiva</dt>
+            <dd className="text-ink">{display.categoryName ?? categoryName ?? 'Sem categoria'}</dd>
+            <dt className="text-ink-muted">Origem da categoria</dt>
             <dd className="text-ink">
-              {transaction.source === 'IMPORTED' ? 'Importada' : 'Manual'}
+              {display.categorySource
+                ? (CATEGORY_SOURCE_LABELS[display.categorySource] ?? display.categorySource)
+                : 'Origem não registrada (histórico)'}
             </dd>
+            {display.categoryRuleId ? (
+              <>
+                <dt className="text-ink-muted">Regra aplicada</dt>
+                <dd className="text-ink">
+                  {display.categoryRuleName ?? display.categoryRuleId}
+                  {display.categoryRuleVersion ? ` · versão ${display.categoryRuleVersion}` : ''}
+                  {display.categoryRulePriority != null
+                    ? ` · prioridade ${display.categoryRulePriority}`
+                    : ''}
+                </dd>
+                {display.categoryRuleMatcherKind ? (
+                  <>
+                    <dt className="text-ink-muted">Condição correspondida</dt>
+                    <dd className="text-ink">
+                      {CATEGORY_RULE_MATCHER_LABELS[display.categoryRuleMatcherKind] ??
+                        display.categoryRuleMatcherKind}
+                      {display.categoryRuleMatcherValue
+                        ? `: “${display.categoryRuleMatcherValue}”`
+                        : ''}
+                    </dd>
+                  </>
+                ) : null}
+                {display.categoryRuleCurrentVersion != null &&
+                display.categoryRuleVersion != null &&
+                display.categoryRuleCurrentVersion !== display.categoryRuleVersion ? (
+                  <>
+                    <dt className="text-ink-muted">Regra alterada</dt>
+                    <dd className="text-ink">
+                      A regra está na versão {display.categoryRuleCurrentVersion}; esta transação
+                      foi classificada pela versão {display.categoryRuleVersion}.
+                    </dd>
+                  </>
+                ) : null}
+              </>
+            ) : null}
+            <dt className="text-ink-muted">Categoria do provedor</dt>
+            <dd className="text-ink">{display.providerCategory ?? 'Não informada'}</dd>
+            <dt className="text-ink-muted">Descrição original</dt>
+            <dd className="text-ink">{display.descriptionSource ?? 'Igual à efetiva'}</dd>
+            <dt className="text-ink-muted">Valor e moeda de origem</dt>
+            <dd className="text-ink">
+              {display.amountSource
+                ? `${formatMoney(display.amountSource, display.sourceCurrency ?? display.currency)}`
+                : 'Igual ao efetivo'}
+            </dd>
+            <dt className="text-ink-muted">ID externo</dt>
+            <dd className="text-ink">{display.externalIdMasked ?? 'Não informado'}</dd>
+            <dt className="text-ink-muted">Origem</dt>
+            <dd className="text-ink">{display.source === 'IMPORTED' ? 'Importada' : 'Manual'}</dd>
             <dt className="text-ink-muted">Moeda</dt>
-            <dd className="text-ink">{transaction.currency}</dd>
+            <dd className="text-ink">{display.currency}</dd>
             <dt className="text-ink-muted">Estado</dt>
             <dd className="text-ink">
-              {TRANSACTION_STATUS_LABELS[transaction.status] ?? transaction.status}
+              {TRANSACTION_STATUS_LABELS[display.status] ?? display.status}
             </dd>
             <dt className="text-ink-muted">Conciliação</dt>
             <dd className="text-ink">
-              {RECONCILIATION_LABELS[transaction.reconciliationState ?? ''] ?? 'Não informada'}
+              {RECONCILIATION_LABELS[display.reconciliationState ?? ''] ?? 'Não informada'}
             </dd>
-            {transaction.relatedTransactionId ? (
+            {display.relatedTransactionId ? (
               <>
                 <dt className="text-ink-muted">Transação original</dt>
                 <dd className="text-ink">Vinculada para reembolso/chargeback</dd>
               </>
             ) : null}
-            {transaction.invoiceId ? (
+            {display.invoiceId ? (
               <>
                 <dt className="text-ink-muted">Fatura</dt>
                 <dd className="text-ink">Vinculada a uma fatura</dd>
@@ -142,14 +285,27 @@ export function TransactionDetailDrawer({
             ) : null}
           </dl>
 
-          {transaction.notes ? (
-            <section>
-              <h4 className="text-body-sm font-semibold text-ink">Observações</h4>
-              <p className="mt-1 text-body-sm text-ink-muted">{transaction.notes}</p>
+          {display.suggestedCategoryId || display.suggestionReason ? (
+            <section className="rounded-card border border-line p-4">
+              <h4 className="text-body-sm font-semibold text-ink">Sugestão de categoria</h4>
+              <p className="mt-1 text-body-sm text-ink-muted">
+                {display.suggestedCategoryName ?? display.suggestedCategoryId}
+                {display.suggestionReason ? ` · ${display.suggestionReason}` : ''}
+              </p>
+              <p className="mt-1 text-caption text-ink-muted">
+                Somente leitura: a sugestão não é aplicada automaticamente.
+              </p>
             </section>
           ) : null}
 
-          {(transaction.editedFields ?? []).length > 0 ? (
+          {display.notes ? (
+            <section>
+              <h4 className="text-body-sm font-semibold text-ink">Observações</h4>
+              <p className="mt-1 text-body-sm text-ink-muted">{display.notes}</p>
+            </section>
+          ) : null}
+
+          {(display.editedFields ?? []).length > 0 ? (
             <details className="rounded-card border border-line">
               <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 py-2 text-body-sm font-medium text-ink">
                 <FileText aria-hidden="true" className="size-4 text-ink-muted" />
@@ -157,14 +313,76 @@ export function TransactionDetailDrawer({
               </summary>
               <div className="border-t border-line px-3 py-2 text-caption text-ink-muted">
                 Campos corrigidos manualmente:{' '}
-                {(transaction.editedFields ?? [])
+                {(display.editedFields ?? [])
                   .map((field) => FIELD_LABELS[field] ?? field)
                   .join(', ') || 'nenhum'}
               </div>
             </details>
           ) : null}
 
-          <DeleteManualTransaction transaction={transaction} />
+          <section aria-labelledby="category-history-title">
+            <h4
+              id="category-history-title"
+              className="flex items-center gap-2 text-body-sm font-semibold text-ink"
+            >
+              <History aria-hidden="true" className="size-4 text-ink-muted" />
+              Histórico de categoria
+            </h4>
+            {historyQuery.isError ? (
+              <Alert variant="danger" className="mt-2">
+                Não foi possível carregar o histórico de categoria.
+              </Alert>
+            ) : null}
+            {(historyQuery.data?.items ?? []).length === 0 ? (
+              <p className="mt-2 text-caption text-ink-muted">Nenhuma correção registrada.</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-line rounded-card border border-line">
+                {(historyQuery.data?.items ?? []).map((entry) => (
+                  <li key={entry.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                    <span className="min-w-0 flex-1 text-caption text-ink">
+                      {entry.oldCategoryName ?? 'Sem categoria'} →{' '}
+                      {entry.newCategoryName ?? 'Sem categoria'}
+                      <span className="block text-ink-muted">
+                        {entry.origin
+                          ? (CATEGORY_CORRECTION_ORIGIN_LABELS[entry.origin] ?? entry.origin)
+                          : 'Correção'}
+                        {' · '}
+                        {formatDateTime(entry.changedAt)}
+                      </span>
+                      {entry.categoryRuleName ? (
+                        <span className="block text-ink-muted">
+                          Regra: {entry.categoryRuleName}
+                        </span>
+                      ) : null}
+                      {entry.reason ? (
+                        <span className="block text-ink-muted">Motivo: {entry.reason}</span>
+                      ) : null}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="min-h-11"
+                      onClick={() => revert.mutate(entry.oldCategoryId ?? null)}
+                      loading={revert.isPending}
+                      loadingLabel="Revertendo…"
+                      leadingIcon={<RotateCcw aria-hidden="true" className="size-4" />}
+                    >
+                      Reverter
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {revert.error ? (
+              <p role="alert" className="mt-2 text-caption text-expense">
+                {revert.error instanceof ApiError
+                  ? revert.error.message
+                  : 'Não foi possível reverter a categoria.'}
+              </p>
+            ) : null}
+          </section>
+
+          <DeleteManualTransaction transaction={display} />
         </div>
       ) : null}
     </Drawer>

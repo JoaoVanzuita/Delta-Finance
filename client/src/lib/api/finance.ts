@@ -7,6 +7,7 @@
 export * from './domains/accounts'
 export * from './domains/cards'
 export * from './domains/categories'
+export * from './domains/categorization'
 export * from './domains/goals'
 export * from './domains/integrations'
 export * from './domains/investments'

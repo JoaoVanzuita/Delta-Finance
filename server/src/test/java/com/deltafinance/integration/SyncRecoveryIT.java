@@ -111,6 +111,14 @@ class SyncRecoveryIT extends PostgresTestBase {
     assertThat(removed.path("status").asString()).isEqualTo("SOURCE_REMOVED");
     assertThat(removed.path("reconciliationState").asString()).isEqualTo("SOURCE_REMOVED");
 
+    // Removida na origem continua no histórico e na busca, com o estado visível (FR-011/FR-084).
+    JsonNode search = search("mercado");
+    assertThat(search.path("items")).hasSize(1);
+    assertThat(search.path("items").get(0).path("status").asString()).isEqualTo("SOURCE_REMOVED");
+    assertThat(search.path("items").get(0).path("reconciliationState").asString())
+        .isEqualTo("SOURCE_REMOVED");
+    assertThat(tokenCount(removedId)).isPositive();
+
     // Reaparecer na origem restaura a mesma linha e o status atual, sem confirmação manual.
     PLUGGY.addTransaction(
         "acc-alice",
@@ -123,6 +131,8 @@ class SyncRecoveryIT extends PostgresTestBase {
     JsonNode restored = findById(restoredTransactions, removedId);
     assertThat(restored.path("status").asString()).isEqualTo("PENDING");
     assertThat(restored.path("reconciliationState").asString()).isEqualTo("NONE");
+    assertThat(search("mercado").path("items").get(0).path("status").asString())
+        .isEqualTo("PENDING");
   }
 
   @Test
@@ -294,6 +304,23 @@ class SyncRecoveryIT extends PostgresTestBase {
       }
     }
     return "";
+  }
+
+  private JsonNode search(String term) throws Exception {
+    return jsonMapper.readTree(
+        alice
+            .get("/api/v1/transactions?q=" + term)
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString());
+  }
+
+  private long tokenCount(String transactionId) {
+    return jdbcTemplate.queryForObject(
+        "select count(*) from transaction_search_token where transaction_id = ?",
+        Long.class,
+        UUID.fromString(transactionId));
   }
 
   private static JsonNode findById(JsonNode page, String id) {

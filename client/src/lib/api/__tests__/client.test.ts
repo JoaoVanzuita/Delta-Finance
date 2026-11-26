@@ -52,6 +52,14 @@ describe('api client', () => {
     await api.patch('/invoice-items/item-1', {})
     await api.delete('/invoice-items/item-1')
     await api.post('/invoices/inv-1/payments', {})
+    await api.post('/transactions/category-batches/preview', {})
+    await api.post('/transactions/category-batches/batch-1/apply', {})
+    await api.post('/transactions/category-batches/batch-1/undo', {})
+    await api.post('/categorization-rules', {})
+    await api.patch('/categorization-rules/rule-1', {})
+    await api.delete('/categorization-rules/rule-1')
+    await api.post('/categorization-rules/rule-1/preview', {})
+    await api.post('/categorization-rules/rule-1/revert', {})
 
     for (const [url, init] of fetchMock.mock.calls as Array<[string, RequestInit]>) {
       expect(url).toMatch(/^\/api\/v1\//)

@@ -4,14 +4,20 @@ import { api } from '../client'
 
 export type Transaction = components['schemas']['Transaction']
 export type TransactionPage = components['schemas']['TransactionPage']
+export type CategoryHistory = components['schemas']['CategoryHistory']
+export type CategoryHistoryPage = components['schemas']['CategoryHistoryPage']
 export type ManualTransactionInput = components['schemas']['ManualTransactionRequest']
 export type TransactionCorrectionInput = components['schemas']['TransactionCorrectionRequest']
 
 export interface TransactionFilters {
   readonly cursor?: string
   readonly limit?: number
+  readonly q?: string
+  readonly prefix?: boolean
   readonly accountId?: string
   readonly categoryId?: string
+  readonly uncategorized?: boolean
+  readonly currency?: string
   readonly status?: string
   readonly type?: string
   readonly origin?: string
@@ -25,8 +31,12 @@ function transactionQuery(filters: TransactionFilters): string {
   const params = new URLSearchParams()
   if (filters.cursor) params.set('cursor', filters.cursor)
   if (filters.limit) params.set('limit', String(filters.limit))
+  if (filters.q) params.set('q', filters.q)
+  if (filters.prefix === false) params.set('prefix', 'false')
   if (filters.accountId) params.set('accountId', filters.accountId)
   if (filters.categoryId) params.set('categoryId', filters.categoryId)
+  if (filters.uncategorized) params.set('uncategorized', 'true')
+  if (filters.currency) params.set('currency', filters.currency)
   if (filters.status) params.set('status', filters.status)
   if (filters.type) params.set('type', filters.type)
   if (filters.origin) params.set('origin', filters.origin)
@@ -41,6 +51,11 @@ function transactionQuery(filters: TransactionFilters): string {
 export const transactionsApi = {
   transactions: (filters: TransactionFilters = {}) =>
     api.get<TransactionPage>(`/transactions${transactionQuery(filters)}`),
+  transaction: (id: string) => api.get<Transaction>(`/transactions/${id}`),
+  categoryHistory: (id: string, cursor?: string) =>
+    api.get<CategoryHistoryPage>(
+      `/transactions/${id}/category-history${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
+    ),
   createTransaction: (input: ManualTransactionInput) =>
     api.post<Transaction>('/transactions', input),
   correctTransaction: (id: string, input: TransactionCorrectionInput) =>

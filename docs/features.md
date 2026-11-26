@@ -273,8 +273,24 @@ Painel de cartões separado das contas.
 Movimentos financeiros de contas e cartões, importados ou manuais.
 
 - **Listagem** (`GET /api/v1/transactions`): filtros por conta, categoria,
-  status, tipo, origem, período e faixa de valor; paginação por cursor
-  (`posted_on desc, id desc`).
+  status, tipo, origem, período e faixa de valor; página/cursor preservados na URL
+  para restaurar a janela; paginação por cursor (`posted_on desc, id desc`). A
+  partir da F04 aceita `q`, `prefix`, `uncategorized` e `currency` e retorna
+  `total`/`coverage`.
+- **Busca global (F04)**: projeção `transaction_search_token` com HMAC por
+  usuário/contexto/versão, sem texto puro; indexa descrição efetiva e original;
+  suporta `EXACT`/`PREFIX`; cobertura `FULL/PARTIAL/REBUILDING/UNKNOWN/UNAVAILABLE`.
+  Backfill em lotes com lease/checkpoint; rotação multi-versão.
+- **Proveniência de categoria (F04)**: `category_source`
+  (`PROVIDER`/`DEFAULT_TAXONOMY`/`USER_RULE`/`USER_OVERRIDE`), categoria bruta do
+  provedor cifrada, regra/versão/prioridade/condição aplicada, aviso de regra
+  alterada, histórico de categoria e `clearCategory`. `USER_OVERRIDE` prevalece
+  sobre importação/regra/lote.
+- **Regras locais (F04)**: matchers determinísticos `TOKEN`/`PHRASE`/`MERCHANT`,
+  prioridade/especificidade/antiguidade, preview (dry-run), desativação e
+  reversão; sem regex/IA/serviço externo; limite de 200 ativas.
+- **Lotes (F04)**: preview persistido com `expected_version`, aplicação por item,
+  `BATCH_STALE`, idempotência e undo de 24 h; nunca alteram valor/status/vínculo.
 - **Lançamento manual** (`POST /api/v1/transactions`): receita, despesa,
   transferência, estorno/reembolso, chargeback e ajuste, com sinal normalizado por
   tipo. Transferência cria duas pernas vinculadas + `internal_match` já confirmado.
@@ -540,8 +556,8 @@ mensais imutáveis.
   consolidado com motivo explícito; investimentos importados + itens manuais
   contados uma única vez; lacunas e moeda estrangeira explicitadas; referência
   > 30 dias marcada `ESTIMATED`. Investimentos em moeda diferente de BRL aparecem
-  na lista como exclusão explícita e não compõem o consolidado; posições
-  encerradas ou indisponíveis permanecem fora do patrimônio.
+  > na lista como exclusão explícita e não compõem o consolidado; posições
+  > encerradas ou indisponíveis permanecem fora do patrimônio.
 - **Saldos reservados** (`WealthSourceType.RESERVED_BALANCE`): só entram como
   ativo separado quando o tratamento efetivo da conta é `SEPARATE_ASSET` e a
   conta está ativa em BRL. Com `INCLUDED_IN_BALANCE`, a reserva é apenas
@@ -666,7 +682,7 @@ Componentes compartilhados que sustentam os módulos acima.
 - **Importação inicial**: `POST /connections?enqueueInitialImport=true` valida,
   persiste e enfileira `SYNC_CONNECTION`; a navegação não espera a importação.
 - **Resultado**: contagens separadas de contas e cartões via `GET
-  /connections/{id}/quality`, cobertura por produto e três dimensões temporais
+/connections/{id}/quality`, cobertura por produto e três dimensões temporais
   (provedor, consulta do Delta, importação local). `accountCount` é exibido como
   “contas e cartões importados”.
 - **Estados canônicos**: Configuração incompleta, Credenciais inválidas, Código

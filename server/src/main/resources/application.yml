@@ -28,6 +28,9 @@ spring:
     properties:
       hibernate:
         jdbc:
+          batch_size: 50
+          order_inserts: true
+          order_updates: true
           time_zone: America/Sao_Paulo
         query:
           in_clause_parameter_padding: true
@@ -132,6 +135,31 @@ delta:
     retry-base: ${DELTA_SYNC_RETRY_BASE:30s}
     retry-max: ${DELTA_SYNC_RETRY_MAX:1h}
     batch-size: ${DELTA_SYNC_BATCH_SIZE:10}
+  search:
+    # Rollback funcional da busca global; a lista atual continua funcionando.
+    query-enabled: ${DELTA_SEARCH_QUERY_ENABLED:true}
+    # Pausa operacional do backfill; o checkpoint é preservado.
+    backfill-enabled: ${DELTA_SEARCH_BACKFILL_ENABLED:true}
+    batch-size: ${DELTA_SEARCH_BATCH_SIZE:500}
+    lease: ${DELTA_SEARCH_LEASE:5m}
+    max-batches-per-tick: ${DELTA_SEARCH_MAX_BATCHES_PER_TICK:4}
+    max-amount-scan: ${DELTA_SEARCH_MAX_AMOUNT_SCAN:20000}
+    max-terms: ${DELTA_SEARCH_MAX_TERMS:5}
+    max-term-length: ${DELTA_SEARCH_MAX_TERM_LENGTH:64}
+    min-term-length: ${DELTA_SEARCH_MIN_TERM_LENGTH:2}
+    max-prefix-length: ${DELTA_SEARCH_MAX_PREFIX_LENGTH:20}
+    max-index-versions: ${DELTA_SEARCH_MAX_INDEX_VERSIONS:3}
+    query-timeout: ${DELTA_SEARCH_QUERY_TIMEOUT:5s}
+    rate-limit: ${DELTA_SEARCH_RATE_LIMIT:30}
+    rate-window: ${DELTA_SEARCH_RATE_WINDOW:1m}
+    scheduler-interval: ${DELTA_SEARCH_SCHEDULER_INTERVAL:30s}
+  categorization:
+    # Rollback funcional de regras/lotes; classificações existentes permanecem.
+    enabled: ${DELTA_CATEGORIZATION_ENABLED:true}
+    max-active-rules: ${DELTA_CATEGORIZATION_MAX_ACTIVE_RULES:200}
+    batch-max-candidates: ${DELTA_CATEGORIZATION_BATCH_MAX_CANDIDATES:10000}
+    preview-ttl: ${DELTA_CATEGORIZATION_PREVIEW_TTL:30m}
+    undo-window: ${DELTA_CATEGORIZATION_UNDO_WINDOW:24h}
   wealth:
     snapshot:
       # Snapshot mensal imutável; o job captura o fechamento do mês anterior.

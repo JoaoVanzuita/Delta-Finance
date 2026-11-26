@@ -131,6 +131,11 @@ public final class KeyRing {
     return indexKeys.containsKey(version);
   }
 
+  /** Versões de índice disponíveis, da maior para a menor; nunca expõe material de chave. */
+  public java.util.Set<Integer> indexVersions() {
+    return java.util.Set.copyOf(indexKeys.keySet());
+  }
+
   private static SecretKey requireKey(Map<Integer, SecretKey> keys, int version, String label) {
     SecretKey key = keys.get(version);
     if (key == null) {

@@ -132,6 +132,79 @@ exist`; o tamanho padrão é 500. Um `400` de parâmetro é registrado no log co
   falhas repetidas, fila acumulada, `AUTHORIZATION_EXPIRED`/`CONSENT_EXPIRED` e
   ausência de sincronização bem-sucedida no período esperado.
 
+## Busca de transações e categorização (F04)
+
+- **Busca global**: `GET /api/v1/transactions?q=...` usa a projeção cega
+  `transaction_search_token` (HMAC-SHA-256 por usuário, contexto e versão de
+  chave). Nenhuma descrição, termo, merchant ou valor é persistido em claro. A
+  cobertura vem em `TransactionPage.coverage` e nunca é calculada no cliente.
+- **Cobertura honesta**: a UI só mostra “todo o histórico” com `FULL`, que exige
+  `status = COMPLETED` na versão ativa e `processed_count == total_count` atual.
+  `PARTIAL`, `REBUILDING`, `UNKNOWN` e `UNAVAILABLE` têm mensagens próprias; não
+  há fallback silencioso para busca local.
+- **Backfill**: roda em background, em lotes de 500, com lease de 5 min,
+  checkpoint por usuário e até 4 lotes por tick a cada 30 s. Pausa/cancelamento
+  apenas por flag ou shutdown gracioso; não há endpoint HTTP. Retomada preserva o
+  checkpoint.
+- **Rate limit da busca**: 30 consultas/min/usuário em memória por instância
+  (self-hosted single-instance), com `Retry-After` em `429`, incluindo o preview
+  de lote com termo (`q`). Consultas têm timeout de 5 s; faixa de valor varre no
+  máximo 20.000 candidatos.
+- **Categorização**: origem explícita (`PROVIDER`, `DEFAULT_TAXONOMY`,
+  `USER_RULE`, `USER_OVERRIDE`), regras locais determinísticas, lotes com preview
+  de 30 min e undo de 24 h. `USER_OVERRIDE` nunca é reclassificado por
+  importação, regra ou lote. Regra só aplica categoria ativa e compatível com a
+  natureza financeira; lote `RULE` grava `USER_RULE` com a versão da regra.
+  Preview/apply/undo e CRUD de regra usam `Idempotency-Key`; undo restaura
+  origem/regra/versão anteriores e `revert` restaura a classificação anterior.
+
+### Propriedades de busca
+
+| Propriedade                          | Env                                  | Padrão  | Efeito                                                        |
+| ------------------------------------ | ------------------------------------ | ------- | ------------------------------------------------------------- |
+| `delta.search.query-enabled`         | `DELTA_SEARCH_QUERY_ENABLED`         | `true`  | liga a busca global; `false` é rollback funcional             |
+| `delta.search.backfill-enabled`      | `DELTA_SEARCH_BACKFILL_ENABLED`      | `true`  | liga o backfill; `false` pausa após o lote e preserva checkpoint |
+| `delta.search.batch-size`            | `DELTA_SEARCH_BATCH_SIZE`            | `500`   | transações por lote                                           |
+| `delta.search.lease`                 | `DELTA_SEARCH_LEASE`                 | `5m`    | lease do worker por usuário                                   |
+| `delta.search.max-batches-per-tick`  | `DELTA_SEARCH_MAX_BATCHES_PER_TICK`  | `4`     | lotes processados por execução do scheduler                   |
+| `delta.search.max-amount-scan`       | `DELTA_SEARCH_MAX_AMOUNT_SCAN`       | `20000` | teto de candidatos na varredura de faixa de valor             |
+| `delta.search.max-terms`             | `DELTA_SEARCH_MAX_TERMS`             | `5`     | termos por consulta                                           |
+| `delta.search.max-term-length`       | `DELTA_SEARCH_MAX_TERM_LENGTH`       | `64`    | caracteres por termo                                          |
+| `delta.search.min-term-length`       | `DELTA_SEARCH_MIN_TERM_LENGTH`       | `2`     | mínimo por termo; 1 caractere é recusado                      |
+| `delta.search.max-prefix-length`     | `DELTA_SEARCH_MAX_PREFIX_LENGTH`     | `20`    | prefixo indexado/consultado                                   |
+| `delta.search.max-index-versions`    | `DELTA_SEARCH_MAX_INDEX_VERSIONS`    | `3`     | versões de índice usadas na consulta durante rotação          |
+| `delta.search.query-timeout`         | `DELTA_SEARCH_QUERY_TIMEOUT`         | `5s`    | timeout da consulta; excedeu → `SEARCH_TIMEOUT`               |
+| `delta.search.rate-limit`            | `DELTA_SEARCH_RATE_LIMIT`            | `30`    | consultas por usuário na janela                               |
+| `delta.search.rate-window`           | `DELTA_SEARCH_RATE_WINDOW`           | `1m`    | janela fixa do rate limit                                     |
+| `delta.search.scheduler-interval`    | `DELTA_SEARCH_SCHEDULER_INTERVAL`    | `30s`   | intervalo do scheduler de backfill                            |
+
+### Propriedades de categorização
+
+| Propriedade                              | Env                                      | Padrão   | Efeito                                                     |
+| ---------------------------------------- | ---------------------------------------- | -------- | ---------------------------------------------------------- |
+| `delta.categorization.enabled`           | `DELTA_CATEGORIZATION_ENABLED`           | `true`   | liga correção inline, regras e lotes; `false` é rollback   |
+| `delta.categorization.max-active-rules`  | `DELTA_CATEGORIZATION_MAX_ACTIVE_RULES`  | `200`    | regras ativas por usuário                                  |
+| `delta.categorization.batch-max-candidates` | `DELTA_CATEGORIZATION_BATCH_MAX_CANDIDATES` | `10000` | candidatos por preview; acima → `BATCH_TOO_LARGE`      |
+| `delta.categorization.preview-ttl`       | `DELTA_CATEGORIZATION_PREVIEW_TTL`       | `30m`    | validade do preview antes do apply                         |
+| `delta.categorization.undo-window`       | `DELTA_CATEGORIZATION_UNDO_WINDOW`       | `24h`    | janela de undo após o apply                                |
+
+### Rollback por flags
+
+1. `DELTA_SEARCH_QUERY_ENABLED=false`: a busca global desaparece com mensagem
+   explícita; a lista continua funcionando, sem busca local silenciosa.
+2. `DELTA_SEARCH_BACKFILL_ENABLED=false`: para o backfill após o lote; estado e
+   checkpoint permanecem para retomada.
+3. `DELTA_CATEGORIZATION_ENABLED=false`: novas correções de categoria, regras e lotes ficam
+   indisponíveis; classificações já aplicadas permanecem auditadas e a reversão de categoria
+   pelo histórico continua permitida.
+4. Nenhuma migration é revertida; tabelas/colunas aditivas podem ser ignoradas
+   por versões anteriores. Tokens de busca podem ser apagados e reconstruídos
+   sem perda financeira.
+
+Procedimentos: [`runbooks/search-index.md`](runbooks/search-index.md),
+[`runbooks/key-rotation.md`](runbooks/key-rotation.md) e
+[`runbooks/restore.md`](runbooks/restore.md).
+
 ## Faturas de cartão
 
 - A fatura do ciclo e o item espelho são gerados por evento logo após a
@@ -337,11 +410,12 @@ exist`; o tamanho padrão é 500. Um `400` de parâmetro é registrado no log co
 - Migrações Flyway em `server/src/main/resources/db/migration/`, aplicadas no
   start. A baseline consolidada é `V001__baseline.sql` (2026-10-26); as migrações
   anteriores foram consolidadas nela e permanecem no histórico do Git. Nunca
-  edite uma migração já aplicada; crie a próxima versão (`V002` em diante).
+  edite uma migração já aplicada; crie a próxima versão livre (após `V028`).
 - `MigrationIT` valida banco vazio, snapshot da versão anterior, aplicação
   idempotente e ausência de objetos legados.
-- `idempotency_key` guarda replay apenas de transações, itens de fatura e
-  pagamentos; as demais mutações ignoram `Idempotency-Key`.
+- `idempotency_key` guarda replay de transações, itens de fatura, pagamentos,
+  preview/apply/undo de lotes de categoria e CRUD/preview/revert de regras; as
+  demais mutações ignoram `Idempotency-Key`.
 - Descrições, valores e histórico de metas são cifrados; metadados de consulta
   (corretora, origem, tipo, estado, percentual e datas) ficam em claro para
   consulta e ordenação.
@@ -350,7 +424,11 @@ exist`; o tamanho padrão é 500. Um `400` de parâmetro é registrado no log co
   histórico do Flyway. Webhooks e dívida inicial não fazem parte da baseline;
   Bills estão em migração própria (`V003`), investimentos importados em `V006`,
   proventos manuais em `V007`, remoção das posições manuais em `V009` e snapshots
-  patrimoniais em `V011`.
+  patrimoniais em `V011`. A F04 adiciona `categorization_rule`,
+  `categorization_batch`, `categorization_batch_item`,
+  `transaction_search_token` e `transaction_search_index_state` em `V022`–`V025`
+  e as colunas de convergência, versão aplicada e fingerprint em `V026`–`V028`
+  (aditivas; o backfill de busca não roda na migration).
 - Acesso administrativo local:
 
 ```bash
@@ -487,8 +565,12 @@ provedor deve ser medida no gate `pluggy-acceptance.md`.
 
 `KeyRotationJob` regrava os campos cifrados com a versão ativa, em lotes e de
 forma idempotente. A execução é única, via `deploy/scripts/rotate-keys.sh --yes`,
-e exige a chave antiga no key ring até o fim. A rotação do índice HMAC é manual e
-exige reindexação. Passo a passo em `runbooks/key-rotation.md`.
+e exige a chave antiga no key ring até o fim. Desde a F04, inclui
+`transaction.provider_category_enc`, `categorization_rule.name_enc`,
+`categorization_rule.matcher_value_enc` e `transaction_correction.reason_enc`.
+A rotação do índice HMAC é manual e
+exige reindexação da busca, com consulta multi-versão e limpeza após a conclusão.
+Passo a passo em `runbooks/key-rotation.md` e `runbooks/search-index.md`.
 
 ## Segurança e dependências
 

@@ -30,6 +30,7 @@ export const AUDIT_ROUTES: readonly AuditRoute[] = [
   { path: '/transactions', name: 'transações' },
   { path: '/transactions/new', name: 'novo lançamento' },
   { path: '/categories', name: 'categorias' },
+  { path: '/categories/rules', name: 'regras de categorização' },
   { path: '/reconciliation', name: 'reconciliação' },
   { path: '/investments', name: 'investimentos' },
   { path: '/wealth', name: 'patrimônio' },

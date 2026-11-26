@@ -480,7 +480,8 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /** Detalha uma transação */
+        get: operations["getTransactionsId"];
         put?: never;
         post?: never;
         /**
@@ -492,6 +493,195 @@ export interface paths {
         head?: never;
         /** Corrige uma transação importada ou manual */
         patch: operations["patchTransactionsId"];
+        trace?: never;
+    };
+    "/transactions/{id}/category-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        /** Histórico de categoria de uma transação */
+        get: operations["getTransactionsIdCategoryHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transactions/category-batches/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cria um preview de categorização em lote */
+        post: operations["postTransactionsCategoryBatchesPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transactions/category-batches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        /** Consulta um lote */
+        get: operations["getTransactionsCategoryBatchesId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transactions/category-batches/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        /** Lista itens de um lote */
+        get: operations["getTransactionsCategoryBatchesIdItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transactions/category-batches/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aplica um lote */
+        post: operations["postTransactionsCategoryBatchesIdApply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transactions/category-batches/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Desfaz um lote dentro de 24 horas */
+        post: operations["postTransactionsCategoryBatchesIdUndo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categorization-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista regras locais */
+        get: operations["getCategorizationRules"];
+        put?: never;
+        /** Cria uma regra local */
+        post: operations["postCategorizationRules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categorization-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        /** Consulta uma regra */
+        get: operations["getCategorizationRulesId"];
+        put?: never;
+        post?: never;
+        /** Exclui logicamente uma regra */
+        delete: operations["deleteCategorizationRulesId"];
+        options?: never;
+        head?: never;
+        /** Edita uma regra */
+        patch: operations["patchCategorizationRulesId"];
+        trace?: never;
+    };
+    "/categorization-rules/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Testa uma regra em transações (dry-run) */
+        post: operations["postCategorizationRulesIdPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categorization-rules/{id}/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reverte transações ainda classificadas pela regra */
+        post: operations["postCategorizationRulesIdRevert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/categories": {
@@ -1695,11 +1885,253 @@ export interface components {
              * @description Perna contraparte de uma transferência manual.
              */
             counterpartTransactionId?: string;
+            /**
+             * @description Origem da categoria; ausente para legado não registrado.
+             * @enum {string}
+             */
+            categorySource?: "PROVIDER" | "DEFAULT_TAXONOMY" | "USER_RULE" | "USER_OVERRIDE";
+            /** Format: uuid */
+            categoryRuleId?: string;
+            categoryRuleName?: string;
+            categoryRuleVersion?: number;
+            /** @description Prioridade da regra aplicada; presente apenas no detalhe. */
+            categoryRulePriority?: number;
+            /** @description Tipo da condição correspondida (MERCHANT, TOKEN ou PHRASE). */
+            categoryRuleMatcherKind?: string;
+            /** @description Condição correspondida da regra aplicada, decifrada. */
+            categoryRuleMatcherValue?: string;
+            /** @description Versão atual da regra; diferente da versão aplicada indica que ela mudou. */
+            categoryRuleCurrentVersion?: number;
+            /** @description Categoria bruta do provedor, decifrada; nunca um token HMAC. */
+            providerCategory?: string;
+            /** @description Descrição original do provedor quando difere da efetiva. */
+            descriptionSource?: string;
+            /** @description Valor original do provedor quando difere do efetivo. */
+            amountSource?: string;
+            sourceCurrency?: string;
+            /** @description Apenas os últimos 4 caracteres do ID externo; o valor integral nunca é retornado. */
+            externalIdMasked?: string;
+            /** Format: uuid */
+            suggestedCategoryId?: string;
+            suggestedCategoryName?: string;
+            suggestionReason?: string;
+            /** Format: uuid */
+            suggestionRuleId?: string;
+            suggestionRuleVersion?: number;
         };
         TransactionPage: {
             items: components["schemas"]["Transaction"][];
             nextCursor?: string;
             hasMore: boolean;
+            /**
+             * Format: int64
+             * @description Contagem exata de resultados quando disponível; também usado na lista fora de busca para “Selecionar todos os N”. Pode ser nulo enquanto a contagem é calculada.
+             */
+            total?: number | null;
+            /** @description Cobertura do índice; nula fora de busca. */
+            coverage?: components["schemas"]["SearchCoverage"] | null;
+        };
+        SearchCoverage: {
+            /**
+             * @description FULL só após backfill concluído e contagem conferida; PARTIAL/REBUILDING/UNKNOWN nunca são apresentados como histórico completo.
+             * @enum {string}
+             */
+            status: "FULL" | "PARTIAL" | "REBUILDING" | "UNKNOWN" | "UNAVAILABLE";
+            /**
+             * Format: int64
+             * @description Transações indexadas; nunca tokens HMAC.
+             */
+            indexedCount: number;
+            /**
+             * Format: int64
+             * @description Transações atuais do usuário.
+             */
+            totalCount: number;
+        };
+        CategoryHistory: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            changedAt: string;
+            /** @enum {string} */
+            origin?: "USER_OVERRIDE" | "USER_RULE" | "BATCH" | "BATCH_UNDO" | "RULE_REVERT" | "SYSTEM_BACKFILL";
+            /** Format: uuid */
+            oldCategoryId?: string;
+            oldCategoryName?: string;
+            /** Format: uuid */
+            newCategoryId?: string;
+            newCategoryName?: string;
+            /** @enum {string} */
+            categorySourceBefore?: "PROVIDER" | "DEFAULT_TAXONOMY" | "USER_RULE" | "USER_OVERRIDE";
+            /** @enum {string} */
+            categorySourceAfter?: "PROVIDER" | "DEFAULT_TAXONOMY" | "USER_RULE" | "USER_OVERRIDE";
+            /** Format: uuid */
+            categoryRuleId?: string;
+            categoryRuleName?: string;
+            /** Format: uuid */
+            categorizationBatchId?: string;
+            reason?: string;
+        };
+        CategoryHistoryPage: {
+            items: components["schemas"]["CategoryHistory"][];
+            nextCursor?: string;
+            hasMore: boolean;
+        };
+        CategoryBatchPreviewRequest: {
+            /** @enum {string} */
+            mode: "SIMILAR" | "SELECTION" | "ALL_FILTER" | "RULE";
+            /** Format: uuid */
+            categoryId: string;
+            /** Format: uuid */
+            referenceTransactionId?: string;
+            transactionIds?: string[];
+            /** @description IDs excluídos explicitamente da seleção “todos os resultados”. */
+            excludedTransactionIds?: string[];
+            /** Format: uuid */
+            ruleId?: string;
+            /** Format: uuid */
+            accountId?: string;
+            /** Format: uuid */
+            categoryFilterId?: string;
+            uncategorized?: boolean;
+            type?: string;
+            status?: string;
+            origin?: string;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            currency?: string;
+            /** @description Termo de busca aplicado ao filtro do lote. */
+            q?: string;
+            prefix?: boolean;
+            minAmount?: string;
+            maxAmount?: string;
+            /** @description Inclui explicitamente transações com override manual. */
+            includeProtected?: boolean;
+        };
+        CategoryBatchItem: {
+            /** Format: uuid */
+            transactionId?: string;
+            /** Format: uuid */
+            previousCategoryId?: string;
+            previousCategoryName?: string;
+            previousCategorySource?: string;
+            /** Format: uuid */
+            previousRuleId?: string;
+            previousRuleVersion?: number;
+            /** Format: int64 */
+            expectedVersion?: number;
+            /** Format: uuid */
+            appliedCategoryId?: string;
+            /** @enum {string} */
+            result?: "PENDING" | "APPLIED" | "IGNORED_PROTECTED" | "FAILED" | "REVERTED" | "UNDO_SKIPPED";
+            errorCode?: string;
+            description?: string;
+            accountName?: string;
+            amount?: string;
+            currency?: string;
+            status?: string;
+            type?: string;
+            /** Format: date */
+            postedOn?: string;
+        };
+        CategoryBatchItemPage: {
+            items: components["schemas"]["CategoryBatchItem"][];
+            nextCursor?: string;
+            hasMore: boolean;
+        };
+        CategoryBatchGroup: {
+            key?: string;
+            count?: number;
+            total?: string;
+        };
+        CategoryBatchConflict: {
+            /** Format: uuid */
+            ruleId?: string;
+            ruleName?: string;
+            priority?: number;
+            /** @description Número de condições preenchidas (matcher, conta, tipo). */
+            specificity?: number;
+            matchedCount?: number;
+            winnerCount?: number;
+            winner?: boolean;
+            /** @description Critério determinístico que explica a vitória (prioridade, especificidade ou antiguidade). */
+            winnerReason?: string;
+        };
+        CategoryBatch: {
+            /** Format: uuid */
+            id: string;
+            mode: string;
+            status: string;
+            /** Format: uuid */
+            categoryId?: string;
+            categoryName?: string;
+            /** Format: uuid */
+            ruleId?: string;
+            ruleDefinitionVersion?: number;
+            candidateCount?: number;
+            affectedCount?: number;
+            protectedCount?: number;
+            overrideCount?: number;
+            incompatibleCount?: number;
+            /** @description Campos que o lote altera (categoria/origem e, em RULE, regra/versão). */
+            affectedFields?: string[];
+            appliedCount?: number;
+            failedCount?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            previewExpiresAt?: string;
+            /** Format: date-time */
+            appliedAt?: string;
+            /** Format: date-time */
+            undoExpiresAt?: string;
+            /** Format: date-time */
+            revertedAt?: string;
+            /** @description Critério determinístico usado no preview SIMILAR. */
+            similarityCriterion?: string;
+            /** @description Cobertura do índice quando o preview usa termo (ALL_FILTER); nula fora disso. */
+            coverage?: components["schemas"]["SearchCoverage"] | null;
+            currencies?: components["schemas"]["CategoryBatchGroup"][];
+            statuses?: components["schemas"]["CategoryBatchGroup"][];
+            types?: components["schemas"]["CategoryBatchGroup"][];
+            natures?: components["schemas"]["CategoryBatchGroup"][];
+            conflicts?: components["schemas"]["CategoryBatchConflict"][];
+            sample?: components["schemas"]["CategoryBatchItem"][];
+        };
+        CategorizationRuleRequest: {
+            name: string;
+            /** @enum {string} */
+            matcherKind?: "MERCHANT" | "TOKEN" | "PHRASE";
+            matcherValue?: string;
+            /** Format: uuid */
+            categoryId: string;
+            /** Format: uuid */
+            accountId?: string;
+            transactionType?: string;
+            priority?: number;
+            active?: boolean;
+        };
+        CategorizationRule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            matcherKind?: string;
+            matcherValue?: string;
+            /** Format: uuid */
+            categoryId: string;
+            categoryName?: string;
+            /** Format: uuid */
+            accountId?: string;
+            transactionType?: string;
+            priority: number;
+            definitionVersion: number;
+            active: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
         };
         ManualTransactionRequest: {
             /** Format: uuid */
@@ -1733,7 +2165,11 @@ export interface components {
             amount?: string;
             /** Format: uuid */
             categoryId?: string;
+            /** @description Remove a categoria com origem USER_OVERRIDE; exclusivo com categoryId. */
+            clearCategory?: boolean;
             notes?: string;
+            /** @description Motivo opcional da correção de categoria. */
+            reason?: string;
             /**
              * Format: uuid
              * @description Despesa original de um reembolso/chargeback na mesma conta.
@@ -1933,6 +2369,27 @@ export interface components {
             decidedAt?: string;
             /** @description Versão dos critérios determinísticos de sugestão. */
             criteriaVersion: string;
+            /** @description Perna de saída carregada em lote pelo backend. */
+            debit?: components["schemas"]["InternalMatchLeg"] | null;
+            /** @description Perna de entrada carregada em lote pelo backend. */
+            credit?: components["schemas"]["InternalMatchLeg"] | null;
+            /** @description Diferença absoluta calculada no backend; nula se moedas diferentes. */
+            differenceAmount?: string | null;
+            /** @description Diferença absoluta em dias. */
+            differenceDays?: number;
+        };
+        InternalMatchLeg: {
+            /** Format: uuid */
+            id: string;
+            description?: string;
+            /** Format: uuid */
+            accountId: string;
+            accountName?: string;
+            /** Format: date */
+            postedOn: string;
+            amount: string;
+            currency: string;
+            status: string;
         };
         InternalMatchPage: {
             items: components["schemas"]["InternalMatch"][];
@@ -3603,6 +4060,14 @@ export interface operations {
                 status?: "PENDING" | "POSTED" | "SOURCE_REMOVED" | "RECONCILED";
                 minAmount?: components["parameters"]["MinAmount"];
                 maxAmount?: components["parameters"]["MaxAmount"];
+                /** @description Termos de busca (até 5, 2–64 caracteres cada, 200 no total). Acentos e caixa não diferenciam; termos são combinados com AND. Ausente preserva a lista atual. */
+                q?: string;
+                /** @description Prefixo habilitado para termos de 3–20 caracteres (default true). */
+                prefix?: boolean;
+                /** @description Filtra transações sem categoria; exclusivo com categoryId. */
+                uncategorized?: boolean;
+                /** @description Moeda ISO-4217; não converte nem soma valores. */
+                currency?: string;
             };
             header?: never;
             path?: never;
@@ -3621,6 +4086,34 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["UnprocessableEntity"];
+            /** @description Limite de consultas de busca excedido. */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Índice de busca indisponível. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Consulta de busca excedeu o tempo limite. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     postTransactions: {
@@ -3649,6 +4142,29 @@ export interface operations {
                 };
             };
             422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getTransactionsId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Transação com proveniência e sugestão somente leitura. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transaction"];
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     deleteTransactionsId: {
@@ -3706,6 +4222,343 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getTransactionsIdCategoryHistory: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Histórico de categoria, mais recente primeiro. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryHistoryPage"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    postTransactionsCategoryBatchesPreview: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryBatchPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Preview persistido, sem alterar transações. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryBatch"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getTransactionsCategoryBatchesId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lote com contagens e amostra. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryBatch"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTransactionsCategoryBatchesIdItems: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Itens do conjunto exibido no preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryBatchItemPage"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    postTransactionsCategoryBatchesIdApply: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lote aplicado por item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryBatch"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    postTransactionsCategoryBatchesIdUndo: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lote revertido ou parcialmente revertido. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryBatch"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getCategorizationRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Regras do usuário. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategorizationRule"][];
+                };
+            };
+        };
+    };
+    postCategorizationRules: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategorizationRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Regra criada. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategorizationRule"];
+                };
+            };
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getCategorizationRulesId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Regra decifrada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategorizationRule"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteCategorizationRulesId: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Regra excluída logicamente. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    patchCategorizationRulesId: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategorizationRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Regra atualizada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategorizationRule"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    postCategorizationRulesIdPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview persistido sem alterar transações. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryBatch"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    postCategorizationRulesIdRevert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Contagem sanitizada de reversões. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        reverted?: number;
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     getCategories: {

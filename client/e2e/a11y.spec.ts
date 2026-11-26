@@ -115,6 +115,9 @@ async function installStub(page: Page) {
         body: JSON.stringify({ integrations: [], connections: [], pendingCount: 0 }),
       })
     }
+    if (path === '/categorization-rules') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    }
     if (
       path === '/accounts' ||
       path === '/transactions' ||
@@ -148,6 +151,7 @@ const ROUTES: ReadonlyArray<{ path: string; name: string }> = [
   { path: '/transactions', name: 'transações' },
   { path: '/transactions/new', name: 'novo lançamento' },
   { path: '/categories', name: 'categorias' },
+  { path: '/categories/rules', name: 'regras de categorização' },
   { path: '/reconciliation', name: 'reconciliação' },
   { path: '/investments', name: 'investimentos' },
   { path: '/wealth', name: 'patrimônio' },

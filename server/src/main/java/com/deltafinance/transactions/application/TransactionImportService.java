@@ -15,10 +15,13 @@ import com.deltafinance.shared.crypto.CryptoContext;
 import com.deltafinance.shared.crypto.CryptoService;
 import com.deltafinance.shared.crypto.EncryptedValueReader;
 import com.deltafinance.shared.crypto.IndexHmacService;
+import com.deltafinance.shared.errors.ApiException;
+import com.deltafinance.shared.errors.ErrorCode;
 import com.deltafinance.shared.money.Money;
 import com.deltafinance.shared.recalculation.RecalculationBatch;
 import com.deltafinance.shared.sync.SyncCancellationRegistry;
 import com.deltafinance.shared.time.Clock;
+import com.deltafinance.transactions.domain.CategorySource;
 import com.deltafinance.transactions.domain.ExternalIdentityHistory;
 import com.deltafinance.transactions.domain.ExternalIdentityHistoryRepository;
 import com.deltafinance.transactions.domain.ReconciliationState;
@@ -39,6 +42,8 @@ import java.util.UUID;
 import java.util.function.Predicate;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Importa transações com idempotência.
@@ -76,6 +81,8 @@ public class TransactionImportService {
 
   private final FinancialAccountRepository accountRepository;
   private final ImportCategoryResolver categoryResolver;
+  private final LocalCategorizationService localCategorization;
+  private final CategoryNatureGuard categoryNatureGuard;
   private final ExternalIdentityHistoryRepository identityRepository;
   private final RefundMatcher refundMatcher;
   private final PluggyAuthClient authClient;
@@ -83,15 +90,19 @@ public class TransactionImportService {
   private final CryptoService cryptoService;
   private final EncryptedValueReader encryptedValueReader;
   private final IndexHmacService hmacService;
+  private final TransactionSearchIndexService searchIndexService;
   private final AuditService auditService;
   private final ApplicationEventPublisher eventPublisher;
   private final SyncCancellationRegistry cancellationRegistry;
   private final Clock clock;
+  private final TransactionTemplate transactionTemplate;
 
   public TransactionImportService(
       TransactionRepository transactionRepository,
       FinancialAccountRepository accountRepository,
       ImportCategoryResolver categoryResolver,
+      LocalCategorizationService localCategorization,
+      CategoryNatureGuard categoryNatureGuard,
       ExternalIdentityHistoryRepository identityRepository,
       RefundMatcher refundMatcher,
       PluggyAuthClient authClient,
@@ -99,13 +110,17 @@ public class TransactionImportService {
       CryptoService cryptoService,
       EncryptedValueReader encryptedValueReader,
       IndexHmacService hmacService,
+      TransactionSearchIndexService searchIndexService,
       AuditService auditService,
       ApplicationEventPublisher eventPublisher,
       SyncCancellationRegistry cancellationRegistry,
-      Clock clock) {
+      Clock clock,
+      PlatformTransactionManager transactionManager) {
     this.transactionRepository = transactionRepository;
     this.accountRepository = accountRepository;
     this.categoryResolver = categoryResolver;
+    this.localCategorization = localCategorization;
+    this.categoryNatureGuard = categoryNatureGuard;
     this.identityRepository = identityRepository;
     this.refundMatcher = refundMatcher;
     this.authClient = authClient;
@@ -113,10 +128,12 @@ public class TransactionImportService {
     this.cryptoService = cryptoService;
     this.encryptedValueReader = encryptedValueReader;
     this.hmacService = hmacService;
+    this.searchIndexService = searchIndexService;
     this.auditService = auditService;
     this.eventPublisher = eventPublisher;
     this.cancellationRegistry = cancellationRegistry;
     this.clock = clock;
+    this.transactionTemplate = new TransactionTemplate(transactionManager);
   }
 
   /** Importação inicial de 12 meses por conta da conexão. */
@@ -250,14 +267,16 @@ public class TransactionImportService {
         }
         seenHashes.add(hmacService.externalIdHash(SOURCE, imported.externalId()));
         Outcome outcome =
-            upsert(
-                integration.getUserId(),
-                connectionId,
-                account,
-                externalAccountId,
-                imported,
-                reconcileIdentity,
-                categoryCache);
+            transactionTemplate.execute(
+                status ->
+                    upsert(
+                        integration.getUserId(),
+                        connectionId,
+                        account,
+                        externalAccountId,
+                        imported,
+                        reconcileIdentity,
+                        categoryCache));
         switch (outcome) {
           case CREATED -> created++;
           case UPDATED -> updated++;
@@ -316,6 +335,12 @@ public class TransactionImportService {
       refund.linkRelatedTransaction(original.getId());
       if (!refund.hasEdited("category") && original.getCategoryId() != null) {
         refund.setCategoryId(original.getCategoryId());
+        // A categoria herdada precisa manter a mesma proveniência do original; sem isso o
+        // detalhe mostraria PROVIDER/DEFAULT para uma decisão USER_OVERRIDE/USER_RULE.
+        refund.applyCategoryProvenance(
+            original.getCategorySource(),
+            original.getCategoryRuleId(),
+            original.getCategoryRuleVersion());
       }
       transactionRepository.save(refund);
       eventPublisher.publishEvent(new TransactionFinancialChangedEvent(userId, refund.getId()));
@@ -417,18 +442,55 @@ public class TransactionImportService {
       return Outcome.SKIPPED;
     }
 
-    UUID categoryId =
-        transaction != null && transaction.hasEdited("category")
-            ? transaction.getCategoryId()
-            : categoryResolver.resolve(
-                userId,
-                account,
-                type,
-                amount,
-                imported.category(),
-                description,
-                transaction,
-                categoryCache);
+    CategorySource existingSource = transaction == null ? null : transaction.getCategorySource();
+    boolean categoryProtected =
+        transaction != null
+            && (transaction.hasEdited("category")
+                || existingSource == CategorySource.USER_OVERRIDE
+                || existingSource == CategorySource.USER_RULE);
+    CategoryResolution resolution;
+    if (categoryProtected) {
+      resolution = CategoryResolution.legacy(transaction.getCategoryId(), imported.category());
+    } else {
+      resolution =
+          categoryResolver.resolve(
+              userId,
+              account,
+              type,
+              amount,
+              imported.category(),
+              description,
+              transaction,
+              categoryCache);
+    }
+    UUID categoryId = resolution.categoryId();
+    boolean inheritedFromRefund = false;
+    if (!categoryProtected && transaction == null) {
+      // Regras valem para novas importações/avaliações. Reimportar uma transação existente não
+      // pode reescrever a classificação provida/default sem preview e confirmação (FR-060).
+      CategoryResolution ruleResolution =
+          localCategorization.resolve(userId, account.getId(), type, description);
+      if (ruleResolution != null) {
+        try {
+          categoryNatureGuard.validateForMovement(
+              userId, type, description, resolution.categoryId(), ruleResolution.categoryId());
+          resolution =
+              new CategoryResolution(
+                  ruleResolution.categoryId(),
+                  ruleResolution.source(),
+                  ruleResolution.ruleId(),
+                  ruleResolution.ruleVersion(),
+                  resolution.providerCategory());
+          categoryId = ruleResolution.categoryId();
+        } catch (ApiException conflict) {
+          if (!ErrorCode.CATEGORY_NATURE_CONFLICT.equals(conflict.code())) {
+            throw conflict;
+          }
+          // A regra não pode transformar transferência/pagamento de fatura em receita/despesa.
+          // Mantém a classificação do provedor/taxonomia e não aplica a regra.
+        }
+      }
+    }
     UUID relatedId =
         transaction == null || transaction.getRelatedTransactionId() == null
             ? refundMatcher
@@ -436,14 +498,19 @@ public class TransactionImportService {
                 .map(Transaction::getId)
                 .orElse(null)
             : null;
-    if (relatedId != null && (transaction == null || !transaction.hasEdited("category"))) {
-      UUID originalCategory =
-          transactionRepository
-              .findByIdAndUserId(relatedId, userId)
-              .map(Transaction::getCategoryId)
-              .orElse(null);
-      if (originalCategory != null) {
-        categoryId = originalCategory;
+    if (relatedId != null && !categoryProtected) {
+      Transaction original =
+          transactionRepository.findByIdAndUserId(relatedId, userId).orElse(null);
+      if (original != null && original.getCategoryId() != null) {
+        categoryId = original.getCategoryId();
+        resolution =
+            new CategoryResolution(
+                categoryId,
+                original.getCategorySource(),
+                original.getCategoryRuleId(),
+                original.getCategoryRuleVersion(),
+                imported.category());
+        inheritedFromRefund = true;
       }
     }
 
@@ -523,13 +590,15 @@ public class TransactionImportService {
           hmacService.externalIdHash(SOURCE, imported.externalId()),
           dedupKey,
           fingerprint);
-      transactionRepository.save(transaction);
+      applyProvenance(userId, transaction, resolution);
+      transactionRepository.saveAndFlush(transaction);
       upsertIdentityHistory(
           userId,
           account.getId(),
           transaction.getId(),
           imported.externalId(),
           encrypt(userId, "external_transaction_id", transaction.getId(), imported.externalId()));
+      searchIndexService.reindex(transaction);
       eventPublisher.publishEvent(
           new TransactionFinancialChangedEvent(userId, transaction.getId()));
       return Outcome.CREATED;
@@ -559,6 +628,12 @@ public class TransactionImportService {
             ? null
             : decryptEffective(
                 userId, preservedDescription, "description_effective", transaction.getId());
+    String previousDescriptionSource =
+        decryptEffective(
+            userId,
+            transaction.getDescriptionSourceEnc(),
+            "description_source",
+            transaction.getId());
     Integer incomingInstallment =
         ImportTransactionRules.installmentValue(imported.creditCardMetadata(), "installmentNumber");
     Integer incomingTotal =
@@ -655,6 +730,9 @@ public class TransactionImportService {
     if (categoryId != null) {
       transaction.setCategoryId(categoryId);
     }
+    if (!categoryProtected) {
+      applyProvenance(userId, transaction, resolution);
+    }
     if (relatedId != null && transaction.getRelatedTransactionId() == null) {
       transaction.linkRelatedTransaction(relatedId);
     }
@@ -665,14 +743,44 @@ public class TransactionImportService {
         imported.providerId(),
         imported.providerBillId(),
         imported.providerBillClosingDate());
-    transactionRepository.save(transaction);
+    transactionRepository.saveAndFlush(transaction);
     upsertIdentityHistory(
         userId, account.getId(), transaction.getId(), imported.externalId(), externalIdEnc);
+    String currentDescription =
+        decryptEffective(
+            userId,
+            transaction.getDescriptionEffectiveEnc(),
+            "description_effective",
+            transaction.getId());
+    String currentDescriptionSource =
+        decryptEffective(
+            userId,
+            transaction.getDescriptionSourceEnc(),
+            "description_source",
+            transaction.getId());
+    boolean descriptionChanged =
+        !java.util.Objects.equals(previousDescription, currentDescription)
+            || !java.util.Objects.equals(previousDescriptionSource, currentDescriptionSource);
+    if (wasSourceRemoved || descriptionChanged) {
+      searchIndexService.reindex(transaction);
+    }
     if (financialChange) {
       eventPublisher.publishEvent(
           new TransactionFinancialChangedEvent(userId, transaction.getId()));
     }
     return Outcome.UPDATED;
+  }
+
+  private void applyProvenance(
+      UUID userId, Transaction transaction, CategoryResolution resolution) {
+    if (resolution.providerCategory() != null && !resolution.providerCategory().isBlank()) {
+      transaction.setProviderCategoryEnc(
+          encrypt(userId, "provider_category", transaction.getId(), resolution.providerCategory()));
+    }
+    if (resolution.source() != null) {
+      transaction.applyCategoryProvenance(
+          resolution.source(), resolution.ruleId(), resolution.ruleVersion());
+    }
   }
 
   private boolean sameAmount(String previousAmount, BigDecimal amount) {

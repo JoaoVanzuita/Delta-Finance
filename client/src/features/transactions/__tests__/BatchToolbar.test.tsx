@@ -1,0 +1,76 @@
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { BatchToolbar } from '@/features/transactions/components/BatchToolbar'
+import { renderWithProviders } from '@/test/render'
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  })
+}
+
+function stub() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      if (url.includes('/categories')) {
+        return jsonResponse({
+          items: [
+            { id: 'cat-1', name: 'Casa', kind: 'EXPENSE', active: true },
+            { id: 'cat-2', name: 'Lazer', kind: 'EXPENSE', active: true },
+          ],
+        })
+      }
+      return jsonResponse({}, 404)
+    }),
+  )
+}
+
+describe('barra de lote', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('só abre o preview depois de escolher categoria', async () => {
+    stub()
+    const user = userEvent.setup()
+    const onPreview = vi.fn()
+    renderWithProviders(
+      <BatchToolbar
+        selectedCount={2}
+        totalCount={5}
+        onClear={vi.fn()}
+        onSelectAll={vi.fn()}
+        onPreview={onPreview}
+      />,
+    )
+
+    const review = screen.getByRole('button', { name: 'Revisar e aplicar' })
+    expect(review).toBeDisabled()
+    await screen.findByRole('option', { name: 'Casa' })
+    await user.selectOptions(screen.getByLabelText('Categoria de destino'), 'cat-1')
+    await user.click(review)
+    expect(onPreview).toHaveBeenCalledWith('cat-1')
+  })
+
+  it('seleciona todos os N resultados pelo filtro', async () => {
+    stub()
+    const user = userEvent.setup()
+    const onSelectAll = vi.fn()
+    renderWithProviders(
+      <BatchToolbar
+        selectedCount={2}
+        totalCount={5}
+        onClear={vi.fn()}
+        onSelectAll={onSelectAll}
+        onPreview={vi.fn()}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: 'Selecionar todos os 5 resultados' }))
+    expect(onSelectAll).toHaveBeenCalled()
+  })
+})

@@ -31,6 +31,7 @@ export function CorrectionDialog({ transaction, onClose }: CorrectionDialogProps
   const [postedOn, setPostedOn] = useState(transaction.postedOn)
   const [amount, setAmount] = useState(transaction.amount)
   const [categoryId, setCategoryId] = useState(transaction.categoryId ?? '')
+  const [reason, setReason] = useState('')
   const [notes, setNotes] = useState(transaction.notes ?? '')
   const [relatedTransactionId, setRelatedTransactionId] = useState(
     transaction.relatedTransactionId ?? '',
@@ -56,6 +57,8 @@ export function CorrectionDialog({ transaction, onClose }: CorrectionDialogProps
         postedOn,
         amount: normalizeMoneyInput(amount),
         categoryId: categoryId || undefined,
+        clearCategory: !categoryId && Boolean(transaction.categoryId),
+        reason: reason.trim() || undefined,
         notes,
         relatedTransactionId: relatedTransactionId || undefined,
       }),
@@ -123,7 +126,7 @@ export function CorrectionDialog({ transaction, onClose }: CorrectionDialogProps
               onChange={(event) => setPostedOn(event.target.value)}
             />
           </Field>
-          <Field id="correction-amount" label="Valor (R$)">
+          <Field id="correction-amount" label={`Valor (${transaction.currency})`}>
             <Input
               id="correction-amount"
               type="text"
@@ -171,6 +174,16 @@ export function CorrectionDialog({ transaction, onClose }: CorrectionDialogProps
             </Select>
           </Field>
         ) : null}
+
+        <Field id="correction-reason" label="Motivo da correção de categoria (opcional)">
+          <Input
+            id="correction-reason"
+            type="text"
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            maxLength={500}
+          />
+        </Field>
 
         <Field id="correction-notes" label="Observações">
           <Textarea

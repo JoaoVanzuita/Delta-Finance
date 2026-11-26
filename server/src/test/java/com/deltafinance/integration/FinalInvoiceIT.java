@@ -416,6 +416,42 @@ class FinalInvoiceIT extends PostgresTestBase {
         .isEqualTo("50.00");
   }
 
+  @Test
+  void categoriaNaoAlteraTotalDaFaturaNemDashboard() throws Exception {
+    createCardTransaction("-100.00", "2026-10-03");
+    String invoiceId = firstInvoiceId();
+    JsonNode beforeInvoice = invoiceDetail(invoiceId);
+    JsonNode beforeSummary = summary();
+    JsonNode transaction = transactions().path("items").get(0);
+    String transactionId = transaction.path("id").asString();
+
+    String category =
+        json(alice
+                .post("/api/v1/categories", Map.of("name", "Cartão seguro", "kind", "EXPENSE"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    alice
+        .patch("/api/v1/transactions/" + transactionId, Map.of("categoryId", category))
+        .andExpect(status().isOk());
+
+    JsonNode afterInvoice = invoiceDetail(invoiceId);
+    JsonNode afterSummary = summary();
+    assertThat(afterInvoice.path("total").asString())
+        .isEqualTo(beforeInvoice.path("total").asString());
+    assertThat(afterSummary.path("expenses").asString())
+        .isEqualTo(beforeSummary.path("expenses").asString());
+    assertThat(afterSummary.path("periodResult").asString())
+        .isEqualTo(beforeSummary.path("periodResult").asString());
+    JsonNode afterTransaction = transactions().path("items").get(0);
+    assertThat(afterTransaction.path("amount").asString()).isEqualTo("-100.00");
+    assertThat(afterTransaction.path("invoiceId").asString()).isEqualTo(invoiceId);
+    assertThat(afterTransaction.path("categorySource").asString()).isEqualTo("USER_OVERRIDE");
+  }
+
   private String firstInvoiceId() throws Exception {
     for (JsonNode invoice : invoices().path("items")) {
       if ("2026-10-05".equals(invoice.path("closingDate").asString())) {

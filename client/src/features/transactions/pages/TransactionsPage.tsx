@@ -1,31 +1,34 @@
 import { accountsApi, categoriesApi, transactionsApi, type Transaction } from '@/lib/api/finance'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { MoreHorizontal, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
+import { Plus, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
-import { IconButton } from '@/components/ui/icon-button'
+import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { PageHeader } from '@/components/ui/page-header'
-import { Popover } from '@/components/ui/popover'
+import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CategoryIcon } from '@/features/categories/CategoryIcon'
+import { CorrectionDialog } from '@/features/transactions/components/CorrectionDialog'
+import { BatchPreviewDialog } from '@/features/transactions/components/BatchPreviewDialog'
+import { BatchToolbar } from '@/features/transactions/components/BatchToolbar'
+import { RuleFormDialog, type RuleSeed } from '@/features/categorization/components/RuleFormDialog'
+import { TransactionDetailDrawer } from '@/features/transactions/components/TransactionDetailDrawer'
+import { TransactionFiltersDrawer } from '@/features/transactions/components/TransactionFiltersDrawer'
+import { TransactionRow } from '@/features/transactions/components/TransactionRow'
 import {
   amountRangeError,
   filterCount,
   filtersFromSearchParams,
+  hasActiveFilters,
   normalizeAmountInput,
   searchParamsFromFilters,
   type TransactionFilterState,
 } from '@/features/transactions/filters'
-import { CorrectionDialog } from '@/features/transactions/components/CorrectionDialog'
-import { TransactionDetailDrawer } from '@/features/transactions/components/TransactionDetailDrawer'
-import { TransactionFiltersDrawer } from '@/features/transactions/components/TransactionFiltersDrawer'
 import { formatDate, formatMoney, formatRelativeDate } from '@/lib/format'
 import {
   TRANSACTION_ORIGIN_LABELS,
@@ -36,14 +39,53 @@ import { queryKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/cn'
 import { ApiError } from '@/lib/api/problem'
 
-/** Lista operacional de transações, com filtros na URL e detalhe em drawer. */
+type SearchCoverageStatus = 'FULL' | 'PARTIAL' | 'REBUILDING' | 'UNKNOWN' | 'UNAVAILABLE'
+
+const SEARCH_DEBOUNCE_MS = 300
+const UNCATEGORIZED_VALUE = '__uncategorized__'
+
+const COMMON_TYPE_OPTIONS = [
+  { value: 'DEBIT', label: 'Despesa' },
+  { value: 'CREDIT', label: 'Receita' },
+  { value: 'TRANSFER', label: 'Transferência' },
+  { value: 'REFUND', label: 'Reembolso' },
+  { value: 'CHARGEBACK', label: 'Chargeback' },
+  { value: 'ADJUSTMENT', label: 'Ajuste' },
+]
+
+/** Lista operacional de transações com busca global, filtros na URL e detalhe em drawer. */
 export function TransactionsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const filters = useMemo(() => filtersFromSearchParams(searchParams), [searchParams])
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [search, setSearch] = useState('')
-  const [detail, setDetail] = useState<Transaction | null>(null)
+  const [searchInput, setSearchInput] = useState(filters.q ?? '')
+  const [detailId, setDetailId] = useState<string | null>(null)
   const [correcting, setCorrecting] = useState<Transaction | null>(null)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [excludedIds, setExcludedIds] = useState<Set<string>>(new Set())
+  const [selectAllResults, setSelectAllResults] = useState(false)
+  const [batchRequest, setBatchRequest] = useState<{
+    mode: 'SIMILAR' | 'SELECTION' | 'ALL_FILTER'
+    categoryId: string
+    transactionIds?: string[]
+    excludedTransactionIds?: string[]
+    referenceTransactionId?: string
+    accountId?: string
+    categoryFilterId?: string
+    uncategorized?: boolean
+    type?: string
+    status?: string
+    origin?: string
+    from?: string
+    to?: string
+    currency?: string
+    q?: string
+    prefix?: boolean
+    minAmount?: string
+    maxAmount?: string
+  } | null>(null)
+  const [ruleSeed, setRuleSeed] = useState<RuleSeed | null>(null)
+  const lastUrlTerm = useRef(filters.q ?? '')
 
   const accountsQuery = useQuery({ queryKey: queryKeys.accounts, queryFn: accountsApi.accounts })
   const categoriesQuery = useQuery({
@@ -54,20 +96,88 @@ export function TransactionsPage() {
   const normalizedFilters = useMemo(
     () => ({
       ...filters,
+      q: filters.q?.trim() || undefined,
+      prefix: filters.prefix === 'false' ? false : true,
+      uncategorized: filters.uncategorized === 'true',
       minAmount: filters.minAmount ? normalizeAmountInput(filters.minAmount) : undefined,
       maxAmount: filters.maxAmount ? normalizeAmountInput(filters.maxAmount) : undefined,
     }),
     [filters],
   )
 
+  const filterSignature = useMemo(() => searchParamsFromFilters(filters).toString(), [filters])
+  const lastFilterSignature = useRef(filterSignature)
+  useEffect(() => {
+    if (lastFilterSignature.current === filterSignature) {
+      return
+    }
+    lastFilterSignature.current = filterSignature
+    setSelectedIds(new Set())
+    setExcludedIds(new Set())
+    setSelectAllResults(false)
+  }, [filterSignature])
+
+  // Back/forward restaura o termo; a digitação local não é sobrescrita pelo eco da URL.
+  useEffect(() => {
+    const urlTerm = filters.q ?? ''
+    if (urlTerm !== lastUrlTerm.current) {
+      lastUrlTerm.current = urlTerm
+      setSearchInput(urlTerm)
+    }
+  }, [filters.q])
+
+  // Debounce de 300 ms com replace para não criar uma entrada por tecla.
+  useEffect(() => {
+    const next = searchInput.trim()
+    if (next === (filters.q ?? '')) {
+      return
+    }
+    const timeout = window.setTimeout(() => {
+      lastUrlTerm.current = next
+      setSelectedIds(new Set())
+      setExcludedIds(new Set())
+      setSelectAllResults(false)
+      setSearchParams(searchParamsFromFilters({ ...filters, q: next || undefined }), {
+        replace: true,
+      })
+    }, SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(timeout)
+  }, [searchInput, filters, setSearchParams])
+
   const transactionsQuery = useInfiniteQuery({
-    queryKey: queryKeys.transactionFilters(normalizedFilters),
+    queryKey: queryKeys.transactionSearch(normalizedFilters),
     queryFn: ({ pageParam }) =>
-      transactionsApi.transactions({ ...normalizedFilters, cursor: pageParam, limit: 50 }),
+      transactionsApi.transactions({
+        ...normalizedFilters,
+        cursor: pageParam,
+        limit: 50,
+      }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => (last.hasMore ? (last.nextCursor ?? undefined) : undefined),
     enabled: !amountError,
+    // Respostas obsoletas não substituem o termo mais recente.
+    staleTime: 0,
   })
+
+  const requestedPage = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1)
+  const { fetchNextPage, hasNextPage, isFetchingNextPage } = transactionsQuery
+  const loadedPageCount = transactionsQuery.data?.pages.length ?? 0
+  const fetchStartedAtPageCount = useRef(0)
+  useEffect(() => {
+    if (requestedPage <= 1 || loadedPageCount >= requestedPage) {
+      fetchStartedAtPageCount.current = 0
+      return
+    }
+    if (!hasNextPage || isFetchingNextPage) {
+      return
+    }
+    // Dispara uma busca por página carregada; ao chegar a próxima, o efeito roda de novo.
+    if (fetchStartedAtPageCount.current === loadedPageCount) {
+      return
+    }
+    fetchStartedAtPageCount.current = loadedPageCount
+    void fetchNextPage()
+  }, [requestedPage, loadedPageCount, hasNextPage, isFetchingNextPage, fetchNextPage])
 
   const accounts = accountsQuery.data?.items ?? []
   const categories = categoriesQuery.data?.items ?? []
@@ -75,20 +185,14 @@ export function TransactionsPage() {
     accounts.map((account) => [account.id, account.alias ?? account.institutionName ?? 'Conta']),
   )
   const categoryNames = new Map(categories.map((category) => [category.id, category.name] as const))
-  const loaded = transactionsQuery.data?.pages.flatMap((page) => page.items) ?? []
-  const searchTerm = search.trim().toLocaleLowerCase('pt-BR')
-  const transactions = searchTerm
-    ? loaded.filter((transaction) => {
-        const category = transaction.categoryId
-          ? (categoryNames.get(transaction.categoryId) ?? '')
-          : 'Sem categoria'
-        return [transaction.description, category, accountNames.get(transaction.accountId)]
-          .filter(Boolean)
-          .some((value) => String(value).toLocaleLowerCase('pt-BR').includes(searchTerm))
-      })
-    : loaded
-
-  const ordered = [...transactions].sort(
+  const pages = transactionsQuery.data?.pages ?? []
+  const visiblePages = pages.slice(0, requestedPage)
+  const hasCachedNextPage = requestedPage < pages.length
+  const loaded = visiblePages.flatMap((page) => page.items)
+  const firstPage = visiblePages[0]
+  const total = firstPage?.total ?? null
+  const coverage = firstPage?.coverage ?? null
+  const ordered = [...loaded].sort(
     (left, right) => right.postedOn.localeCompare(left.postedOn) || right.id.localeCompare(left.id),
   )
 
@@ -100,9 +204,19 @@ export function TransactionsPage() {
   }
 
   const activeFilters = filterCount(filters)
-  const hasAnyFilter = activeFilters > 0
+  const searchActive = Boolean(filters.q?.trim())
+  const hasAnyFilter = hasActiveFilters(filters)
+  const isIndexUnavailable =
+    transactionsQuery.error instanceof ApiError &&
+    transactionsQuery.error.code === 'SEARCH_INDEX_UNAVAILABLE'
+  const isRateLimited =
+    transactionsQuery.error instanceof ApiError &&
+    transactionsQuery.error.code === 'SEARCH_RATE_LIMITED'
 
   function applyFilters(next: TransactionFilterState) {
+    setSelectedIds(new Set())
+    setExcludedIds(new Set())
+    setSelectAllResults(false)
     setSearchParams(
       searchParamsFromFilters({
         ...next,
@@ -111,24 +225,98 @@ export function TransactionsPage() {
       }),
       { replace: false },
     )
-    setDetail(null)
+    setDetailId(null)
   }
 
   function removeFilter(key: keyof TransactionFilterState) {
     applyFilters({ ...filters, [key]: undefined })
   }
 
+  function loadMore() {
+    const nextPage = requestedPage + 1
+    const nextParams = new URLSearchParams(searchParams)
+    nextParams.set('page', String(nextPage))
+    setSearchParams(nextParams, { replace: false })
+    if (!hasCachedNextPage) {
+      void transactionsQuery.fetchNextPage()
+    }
+  }
+
+  function selectAllCurrentFilter() {
+    setSelectAllResults(true)
+    setSelectedIds(new Set())
+    setExcludedIds(new Set())
+  }
+
+  function clearSelection() {
+    setSelectedIds(new Set())
+    setExcludedIds(new Set())
+    setSelectAllResults(false)
+  }
+
+  function toggleSelection(transactionId: string, checked: boolean) {
+    if (selectAllResults) {
+      setExcludedIds((current) => {
+        const next = new Set(current)
+        if (checked) {
+          next.delete(transactionId)
+        } else {
+          next.add(transactionId)
+        }
+        return next
+      })
+      return
+    }
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      if (checked) {
+        next.add(transactionId)
+      } else {
+        next.delete(transactionId)
+      }
+      return next
+    })
+  }
+
+  const selectedCount = selectAllResults
+    ? Math.max(0, (total ?? 0) - excludedIds.size)
+    : selectedIds.size
+
   function openCorrection(transaction: Transaction) {
-    setDetail(null)
+    setDetailId(null)
     setCorrecting(transaction)
   }
+
+  const detail = loaded.find((transaction) => transaction.id === detailId) ?? null
+  const resultLabel =
+    total == null
+      ? transactionsQuery.isFetching
+        ? 'Buscando…'
+        : ''
+      : searchActive
+        ? `${total} resultado(s)`
+        : `${loaded.length} transação(ões) exibida(s)`
+  const retryAfter =
+    transactionsQuery.error instanceof ApiError
+      ? transactionsQuery.error.retryAfterSeconds
+      : undefined
+  const emptySearchMessage =
+    coverage?.status === 'FULL'
+      ? 'A busca considera todo o histórico. Tente outro termo ou remova filtros.'
+      : coverage?.status === 'REBUILDING'
+        ? 'O índice está em reconstrução; a busca ainda não cobre todo o histórico.'
+        : coverage?.status === 'PARTIAL'
+          ? 'A busca usa o índice parcial disponível; resultados ainda não indexados podem não aparecer.'
+          : 'A cobertura do índice ainda não foi confirmada; a busca pode não alcançar todo o histórico.'
+  const searchInputLabel =
+    coverage?.status === 'FULL' ? 'Buscar em todas as transações' : 'Buscar no histórico'
 
   return (
     <div className="space-y-6">
       <PageHeader
         overline="Meu dinheiro"
         title="Transações"
-        description="Movimentos importados e manuais."
+        description="Busque no histórico e refine com filtros."
         actions={
           <Link to="/transactions/new" className={cn(buttonVariants({ variant: 'primary' }))}>
             <Plus aria-hidden="true" className="size-4" />
@@ -140,7 +328,7 @@ export function TransactionsPage() {
       <div className="space-y-3 rounded-panel border border-line bg-surface p-3 shadow-[var(--shadow-card)] sm:p-4">
         <div className="flex flex-wrap items-center gap-2">
           <label className="min-w-0 flex-1 text-body-sm">
-            <span className="sr-only">Buscar nas transações carregadas</span>
+            <span className="sr-only">{searchInputLabel}</span>
             <span className="relative block">
               <Search
                 aria-hidden="true"
@@ -148,9 +336,9 @@ export function TransactionsPage() {
               />
               <Input
                 type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Buscar carregadas"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Buscar no histórico"
                 className="pl-9"
               />
             </span>
@@ -170,22 +358,125 @@ export function TransactionsPage() {
             ) : null}
           </Button>
           {hasAnyFilter ? (
-            <Button type="button" variant="ghost" onClick={() => applyFilters({})}>
+            <Button type="button" variant="ghost" onClick={() => applyFilters({ q: filters.q })}>
               Limpar filtros
             </Button>
           ) : null}
         </div>
 
-        {searchTerm ? (
-          <p className="text-caption text-ink-muted" role="status">
-            Busca local em {loaded.length} transação(ões) carregada(s)
-            {transactionsQuery.hasNextPage ? '; carregue mais para ampliar o conjunto' : ''}.
-            {transactions.length} resultado(s).
+        <div className="grid gap-2 border-t border-line pt-3 sm:grid-cols-2 lg:grid-cols-5">
+          <Field id="quick-filter-account" label="Conta">
+            <Select
+              id="quick-filter-account"
+              value={filters.accountId ?? ''}
+              onChange={(event) =>
+                applyFilters({ ...filters, accountId: event.target.value || undefined })
+              }
+            >
+              <option value="">Todas</option>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.alias ?? account.institutionName ?? account.id}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field id="quick-filter-category" label="Categoria">
+            <Select
+              id="quick-filter-category"
+              value={
+                filters.uncategorized === 'true' ? UNCATEGORIZED_VALUE : (filters.categoryId ?? '')
+              }
+              onChange={(event) => {
+                const value = event.target.value
+                if (value === UNCATEGORIZED_VALUE) {
+                  applyFilters({ ...filters, categoryId: undefined, uncategorized: 'true' })
+                } else {
+                  applyFilters({
+                    ...filters,
+                    categoryId: value || undefined,
+                    uncategorized: undefined,
+                  })
+                }
+              }}
+            >
+              <option value="">Todas</option>
+              <option value={UNCATEGORIZED_VALUE}>Sem categoria</option>
+              {categories
+                .filter((category) => category.active)
+                .map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+            </Select>
+          </Field>
+          <Field id="quick-filter-type" label="Tipo">
+            <Select
+              id="quick-filter-type"
+              value={filters.type ?? ''}
+              onChange={(event) =>
+                applyFilters({ ...filters, type: event.target.value || undefined })
+              }
+            >
+              <option value="">Todos</option>
+              {COMMON_TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field id="quick-filter-from" label="De">
+            <Input
+              id="quick-filter-from"
+              type="date"
+              value={filters.from ?? ''}
+              max={filters.to || undefined}
+              onChange={(event) =>
+                applyFilters({ ...filters, from: event.target.value || undefined })
+              }
+            />
+          </Field>
+          <Field id="quick-filter-to" label="Até">
+            <Input
+              id="quick-filter-to"
+              type="date"
+              value={filters.to ?? ''}
+              min={filters.from || undefined}
+              onChange={(event) =>
+                applyFilters({ ...filters, to: event.target.value || undefined })
+              }
+            />
+          </Field>
+        </div>
+
+        {searchActive || coverage ? (
+          <p className="text-caption text-ink-muted" role="status" aria-live="polite">
+            {resultLabel}
+            {coverage
+              ? ` · ${coverageLabel(coverage.status, coverage.indexedCount, coverage.totalCount)}`
+              : ''}
           </p>
+        ) : null}
+        {total != null && total > 0 && !selectAllResults ? (
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-11"
+              onClick={selectAllCurrentFilter}
+            >
+              Selecionar todos os {total} resultados
+            </Button>
+          </div>
         ) : null}
 
         {activeFilters > 0 ? (
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+            {filters.q ? (
+              <FilterChip label={`Busca: ${filters.q}`} onRemove={() => removeFilter('q')} />
+            ) : null}
             {filters.accountId ? (
               <FilterChip
                 label={`Conta: ${accountNames.get(filters.accountId) ?? 'Conta'}`}
@@ -197,6 +488,18 @@ export function TransactionsPage() {
                 label={`Categoria: ${categoryNames.get(filters.categoryId) ?? 'Categoria'}`}
                 onRemove={() => removeFilter('categoryId')}
               />
+            ) : null}
+            {filters.uncategorized === 'true' ? (
+              <FilterChip label="Sem categoria" onRemove={() => removeFilter('uncategorized')} />
+            ) : null}
+            {filters.currency ? (
+              <FilterChip
+                label={`Moeda: ${filters.currency}`}
+                onRemove={() => removeFilter('currency')}
+              />
+            ) : null}
+            {filters.prefix === 'false' ? (
+              <FilterChip label="Prefixo desativado" onRemove={() => removeFilter('prefix')} />
             ) : null}
             {filters.status ? (
               <FilterChip
@@ -230,13 +533,13 @@ export function TransactionsPage() {
             ) : null}
             {filters.minAmount ? (
               <FilterChip
-                label={`Mínimo: ${formatMoney(filters.minAmount, 'BRL')}`}
+                label={amountFilterLabel('Mínimo', filters.minAmount, filters.currency)}
                 onRemove={() => removeFilter('minAmount')}
               />
             ) : null}
             {filters.maxAmount ? (
               <FilterChip
-                label={`Máximo: ${formatMoney(filters.maxAmount, 'BRL')}`}
+                label={amountFilterLabel('Máximo', filters.maxAmount, filters.currency)}
                 onRemove={() => removeFilter('maxAmount')}
               />
             ) : null}
@@ -260,25 +563,44 @@ export function TransactionsPage() {
       ) : null}
 
       {transactionsQuery.isError ? (
-        <Alert variant="danger" title="Não foi possível carregar as transações">
+        <Alert
+          variant="danger"
+          title={
+            isIndexUnavailable
+              ? 'A busca está indisponível'
+              : isRateLimited
+                ? 'Muitas buscas em pouco tempo'
+                : 'Não foi possível carregar as transações'
+          }
+        >
           {transactionsQuery.error instanceof ApiError
             ? transactionsQuery.error.message
             : 'Tente novamente em instantes.'}
+          {isRateLimited && retryAfter ? ` Tente novamente em ${retryAfter}s.` : ''}
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="mt-2 min-h-11"
+            onClick={() => void transactionsQuery.refetch()}
+          >
+            Tentar novamente
+          </Button>
         </Alert>
       ) : null}
 
-      {transactionsQuery.isSuccess && transactions.length === 0 ? (
+      {transactionsQuery.isSuccess && ordered.length === 0 ? (
         <div className="rounded-card border border-dashed border-line-strong bg-surface p-6">
           <h2 className="text-section-title font-semibold text-ink">
-            {searchTerm
-              ? 'Nenhum resultado na busca local'
+            {searchActive
+              ? 'Nenhum resultado para esta busca'
               : hasAnyFilter
                 ? 'Nenhuma transação com estes filtros'
                 : 'Nenhuma transação ainda'}
           </h2>
           <p className="mt-1 max-w-prose text-body-sm text-ink-muted">
-            {searchTerm
-              ? 'A busca considera somente os registros já carregados. Limpe a busca ou carregue mais transações.'
+            {searchActive
+              ? emptySearchMessage
               : hasAnyFilter
                 ? 'Remova os filtros para consultar todos os movimentos disponíveis.'
                 : 'Importe uma conexão bancária ou registre um lançamento manual para começar.'}
@@ -297,12 +619,8 @@ export function TransactionsPage() {
         </div>
       ) : null}
 
-      {transactions.length > 0 ? (
+      {ordered.length > 0 ? (
         <>
-          <p role="status" className="text-caption text-ink-muted">
-            {transactions.length} transação(ões) exibida(s)
-            {searchTerm ? ` de ${loaded.length} carregada(s)` : ''}.
-          </p>
           <div className="space-y-5">
             {Array.from(groups.entries()).map(([date, dayTransactions]) => (
               <section key={date} aria-labelledby={`day-${date}`} className="space-y-2">
@@ -322,11 +640,18 @@ export function TransactionsPage() {
                       transaction={transaction}
                       accountName={accountNames.get(transaction.accountId) ?? 'Conta'}
                       categoryName={
-                        transaction.categoryId
+                        transaction.categoryName ??
+                        (transaction.categoryId
                           ? (categoryNames.get(transaction.categoryId) ?? 'Sem categoria')
-                          : 'Sem categoria'
+                          : 'Sem categoria')
                       }
-                      onDetails={() => setDetail(transaction)}
+                      selected={
+                        selectAllResults
+                          ? !excludedIds.has(transaction.id)
+                          : selectedIds.has(transaction.id)
+                      }
+                      onSelectChange={(checked) => toggleSelection(transaction.id, checked)}
+                      onDetails={() => setDetailId(transaction.id)}
                       onCorrect={() => openCorrection(transaction)}
                     />
                   ))}
@@ -335,16 +660,57 @@ export function TransactionsPage() {
             ))}
           </div>
 
-          {transactionsQuery.hasNextPage ? (
+          {hasCachedNextPage || transactionsQuery.hasNextPage ? (
             <Button
               type="button"
               variant="secondary"
-              onClick={() => void transactionsQuery.fetchNextPage()}
+              onClick={loadMore}
               loading={transactionsQuery.isFetchingNextPage}
               loadingLabel="Carregando…"
             >
               Carregar mais
             </Button>
+          ) : null}
+
+          {selectedIds.size > 0 || selectAllResults ? (
+            <BatchToolbar
+              selectedCount={selectedCount}
+              totalCount={total}
+              onClear={clearSelection}
+              onSelectAll={total != null ? selectAllCurrentFilter : undefined}
+              onPreview={(categoryId) =>
+                setBatchRequest(
+                  selectAllResults
+                    ? {
+                        mode: 'ALL_FILTER',
+                        categoryId,
+                        excludedTransactionIds: [...excludedIds],
+                        accountId: filters.accountId,
+                        categoryFilterId: filters.categoryId,
+                        uncategorized: filters.uncategorized === 'true',
+                        type: filters.type,
+                        status: filters.status,
+                        origin: filters.origin,
+                        from: filters.from,
+                        to: filters.to,
+                        currency: filters.currency,
+                        q: filters.q?.trim() || undefined,
+                        prefix: filters.prefix === 'false' ? false : true,
+                        minAmount: filters.minAmount
+                          ? normalizeAmountInput(filters.minAmount)
+                          : undefined,
+                        maxAmount: filters.maxAmount
+                          ? normalizeAmountInput(filters.maxAmount)
+                          : undefined,
+                      }
+                    : {
+                        mode: 'SELECTION',
+                        categoryId,
+                        transactionIds: [...selectedIds],
+                      },
+                )
+              }
+            />
           ) : null}
         </>
       ) : null}
@@ -363,121 +729,66 @@ export function TransactionsPage() {
       <TransactionDetailDrawer
         open={Boolean(detail)}
         transaction={detail}
-        onClose={() => setDetail(null)}
+        onClose={() => setDetailId(null)}
         accountName={detail ? (accountNames.get(detail.accountId) ?? 'Conta') : undefined}
         categoryName={
-          detail?.categoryId
+          detail?.categoryName ??
+          (detail?.categoryId
             ? (categoryNames.get(detail.categoryId) ?? 'Sem categoria')
-            : 'Sem categoria'
+            : 'Sem categoria')
         }
         onCorrect={openCorrection}
+        onApplySimilar={(transaction) => {
+          if (!transaction.categoryId) return
+          setBatchRequest({
+            mode: 'SIMILAR',
+            categoryId: transaction.categoryId,
+            referenceTransactionId: transaction.id,
+          })
+        }}
+        onCreateRule={(transaction) => {
+          setRuleSeed({
+            name: `Regra ${(transaction.description ?? 'transação').slice(0, 80)}`,
+            matcherKind: 'PHRASE',
+            matcherValue: (transaction.description ?? '').slice(0, 120),
+            categoryId: transaction.categoryId ?? undefined,
+            accountId: transaction.accountId,
+            transactionType: transaction.type,
+            priority: 500,
+          })
+        }}
       />
 
       {correcting ? (
         <CorrectionDialog transaction={correcting} onClose={() => setCorrecting(null)} />
       ) : null}
+
+      {batchRequest ? (
+        <BatchPreviewDialog open request={batchRequest} onClose={() => setBatchRequest(null)} />
+      ) : null}
+
+      {ruleSeed ? <RuleFormDialog initial={ruleSeed} onClose={() => setRuleSeed(null)} /> : null}
     </div>
   )
 }
 
-function TransactionRow({
-  transaction,
-  accountName,
-  categoryName,
-  onDetails,
-  onCorrect,
-}: {
-  readonly transaction: Transaction
-  readonly accountName: string
-  readonly categoryName: string
-  readonly onDetails: () => void
-  readonly onCorrect: () => void
-}) {
-  return (
-    <li className="flex items-center gap-2 px-2 py-1.5 sm:px-3">
-      <button
-        type="button"
-        onClick={onDetails}
-        className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-control px-1 text-left transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:px-2"
-      >
-        <CategoryIcon
-          id={transaction.categoryId ?? '00000000-0000-0000-0000-000000000000'}
-          name={categoryName}
-          size="sm"
-        />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-body-sm font-medium text-ink">
-            {transaction.description || 'Sem descrição'}
-          </span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-ink-muted">
-            <span>{categoryName}</span>
-            <span aria-hidden="true">·</span>
-            <span>{accountName}</span>
-            <span aria-hidden="true">·</span>
-            <span>{TRANSACTION_TYPE_LABELS[transaction.type] ?? transaction.type}</span>
-          </span>
-        </span>
-        <span className="hidden shrink-0 sm:block">
-          <Badge variant={transaction.status === 'PENDING' ? 'warning' : 'neutral'}>
-            {TRANSACTION_STATUS_LABELS[transaction.status] ?? transaction.status}
-          </Badge>
-        </span>
-        <span
-          className={cn(
-            'numeric shrink-0 text-right text-body-sm font-semibold',
-            Number(transaction.amount) < 0 ? 'text-expense' : 'text-income',
-          )}
-        >
-          {formatMoney(transaction.amount, transaction.currency)}
-        </span>
-      </button>
+function amountFilterLabel(prefix: string, value: string, currency?: string): string {
+  return `${prefix}: ${currency ? formatMoney(value, currency) : value.replace('.', ',')}`
+}
 
-      <Popover
-        label={`Ações de ${transaction.description || 'transação'}`}
-        align="end"
-        trigger={({ toggle, triggerRef, open, id }) => (
-          <IconButton
-            ref={triggerRef}
-            label={`Ações de ${transaction.description || 'transação'}`}
-            onClick={toggle}
-            aria-expanded={open}
-            aria-controls={id}
-          >
-            <MoreHorizontal aria-hidden="true" className="size-5" />
-          </IconButton>
-        )}
-      >
-        {({ close }) => (
-          <ul className="space-y-1">
-            <li>
-              <button
-                type="button"
-                onClick={() => {
-                  close()
-                  onDetails()
-                }}
-                className="flex min-h-11 w-full items-center rounded-control px-3 text-left text-body-sm text-ink hover:bg-surface-muted"
-              >
-                Ver detalhes
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                onClick={() => {
-                  close()
-                  onCorrect()
-                }}
-                className="flex min-h-11 w-full items-center rounded-control px-3 text-left text-body-sm text-ink hover:bg-surface-muted"
-              >
-                Corrigir transação
-              </button>
-            </li>
-          </ul>
-        )}
-      </Popover>
-    </li>
-  )
+function coverageLabel(status: string, indexed: number, totalCount: number): string {
+  switch (status as SearchCoverageStatus) {
+    case 'FULL':
+      return 'busca em todo o histórico'
+    case 'PARTIAL':
+      return `busca parcial (${indexed} de ${totalCount})`
+    case 'REBUILDING':
+      return 'índice em reconstrução'
+    case 'UNAVAILABLE':
+      return 'índice indisponível'
+    default:
+      return 'cobertura do índice ainda não confirmada'
+  }
 }
 
 function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {

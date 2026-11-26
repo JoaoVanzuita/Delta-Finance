@@ -13,6 +13,7 @@ import com.deltafinance.support.PluggyStub.TransactionFixture;
 import com.deltafinance.support.PostgresTestBase;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -176,6 +177,29 @@ class InternalMatchIT extends PostgresTestBase {
     assertThat(match.path("status").asString()).isEqualTo("PENDING");
     assertThat(match.path("criteriaVersion").asString()).isEqualTo("v2");
 
+    JsonNode debitLeg = match.path("debit");
+    assertThat(debitLeg.path("id").asString()).isEqualTo(debit);
+    assertThat(debitLeg.path("description").asString()).isEqualTo("Movimento -100.00");
+    assertThat(debitLeg.path("accountName").asString()).isEqualTo("Conta Alfa");
+    assertThat(debitLeg.path("postedOn").asString()).isEqualTo("2026-10-22");
+    assertThat(debitLeg.path("amount").asString()).isEqualTo("-100.00");
+    assertThat(debitLeg.path("currency").asString()).isEqualTo("BRL");
+    assertThat(debitLeg.path("status").asString()).isEqualTo("POSTED");
+    JsonNode creditLeg = match.path("credit");
+    assertThat(creditLeg.path("id").asString()).isEqualTo(credit);
+    assertThat(creditLeg.path("description").asString()).isEqualTo("Movimento 100.00");
+    assertThat(creditLeg.path("accountName").asString()).isEqualTo("Carteira");
+    assertThat(creditLeg.path("amount").asString()).isEqualTo("100.00");
+    assertThat(creditLeg.path("currency").asString()).isEqualTo("BRL");
+    assertThat(match.path("differenceAmount").asString()).isEqualTo("0.00");
+    assertThat(match.path("differenceDays").asInt()).isZero();
+
+    JsonNode before = summary("from=2026-10-01&to=2026-10-31");
+    // Antes da confirmação as pernas ainda entram nos totais; a exclusão só ocorre após a decisão.
+    assertThat(before.path("expenses").asString()).isEqualTo("100.00");
+    assertThat(before.path("income").asString()).isEqualTo("100.00");
+    assertThat(before.path("pendingInternalMatches").asInt()).isEqualTo(1);
+
     JsonNode confirmed =
         json(
             alice
@@ -183,17 +207,38 @@ class InternalMatchIT extends PostgresTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"))
                 .andExpect(jsonPath("$.decidedAt").isNotEmpty())
+                .andExpect(jsonPath("$.debit.id").value(debit))
+                .andExpect(jsonPath("$.credit.id").value(credit))
                 .andReturn()
                 .getResponse()
                 .getContentAsString());
     assertThat(confirmed.path("debitTransactionId").asString()).isEqualTo(debit);
     assertThat(confirmed.path("creditTransactionId").asString()).isEqualTo(credit);
 
+    JsonNode after = summary("from=2026-10-01&to=2026-10-31");
+    assertThat(after.path("expenses").asString()).isEqualTo("0.00");
+    assertThat(after.path("income").asString()).isEqualTo("0.00");
+    assertThat(after.path("pendingInternalMatches").asInt()).isZero();
+
     JsonNode transactions = transactions(alice);
     assertThat(findById(transactions, debit).path("reconciliationState").asString())
         .isEqualTo("MATCHED");
     assertThat(findById(transactions, credit).path("reconciliationState").asString())
         .isEqualTo("MATCHED");
+
+    String expenseCategory =
+        json(alice
+                .post("/api/v1/categories", Map.of("name", "Despesa T173", "kind", "EXPENSE"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    alice
+        .patch("/api/v1/transactions/" + debit, Map.of("categoryId", expenseCategory))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.code").value("CATEGORY_NATURE_CONFLICT"));
 
     alice
         .patch("/api/v1/transactions/" + debit, Map.of("amount", "-90.00"))
@@ -365,6 +410,16 @@ class InternalMatchIT extends PostgresTestBase {
     JsonNode card = findTransactionByDescription(transactions(alice), "Pagamento recebido");
     assertThat(card.path("amount").asString()).isEqualTo("-150.00");
     assertThat(card.path("reconciliationState").asString()).isEqualTo("NONE");
+
+    java.util.List<String> reopenAudit =
+        jdbcTemplate.queryForList(
+            "select metadata::text from audit_event where event_type = 'INTERNAL_MATCH_REOPENED'",
+            String.class);
+    assertThat(reopenAudit).hasSize(1);
+    assertThat(reopenAudit.getFirst())
+        .contains("SIGN_MISMATCH")
+        .doesNotContain("150.00")
+        .doesNotContain("Pagamento");
   }
 
   @Test
@@ -451,6 +506,185 @@ class InternalMatchIT extends PostgresTestBase {
     createTransaction("CREDIT", usdWallet, "100.00", "2026-10-22");
 
     assertThat(internalMatches("PENDING").path("items")).isEmpty();
+  }
+
+  @Test
+  void abrePernasForaDas100TransacoesMaisRecentes() throws Exception {
+    String wallet = createAccount("CASH", "Carteira antiga");
+    String debit = createTransaction("DEBIT", bankAccountId, "-123.45", "2026-01-10");
+    String credit = createTransaction("CREDIT", wallet, "123.45", "2026-01-10");
+    for (int index = 0; index < 100; index++) {
+      createTransaction("DEBIT", bankAccountId, "-1.00", "2026-10-22");
+    }
+
+    JsonNode recent = transactions(alice);
+    assertThat(idsOf(recent)).doesNotContain(debit, credit);
+
+    JsonNode matches = internalMatches("PENDING");
+    assertThat(matches.path("items")).hasSize(1);
+    JsonNode match = matches.path("items").get(0);
+    assertThat(match.path("debit").path("id").asString()).isEqualTo(debit);
+    assertThat(match.path("credit").path("id").asString()).isEqualTo(credit);
+    assertThat(match.path("debit").path("description").asString()).isEqualTo("Movimento -123.45");
+    assertThat(match.path("credit").path("description").asString()).isEqualTo("Movimento 123.45");
+    assertThat(match.path("debit").path("accountName").asString()).isEqualTo("Conta Alfa");
+    assertThat(match.path("credit").path("accountName").asString()).isEqualTo("Carteira antiga");
+    assertThat(match.path("differenceAmount").asString()).isEqualTo("0.00");
+    assertThat(match.path("differenceDays").asInt()).isZero();
+  }
+
+  @Test
+  void calculaDiferencaDeValorEDiasNoBackend() throws Exception {
+    String wallet = createAccount("CASH", "Carteira diferença");
+    createTransaction("DEBIT", bankAccountId, "-100.00", "2026-10-20");
+    createTransaction("CREDIT", wallet, "100.10", "2026-10-22");
+
+    JsonNode match = internalMatches("PENDING").path("items").get(0);
+    assertThat(match.path("differenceAmount").asString()).isEqualTo("0.10");
+    assertThat(match.path("differenceDays").asInt()).isEqualTo(2);
+    assertThat(match.path("score").asDouble()).isGreaterThanOrEqualTo(80);
+  }
+
+  @Test
+  void bloqueiaConfirmacaoComMoedaDiferenteSemAlterarEstado() throws Exception {
+    String wallet = createAccount("CASH", "Carteira moeda");
+    String debit = createTransaction("DEBIT", bankAccountId, "-80.00", "2026-10-22");
+    String credit = createTransaction("CREDIT", wallet, "80.00", "2026-10-22");
+    JsonNode match = internalMatches("PENDING").path("items").get(0);
+    jdbcTemplate.update(
+        "update transaction set currency = ? where id = ?",
+        "USD",
+        java.util.UUID.fromString(credit));
+
+    JsonNode changed = internalMatches("PENDING").path("items").get(0);
+    assertThat(changed.path("debit").path("currency").asString()).isEqualTo("BRL");
+    assertThat(changed.path("credit").path("currency").asString()).isEqualTo("USD");
+    assertThat(changed.path("differenceAmount").isNull()).isTrue();
+
+    alice
+        .post("/api/v1/internal-matches/" + match.path("id").asString() + "/confirm", null)
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.code").value("MATCH_INCOMPATIBLE"));
+
+    JsonNode pending = internalMatches("PENDING");
+    assertThat(pending.path("items")).hasSize(1);
+    assertThat(pending.path("items").get(0).path("status").asString()).isEqualTo("PENDING");
+    JsonNode transaction = findById(transactions(alice), debit);
+    assertThat(transaction.path("reconciliationState").asString()).isEqualTo("NONE");
+  }
+
+  @Test
+  void confirmacaoRevalidaCriteriosDeSugestaoObsoleta() throws Exception {
+    String wallet = createAccount("CASH", "Carteira obsoleta");
+    String debit = createTransaction("DEBIT", bankAccountId, "-100.00", "2026-10-22");
+    String credit = createTransaction("CREDIT", wallet, "100.00", "2026-10-22");
+    JsonNode match = internalMatches("PENDING").path("items").get(0);
+
+    alice
+        .patch("/api/v1/transactions/" + credit, Map.of("amount", "90.00"))
+        .andExpect(status().isOk());
+
+    alice
+        .post("/api/v1/internal-matches/" + match.path("id").asString() + "/confirm", null)
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.code").value("MATCH_INCOMPATIBLE"));
+
+    JsonNode pending = internalMatches("PENDING");
+    assertThat(pending.path("items")).hasSize(1);
+    assertThat(pending.path("items").get(0).path("status").asString()).isEqualTo("PENDING");
+    assertThat(findById(transactions(alice), debit).path("reconciliationState").asString())
+        .isEqualTo("NONE");
+    assertThat(findById(transactions(alice), credit).path("reconciliationState").asString())
+        .isEqualTo("NONE");
+  }
+
+  @Test
+  void confirmacaoDeSugestaoComPernaRemovidaNaoAlteraEstado() throws Exception {
+    String wallet = createAccount("CASH", "Carteira removida");
+    String debit = createTransaction("DEBIT", bankAccountId, "-90.00", "2026-10-22");
+    String credit = createTransaction("CREDIT", wallet, "90.00", "2026-10-22");
+    JsonNode match = internalMatches("PENDING").path("items").get(0);
+
+    // A FK de internal_match remove a sugestão junto com a perna; a confirmação subsequente não
+    // pode recriar decisão nem marcar a outra transação.
+    alice.delete("/api/v1/transactions/" + credit).andExpect(status().isNoContent());
+
+    assertThat(internalMatches("PENDING").path("items")).isEmpty();
+    alice
+        .post("/api/v1/internal-matches/" + match.path("id").asString() + "/confirm", null)
+        .andExpect(status().isNotFound());
+    assertThat(findById(transactions(alice), debit).path("reconciliationState").asString())
+        .isEqualTo("NONE");
+  }
+
+  @Test
+  void umaTransacaoParticipaDeNoMaximoUmParConfirmado() throws Exception {
+    String wallet = createAccount("CASH", "Carteira única");
+    String debit = createTransaction("DEBIT", bankAccountId, "-60.00", "2026-10-22");
+    createTransaction("CREDIT", wallet, "60.00", "2026-10-22");
+    createTransaction("CREDIT", wallet, "60.00", "2026-10-22");
+
+    JsonNode suggestions = internalMatches("PENDING");
+    assertThat(suggestions.path("items")).hasSize(1);
+    JsonNode match = suggestions.path("items").get(0);
+    assertThat(match.path("debitTransactionId").asString()).isEqualTo(debit);
+
+    alice
+        .post("/api/v1/internal-matches/" + match.path("id").asString() + "/confirm", null)
+        .andExpect(status().isOk());
+    assertThat(internalMatches("PENDING").path("items")).isEmpty();
+    assertThat(internalMatches("CONFIRMED").path("items")).hasSize(1);
+    assertThat(internalMatches("PENDING").path("items")).isEmpty();
+  }
+
+  @Test
+  void umaTransacaoNaoParticipaDeDoisParesConfirmados() throws Exception {
+    String walletOne = createAccount("CASH", "Carteira um");
+    String walletTwo = createAccount("CASH", "Carteira dois");
+    String debit = createTransaction("DEBIT", bankAccountId, "-100.00", "2026-10-22");
+    String creditOne = createTransaction("CREDIT", walletOne, "100.00", "2026-10-22");
+    String creditTwo = createTransaction("CREDIT", walletTwo, "100.00", "2026-10-22");
+    UUID userId =
+        jdbcTemplate.queryForObject(
+            "select id from app_user where username_normalized = ?", UUID.class, ALICE);
+    UUID firstMatch = UUID.randomUUID();
+    UUID secondMatch = UUID.randomUUID();
+    insertPendingMatch(firstMatch, userId, debit, creditOne);
+    insertPendingMatch(secondMatch, userId, debit, creditTwo);
+
+    alice
+        .post("/api/v1/internal-matches/" + firstMatch + "/confirm", null)
+        .andExpect(status().isOk());
+    alice
+        .post("/api/v1/internal-matches/" + secondMatch + "/confirm", null)
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.code").value("MATCH_INCOMPATIBLE"));
+
+    assertThat(internalMatches("CONFIRMED").path("items")).hasSize(1);
+    assertThat(findById(transactions(alice), creditTwo).path("reconciliationState").asString())
+        .isEqualTo("NONE");
+  }
+
+  @Test
+  void rejeitadoNaoVoltaNaMesmaVersaoDeCriterios() throws Exception {
+    String wallet = createAccount("CASH", "Carteira rejeitada");
+    createTransaction("DEBIT", bankAccountId, "-40.00", "2026-10-22");
+    createTransaction("CREDIT", wallet, "40.00", "2026-10-22");
+    JsonNode match = internalMatches("PENDING").path("items").get(0);
+
+    alice
+        .post("/api/v1/internal-matches/" + match.path("id").asString() + "/reject", null)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("REJECTED"))
+        .andExpect(jsonPath("$.debit.id").exists())
+        .andExpect(jsonPath("$.credit.id").exists());
+
+    assertThat(internalMatches("PENDING").path("items")).isEmpty();
+    assertThat(internalMatches("REJECTED").path("items")).hasSize(1);
+    alice
+        .post("/api/v1/internal-matches/" + match.path("id").asString() + "/reject", null)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("MATCH_ALREADY_DECIDED"));
   }
 
   @Test
@@ -555,6 +789,24 @@ class InternalMatchIT extends PostgresTestBase {
     JsonNode summary = summary("from=2026-10-01&to=2026-10-31");
     assertThat(summary.path("expenses").asString()).isEqualTo("10.00");
     assertThat(summary.path("income").asString()).isEqualTo("0.00");
+  }
+
+  private void insertPendingMatch(
+      UUID matchId, UUID userId, String debitTransactionId, String creditTransactionId) {
+    java.sql.Timestamp now = java.sql.Timestamp.from(java.time.Instant.now());
+    jdbcTemplate.update(
+        """
+        insert into internal_match
+          (id, user_id, kind, debit_transaction_id, credit_transaction_id, score,
+           criteria_version, status, created_at, updated_at, version)
+        values (?, ?, 'TRANSFER', ?, ?, 100.00, 'v2', 'PENDING', ?, ?, 0)
+        """,
+        matchId,
+        userId,
+        UUID.fromString(debitTransactionId),
+        UUID.fromString(creditTransactionId),
+        now,
+        now);
   }
 
   private void cleanUserData() {
@@ -675,6 +927,14 @@ class InternalMatchIT extends PostgresTestBase {
       }
     }
     throw new AssertionError("Transação não encontrada: " + id);
+  }
+
+  private static java.util.List<String> idsOf(JsonNode page) {
+    java.util.List<String> ids = new java.util.ArrayList<>();
+    for (JsonNode item : page.path("items")) {
+      ids.add(item.path("id").asString());
+    }
+    return ids;
   }
 
   private static JsonNode findTransactionByDescription(JsonNode page, String description) {

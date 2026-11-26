@@ -34,6 +34,19 @@ public class Transaction extends BaseEntity {
   private UUID categoryId;
 
   @Enumerated(EnumType.STRING)
+  @Column(name = "category_source", length = 24)
+  private CategorySource categorySource;
+
+  @Column(name = "category_rule_id")
+  private UUID categoryRuleId;
+
+  @Column(name = "category_rule_version")
+  private Integer categoryRuleVersion;
+
+  @Column(name = "provider_category_enc", columnDefinition = "bytea")
+  private byte[] providerCategoryEnc;
+
+  @Enumerated(EnumType.STRING)
   @Column(name = "source", nullable = false, length = 16)
   private TransactionSource source;
 
@@ -231,6 +244,58 @@ public class Transaction extends BaseEntity {
 
   public UUID getCategoryId() {
     return categoryId;
+  }
+
+  public CategorySource getCategorySource() {
+    return categorySource;
+  }
+
+  public UUID getCategoryRuleId() {
+    return categoryRuleId;
+  }
+
+  public Integer getCategoryRuleVersion() {
+    return categoryRuleVersion;
+  }
+
+  public byte[] getProviderCategoryEnc() {
+    return providerCategoryEnc;
+  }
+
+  /**
+   * Grava a proveniência da categoria.
+   *
+   * <p>{@code USER_OVERRIDE} limpa regra/versão; {@code USER_RULE} exige regra e versão; {@code
+   * PROVIDER}/{@code DEFAULT_TAXONOMY} não carregam regra. {@code null} preserva o legado não
+   * registrado.
+   */
+  public void applyCategoryProvenance(CategorySource source, UUID ruleId, Integer ruleVersion) {
+    if (source == null) {
+      this.categorySource = null;
+      this.categoryRuleId = null;
+      this.categoryRuleVersion = null;
+      return;
+    }
+    if (source == CategorySource.USER_RULE) {
+      if (ruleId == null || ruleVersion == null || ruleVersion < 1) {
+        throw new IllegalArgumentException("USER_RULE exige regra e versão");
+      }
+    } else {
+      ruleId = null;
+      ruleVersion = null;
+    }
+    this.categorySource = source;
+    this.categoryRuleId = ruleId;
+    this.categoryRuleVersion = ruleVersion;
+  }
+
+  public void setProviderCategoryEnc(byte[] providerCategoryEnc) {
+    this.providerCategoryEnc = providerCategoryEnc;
+  }
+
+  /** Atalho para override manual: preserva a categoria do provedor e limpa a regra. */
+  public void markUserOverride() {
+    applyCategoryProvenance(CategorySource.USER_OVERRIDE, null, null);
   }
 
   public TransactionSource getSource() {

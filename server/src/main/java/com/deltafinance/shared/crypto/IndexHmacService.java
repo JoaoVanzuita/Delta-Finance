@@ -106,6 +106,41 @@ public final class IndexHmacService {
     return hmac("fingerprint", value.toString());
   }
 
+  /**
+   * HMAC de um token normalizado de busca do usuário.
+   *
+   * <p>O valor inclui o {@code user_id} para impedir correlação entre titulares que compartilhem o
+   * mesmo termo. O token em claro nunca é persistido nem retornado.
+   */
+  public byte[] searchToken(UUID userId, int keyVersion, String normalizedToken) {
+    Objects.requireNonNull(userId, "userId");
+    Objects.requireNonNull(normalizedToken, "normalizedToken");
+    String value = userId + String.valueOf(VALUE_SEPARATOR) + normalizedToken;
+    return hmac(keyVersion, "transaction-search", value);
+  }
+
+  /**
+   * Fingerprint não sensível da chave de índice, usado para detectar restore com key ring
+   * incompatível mesmo quando o número da versão coincide.
+   */
+  public String indexFingerprint(int keyVersion) {
+    return hmacHex(keyVersion, "index-fingerprint", "transaction-search-v1");
+  }
+
+  /**
+   * Versões de índice utilizáveis em consulta, da ativa para as anteriores.
+   *
+   * <p>Limitada a {@code maxVersions} para impedir consultas com histórico ilimitado de chaves.
+   */
+  public java.util.List<Integer> availableIndexVersions(int maxVersions) {
+    int limit = Math.max(1, maxVersions);
+    return keyRing.indexVersions().stream()
+        .filter(version -> version <= activeKeyVersion())
+        .sorted(java.util.Comparator.reverseOrder())
+        .limit(limit)
+        .toList();
+  }
+
   private static String normalizeDomain(String provider) {
     return Objects.requireNonNull(provider, "provider").toLowerCase(java.util.Locale.ROOT);
   }

@@ -1,6 +1,5 @@
 package com.deltafinance.transactions.application;
 
-import com.deltafinance.categories.domain.CategoryRepository;
 import com.deltafinance.shared.crypto.EncryptedValueReader;
 import com.deltafinance.shared.errors.ValidationException;
 import com.deltafinance.shared.pagination.CursorPage;
@@ -36,15 +35,15 @@ public class TransactionQueryService {
   private static final LocalDate MAX_POSTED_ON = LocalDate.of(9999, 12, 31);
 
   private final TransactionRepository transactionRepository;
-  private final CategoryRepository categoryRepository;
+  private final TransactionViewAssembler viewAssembler;
   private final EncryptedValueReader encryptedValueReader;
 
   public TransactionQueryService(
       TransactionRepository transactionRepository,
-      CategoryRepository categoryRepository,
+      TransactionViewAssembler viewAssembler,
       EncryptedValueReader encryptedValueReader) {
     this.transactionRepository = transactionRepository;
-    this.categoryRepository = categoryRepository;
+    this.viewAssembler = viewAssembler;
     this.encryptedValueReader = encryptedValueReader;
   }
 
@@ -53,11 +52,13 @@ public class TransactionQueryService {
       PageRequest pageRequest,
       UUID accountId,
       UUID categoryId,
+      boolean uncategorized,
       String status,
       String type,
       String source,
       LocalDate from,
       LocalDate to,
+      String currency,
       BigDecimal minAmount,
       BigDecimal maxAmount) {
     validateAmountRange(minAmount, maxAmount);
@@ -75,25 +76,29 @@ public class TransactionQueryService {
                   userId,
                   accountId,
                   categoryId,
+                  uncategorized,
                   parsedStatus,
                   parsedType,
                   parsedSource,
                   fromInclusive,
                   toInclusive,
+                  currency,
                   org.springframework.data.domain.PageRequest.of(0, pageRequest.limit() + 1))
               : transactionRepository.findPageAfter(
                   userId,
                   accountId,
                   categoryId,
+                  uncategorized,
                   parsedStatus,
                   parsedType,
                   parsedSource,
                   fromInclusive,
                   toInclusive,
+                  currency,
                   cursor.postedOn(),
                   cursor.id(),
                   org.springframework.data.domain.PageRequest.of(0, pageRequest.limit() + 1));
-      return toPage(rows, pageRequest.limit());
+      return toPage(userId, rows, pageRequest.limit());
     }
 
     // Valores são cifrados: a faixa é aplicada após a decifragem. Varra páginas em blocos até
@@ -109,21 +114,25 @@ public class TransactionQueryService {
                   userId,
                   accountId,
                   categoryId,
+                  uncategorized,
                   parsedStatus,
                   parsedType,
                   parsedSource,
                   fromInclusive,
                   toInclusive,
+                  currency,
                   org.springframework.data.domain.PageRequest.of(0, fetchSize))
               : transactionRepository.findPageAfter(
                   userId,
                   accountId,
                   categoryId,
+                  uncategorized,
                   parsedStatus,
                   parsedType,
                   parsedSource,
                   fromInclusive,
                   toInclusive,
+                  currency,
                   scan.postedOn(),
                   scan.id(),
                   org.springframework.data.domain.PageRequest.of(0, fetchSize));
@@ -147,7 +156,7 @@ public class TransactionQueryService {
 
     boolean hasMore = matches.size() > limit;
     List<Transaction> page = hasMore ? matches.subList(0, limit) : matches;
-    List<TransactionView> views = page.stream().map(this::toView).toList();
+    List<TransactionView> views = viewAssembler.assemble(userId, page);
     String nextCursor =
         hasMore && !page.isEmpty()
             ? encode(page.getLast().getPostedOn(), page.getLast().getId())
@@ -155,10 +164,93 @@ public class TransactionQueryService {
     return hasMore ? CursorPage.of(views, nextCursor) : CursorPage.last(views);
   }
 
-  private CursorPage<TransactionView> toPage(List<Transaction> rows, int limit) {
+  public long count(
+      UUID userId,
+      UUID accountId,
+      UUID categoryId,
+      boolean uncategorized,
+      String status,
+      String type,
+      String source,
+      LocalDate from,
+      LocalDate to,
+      String currency,
+      BigDecimal minAmount,
+      BigDecimal maxAmount) {
+    validateAmountRange(minAmount, maxAmount);
+    TransactionStatus parsedStatus = parse(TransactionStatus.class, status, "status");
+    TransactionType parsedType = parse(TransactionType.class, type, "type");
+    TransactionSource parsedSource = parse(TransactionSource.class, source, "origin");
+    LocalDate fromInclusive = from != null ? from : MIN_POSTED_ON;
+    LocalDate toInclusive = to != null ? to : MAX_POSTED_ON;
+    if (minAmount == null && maxAmount == null) {
+      return transactionRepository.countFiltered(
+          userId,
+          accountId,
+          categoryId,
+          uncategorized,
+          parsedStatus,
+          parsedType,
+          parsedSource,
+          fromInclusive,
+          toInclusive,
+          currency);
+    }
+
+    // A faixa de valor é cifrada: para oferecer "selecionar todos os N" também nesse filtro,
+    // conta os candidatos após decifrar, usando o mesmo recorte da lista.
+    long matches = 0;
+    Cursor scan = null;
+    while (true) {
+      List<Transaction> rows =
+          scan == null
+              ? transactionRepository.findPage(
+                  userId,
+                  accountId,
+                  categoryId,
+                  uncategorized,
+                  parsedStatus,
+                  parsedType,
+                  parsedSource,
+                  fromInclusive,
+                  toInclusive,
+                  currency,
+                  org.springframework.data.domain.PageRequest.of(0, PageRequest.MAX_LIMIT))
+              : transactionRepository.findPageAfter(
+                  userId,
+                  accountId,
+                  categoryId,
+                  uncategorized,
+                  parsedStatus,
+                  parsedType,
+                  parsedSource,
+                  fromInclusive,
+                  toInclusive,
+                  currency,
+                  scan.postedOn(),
+                  scan.id(),
+                  org.springframework.data.domain.PageRequest.of(0, PageRequest.MAX_LIMIT));
+      if (rows.isEmpty()) {
+        break;
+      }
+      for (Transaction row : rows) {
+        if (withinRange(effectiveAmount(row), minAmount, maxAmount)) {
+          matches++;
+        }
+      }
+      if (rows.size() < PageRequest.MAX_LIMIT) {
+        break;
+      }
+      Transaction last = rows.getLast();
+      scan = new Cursor(last.getPostedOn(), last.getId());
+    }
+    return matches;
+  }
+
+  private CursorPage<TransactionView> toPage(UUID userId, List<Transaction> rows, int limit) {
     boolean hasMore = rows.size() > limit;
     List<Transaction> page = hasMore ? rows.subList(0, limit) : rows;
-    List<TransactionView> views = page.stream().map(this::toView).toList();
+    List<TransactionView> views = viewAssembler.assemble(userId, page);
     String nextCursor =
         hasMore && !page.isEmpty()
             ? encode(page.getLast().getPostedOn(), page.getLast().getId())
@@ -194,8 +286,13 @@ public class TransactionQueryService {
   public TransactionView get(UUID userId, UUID transactionId) {
     return transactionRepository
         .findByIdAndUserId(transactionId, userId)
-        .map(this::toView)
+        .map(viewAssembler::assembleOne)
         .orElseThrow(com.deltafinance.shared.errors.NotFoundException::new);
+  }
+
+  /** Detalhe público de uma transação (inclui proveniência e sugestão somente leitura). */
+  public TransactionView detail(UUID userId, UUID transactionId) {
+    return get(userId, transactionId);
   }
 
   /**
@@ -219,7 +316,7 @@ public class TransactionQueryService {
     return transactionRepository
         .findForReporting(userId, from, toExclusive, accountId, categoryId, type, source, statuses)
         .stream()
-        .map(this::toView)
+        .map(viewAssembler::assembleOne)
         .toList();
   }
 
@@ -235,73 +332,8 @@ public class TransactionQueryService {
     return transactionRepository
         .findLinkedReductionsBefore(userId, relatedTransactionId, toExclusive, statuses)
         .stream()
-        .map(this::toView)
+        .map(viewAssembler::assembleOne)
         .toList();
-  }
-
-  private TransactionView toView(Transaction transaction) {
-    String categoryName = null;
-    if (transaction.getCategoryId() != null) {
-      categoryName =
-          categoryRepository
-              .findByIdAndUserId(transaction.getCategoryId(), transaction.getUserId())
-              .map(
-                  category ->
-                      decrypt(
-                          transaction.getUserId(),
-                          "category",
-                          "name",
-                          category.getId(),
-                          category.getNameEnc()))
-              .orElse(null);
-    }
-    return new TransactionView(
-        transaction.getId(),
-        transaction.getAccountId(),
-        transaction.getCategoryId(),
-        categoryName,
-        transaction.getSource().name(),
-        transaction.getType().name(),
-        transaction.getStatus().name(),
-        transaction.getPostedOn(),
-        decrypt(
-            transaction.getUserId(),
-            "transaction",
-            "amount_effective",
-            transaction.getId(),
-            transaction.getAmountEffectiveEnc()),
-        transaction.getCurrency(),
-        decrypt(
-            transaction.getUserId(),
-            "transaction",
-            "description_effective",
-            transaction.getId(),
-            transaction.getDescriptionEffectiveEnc()),
-        transaction.getEditedFields(),
-        transaction.getReconciliationState().name(),
-        decrypt(
-            transaction.getUserId(),
-            "transaction",
-            "notes",
-            transaction.getId(),
-            transaction.getNotesEnc()),
-        decrypt(
-            transaction.getUserId(),
-            "transaction",
-            "adjustment_reason",
-            transaction.getId(),
-            transaction.getAdjustmentReasonEnc()),
-        transaction.getType() == TransactionType.TRANSFER
-            ? null
-            : transaction.getRelatedTransactionId(),
-        transaction.getType() == TransactionType.TRANSFER
-            ? transaction.getRelatedTransactionId()
-            : null,
-        transaction.getInvoiceId());
-  }
-
-  private String decrypt(UUID userId, String table, String column, UUID recordId, byte[] value) {
-    return encryptedValueReader.tryRead(userId, table, column, recordId, value).orElse(null);
   }
 
   private static String encode(LocalDate postedOn, UUID id) {

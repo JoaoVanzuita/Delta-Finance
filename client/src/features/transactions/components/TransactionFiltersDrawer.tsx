@@ -134,7 +134,13 @@ export function TransactionFiltersDrawer({
           <Select
             id="filter-category"
             value={draft.categoryId ?? ''}
-            onChange={(event) => update('categoryId', event.target.value || undefined)}
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                categoryId: event.target.value || undefined,
+                uncategorized: undefined,
+              }))
+            }
           >
             <option value="">Todas</option>
             {categories.map((category) => (
@@ -211,7 +217,11 @@ export function TransactionFiltersDrawer({
               onChange={(event) => update('to', event.target.value || undefined)}
             />
           </Field>
-          <Field id="filter-min" label="Valor mínimo (R$)">
+          <Field
+            id="filter-min"
+            label="Valor mínimo"
+            hint="Magnitude na moeda do filtro, quando informada."
+          >
             <Input
               id="filter-min"
               inputMode="decimal"
@@ -219,7 +229,11 @@ export function TransactionFiltersDrawer({
               onChange={(event) => update('minAmount', event.target.value || undefined)}
             />
           </Field>
-          <Field id="filter-max" label="Valor máximo (R$)">
+          <Field
+            id="filter-max"
+            label="Valor máximo"
+            hint="Magnitude na moeda do filtro, quando informada."
+          >
             <Input
               id="filter-max"
               inputMode="decimal"
@@ -227,7 +241,47 @@ export function TransactionFiltersDrawer({
               onChange={(event) => update('maxAmount', event.target.value || undefined)}
             />
           </Field>
+          <Field id="filter-currency" label="Moeda (ISO-4217)">
+            <Input
+              id="filter-currency"
+              maxLength={3}
+              placeholder="BRL"
+              value={draft.currency ?? ''}
+              onChange={(event) =>
+                update('currency', event.target.value.toUpperCase() || undefined)
+              }
+            />
+          </Field>
         </div>
+
+        <fieldset className="space-y-3 rounded-card border border-line p-3">
+          <legend className="px-1 text-body-sm font-medium text-ink">Opções de busca</legend>
+          <label className="flex min-h-11 items-center gap-2 text-body-sm text-ink">
+            <input
+              type="checkbox"
+              className="size-4 rounded border-line"
+              checked={draft.uncategorized === 'true'}
+              onChange={(event) => {
+                const checked = event.target.checked
+                setDraft((current) => ({
+                  ...current,
+                  uncategorized: checked ? 'true' : undefined,
+                  categoryId: checked ? undefined : current.categoryId,
+                }))
+              }}
+            />
+            Somente sem categoria
+          </label>
+          <label className="flex min-h-11 items-center gap-2 text-body-sm text-ink">
+            <input
+              type="checkbox"
+              className="size-4 rounded border-line"
+              checked={draft.prefix !== 'false'}
+              onChange={(event) => update('prefix', event.target.checked ? undefined : 'false')}
+            />
+            Incluir prefixos (3–20 caracteres)
+          </label>
+        </fieldset>
       </form>
     </Drawer>
   )

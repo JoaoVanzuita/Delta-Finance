@@ -1,0 +1,75 @@
+import { categoriesApi } from '@/lib/api/finance'
+import { useState } from 'react'
+
+import { useQuery } from '@tanstack/react-query'
+
+import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
+import { queryKeys } from '@/lib/query-keys'
+
+/**
+ * Barra de ação para a seleção múltipla.
+ *
+ * <p>Não altera nada por si só: escolher categoria e confirmar abre o preview. A seleção nunca
+ * inclui IDs fora do filtro/usuário porque é montada apenas com os itens retornados pelo backend.
+ */
+export function BatchToolbar({
+  selectedCount,
+  totalCount,
+  onClear,
+  onPreview,
+  onSelectAll,
+}: {
+  readonly selectedCount: number
+  readonly totalCount: number | null
+  readonly onClear: () => void
+  readonly onPreview: (categoryId: string) => void
+  readonly onSelectAll?: () => void
+}) {
+  const [categoryId, setCategoryId] = useState('')
+  const categoriesQuery = useQuery({
+    queryKey: queryKeys.categories,
+    queryFn: categoriesApi.categories,
+  })
+  const categories = (categoriesQuery.data?.items ?? []).filter((category) => category.active)
+
+  return (
+    <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-panel border border-line bg-surface p-3 shadow-[var(--shadow-card)]">
+      <p className="min-w-0 flex-1 text-body-sm text-ink" role="status">
+        {selectedCount} selecionada(s)
+        {totalCount != null ? ` de ${totalCount}` : ''}
+      </p>
+      {onSelectAll && totalCount != null && selectedCount < totalCount ? (
+        <Button type="button" variant="ghost" onClick={onSelectAll}>
+          Selecionar todos os {totalCount} resultados
+        </Button>
+      ) : null}
+      <label className="min-w-[180px] text-body-sm">
+        <span className="sr-only">Categoria de destino</span>
+        <Select
+          aria-label="Categoria de destino"
+          value={categoryId}
+          onChange={(event) => setCategoryId(event.target.value)}
+        >
+          <option value="">Categoria…</option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <Button
+        type="button"
+        variant="primary"
+        disabled={!categoryId}
+        onClick={() => categoryId && onPreview(categoryId)}
+      >
+        Revisar e aplicar
+      </Button>
+      <Button type="button" variant="ghost" onClick={onClear}>
+        Limpar seleção
+      </Button>
+    </div>
+  )
+}

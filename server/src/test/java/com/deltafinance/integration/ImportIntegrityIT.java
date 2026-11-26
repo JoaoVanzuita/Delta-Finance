@@ -224,10 +224,137 @@ class ImportIntegrityIT extends PostgresTestBase {
     assertThat(summary.path("expenses").asString()).isEqualTo("20.00");
   }
 
+  @Test
+  void transacaoSemDescricaoNaoFalhaImportacaoNemPrendeBackfill() throws Exception {
+    addItem("item-c10", "acc-c10", "BANK", "Conta C10", "1000.00");
+    PLUGGY.addTransaction(
+        "acc-c10",
+        new TransactionFixture("tx-c10", "acc-c10", "", "-5.00", "2026-10-20", "POSTED", null));
+
+    connect("item-c10");
+
+    JsonNode transactions = transactions();
+    assertThat(transactions.path("items")).hasSize(1);
+    assertThat(transactions.path("items").get(0).path("description").asString()).isEmpty();
+    assertThat(syncRuns().path("items").get(0).path("status").asString()).isEqualTo("SUCCESS");
+  }
+
+  @Test
+  void reembolsoVinculadoEmLoteHerdAProvenienciaDaCategoria() throws Exception {
+    addItem("item-c09", "acc-c09", "BANK", "Conta C09", "1000.00");
+    String connectionId = connect("item-c09");
+    String categoryId = createCategory("Categoria reembolso");
+    String ruleId = createRule("Regra compra original", "PHRASE", "compra original", categoryId);
+
+    PLUGGY.addTransaction(
+        "acc-c09",
+        new TransactionFixture(
+            "tx-c09-refund",
+            "acc-c09",
+            "Estorno Mercado",
+            "30.00",
+            "2026-10-20",
+            "POSTED",
+            "Mercado"));
+    PLUGGY.addTransaction(
+        "acc-c09",
+        new TransactionFixture(
+            "tx-c09-purchase",
+            "acc-c09",
+            "Mercado Compra Original",
+            "-50.00",
+            "2026-10-10",
+            "POSTED",
+            "Mercado"));
+    alice
+        .post("/api/v1/connections/" + connectionId + "/sync", null)
+        .andExpect(status().isAccepted());
+    syncJobService.processNext("worker", "c09");
+
+    JsonNode purchase = find(transactions(), "Mercado Compra Original");
+    JsonNode refund = find(transactions(), "Estorno Mercado");
+    assertThat(purchase.path("categorySource").asString()).isEqualTo("USER_RULE");
+    assertThat(refund.path("relatedTransactionId").asString())
+        .isEqualTo(purchase.path("id").asString());
+    assertThat(refund.path("categoryId").asString()).isEqualTo(categoryId);
+    assertThat(refund.path("categorySource").asString()).isEqualTo("USER_RULE");
+    assertThat(refund.path("categoryRuleId").asString()).isEqualTo(ruleId);
+  }
+
+  @Test
+  void importacaoEntraNaBuscaAntesDeQualquerBackfill() throws Exception {
+    addItem("item-search", "acc-search", "BANK", "Conta Busca", "1000.00");
+    PLUGGY.addTransaction(
+        "acc-search",
+        new TransactionFixture(
+            "tx-search",
+            "acc-search",
+            "Livraria Horizonte",
+            "-42.00",
+            "2026-10-20",
+            "POSTED",
+            null));
+
+    connect("item-search");
+
+    // A importação inicial indexa a descrição efetiva imediatamente, sem esperar o backfill.
+    JsonNode search =
+        json(
+            alice
+                .get("/api/v1/transactions?q=horizonte")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(search.path("items")).hasSize(1);
+    assertThat(search.path("items").get(0).path("description").asString())
+        .isEqualTo("Livraria Horizonte");
+
+    // FULL só pode ser exposto quando a contagem conferida bate com o total.
+    JsonNode coverage = search.path("coverage");
+    if (coverage != null && !coverage.isNull()) {
+      String status = coverage.path("status").asString();
+      assertThat(status).isIn("UNKNOWN", "PARTIAL", "FULL");
+      if ("FULL".equals(status)) {
+        assertThat(coverage.path("indexedCount").asLong())
+            .isEqualTo(coverage.path("totalCount").asLong());
+      }
+    }
+  }
+
   private void addItem(String itemId, String accountId, String type, String alias, String balance) {
     PLUGGY.addItem(itemId, "Banco Teste", "UPDATED");
     PLUGGY.addAccount(
         itemId, new AccountFixture(accountId, type, "CHECKING_ACCOUNT", alias, balance, null));
+  }
+
+  private String createCategory(String name) throws Exception {
+    return json(alice
+            .post("/api/v1/categories", Map.of("name", name, "kind", "EXPENSE"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString())
+        .path("id")
+        .asString();
+  }
+
+  private String createRule(String name, String matcherKind, String matcherValue, String categoryId)
+      throws Exception {
+    Map<String, Object> body = new java.util.LinkedHashMap<>();
+    body.put("name", name);
+    body.put("matcherKind", matcherKind);
+    body.put("matcherValue", matcherValue);
+    body.put("categoryId", categoryId);
+    body.put("priority", 500);
+    return json(alice
+            .post("/api/v1/categorization-rules", body)
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString())
+        .path("id")
+        .asString();
   }
 
   private String connect(String itemId) throws Exception {

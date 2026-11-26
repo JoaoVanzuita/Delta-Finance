@@ -6,6 +6,7 @@ import com.deltafinance.shared.audit.AuditService;
 import com.deltafinance.shared.crypto.CryptoContext;
 import com.deltafinance.shared.crypto.CryptoService;
 import com.deltafinance.shared.crypto.EncryptedValueReader;
+import com.deltafinance.shared.errors.ApiException;
 import com.deltafinance.shared.errors.ConflictException;
 import com.deltafinance.shared.errors.ErrorCode;
 import com.deltafinance.shared.errors.NotFoundException;
@@ -13,6 +14,9 @@ import com.deltafinance.shared.errors.ValidationException;
 import com.deltafinance.shared.money.Money;
 import com.deltafinance.shared.time.Clock;
 import com.deltafinance.transactions.api.TransactionCorrectionRequest;
+import com.deltafinance.transactions.config.CategorizationProperties;
+import com.deltafinance.transactions.domain.CategorySource;
+import com.deltafinance.transactions.domain.CorrectionOrigin;
 import com.deltafinance.transactions.domain.Transaction;
 import com.deltafinance.transactions.domain.TransactionCorrection;
 import com.deltafinance.transactions.domain.TransactionCorrectionRepository;
@@ -25,6 +29,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,6 +57,9 @@ public class TransactionCorrectionService {
   private final JdbcTemplate jdbcTemplate;
   private final ApplicationEventPublisher eventPublisher;
   private final PaidInvoiceGuard paidInvoiceGuard;
+  private final TransactionSearchIndexService searchIndexService;
+  private final CategoryNatureGuard categoryNatureGuard;
+  private final CategorizationProperties categorizationProperties;
   private final Clock clock;
 
   public TransactionCorrectionService(
@@ -65,6 +73,9 @@ public class TransactionCorrectionService {
       JdbcTemplate jdbcTemplate,
       ApplicationEventPublisher eventPublisher,
       PaidInvoiceGuard paidInvoiceGuard,
+      TransactionSearchIndexService searchIndexService,
+      CategoryNatureGuard categoryNatureGuard,
+      CategorizationProperties categorizationProperties,
       Clock clock) {
     this.transactionRepository = transactionRepository;
     this.correctionRepository = correctionRepository;
@@ -76,6 +87,9 @@ public class TransactionCorrectionService {
     this.jdbcTemplate = jdbcTemplate;
     this.eventPublisher = eventPublisher;
     this.paidInvoiceGuard = paidInvoiceGuard;
+    this.searchIndexService = searchIndexService;
+    this.categoryNatureGuard = categoryNatureGuard;
+    this.categorizationProperties = categorizationProperties;
     this.clock = clock;
   }
 
@@ -86,6 +100,18 @@ public class TransactionCorrectionService {
         transactionRepository
             .findByIdAndUserId(transactionId, userId)
             .orElseThrow(NotFoundException::new);
+    boolean categoryMutation =
+        (Boolean.TRUE.equals(request.clearCategory()) && transaction.getCategoryId() != null)
+            || (request.categoryId() != null
+                && !request.categoryId().equals(transaction.getCategoryId()));
+    if (categoryMutation
+        && !categorizationProperties.isEnabled()
+        && !isHistoryRestore(userId, transactionId, request)) {
+      throw new ApiException(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          ErrorCode.CONFLICT,
+          "A correção de categoria está desabilitada nesta instalação.");
+    }
     boolean changesInvoiceMirror =
         request.description() != null || request.postedOn() != null || request.amount() != null;
     if (changesInvoiceMirror && paidInvoiceGuard.isInPaidInvoice(userId, transactionId)) {
@@ -96,6 +122,8 @@ public class TransactionCorrectionService {
     }
     boolean lockedTransferLeg = isLockedTransferLeg(userId, transaction);
     List<CorrectionDraft> drafts = new ArrayList<>();
+    boolean descriptionChanged = false;
+    CategoryChange categoryChange = null;
 
     if (request.description() != null) {
       String next = request.description().strip();
@@ -114,6 +142,7 @@ public class TransactionCorrectionService {
             encrypt(userId, transactionId, "description_effective", next));
         transaction.markEdited("description");
         drafts.add(new CorrectionDraft("description", previous, next));
+        descriptionChanged = true;
       }
     }
 
@@ -146,13 +175,48 @@ public class TransactionCorrectionService {
       }
     }
 
-    if (request.categoryId() != null && !request.categoryId().equals(transaction.getCategoryId())) {
-      categoryService.requireActiveCategory(userId, request.categoryId());
+    if (Boolean.TRUE.equals(request.clearCategory()) && request.categoryId() != null) {
+      throw new ValidationException(
+          "categoryId", "Escolha uma categoria ou limpe a categoria, não ambos.");
+    }
+    if (Boolean.TRUE.equals(request.clearCategory())) {
+      if (transaction.getCategoryId() != null) {
+        categoryNatureGuard.validateRemoval(userId, transaction);
+        UUID previous = transaction.getCategoryId();
+        CategorySource previousSource = transaction.getCategorySource();
+        transaction.setCategoryId(null);
+        transaction.markEdited("category");
+        transaction.markUserOverride();
+        drafts.add(new CorrectionDraft("category", previous.toString(), null));
+        categoryChange =
+            new CategoryChange(previous, null, previousSource, CategorySource.USER_OVERRIDE);
+      }
+    } else if (request.categoryId() != null
+        && !request.categoryId().equals(transaction.getCategoryId())) {
+      String descriptionForGuard =
+          request.description() != null
+              ? request.description().strip()
+              : decrypt(
+                  userId,
+                  transactionId,
+                  "description_effective",
+                  transaction.getDescriptionEffectiveEnc());
+      categoryNatureGuard.validateForTransaction(
+          userId, transaction, request.categoryId(), descriptionForGuard);
       String previous =
           transaction.getCategoryId() == null ? null : transaction.getCategoryId().toString();
+      UUID previousCategoryId = transaction.getCategoryId();
+      CategorySource previousSource = transaction.getCategorySource();
       transaction.setCategoryId(request.categoryId());
       transaction.markEdited("category");
+      transaction.markUserOverride();
       drafts.add(new CorrectionDraft("category", previous, request.categoryId().toString()));
+      categoryChange =
+          new CategoryChange(
+              previousCategoryId,
+              request.categoryId(),
+              previousSource,
+              CategorySource.USER_OVERRIDE);
     }
 
     if (request.relatedTransactionId() != null) {
@@ -204,13 +268,24 @@ public class TransactionCorrectionService {
     }
 
     if (drafts.isEmpty()) {
+      boolean categoryNoOp =
+          (Boolean.TRUE.equals(request.clearCategory()) && transaction.getCategoryId() == null)
+              || (request.categoryId() != null
+                  && request.categoryId().equals(transaction.getCategoryId()));
+      if (categoryNoOp) {
+        // Repetir a mesma correção é idempotente: não cria histórico nem falha com 422.
+        return queryService.get(userId, transactionId);
+      }
       throw new ValidationException("fields", "Nenhum campo foi alterado.");
     }
 
-    transactionRepository.save(transaction);
+    transactionRepository.saveAndFlush(transaction);
+    if (descriptionChanged) {
+      searchIndexService.reindex(transaction);
+    }
     for (CorrectionDraft draft : drafts) {
       UUID correctionId = UUID.randomUUID();
-      correctionRepository.save(
+      TransactionCorrection correction =
           new TransactionCorrection(
               correctionId,
               userId,
@@ -221,10 +296,34 @@ public class TransactionCorrectionService {
                   : cryptoService.encrypt(
                       draft.previous(),
                       new CryptoContext(userId, CORRECTION_TABLE, "old_value", correctionId)),
-              cryptoService.encrypt(
-                  draft.next(),
-                  new CryptoContext(userId, CORRECTION_TABLE, "new_value", correctionId)),
-              clock.now()));
+              draft.next() == null
+                  ? null
+                  : cryptoService.encrypt(
+                      draft.next(),
+                      new CryptoContext(userId, CORRECTION_TABLE, "new_value", correctionId)),
+              clock.now());
+      if (categoryChange != null && "category".equals(draft.field())) {
+        correction.withCategoryProvenance(
+            CorrectionOrigin.USER_OVERRIDE,
+            categoryChange.previousCategoryId(),
+            categoryChange.nextCategoryId(),
+            categoryChange.sourceBefore(),
+            categoryChange.sourceAfter(),
+            null,
+            null);
+        if (request.reason() != null) {
+          String reason = request.reason().strip();
+          if (reason.length() > 500) {
+            throw new ValidationException("reason", "O motivo deve ter no máximo 500 caracteres.");
+          }
+          if (!reason.isEmpty()) {
+            correction.setReasonEnc(
+                cryptoService.encrypt(
+                    reason, new CryptoContext(userId, CORRECTION_TABLE, "reason", correctionId)));
+          }
+        }
+      }
+      correctionRepository.save(correction);
     }
     auditService.record(
         userId,
@@ -234,6 +333,30 @@ public class TransactionCorrectionService {
         Map.of("fields", String.join(",", drafts.stream().map(CorrectionDraft::field).toList())));
     eventPublisher.publishEvent(new TransactionFinancialChangedEvent(userId, transactionId));
     return queryService.get(userId, transactionId);
+  }
+
+  /** Reversões pelo histórico continuam disponíveis mesmo com a flag de categorização desligada. */
+  private boolean isHistoryRestore(
+      UUID userId, UUID transactionId, TransactionCorrectionRequest request) {
+    List<TransactionCorrection> history =
+        correctionRepository.findByUserIdAndTransactionIdOrderByChangedAtAsc(userId, transactionId);
+    if (Boolean.TRUE.equals(request.clearCategory())) {
+      return history.stream()
+          .anyMatch(
+              correction ->
+                  "category".equals(correction.getFieldName())
+                      && (correction.getNewCategoryId() == null
+                          || correction.getOldCategoryId() == null));
+    }
+    if (request.categoryId() == null) {
+      return false;
+    }
+    return history.stream()
+        .anyMatch(
+            correction ->
+                "category".equals(correction.getFieldName())
+                    && (request.categoryId().equals(correction.getOldCategoryId())
+                        || request.categoryId().equals(correction.getNewCategoryId())));
   }
 
   private boolean isLockedTransferLeg(UUID userId, Transaction transaction) {
@@ -288,4 +411,10 @@ public class TransactionCorrectionService {
   }
 
   private record CorrectionDraft(String field, String previous, String next) {}
+
+  private record CategoryChange(
+      UUID previousCategoryId,
+      UUID nextCategoryId,
+      CategorySource sourceBefore,
+      CategorySource sourceAfter) {}
 }

@@ -10,6 +10,9 @@ import com.deltafinance.shared.crypto.KeyRing;
 import com.deltafinance.support.PostgresTestBase;
 import com.deltafinance.support.TestDataFactory;
 import com.deltafinance.support.TwoUserFixture.TestUser;
+import com.deltafinance.transactions.application.SearchCoverage;
+import com.deltafinance.transactions.application.SearchIndexBackfillService;
+import com.deltafinance.transactions.application.SearchIndexStateService;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.sql.Timestamp;
@@ -40,15 +43,22 @@ class BackupRestoreIT extends PostgresTestBase {
 
   @Autowired private CryptoService cryptoService;
   @Autowired private PasswordEncoder passwordEncoder;
+  @Autowired private SearchIndexStateService searchIndexStateService;
+  @Autowired private SearchIndexBackfillService searchIndexBackfillService;
+  @Autowired private com.deltafinance.shared.crypto.IndexHmacService hmacService;
 
   private TestUser user;
   private UUID categoryId;
+  private UUID accountId;
+  private UUID transactionId;
 
   @BeforeEach
   void setUp() {
     cleanIdentityData();
     user = TestDataFactory.createUser(jdbcTemplate, passwordEncoder, "backup");
     categoryId = UUID.randomUUID();
+    accountId = UUID.randomUUID();
+    transactionId = UUID.randomUUID();
     Timestamp now = Timestamp.from(Instant.now());
     jdbcTemplate.update(
         """
@@ -61,6 +71,69 @@ class BackupRestoreIT extends PostgresTestBase {
         cryptoService.encrypt(
             PLAINTEXT, new CryptoContext(user.id(), "category", "name", categoryId)),
         new byte[] {1, 2, 3, 4},
+        now,
+        now);
+    jdbcTemplate.update(
+        """
+        insert into financial_account
+          (id, user_id, origin, type, alias_enc, display_name_enc, currency, status,
+           created_at, updated_at, version)
+        values (?, ?, 'MANUAL', 'CASH', ?, ?, 'BRL', 'ACTIVE', ?, ?, 0)
+        """,
+        accountId,
+        user.id(),
+        cryptoService.encrypt(
+            "Carteira backup",
+            new CryptoContext(user.id(), "financial_account", "alias", accountId)),
+        cryptoService.encrypt(
+            "Carteira backup",
+            new CryptoContext(user.id(), "financial_account", "display_name", accountId)),
+        now,
+        now);
+    jdbcTemplate.update(
+        """
+        insert into transaction
+          (id, user_id, account_id, category_id, source, type, status, posted_on, currency,
+           amount_source_enc, amount_effective_enc, description_source_enc,
+           description_effective_enc, created_at, updated_at, version)
+        values (?, ?, ?, ?, 'MANUAL', 'DEBIT', 'POSTED', '2026-10-01', 'BRL', ?, ?, ?, ?, ?, ?, 0)
+        """,
+        transactionId,
+        user.id(),
+        accountId,
+        categoryId,
+        cryptoService.encrypt(
+            "10.00", new CryptoContext(user.id(), "transaction", "amount_source", transactionId)),
+        cryptoService.encrypt(
+            "10.00",
+            new CryptoContext(user.id(), "transaction", "amount_effective", transactionId)),
+        cryptoService.encrypt(
+            "Mercado restaurado",
+            new CryptoContext(user.id(), "transaction", "description_source", transactionId)),
+        cryptoService.encrypt(
+            "Mercado restaurado",
+            new CryptoContext(user.id(), "transaction", "description_effective", transactionId)),
+        now,
+        now);
+    jdbcTemplate.update(
+        """
+        insert into transaction_search_token
+          (id, user_id, transaction_id, field_source, token_kind, token_hmac, key_version, created_at)
+        values (?, ?, ?, 'EFFECTIVE', 'EXACT', ?, 1, ?)
+        """,
+        UUID.randomUUID(),
+        user.id(),
+        transactionId,
+        new byte[32],
+        now);
+    jdbcTemplate.update(
+        """
+        insert into transaction_search_index_state
+          (user_id, status, key_version, key_fingerprint, processed_count, total_count, completed_at, updated_at, version)
+        values (?, 'COMPLETED', 1, ?, 1, 1, ?, ?, 0)
+        """,
+        user.id(),
+        hmacService.indexFingerprint(1),
         now,
         now);
   }
@@ -83,6 +156,20 @@ class BackupRestoreIT extends PostgresTestBase {
     assertThat(users).isEqualTo(1);
     assertThat(categories).isEqualTo(1);
     assertThat(baselineMigrations).isEqualTo(1);
+    assertThat(queryRestore("select count(*) from transaction where id = '" + transactionId + "'"))
+        .isEqualTo(1);
+    assertThat(
+            queryRestore(
+                "select count(*) from transaction_search_token where transaction_id = '"
+                    + transactionId
+                    + "'"))
+        .isEqualTo(1);
+    assertThat(
+            queryRestore(
+                "select count(*) from transaction_search_index_state where user_id = '"
+                    + user.id()
+                    + "' and status = 'COMPLETED' and key_version = 1"))
+        .isEqualTo(1);
 
     byte[] restored =
         jdbcTemplate.queryForObject(
@@ -113,6 +200,43 @@ class BackupRestoreIT extends PostgresTestBase {
       throw new IllegalStateException("Consulta no banco restaurado falhou: " + result.getStderr());
     }
     return Integer.parseInt(result.getStdout().trim());
+  }
+
+  @Test
+  void indiceRestauradoComVersaoIncompativelReconstroiAntesDeDeclararFull() {
+    UUID userId = user.id();
+    jdbcTemplate.update(
+        "update transaction_search_token set key_version = 2 where user_id = ?", userId);
+    jdbcTemplate.update(
+        """
+        update transaction_search_index_state
+           set status = 'COMPLETED', key_version = 2, key_fingerprint = 'fingerprint-v2',
+               processed_count = 1, total_count = 1, completed_at = now()
+         where user_id = ?
+        """,
+        userId);
+
+    assertThat(searchIndexStateService.coverage(userId).status()).isEqualTo(SearchCoverage.PARTIAL);
+
+    for (int attempt = 0; attempt < 10; attempt++) {
+      if (searchIndexBackfillService.runTick() == 0) {
+        break;
+      }
+    }
+
+    assertThat(searchIndexStateService.coverage(userId).status()).isEqualTo(SearchCoverage.FULL);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from transaction_search_token where user_id = ? and key_version = 2",
+                Long.class,
+                userId))
+        .isZero();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from transaction_search_token where user_id = ? and key_version = 1",
+                Long.class,
+                userId))
+        .isPositive();
   }
 
   private void exec(String... command) throws Exception {

@@ -130,6 +130,171 @@ class MigrationIT extends PostgresTestBase {
     assertThat(columnExists("pluggy_connection", "notes_enc")).isFalse();
   }
 
+  @Test
+  void v022CriaRegrasDeCategorizacao() {
+    cleanDatabase();
+    migrate();
+
+    assertThat(tableExists("categorization_rule")).isTrue();
+    assertThat(columnExists("categorization_rule", "name_enc")).isTrue();
+    assertThat(columnExists("categorization_rule", "matcher_value_enc")).isTrue();
+    assertThat(constraintDefinition("categorization_rule", "categorization_rule_condition_ck"))
+        .contains("matcher_kind")
+        .contains("account_id")
+        .contains("transaction_type");
+    assertThat(constraintDefinition("categorization_rule", "categorization_rule_user_fk"))
+        .contains("ON DELETE CASCADE");
+    assertThat(indexExists("categorization_rule_evaluation_ix")).isTrue();
+  }
+
+  @Test
+  void v023MarcaSomenteOverrideDemonstravelNoLegado() {
+    cleanDatabase();
+    migrateTo("022");
+
+    UUID userId = UUID.randomUUID();
+    UUID accountId = UUID.randomUUID();
+    UUID categoryId = UUID.randomUUID();
+    UUID manualId = UUID.randomUUID();
+    UUID importedId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into app_user (id, username_normalized, username_display, password_hash, status,"
+            + " created_at, updated_at, version) values (?, ?, ?, ?, 'ACTIVE', now(), now(), 0)",
+        userId,
+        "migration.provenance",
+        "migration.provenance",
+        "hash");
+    jdbcTemplate.update(
+        "insert into financial_account (id, user_id, origin, type, currency, status, created_at,"
+            + " updated_at, version) values (?, ?, 'MANUAL', 'BANK', 'BRL', 'ACTIVE', now(), now(), 0)",
+        accountId,
+        userId);
+    jdbcTemplate.update(
+        "insert into category (id, user_id, name_enc, normalized_name_hash, kind, active,"
+            + " created_at, updated_at, version) values (?, ?, ?, ?, 'OTHER', true, now(), now(), 0)",
+        categoryId,
+        userId,
+        new byte[] {1},
+        new byte[] {2});
+    insertTransaction(manualId, userId, accountId, categoryId, "MANUAL", "{}");
+    insertTransaction(importedId, userId, accountId, categoryId, "IMPORTED", "{}");
+
+    migrate();
+
+    assertThat(columnExists("transaction", "category_source")).isTrue();
+    assertThat(columnExists("transaction", "provider_category_enc")).isTrue();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select category_source from transaction where id = ?", String.class, manualId))
+        .isEqualTo("USER_OVERRIDE");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select category_source from transaction where id = ?", String.class, importedId))
+        .isNull();
+    assertThat(constraintDefinition("transaction", "transaction_category_rule_fk"))
+        .contains("ON DELETE SET NULL");
+  }
+
+  @Test
+  void v024CriaLotesEPermiteClearCategorySemValor() {
+    cleanDatabase();
+    migrate();
+
+    assertThat(tableExists("categorization_batch")).isTrue();
+    assertThat(tableExists("categorization_batch_item")).isTrue();
+    assertThat(columnExists("transaction_correction", "origin")).isTrue();
+    assertThat(columnExists("transaction_correction", "categorization_batch_id")).isTrue();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select is_nullable from information_schema.columns"
+                    + " where table_name = 'transaction_correction' and column_name = 'new_value_enc'",
+                String.class))
+        .isEqualTo("YES");
+    assertThat(
+            constraintDefinition("categorization_batch", "categorization_batch_candidate_split_ck"))
+        .contains("affected_count")
+        .contains("protected_count")
+        .contains("candidate_count");
+  }
+
+  @Test
+  void v025CriaIndiceCegoEEstadoSemTextoPlano() {
+    cleanDatabase();
+    migrate();
+
+    assertThat(tableExists("transaction_search_token")).isTrue();
+    assertThat(tableExists("transaction_search_index_state")).isTrue();
+    assertThat(columnExists("transaction_search_token", "token_hmac")).isTrue();
+    assertThat(columnExists("transaction_search_token", "token_length")).isFalse();
+    assertThat(columnExists("transaction_search_token", "term")).isFalse();
+    assertThat(
+            constraintDefinition(
+                "transaction_search_token", "transaction_search_token_hmac_length_ck"))
+        .contains("octet_length");
+    assertThat(
+            constraintDefinition(
+                "transaction_search_token", "transaction_search_token_transaction_fk"))
+        .contains("ON DELETE CASCADE");
+    assertThat(indexExists("transaction_search_token_lookup_ix")).isTrue();
+    assertThat(
+            constraintDefinition(
+                "transaction_search_index_state", "transaction_search_index_state_status_ck"))
+        .contains("REBUILDING");
+  }
+
+  @Test
+  void v026AdicionaVersaoDaRegraEMotivoAuditavel() {
+    assertThat(columnExists("categorization_batch", "rule_definition_version")).isTrue();
+    assertThat(columnExists("categorization_batch_item", "previous_rule_version")).isTrue();
+    assertThat(columnExists("transaction_correction", "reason_enc")).isTrue();
+  }
+
+  @Test
+  void v027AdicionaVersaoAplicadaAoItemDeLote() {
+    cleanDatabase();
+    migrate();
+    assertThat(columnExists("categorization_batch_item", "applied_version")).isTrue();
+    assertThat(
+            constraintDefinition(
+                "categorization_batch_item", "categorization_batch_item_applied_version_ck"))
+        .contains("applied_version");
+  }
+
+  @Test
+  void v028AdicionaFingerprintDaChaveDoIndice() {
+    cleanDatabase();
+    migrate();
+    assertThat(columnExists("transaction_search_index_state", "key_fingerprint")).isTrue();
+  }
+
+  private void insertTransaction(
+      UUID id, UUID userId, UUID accountId, UUID categoryId, String source, String editedFields) {
+    jdbcTemplate.update(
+        "insert into transaction (id, user_id, account_id, category_id, source, type, status,"
+            + " posted_on, currency, amount_source_enc, amount_effective_enc, description_source_enc,"
+            + " description_effective_enc, edited_fields, reconciliation_state, created_at, updated_at,"
+            + " version) values (?, ?, ?, ?, ?, 'DEBIT', 'POSTED', current_date, 'BRL', ?, ?, ?, ?,"
+            + " ?::text[], 'NONE', now(), now(), 0)",
+        id,
+        userId,
+        accountId,
+        categoryId,
+        source,
+        new byte[] {1},
+        new byte[] {1},
+        new byte[] {1},
+        new byte[] {1},
+        editedFields);
+  }
+
+  private boolean indexExists(String index) {
+    return Boolean.TRUE.equals(
+        jdbcTemplate.queryForObject(
+            "select exists (select 1 from pg_indexes where schemaname = 'public' and indexname = ?)",
+            Boolean.class,
+            index));
+  }
+
   private String constraintDefinition(String table, String constraint) {
     return jdbcTemplate.queryForObject(
         """

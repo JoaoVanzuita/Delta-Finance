@@ -74,7 +74,8 @@ Detalhes de classificação de campos, rotação, backup e recuperação estão 
 ## Logs, erros e auditoria
 
 - Logs JSON estruturados e sanitizados: sem bodies, sem valores financeiros, sem
-  descrições, sem Client Secret, sem API Key.
+  descrições, sem termos de busca, sem merchant, sem HMAC/tokens de índice, sem
+  Client Secret, sem API Key.
 - Erros usam `ProblemDetail` (RFC 9457) com código estável; respostas brutas do
   provedor não são repassadas ao cliente.
 - `audit_event` registra eventos de autenticação, senha, exportação, desconexão,
@@ -162,7 +163,8 @@ em `docs/runbooks/deletion.md`.
   válido retornam `403`.
 - Rate limits: login com 5 falhas/15 min por usuário+IP e bloqueio de 15 min
   persistido; cadastro com 5 tentativas/hora por IP em memória; chamadas à Pluggy
-  usam o limitador do provedor (`RateLimit-Reset`/`Retry-After`). Não há limite
+  usam o limitador do provedor (`RateLimit-Reset`/`Retry-After`); busca global com
+  30 consultas/min/usuário, janela fixa de 60 s e `Retry-After`. Não há limite
   genérico para as demais rotas.
 - Actuator exposto apenas na rede interna do Compose; Swagger desabilitado em
   produção.
@@ -175,15 +177,23 @@ completa está em `specs/001-finance/data-model.md` e `research.md`; resumo:
 | Classe                | Campos                                                                                                                                     | Pesquisa/índice                                                         |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
 | Texto claro           | `user_id`, IDs locais, datas, tipo, status, moeda, origem, ciclo, timestamps                                                               | índices B-tree e filtros SQL                                            |
-| HMAC                  | `username_hash`, `ip_hash`, `dedup_key`, `fingerprint`, hashes de IDs externos e de nome de categoria                                      | igualdade/unicidade; não reversível                                     |
-| Cifrado               | valores, saldos, descrições, apelidos, instituição, nomes de categoria, totais de fatura, juros, pagamentos, observações, Client ID/Secret | decifrado em memória no backend; sem `LIKE`, soma ou ordenação no banco |
+| HMAC                  | `username_hash`, `ip_hash`, `dedup_key`, `fingerprint`, hashes de IDs externos e de nome de categoria, `transaction_search_token.token_hmac` | igualdade/prefixo; não reversível; vazamento residual aceito            |
+| Cifrado               | valores, saldos, descrições, apelidos, instituição, nomes de categoria, categoria bruta do provedor, nome/condição de regra, totais de fatura, juros, pagamentos, observações, Client ID/Secret | decifrado em memória no backend; sem `LIKE`, soma ou ordenação no banco; busca textual usa os tokens HMAC |
 | Hash de senha         | `password_hash`                                                                                                                            | somente verificação Argon2id                                            |
 | Metadado de auditoria | evento, resultado, código, contadores                                                                                                      | sanitizado, retenção de 1 ano                                           |
 
-Consequências: a busca textual livre não faz parte do MVP; filtros por valor são
-aplicados após a decifragem; relatórios percorrem candidatos filtrados por
-metadados. A promessa é proteger o dump do banco sem o key ring, não contra um
-administrador que controle backend e chaves; não há conhecimento zero.
+Consequências: a busca textual livre usa `transaction_search_token`, uma
+projeção HMAC por usuário, versão de chave e token normalizado. Transações com
+descrição válida sem tokens pesquisáveis usam um marcador HMAC interno para que
+a cobertura conte a transação; o marcador não contém texto e nunca coincide com
+um termo normalizado do usuário. O banco não recebe descrição, termo, merchant ou
+valor em claro. O índice de igualdade e
+prefixo revela igualdade, prefixos e frequência de tokens; esse vazamento
+residual é **aceito explicitamente** (ADR-0010) e não há promessa de
+conhecimento zero. Filtros por valor são aplicados após a decifragem, com teto de
+varredura; relatórios percorrem candidatos filtrados por metadados. A promessa é
+proteger o dump do banco sem o key ring, não contra um administrador que controle
+backend e chaves.
 
 ## Dependências e verificação
 
@@ -250,3 +260,44 @@ reprodução, e não inclua dados reais de terceiros.
   qualidade e exclusão de outro titular respondem 404 sem revelar existência.
 - **Erros**: mensagens principais não expõem nome de endpoint, header, payload,
   stack, Item ID ou segredo.
+
+## F04 — Busca cega, categorização e privacidade
+
+- **Classe HMAC, não AES**: `transaction_search_token.token_hmac` é
+  HMAC-SHA-256 determinístico (32 bytes), calculado com a chave de índice da
+  versão correspondente; o valor inclui o `user_id`. Não é cifra reversível e
+  não substitui o AES dos campos originais.
+- **Fórmula**: `HMAC(indexKey(key_version), "transaction-search" + 0x00 +
+  user_id + 0x1F + token_normalizado)`. O `user_id` impede correlação entre
+  titulares que compartilhem o mesmo token.
+- **Sem texto claro**: `transaction_search_token` não tem coluna de descrição,
+  merchant, termo, valor, prefixo legível ou comprimento. A normalização
+  (NFKC, minúsculas, sem acentos, pontuação → espaço) é única para indexar e
+  consultar.
+- **Vazamento residual aceito**: igualdade, prefixo e frequência de tokens são
+  observáveis no banco; um adversário com o key ring pode testar dicionário.
+  Não há promessa de conhecimento zero nem ocultação do fato de que o servidor
+  detém as chaves. O objetivo é impedir texto puro e leitura casual, não resistir
+  a quem controla banco e key ring (ADR-0010, `RISK-F04-01`).
+- **Limites de consulta**: até 5 termos, 2–64 caracteres por termo, `q` até 200,
+  prefixo de 3–20, varredura de faixa de valor até 20.000 candidatos, rate limit
+  de 30 consultas/min/usuário (em memória por instância) e timeout de 5 s. Acima
+  disso: `SEARCH_TOO_BROAD`, `SEARCH_RATE_LIMITED` ou `SEARCH_TIMEOUT`.
+- **Categorização**: `transaction.provider_category_enc`,
+  `categorization_rule.name_enc`, `categorization_rule.matcher_value_enc` e
+  `transaction_correction.reason_enc` são AES-256-GCM com AAD do registro e entram
+  no `KeyRotationJob`. Nome, condição e motivo nunca aparecem em log, telemetria
+  ou mensagem de erro.
+- **Rotação do índice**: `transaction_search_token` é HMAC e **não** entra no
+  `KeyRotationJob`; a rotação da chave de índice reindexa os tokens e usa
+  consulta multi-versão até a limpeza das versões antigas.
+- **Logs e auditoria**: termos, descrições, valores, merchant, HMAC, tokens e
+  IDs externos integrais não são registrados. Auditoria de regra/lote guarda
+  quem, quando, operação, contagens e resultado, sem o texto pesquisado.
+- **Exportação**: tokens HMAC e `key_version` nunca são exportados. Campos
+  cifrados só são decifrados para o titular quando o dataset correspondente
+  existe na exportação.
+- **Operação**: inspeção, backfill, rotação e restore em
+  [`runbooks/search-index.md`](runbooks/search-index.md),
+  [`runbooks/key-rotation.md`](runbooks/key-rotation.md) e
+  [`runbooks/restore.md`](runbooks/restore.md).

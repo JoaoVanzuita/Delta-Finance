@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TransactionsPage } from '@/features/transactions/pages/TransactionsPage'
@@ -35,9 +35,25 @@ const IMPORTED = {
   amount: '-30.00',
 }
 
+const OLD = {
+  ...IMPORTED,
+  id: 'old-1',
+  description: 'Compra antiga',
+  amount: '-12.00',
+}
+
 function LocationProbe() {
   const location = useLocation()
   return <output data-testid="location">{location.search}</output>
+}
+
+function BackButton() {
+  const navigate = useNavigate()
+  return (
+    <button type="button" onClick={() => navigate(-1)}>
+      voltar
+    </button>
+  )
 }
 
 function renderTransactions(route = '/transactions') {
@@ -45,6 +61,7 @@ function renderTransactions(route = '/transactions') {
     <>
       <TransactionsPage />
       <LocationProbe />
+      <BackButton />
     </>,
     { route },
   )
@@ -62,8 +79,66 @@ function stubApi(deleteResponse: () => Response = () => jsonResponse(null, 204))
     if (url.includes('/transactions/manual-1') && init.method === 'DELETE') {
       return deleteResponse()
     }
+    if (url.includes('/category-history')) {
+      return jsonResponse({ items: [], hasMore: false })
+    }
+    if (/\/transactions\/[^/?]+$/.test(url) && (!init.method || init.method === 'GET')) {
+      const id = url.split('/transactions/')[1]?.split('?')[0] ?? ''
+      return jsonResponse(id === 'imported-1' ? IMPORTED : MANUAL)
+    }
     if (url.includes('/transactions')) {
-      return jsonResponse({ items: [MANUAL, IMPORTED], hasMore: false })
+      const params = new URL(url, 'http://localhost').searchParams
+      const q = params.get('q')
+      if (q === 'antiga') {
+        return jsonResponse({
+          items: [OLD],
+          hasMore: false,
+          total: 1,
+          coverage: { status: 'FULL', indexedCount: 2, totalCount: 2 },
+        })
+      }
+      if (q === 'parcial') {
+        return jsonResponse({
+          items: [MANUAL],
+          hasMore: false,
+          total: 1,
+          coverage: { status: 'PARTIAL', indexedCount: 1, totalCount: 3 },
+        })
+      }
+      if (q === 'nada') {
+        return jsonResponse({
+          items: [],
+          hasMore: false,
+          total: 0,
+          coverage: { status: 'FULL', indexedCount: 2, totalCount: 2 },
+        })
+      }
+      if (q === 'indisponivel') {
+        return jsonResponse(
+          {
+            type: 'about:blank',
+            title: 'Serviço indisponível',
+            status: 503,
+            code: 'SEARCH_INDEX_UNAVAILABLE',
+            detail: 'O índice de busca está indisponível. Tente novamente mais tarde.',
+          },
+          503,
+        )
+      }
+      if (q) {
+        return jsonResponse({
+          items: [MANUAL],
+          hasMore: false,
+          total: 1,
+          coverage: { status: 'FULL', indexedCount: 2, totalCount: 2 },
+        })
+      }
+      return jsonResponse({
+        items: [MANUAL, IMPORTED],
+        hasMore: false,
+        total: null,
+        coverage: null,
+      })
     }
     if (url.includes('/accounts')) {
       return jsonResponse({
@@ -162,20 +237,374 @@ describe('exclusão de lançamento manual', () => {
     ).toBeInTheDocument()
   })
 
-  it('busca apenas nos registros carregados', async () => {
+  it('busca em todo o histórico do servidor, não apenas nos carregados', async () => {
+    const fetchMock = stubApi()
+    const user = userEvent.setup()
+    renderTransactions()
+
+    await screen.findByText('Conta de luz')
+    await user.type(screen.getByRole('searchbox'), 'antiga')
+
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(
+          ([url]) => String(url).includes('/transactions') && String(url).includes('q=antiga'),
+        ),
+      ).toBe(true)
+    })
+    expect(await screen.findByText('Compra antiga')).toBeInTheDocument()
+    expect(screen.queryByText('Compra importada')).not.toBeInTheDocument()
+    expect(screen.getByText(/busca em todo o histórico/)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByTestId('location').textContent ?? '').toContain('q=antiga')
+    })
+    expect(screen.queryByText(/Busca local/)).not.toBeInTheDocument()
+  })
+
+  it('sinaliza busca parcial e estado vazio por termo', async () => {
     stubApi()
     const user = userEvent.setup()
     renderTransactions()
 
     await screen.findByText('Conta de luz')
-    await user.type(screen.getByLabelText('Buscar nas transações carregadas'), 'luz')
+    await user.type(screen.getByRole('searchbox'), 'parcial')
+    expect(await screen.findByText(/busca parcial \(1 de 3\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/Busque em todo o histórico/i)).not.toBeInTheDocument()
 
-    expect(screen.getAllByText('Conta de luz').length).toBeGreaterThan(0)
+    await user.clear(screen.getByRole('searchbox'))
+    await user.type(screen.getByRole('searchbox'), 'nada')
+    expect(await screen.findByText('Nenhum resultado para esta busca')).toBeInTheDocument()
+    expect(screen.getAllByText(/busca em todo o histórico/).length).toBeGreaterThan(0)
+  })
+
+  it('não promete cobertura total quando a busca é parcial', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderTransactions()
+
+    await screen.findByText('Conta de luz')
+    await user.type(screen.getByRole('searchbox'), 'parcial')
+
+    expect(
+      await screen.findByRole('searchbox', { name: 'Buscar no histórico' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('searchbox', { name: 'Buscar em todas as transações' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('não promete cobertura total antes de a cobertura ser conhecida', async () => {
+    stubApi()
+    renderTransactions()
+
+    expect(
+      await screen.findByRole('searchbox', { name: 'Buscar no histórico' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('searchbox', { name: 'Buscar em todas as transações' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('usa a moeda do filtro nos chips de valor', async () => {
+    stubApi()
+    renderTransactions('/transactions?currency=USD&minAmount=10')
+
+    await screen.findByText('Conta de luz')
+    const chip = screen.getByText(/Mínimo:/)
+    expect(chip).toHaveTextContent(/US\$|USD|10,00/)
+    expect(chip).not.toHaveTextContent('R$')
+  })
+
+  it('mostra indisponibilidade do índice em vez de lista vazia enganosa', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderTransactions()
+
+    await screen.findByText('Conta de luz')
+    await user.type(screen.getByRole('searchbox'), 'indisponivel')
+
+    expect(await screen.findByText('A busca está indisponível')).toBeInTheDocument()
+    expect(screen.getByText(/índice de busca está indisponível/)).toBeInTheDocument()
+    expect(screen.queryByText('Nenhum resultado para esta busca')).not.toBeInTheDocument()
+  })
+
+  it('ignora resposta obsoleta de um termo anterior', async () => {
+    const pending = new Map<string, (response: Response) => void>()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.includes('/transactions')) {
+          const q = new URL(url, 'http://localhost').searchParams.get('q')
+          if (q === 'a' || q === 'ab') {
+            return new Promise<Response>((resolve) => pending.set(q, resolve))
+          }
+          return Promise.resolve(
+            jsonResponse({ items: [MANUAL], hasMore: false, total: 1, coverage: null }),
+          )
+        }
+        if (url.includes('/accounts')) {
+          return Promise.resolve(
+            jsonResponse({
+              items: [
+                {
+                  id: 'acc-1',
+                  type: 'BANK',
+                  origin: 'MANUAL',
+                  alias: 'Conta Casa',
+                  currency: 'BRL',
+                  currentBalance: '500.00',
+                  status: 'ACTIVE',
+                },
+              ],
+            }),
+          )
+        }
+        if (url.includes('/categories')) {
+          return Promise.resolve(
+            jsonResponse({
+              items: [{ id: 'cat-1', name: 'Casa', kind: 'EXPENSE', status: 'ACTIVE' }],
+            }),
+          )
+        }
+        return Promise.resolve(jsonResponse({}, 404))
+      }),
+    )
+    const user = userEvent.setup()
+    renderTransactions()
+
+    await screen.findByText('Conta de luz')
+    const input = screen.getByRole('searchbox')
+    await user.type(input, 'a')
+    await waitFor(() => expect(pending.has('a')).toBe(true))
+    await user.type(input, 'b')
+    await waitFor(() => expect(pending.has('ab')).toBe(true))
+
+    pending.get('ab')?.(jsonResponse({ items: [OLD], hasMore: false, total: 1, coverage: null }))
+    expect(await screen.findByText('Compra antiga')).toBeInTheDocument()
+
+    pending.get('a')?.(
+      jsonResponse({ items: [IMPORTED], hasMore: false, total: 1, coverage: null }),
+    )
+    await waitFor(() => {
+      expect(screen.getByTestId('location').textContent ?? '').toContain('q=ab')
+    })
+    expect(screen.getByText('Compra antiga')).toBeInTheDocument()
     expect(screen.queryByText('Compra importada')).not.toBeInTheDocument()
-    expect(screen.getByText(/Busca local em 2 transação/)).toBeInTheDocument()
+  })
 
-    await user.clear(screen.getByLabelText('Buscar nas transações carregadas'))
-    expect(await screen.findByText('Compra importada')).toBeInTheDocument()
+  it('mantém filtros comuns visíveis fora do drawer', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderTransactions()
+
+    await screen.findByText('Conta de luz')
+    expect(screen.getByLabelText('Conta')).toBeInTheDocument()
+    expect(screen.getByLabelText('Categoria')).toBeInTheDocument()
+    expect(screen.getByLabelText('Tipo')).toBeInTheDocument()
+    expect(screen.getByLabelText('De')).toBeInTheDocument()
+    expect(screen.getByLabelText('Até')).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Conta'), 'acc-1')
+    await user.selectOptions(screen.getByLabelText('Tipo'), 'DEBIT')
+    await waitFor(() => {
+      const location = screen.getByTestId('location').textContent ?? ''
+      expect(location).toContain('accountId=acc-1')
+      expect(location).toContain('type=DEBIT')
+    })
+    expect(screen.getByText(/Conta:/)).toBeInTheDocument()
+  })
+
+  it('restaura a janela de paginação a partir da URL', async () => {
+    const fetchMock = vi.fn((url: string) => {
+      if (url.includes('/transactions')) {
+        const params = new URL(url, 'http://localhost').searchParams
+        if (params.get('cursor') === 'page-2') {
+          return Promise.resolve(
+            jsonResponse({ items: [OLD], hasMore: false, total: 3, coverage: null }),
+          )
+        }
+        return Promise.resolve(
+          jsonResponse({
+            items: [MANUAL],
+            hasMore: true,
+            nextCursor: 'page-2',
+            total: 3,
+            coverage: null,
+          }),
+        )
+      }
+      if (url.includes('/accounts')) {
+        return Promise.resolve(jsonResponse({ items: [] }))
+      }
+      if (url.includes('/categories')) {
+        return Promise.resolve(jsonResponse({ items: [] }))
+      }
+      return Promise.resolve(jsonResponse({}, 404))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderTransactions('/transactions?page=2')
+
+    expect(await screen.findByText('Compra antiga')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByTestId('location').textContent ?? '').toContain('page=2')
+    })
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('cursor=page-2'))).toBe(true)
+  })
+
+  it('reflete selecionar todos e envia exclusões explícitas ao preview', async () => {
+    const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
+      if (url.includes('/transactions/category-batches/preview')) {
+        return jsonResponse({
+          id: 'batch-1',
+          mode: 'ALL_FILTER',
+          status: 'PREVIEW',
+          categoryId: 'cat-1',
+          categoryName: 'Casa',
+          candidateCount: 1,
+          affectedCount: 1,
+          protectedCount: 0,
+          overrideCount: 0,
+          appliedCount: 0,
+          failedCount: 0,
+          previewExpiresAt: '2026-11-24T23:59:59Z',
+          sample: [],
+        })
+      }
+      if (url.includes('/transactions')) {
+        return jsonResponse({
+          items: [MANUAL, IMPORTED],
+          hasMore: false,
+          total: 2,
+          coverage: null,
+        })
+      }
+      if (url.includes('/accounts')) {
+        return jsonResponse({ items: [] })
+      }
+      if (url.includes('/categories')) {
+        return jsonResponse({
+          items: [{ id: 'cat-1', name: 'Casa', kind: 'EXPENSE', active: true }],
+        })
+      }
+      return jsonResponse({}, 404)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
+    const user = userEvent.setup()
+    renderTransactions()
+
+    await screen.findByText('Conta de luz')
+    await user.click(screen.getByRole('button', { name: 'Selecionar todos os 2 resultados' }))
+    expect(screen.getByRole('checkbox', { name: 'Selecionar Conta de luz' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Selecionar Compra importada' })).toBeChecked()
+
+    await user.click(screen.getByRole('checkbox', { name: 'Selecionar Compra importada' }))
+    expect(screen.getByRole('checkbox', { name: 'Selecionar Compra importada' })).not.toBeChecked()
+    await user.selectOptions(screen.getByLabelText('Categoria de destino'), 'cat-1')
+    await user.click(screen.getByRole('button', { name: 'Revisar e aplicar' }))
+
+    await waitFor(() => {
+      const preview = fetchMock.mock.calls.find(([url]) =>
+        String(url).includes('/category-batches/preview'),
+      )
+      expect(preview).toBeTruthy()
+      expect(JSON.parse(String(preview?.[1]?.body)).excludedTransactionIds).toEqual(['imported-1'])
+    })
+  })
+
+  it('restaura página profunda buscando todas as páginas intermediárias', async () => {
+    const fetchMock = vi.fn((url: string) => {
+      if (url.includes('/transactions')) {
+        const cursor = new URL(url, 'http://localhost').searchParams.get('cursor')
+        if (cursor === 'page-3') {
+          return Promise.resolve(
+            jsonResponse({
+              items: [{ ...OLD, id: 'page-3', description: 'Compra página 3' }],
+              hasMore: false,
+              total: 3,
+              coverage: null,
+            }),
+          )
+        }
+        if (cursor === 'page-2') {
+          return Promise.resolve(
+            jsonResponse({
+              items: [{ ...OLD, id: 'page-2', description: 'Compra página 2' }],
+              hasMore: true,
+              nextCursor: 'page-3',
+              total: 3,
+              coverage: null,
+            }),
+          )
+        }
+        return Promise.resolve(
+          jsonResponse({
+            items: [MANUAL],
+            hasMore: true,
+            nextCursor: 'page-2',
+            total: 3,
+            coverage: null,
+          }),
+        )
+      }
+      if (url.includes('/accounts') || url.includes('/categories')) {
+        return Promise.resolve(jsonResponse({ items: [] }))
+      }
+      return Promise.resolve(jsonResponse({}, 404))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderTransactions('/transactions?page=3')
+
+    expect(await screen.findByText('Compra página 3')).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('cursor=page-3'))).toBe(true)
+  })
+
+  it('voltar restaura a janela de paginação anterior', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.includes('/transactions')) {
+          const cursor = new URL(url, 'http://localhost').searchParams.get('cursor')
+          if (cursor === 'page-2') {
+            return Promise.resolve(
+              jsonResponse({
+                items: [{ ...OLD, id: 'page-2', description: 'Compra página 2' }],
+                hasMore: false,
+                total: 2,
+                coverage: null,
+              }),
+            )
+          }
+          return Promise.resolve(
+            jsonResponse({
+              items: [MANUAL],
+              hasMore: true,
+              nextCursor: 'page-2',
+              total: 2,
+              coverage: null,
+            }),
+          )
+        }
+        if (url.includes('/accounts') || url.includes('/categories')) {
+          return Promise.resolve(jsonResponse({ items: [] }))
+        }
+        return Promise.resolve(jsonResponse({}, 404))
+      }),
+    )
+    const user = userEvent.setup()
+    renderTransactions('/transactions')
+
+    await screen.findByText('Conta de luz')
+    await user.click(screen.getByRole('button', { name: 'Carregar mais' }))
+    await screen.findByText('Compra página 2')
+    await waitFor(() => {
+      expect(screen.getByTestId('location').textContent).toContain('page=2')
+    })
+
+    await user.click(screen.getByRole('button', { name: 'voltar' }))
+    await waitFor(() => {
+      expect(screen.getByTestId('location').textContent).not.toContain('page=2')
+    })
   })
 
   it('aplica filtros avançados e preserva na URL', async () => {

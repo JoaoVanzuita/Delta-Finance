@@ -25,5 +25,33 @@ public final class ErrorCode {
   public static final String IDEMPOTENCY_KEY_REUSED = "IDEMPOTENCY_KEY_REUSED";
   public static final String IDEMPOTENCY_IN_PROGRESS = "IDEMPOTENCY_IN_PROGRESS";
 
+  // Busca global (F04). Nenhuma mensagem pode ecoar termo, descrição ou valor.
+  public static final String SEARCH_TERM_TOO_SHORT = "SEARCH_TERM_TOO_SHORT";
+  public static final String SEARCH_TERM_TOO_LONG = "SEARCH_TERM_TOO_LONG";
+  public static final String SEARCH_TOO_MANY_TERMS = "SEARCH_TOO_MANY_TERMS";
+  public static final String SEARCH_TOO_BROAD = "SEARCH_TOO_BROAD";
+  public static final String SEARCH_INVALID_FILTER = "SEARCH_INVALID_FILTER";
+  public static final String SEARCH_RATE_LIMITED = "SEARCH_RATE_LIMITED";
+  public static final String SEARCH_INDEX_UNAVAILABLE = "SEARCH_INDEX_UNAVAILABLE";
+  public static final String SEARCH_TIMEOUT = "SEARCH_TIMEOUT";
+
+  // Categorização, regras e lotes (F04).
+  public static final String BATCH_TOO_LARGE = "BATCH_TOO_LARGE";
+  public static final String BATCH_EXPIRED = "BATCH_EXPIRED";
+  public static final String BATCH_STALE = "BATCH_STALE";
+  public static final String BATCH_ALREADY_APPLIED = "BATCH_ALREADY_APPLIED";
+  public static final String BATCH_UNDO_EXPIRED = "BATCH_UNDO_EXPIRED";
+  public static final String BATCH_UNDO_CONFLICT = "BATCH_UNDO_CONFLICT";
+  public static final String CATEGORY_NATURE_CONFLICT = "CATEGORY_NATURE_CONFLICT";
+  public static final String CATEGORY_INACTIVE = "CATEGORY_INACTIVE";
+  public static final String RULE_NO_CONDITION = "RULE_NO_CONDITION";
+  public static final String RULE_INVALID_MATCHER = "RULE_INVALID_MATCHER";
+  public static final String RULE_CATEGORY_INACTIVE = "RULE_CATEGORY_INACTIVE";
+  public static final String RULE_TOO_MANY = "RULE_TOO_MANY";
+  public static final String RULE_ALREADY_APPLIED = "RULE_ALREADY_APPLIED";
+
+  // Reconciliação (F04).
+  public static final String MATCH_INCOMPATIBLE = "MATCH_INCOMPATIBLE";
+
   private ErrorCode() {}
 }

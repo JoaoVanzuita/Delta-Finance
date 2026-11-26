@@ -35,6 +35,8 @@ export async function invalidateAccountViews(queryClient: QueryClient): Promise<
 export async function invalidateTransactionViews(queryClient: QueryClient): Promise<void> {
   await Promise.all([
     invalidate(queryClient, queryKeys.transactions),
+    invalidate(queryClient, queryKeys.categorizationRules),
+    invalidate(queryClient, ['categorizationBatches']),
     invalidate(queryClient, queryKeys.accounts),
     invalidate(queryClient, queryKeys.accountPrefix),
     invalidate(queryClient, queryKeys.cards),

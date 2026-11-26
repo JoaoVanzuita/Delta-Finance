@@ -52,6 +52,39 @@ export const TRANSACTION_ORIGIN_LABELS: Record<string, string> = {
   MANUAL: 'Manual',
 }
 
+export const CATEGORY_SOURCE_LABELS: Record<string, string> = {
+  PROVIDER: 'Provedor',
+  DEFAULT_TAXONOMY: 'Taxonomia Delta',
+  USER_RULE: 'Regra local',
+  USER_OVERRIDE: 'Correção manual',
+}
+
+export const CATEGORY_RULE_MATCHER_LABELS: Record<string, string> = {
+  MERCHANT: 'Estabelecimento',
+  TOKEN: 'Palavra exata',
+  PHRASE: 'Frase contígua',
+}
+
+export const CATEGORY_CORRECTION_ORIGIN_LABELS: Record<string, string> = {
+  USER_OVERRIDE: 'Correção manual',
+  USER_RULE: 'Regra local',
+  BATCH: 'Lote confirmado',
+  BATCH_UNDO: 'Desfazer lote',
+  RULE_REVERT: 'Reversão de regra',
+  SYSTEM_BACKFILL: 'Backfill do sistema',
+}
+
+export const CATEGORY_BATCH_PROTECTION_LABELS: Record<string, string> = {
+  USER_OVERRIDE: 'Correção manual protegida',
+  RULE_CONFLICT: 'Outra regra vence',
+  RULE_ALREADY_APPLIED: 'Regra já aplicada',
+  CATEGORY_NATURE_CONFLICT: 'Categoria incompatível com a natureza',
+  CATEGORY_INACTIVE: 'Categoria inativa',
+  BATCH_ITEM_FAILED: 'Falha ao aplicar',
+  CATEGORY_CHANGED: 'Categoria alterada depois do lote',
+  TRANSACTION_CHANGED: 'Transação alterada depois do lote',
+}
+
 export const INVOICE_STATUS_LABELS: Record<string, string> = {
   OPEN: 'Aberta',
   CLOSED: 'Fechada',

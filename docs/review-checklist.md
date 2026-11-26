@@ -77,3 +77,61 @@ testes automatizados e o `verify`.
 - [ ] OpenAPI e `schema.d.ts` sincronizados; nenhum endpoint de descoberta.
 - [ ] Migrations imutáveis: `V021` aditiva; `MigrationIT` verde.
 - [ ] Screenshots/evidências sanitizadas.
+
+## F04 — Busca, categorização e lotes
+
+- [ ] Nenhum texto claro de busca: `transaction_search_token` contém apenas
+      IDs, `field_source`, `token_kind`, `token_hmac` (32 bytes), `key_version` e
+      `created_at`; não há descrição, termo, merchant, valor, prefixo legível nem
+      `LIKE` em texto claro.
+- [ ] HMAC inclui `user_id`, domínio e versão da chave; `IndexHmacService` é o
+      único caminho de geração e a consulta nunca cruza titulares.
+- [ ] Cobertura honesta: `FULL` só com `COMPLETED` na versão ativa e
+      `processed_count == total_count` atual; `PARTIAL`/`REBUILDING`/`UNKNOWN`/
+      `UNAVAILABLE` têm estado explícito e não viram lista vazia.
+- [ ] `indexedCount`/`totalCount` contam transações, nunca tokens; a UI não
+      recalcula cobertura nem faz fallback silencioso para busca local.
+- [ ] `USER_OVERRIDE` é preservado por importação, regra, lote, undo e
+      `clearCategory` (inclusive `category_id = null`), sem reaplicar categoria.
+- [ ] Preview de lote persiste exatamente o conjunto exibido, com
+      `expected_version`; apply não alcança itens fora do preview e divergência
+      retorna `BATCH_STALE` sem alterar nada.
+- [ ] Apply/undo são idempotentes e por registro; undo respeita a janela de 24 h,
+      não sobrescreve override/regra posterior e marca
+      `REVERTED`/`PARTIAL_REVERTED`/`UNDO_SKIPPED` corretamente.
+- [ ] Regra é determinística: prioridade, especificidade, antiguidade e `id`;
+      sem regex, IA ou serviço externo; `definition_version` só muda em edição
+      semântica. Sugestão (`suggested*`) é somente leitura.
+- [ ] Avaliação de regra exige categoria ativa e `CategoryNatureGuard`; regra
+      sem tipo não transforma transferência/pagamento de fatura em receita/despesa.
+- [ ] Aplicação retroativa de regra grava `USER_RULE` com regra/versão; undo
+      restaura origem/regra/versão e `revert` restaura a classificação anterior.
+- [ ] Overrides só entram no lote com `includeProtected=true` explícito e
+      identificação individual; o padrão continua protegido.
+- [ ] Idempotência cobre preview/apply/undo de lote e CRUD/preview/revert de
+      regra; repetir a mesma chave devolve a mesma resposta.
+- [ ] Conflito de regra exibe a regra vencedora real e a contagem de candidatos
+      vencidos; a regra-alvo não é apresentada como vencedora quando perde.
+- [ ] Aplicação de regra mostra aplicados/falhas por transação e permite repetir
+      apenas os falhos.
+- [ ] Motivo opcional de correção é cifrado (`reason_enc`), exibido no histórico
+      e nunca aparece em log/erro/exportação; entra no `KeyRotationJob`.
+- [ ] `externalIdMasked` expõe no máximo os últimos 4 caracteres; o ID integral
+      não aparece em API, URL, log ou screenshot.
+- [ ] Sem N+1: categorias/regras da página são carregadas em lote e
+      `QueryBudgetIT` cobre a busca; paginação usa cursor.
+- [ ] Limites aplicados no backend: 5 termos, 2–64 caracteres, prefixo 3–20,
+      varredura de valor até 20.000, rate limit 30/min e timeout de 5 s.
+- [ ] `provider_category_enc`, `categorization_rule.name_enc`,
+      `matcher_value_enc` e `transaction_correction.reason_enc` são cifrados e
+      entram no `KeyRotationJob`; nome, condição, motivo, termo, descrição, valor
+      e HMAC não vão para log/erro/exportação.
+- [ ] Contrato e schema sincronizados: `openapi.yaml`, `schema.d.ts`,
+      `npm run openapi:check`, `TransactionPage.total/coverage` e os novos
+      endpoints de detalhe/histórico/regras/lotes.
+- [ ] Isolamento A/B cobre busca, detalhe, preview, apply, undo, regras e
+      histórico; recurso alheio responde 404 sem revelar existência.
+- [ ] Migrations `V022`–`V028` aditivas, `MigrationIT` verde e nenhuma migration
+      aplicada editada. Screenshots/evidências sanitizadas.
+- [ ] Performance medida e registrada para busca de 10.000 transações, preview
+      de 10.000 candidatos, rate limit e limites de varredura/timeout.

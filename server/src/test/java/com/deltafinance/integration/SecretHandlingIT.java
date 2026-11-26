@@ -167,6 +167,61 @@ class SecretHandlingIT extends PostgresTestBase {
     assertThat(matches).isZero();
   }
 
+  @Test
+  void camposDeBuscaRegraEProvedorNaoSaoPersistidosEmTextoPuro() throws Exception {
+    configure(alice, ALICE_CLIENT, ALICE_SECRET);
+    alice
+        .post("/api/v1/connections", Map.of("itemId", "item-alice"))
+        .andExpect(status().isCreated());
+    String categoryId =
+        jsonMapper
+            .readTree(
+                alice
+                    .post("/api/v1/categories", Map.of("name", "Regras seguras", "kind", "EXPENSE"))
+                    .andExpect(status().isCreated())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+            .path("id")
+            .asString();
+    alice
+        .post(
+            "/api/v1/categorization-rules",
+            Map.of(
+                "name",
+                "Regra Secreta",
+                "matcherKind",
+                "TOKEN",
+                "matcherValue",
+                "padariasecreta",
+                "categoryId",
+                categoryId))
+        .andExpect(status().isCreated());
+
+    String nameCipher =
+        jdbcTemplate.queryForObject(
+            "select encode(name_enc, 'escape') from categorization_rule limit 1", String.class);
+    String matcherCipher =
+        jdbcTemplate.queryForObject(
+            "select encode(matcher_value_enc, 'escape') from categorization_rule limit 1",
+            String.class);
+    String providerCipher =
+        jdbcTemplate.queryForObject(
+            "select encode(provider_category_enc, 'escape') from transaction"
+                + " where provider_category_enc is not null limit 1",
+            String.class);
+    assertThat(nameCipher).doesNotContain("Regra Secreta");
+    assertThat(matcherCipher).doesNotContain("padariasecreta");
+    assertThat(providerCipher).doesNotContain("Alimentação");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from information_schema.columns"
+                    + " where table_name = 'transaction_search_token'"
+                    + " and column_name in ('term','description','text','value')",
+                Integer.class))
+        .isZero();
+  }
+
   private void configure(AuthTestClient client, String clientId, String secret) throws Exception {
     client
         .put("/api/v1/integrations/pluggy", Map.of("clientId", clientId, "clientSecret", secret))

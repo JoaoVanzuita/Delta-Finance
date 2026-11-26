@@ -110,6 +110,86 @@ class QueryBudgetIT extends PostgresTestBase {
     assertThat(detailQueries).as("queries do detalhe da fatura: %s", detailQueries).isLessThan(80);
   }
 
+  @Test
+  void buscaDe50ResultadosNaoFazN1DeCategoria() throws Exception {
+    String cash =
+        json(alice
+                .post(
+                    "/api/v1/accounts",
+                    Map.of(
+                        "type",
+                        "CASH",
+                        "alias",
+                        "Conta busca",
+                        "referenceBalance",
+                        "1000.00",
+                        "referenceDate",
+                        "2026-10-01T12:00:00Z",
+                        "currency",
+                        "BRL"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    for (int index = 0; index < 50; index++) {
+      Map<String, Object> body = new LinkedHashMap<>();
+      body.put("accountId", cash);
+      body.put("type", "DEBIT");
+      body.put("amount", "10.00");
+      body.put("description", "Compra busca " + index);
+      body.put("postedOn", "2026-10-0" + (index % 9 + 1));
+      alice.post("/api/v1/transactions", body).andExpect(status().isCreated());
+    }
+    long queries =
+        countQueries(() -> alice.get("/api/v1/transactions?q=compra&limit=50&prefix=false"));
+    assertThat(queries).as("queries da busca com 50 resultados: %s", queries).isLessThan(30);
+  }
+
+  @Test
+  void historicoDeCategoriaPorPaginaDentroDoOrcamento() throws Exception {
+    String transactionId =
+        json(alice
+                .get("/api/v1/transactions?accountId=" + cardId + "&limit=1")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("items")
+            .get(0)
+            .path("id")
+            .asString();
+    String first = createCategory("Histórico A");
+    String second = createCategory("Histórico B");
+    alice
+        .patch("/api/v1/transactions/" + transactionId, Map.of("categoryId", first))
+        .andExpect(status().isOk());
+    alice
+        .patch("/api/v1/transactions/" + transactionId, Map.of("categoryId", second))
+        .andExpect(status().isOk());
+    alice
+        .patch("/api/v1/transactions/" + transactionId, Map.of("categoryId", first))
+        .andExpect(status().isOk());
+
+    long queries =
+        countQueries(
+            () ->
+                alice.get("/api/v1/transactions/" + transactionId + "/category-history?limit=50"));
+    assertThat(queries).as("queries do histórico de categoria: %s", queries).isLessThan(10);
+  }
+
+  private String createCategory(String name) throws Exception {
+    return json(alice
+            .post("/api/v1/categories", Map.of("name", name, "kind", "EXPENSE"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString())
+        .path("id")
+        .asString();
+  }
+
   private long countQueries(CheckedRequest request) throws Exception {
     QueryCountHolder.clear();
     request.perform().andExpect(status().isOk());

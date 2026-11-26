@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Search, Tags } from 'lucide-react'
+import { Link } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -76,13 +77,21 @@ export function CategoriesPage() {
         title="Categorias"
         description="Classificação de receitas e despesas."
         actions={
-          <Button
-            type="button"
-            onClick={() => setCreating(true)}
-            leadingIcon={<Plus className="size-4" />}
-          >
-            Nova categoria
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/categories/rules"
+              className="inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-body-sm font-semibold text-ink hover:bg-surface-muted"
+            >
+              Regras
+            </Link>
+            <Button
+              type="button"
+              onClick={() => setCreating(true)}
+              leadingIcon={<Plus className="size-4" />}
+            >
+              Nova categoria
+            </Button>
+          </div>
         }
       />
 

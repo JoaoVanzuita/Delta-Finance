@@ -184,9 +184,12 @@ public abstract class PostgresTestBase {
     jdbcTemplate.execute("delete from invoice_item");
     jdbcTemplate.execute("delete from invoice");
     jdbcTemplate.execute("delete from internal_match");
+    jdbcTemplate.execute("delete from categorization_batch_item");
+    jdbcTemplate.execute("delete from categorization_batch");
     jdbcTemplate.execute("delete from transaction_correction");
     jdbcTemplate.execute("delete from external_identity_history");
     jdbcTemplate.execute("delete from transaction");
+    jdbcTemplate.execute("delete from categorization_rule");
     jdbcTemplate.execute("delete from card_profile");
     jdbcTemplate.execute("delete from financial_account");
     jdbcTemplate.execute("delete from category");

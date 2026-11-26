@@ -270,21 +270,40 @@ receitas` e `Transferências externas (saídas)` × `(entradas)`. A categoria
 ### Transações (`/transactions`)
 
 - **Arquivo:** `features/transactions/pages/TransactionsPage.tsx` · protegida.
-- **Propósito:** lista operacional agrupada por data, com busca local explícita,
-  filtros avançados em drawer, detalhe em drawer e correção contextual.
-- **Filtros:** `accountId`, `categoryId`, `status`, `type`, `origin`, `from`, `to`,
-  `minAmount`, `maxAmount` na URL; validação de intervalo e faixa; chips ativos.
-- **Busca:** somente client-side sobre os registros já carregados; a interface
-  informa quantos registros foram considerados e não promete busca global.
+- **Propósito:** lista operacional agrupada por data, com busca global no backend,
+  filtros comuns visíveis (período, conta, categoria e tipo) e avançados em
+  drawer, seleção múltipla com preview de lote, detalhe em drawer e correção
+  contextual.
+- **Filtros:** `q`, `prefix`, `accountId`, `categoryId`, `uncategorized`, `currency`,
+  `status`, `type`, `origin`, `from`, `to`, `minAmount`, `maxAmount` e `page` na
+  URL; período, conta, categoria e tipo visíveis, valor/origem/status no drawer;
+  validação de intervalo e faixa; chips ativos; `uncategorized` exclusivo com
+  `categoryId`. Recarregar/voltar restaura termo, filtros e janela de paginação.
+- **Busca:** `GET /api/v1/transactions?q=` no backend, com debounce de 300 ms,
+  `replace: true`, URL restaurável e cobertura `FULL/PARTIAL/REBUILDING/UNKNOWN/
+UNAVAILABLE`. A tela nunca filtra apenas os registros carregados nem apresenta
+  resultado parcial como histórico completo.
 - **Linha:** categoria com ícone/cor determinística, descrição, tipo, conta,
-  status, valor alinhado e origem; ações secundárias em menu contextual.
-- **Detalhe:** `TransactionDetailDrawer` com conta, categoria, origem, estado,
-  conciliação, observações, vínculo de reembolso/chargeback, fatura,
-  `editedFields`, correção e exclusão de lançamento manual.
-- **API:** `GET /api/v1/transactions` (cursor, limite 50); `PATCH` e `DELETE`
-  permanecem nos componentes existentes.
-- **Estados:** skeleton; erro; sem transações; busca sem resultado; filtros sem
-  resultado; carregar mais.
+  status técnico quando aplicável, valor alinhado e checkbox de seleção; ações
+  secundárias em menu contextual com edição rápida de categoria.
+- **Detalhe:** `TransactionDetailDrawer` com proveniência da categoria, regra/
+  versão/prioridade/condição correspondida, aviso de regra alterada desde a
+  classificação, categoria do provedor, descrição/valor/moeda de origem, ID
+  externo mascarado (últimos 4), histórico de categoria com regra e reversão,
+  sugestão somente leitura, conciliação, observações, vínculo de
+  reembolso/chargeback, fatura, `editedFields`, correção e exclusão de lançamento
+  manual; erro do detalhe é explícito e permite tentar novamente.
+- **Lote:** `BatchToolbar` + `BatchPreviewDialog` com conjunto exato, critério de
+  semelhança/campos afetados, protegidos, moedas, cobertura parcial quando houver
+  termo, apply por item com resultado por transação e “Desfazer” dentro de 24 h.
+- **API:** `GET /api/v1/transactions` (cursor, limite 50, `total`/`coverage`),
+  `GET /api/v1/transactions/{id}`, `GET /api/v1/transactions/{id}/category-history`,
+  `PATCH`/`DELETE`, `POST /api/v1/transactions/category-batches/preview`,
+  `GET .../{id}`, `GET .../{id}/items`, `POST .../{id}/apply` e `POST .../{id}/undo`.
+- **Estados:** skeleton; erro; sem transações; busca sem resultado; busca parcial;
+  índice indisponível; filtros sem resultado; carregar mais.
+- **Regras:** link para `/categories/rules` a partir de Categorias, sem novo
+  destino no menu.
 - **Funcionalidade:** [Transações](features.md#9-transações-e-lançamentos-manuais).
 
 ### Novo lançamento manual (`/transactions/new`)
@@ -679,17 +698,17 @@ As áreas administrativas compartilham `SettingsLayout`
 
 ## F02 — Instituições conectadas
 
-| Tela/estado | Rota | Descrição |
-| --- | --- | --- |
-| Instituições conectadas | `/settings/integration` | CTA “Conectar instituição”, banner `?connected=1`, resumo do resultado, lista de conexões, limite do conector e configuração Meu Pluggy recolhível. |
-| Resultado pendente | `/settings/integration?connected=1` | Importação inicial em andamento; contagens “em andamento”, sem zero artificial. |
-| Resultado concluído/parcial | idem | Contagens separadas, cobertura por produto e timestamps distintos. |
-| Wizard — introdução | `/settings/integration/connect?step=intro` | Explica Meu Pluggy, leitura autorizada, ausência de pagamentos, cadência do provedor e necessidade do código. |
-| Wizard — credenciais | `?step=credentials` | Seção avançada com Client ID, Client Secret write-only e validação antes de salvar. |
-| Wizard — código | `?step=code` | Campo “Código da conexão” (ajuda “também chamado de Item ID”), exemplo, colagem, limite e erro acessível. |
-| Remoção | diálogo na página central | “Desativar e manter dados” (seguro) e “Excluir conexão e dados” (confirmação deliberada), com consequências explícitas. |
-| Dashboard vazio | `/dashboard` | “Comece conectando uma instituição” somente sem conexões e sem dados. |
-| Navegação | Configurações | Rótulo curto “Instituições” mantendo `/settings/integration`. |
+| Tela/estado                 | Rota                                       | Descrição                                                                                                                                           |
+| --------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Instituições conectadas     | `/settings/integration`                    | CTA “Conectar instituição”, banner `?connected=1`, resumo do resultado, lista de conexões, limite do conector e configuração Meu Pluggy recolhível. |
+| Resultado pendente          | `/settings/integration?connected=1`        | Importação inicial em andamento; contagens “em andamento”, sem zero artificial.                                                                     |
+| Resultado concluído/parcial | idem                                       | Contagens separadas, cobertura por produto e timestamps distintos.                                                                                  |
+| Wizard — introdução         | `/settings/integration/connect?step=intro` | Explica Meu Pluggy, leitura autorizada, ausência de pagamentos, cadência do provedor e necessidade do código.                                       |
+| Wizard — credenciais        | `?step=credentials`                        | Seção avançada com Client ID, Client Secret write-only e validação antes de salvar.                                                                 |
+| Wizard — código             | `?step=code`                               | Campo “Código da conexão” (ajuda “também chamado de Item ID”), exemplo, colagem, limite e erro acessível.                                           |
+| Remoção                     | diálogo na página central                  | “Desativar e manter dados” (seguro) e “Excluir conexão e dados” (confirmação deliberada), com consequências explícitas.                             |
+| Dashboard vazio             | `/dashboard`                               | “Comece conectando uma instituição” somente sem conexões e sem dados.                                                                               |
+| Navegação                   | Configurações                              | Rótulo curto “Instituições” mantendo `/settings/integration`.                                                                                       |
 
 Capturas em `client/screenshots-output/` são sanitizadas: sem Item ID integral,
 Client Secret, API Key, PII ou valor financeiro real.

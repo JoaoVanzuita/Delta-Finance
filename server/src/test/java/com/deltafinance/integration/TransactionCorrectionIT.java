@@ -50,6 +50,9 @@ class TransactionCorrectionIT extends PostgresTestBase {
   @Autowired private SyncJobService syncJobService;
   @Autowired private PluggyRateLimiter rateLimiter;
 
+  @Autowired
+  private com.deltafinance.transactions.config.CategorizationProperties categorizationProperties;
+
   private AuthTestClient alice;
   private AuthTestClient bob;
   private String connectionId;
@@ -113,6 +116,7 @@ class TransactionCorrectionIT extends PostgresTestBase {
                 "amount", "-90.00",
                 "postedOn", "2026-10-19",
                 "categoryId", categoryId,
+                "reason", "Compra revisada",
                 "notes", "Compra revisada"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.description").value("Mercado corrigido"))
@@ -129,6 +133,34 @@ class TransactionCorrectionIT extends PostgresTestBase {
         .isEqualTo(5);
     assertThat(count("select count(*) from audit_event where event_type = 'TRANSACTION_CORRECTED'"))
         .isEqualTo(1);
+
+    JsonNode history =
+        jsonMapper.readTree(
+            alice
+                .get("/api/v1/transactions/" + transactionId + "/category-history")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(history.path("items").get(0).path("reason").asString()).isEqualTo("Compra revisada");
+
+    // Repetir a mesma correção (mesmo valor) é idempotente e não duplica histórico.
+    alice
+        .patch(
+            "/api/v1/transactions/" + transactionId,
+            Map.of(
+                "description", "Mercado corrigido",
+                "amount", "-90.00",
+                "postedOn", "2026-10-19",
+                "categoryId", categoryId,
+                "reason", "Compra revisada",
+                "notes", "Compra revisada"))
+        .andExpect(status().isOk());
+    assertThat(
+            count(
+                "select count(*) from transaction_correction where transaction_id = ?",
+                java.util.UUID.fromString(transactionId)))
+        .isEqualTo(5);
 
     // A origem muda todos os campos corrigidos em uma sincronização posterior.
     PLUGGY.setTransactions(
@@ -165,6 +197,44 @@ class TransactionCorrectionIT extends PostgresTestBase {
             count(
                 "select count(*) from audit_event where event_type = 'TRANSACTION_SOURCE_PRESERVED'"))
         .isGreaterThanOrEqualTo(1);
+  }
+
+  @Test
+  void flagDeCategorizacaoDesligadaBloqueiaCategoriaMasNaoDescricao() throws Exception {
+    String categoryId = createCategory("Casa");
+    categorizationProperties.setEnabled(false);
+    try {
+      alice
+          .patch("/api/v1/transactions/" + transactionId, Map.of("categoryId", categoryId))
+          .andExpect(status().isServiceUnavailable())
+          .andExpect(jsonPath("$.code").value("CONFLICT"));
+      alice
+          .patch("/api/v1/transactions/" + transactionId, Map.of("description", "Mercado ajustado"))
+          .andExpect(status().isOk());
+    } finally {
+      categorizationProperties.setEnabled(true);
+    }
+  }
+
+  @Test
+  void flagDesligadaPermiteReverterCategoriaPeloHistorico() throws Exception {
+    String first = createCategory("Casa reversão");
+    String second = createCategory("Lazer reversão");
+    alice
+        .patch("/api/v1/transactions/" + transactionId, Map.of("categoryId", first))
+        .andExpect(status().isOk());
+    alice
+        .patch("/api/v1/transactions/" + transactionId, Map.of("categoryId", second))
+        .andExpect(status().isOk());
+    categorizationProperties.setEnabled(false);
+    try {
+      alice
+          .patch("/api/v1/transactions/" + transactionId, Map.of("categoryId", first))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.categoryName").value("Casa reversão"));
+    } finally {
+      categorizationProperties.setEnabled(true);
+    }
   }
 
   @Test

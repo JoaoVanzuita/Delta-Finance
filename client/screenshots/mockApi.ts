@@ -65,6 +65,46 @@ function notFound(route: Route): Promise<void> {
   })
 }
 
+/** Lote sintético usado apenas nas capturas de tela da F04. */
+function screenshotBatch(db: Db) {
+  const sample = db.transactions.slice(0, 2).map((transaction) => ({
+    transactionId: transaction.id,
+    description: transaction.description,
+    accountName:
+      db.accounts.find((account) => account.id === transaction.accountId)?.alias ?? 'Conta',
+    amount: transaction.amount,
+    currency: transaction.currency,
+    status: transaction.status,
+    type: transaction.type,
+    postedOn: transaction.postedOn,
+    result: 'PENDING',
+    previousCategorySource: transaction.categorySource ?? 'PROVIDER',
+  }))
+  return {
+    id: 'batch-1',
+    mode: 'SELECTION',
+    status: 'PREVIEW',
+    categoryId: db.categories[0]?.id ?? 'cat-1',
+    categoryName: db.categories[0]?.name ?? 'Categoria',
+    candidateCount: db.transactions.length,
+    affectedCount: Math.max(0, db.transactions.length - 1),
+    protectedCount: db.transactions.length > 0 ? 1 : 0,
+    overrideCount: 1,
+    incompatibleCount: 0,
+    appliedCount: 0,
+    failedCount: 0,
+    previewExpiresAt: '2026-11-24T23:59:59Z',
+    currencies: [{ key: 'BRL', count: db.transactions.length, total: '2500.00' }],
+    statuses: [{ key: 'POSTED', count: db.transactions.length }],
+    types: [{ key: 'DEBIT', count: db.transactions.length }],
+    conflicts: [
+      { ruleId: 'rule-1', ruleName: 'Padaria', priority: 500, matchedCount: 2, winner: true },
+      { ruleId: 'rule-2', ruleName: 'Mercado', priority: 900, matchedCount: 1, winner: false },
+    ],
+    sample,
+  }
+}
+
 function daysUntil(from: string, dueDate: string): number {
   const start = Date.parse(`${from}T12:00:00Z`)
   const end = Date.parse(`${dueDate}T12:00:00Z`)
@@ -618,22 +658,76 @@ export async function installMockApi(
       )
     }
 
-    // Transações (com filtros por conta/categoria/estado/tipo/origem).
+    // Transações (com filtros por conta/categoria/estado/tipo/origem e busca).
     if (path === '/transactions' && method === 'GET') {
       const accountId = url.searchParams.get('accountId')
       const categoryId = url.searchParams.get('categoryId')
       const status = url.searchParams.get('status')
       const type = url.searchParams.get('type')
       const origin = url.searchParams.get('origin')
+      const q = url.searchParams.get('q')?.trim().toLowerCase()
+      const uncategorized = url.searchParams.get('uncategorized') === 'true'
+      const currency = url.searchParams.get('currency')
+      if (q === 'erro') {
+        return problem(
+          route,
+          503,
+          'SEARCH_INDEX_UNAVAILABLE',
+          'O índice de busca está indisponível.',
+        )
+      }
       const items = db.transactions.filter((transaction) => {
         if (accountId && transaction.accountId !== accountId) return false
         if (categoryId && transaction.categoryId !== categoryId) return false
+        if (uncategorized && transaction.categoryId) return false
+        if (currency && transaction.currency !== currency) return false
         if (status && transaction.status !== status) return false
         if (type && transaction.type !== type) return false
         if (origin && transaction.source !== origin) return false
+        if (q && !`${transaction.description ?? ''}`.toLowerCase().includes(q)) return false
         return true
       })
-      return json(route, 200, { items, hasMore: false })
+      const partial = url.searchParams.get('partial') === 'true'
+      return json(route, 200, {
+        items,
+        hasMore: false,
+        total: items.length,
+        coverage: q
+          ? {
+              status: partial ? 'PARTIAL' : 'FULL',
+              indexedCount: partial ? Math.max(0, items.length - 1) : items.length,
+              totalCount: partial ? items.length + 1 : items.length,
+            }
+          : null,
+      })
+    }
+    if (
+      path.startsWith('/transactions/') &&
+      path.endsWith('/category-history') &&
+      method === 'GET'
+    ) {
+      return json(route, 200, {
+        items: [
+          {
+            id: 'history-1',
+            changedAt: '2026-10-20T12:00:00Z',
+            origin: 'USER_OVERRIDE',
+            oldCategoryId: 'cat-feira',
+            oldCategoryName: 'Feira',
+            newCategoryId: 'cat-moradia',
+            newCategoryName: 'Moradia',
+            categorySourceBefore: 'PROVIDER',
+            categorySourceAfter: 'USER_OVERRIDE',
+            reason: 'Correção pontual',
+          },
+        ],
+        hasMore: false,
+      })
+    }
+    if (path.startsWith('/transactions/') && method === 'GET') {
+      const id = path.split('/')[2]
+      const transaction = db.transactions.find((item) => item.id === id)
+      return transaction ? json(route, 200, transaction) : notFound(route)
     }
     if (path === '/transactions' && method === 'POST') {
       return json(route, 201, { id: 'tx-new', accountId: 'acc-cash', source: 'MANUAL' })
@@ -645,6 +739,62 @@ export async function installMockApi(
     }
     if (path.startsWith('/transactions/') && method === 'DELETE') {
       return noContent(route)
+    }
+    if (path === '/transactions/category-batches/preview') {
+      return json(route, 200, screenshotBatch(db))
+    }
+    if (path.startsWith('/transactions/category-batches/') && path.endsWith('/items')) {
+      const batch = screenshotBatch(db)
+      return json(route, 200, { items: batch.sample, hasMore: false })
+    }
+    if (path.startsWith('/transactions/category-batches/') && path.endsWith('/apply')) {
+      return json(route, 200, { ...screenshotBatch(db), status: 'APPLIED', appliedCount: 2 })
+    }
+    if (path.startsWith('/transactions/category-batches/') && path.endsWith('/undo')) {
+      return json(route, 200, { ...screenshotBatch(db), status: 'REVERTED', appliedCount: 2 })
+    }
+    if (path === '/categorization-rules' && method === 'GET') {
+      return json(route, 200, [
+        {
+          id: 'rule-1',
+          name: 'Padaria',
+          matcherKind: 'MERCHANT',
+          matcherValue: 'padaria',
+          categoryId: 'cat-alimentacao',
+          categoryName: 'Alimentação',
+          priority: 500,
+          definitionVersion: 1,
+          active: true,
+        },
+      ])
+    }
+    if (path === '/categorization-rules' && method === 'POST') {
+      return json(route, 201, {
+        id: 'rule-new',
+        name: 'Nova regra',
+        categoryId: 'cat-alimentacao',
+        categoryName: 'Alimentação',
+        priority: 500,
+        definitionVersion: 1,
+        active: true,
+      })
+    }
+    if (path.startsWith('/categorization-rules/') && method === 'PATCH') {
+      return json(route, 200, {
+        id: 'rule-1',
+        name: 'Padaria',
+        categoryId: 'cat-alimentacao',
+        categoryName: 'Alimentação',
+        priority: 700,
+        definitionVersion: 1,
+        active: false,
+      })
+    }
+    if (path.endsWith('/preview') && path.startsWith('/categorization-rules/')) {
+      return json(route, 200, { ...screenshotBatch(db), mode: 'RULE', ruleId: 'rule-1' })
+    }
+    if (path.endsWith('/revert') && path.startsWith('/categorization-rules/')) {
+      return json(route, 200, { reverted: 1 })
     }
 
     // Reconciliação (movimentos internos).

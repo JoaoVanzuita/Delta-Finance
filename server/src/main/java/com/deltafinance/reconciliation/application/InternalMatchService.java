@@ -10,6 +10,8 @@ import com.deltafinance.reconciliation.domain.InternalMatch;
 import com.deltafinance.reconciliation.domain.InternalMatchKind;
 import com.deltafinance.reconciliation.domain.InternalMatchRepository;
 import com.deltafinance.reconciliation.domain.InternalMatchStatus;
+import com.deltafinance.shared.audit.AuditEventType;
+import com.deltafinance.shared.audit.AuditService;
 import com.deltafinance.shared.crypto.EncryptedValueReader;
 import com.deltafinance.shared.errors.ValidationException;
 import com.deltafinance.shared.money.Money;
@@ -24,6 +26,7 @@ import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
@@ -90,6 +93,7 @@ public class InternalMatchService {
   private final InternalMatchRepository matchRepository;
   private final CategoryRepository categoryRepository;
   private final EncryptedValueReader encryptedValueReader;
+  private final AuditService auditService;
   private final Clock clock;
 
   public InternalMatchService(
@@ -98,12 +102,14 @@ public class InternalMatchService {
       InternalMatchRepository matchRepository,
       CategoryRepository categoryRepository,
       EncryptedValueReader encryptedValueReader,
+      AuditService auditService,
       Clock clock) {
     this.transactionRepository = transactionRepository;
     this.accountRepository = accountRepository;
     this.matchRepository = matchRepository;
     this.categoryRepository = categoryRepository;
     this.encryptedValueReader = encryptedValueReader;
+    this.auditService = auditService;
     this.clock = clock;
   }
 
@@ -119,10 +125,191 @@ public class InternalMatchService {
     int start = indexAfterCursor(all, cursor);
     int end = Math.min(all.size(), start + pageSize);
     boolean hasMore = end < all.size();
-    List<InternalMatchView> items =
-        all.subList(start, end).stream().map(InternalMatchView::from).toList();
+    List<InternalMatchView> items = views(userId, all.subList(start, end));
     String nextCursor = hasMore && !items.isEmpty() ? encode(all.get(end - 1)) : null;
     return hasMore ? CursorPage.of(items, nextCursor) : CursorPage.last(items);
+  }
+
+  /**
+   * Monta as visões com as duas pernas decifradas.
+   *
+   * <p>Transações e contas são carregadas em lote, sem N+1, e por identificador — a sugestão não
+   * depende da lista das 100 transações mais recentes. Perna ausente permanece {@code null}.
+   */
+  public List<InternalMatchView> views(UUID userId, List<InternalMatch> matches) {
+    if (matches.isEmpty()) {
+      return List.of();
+    }
+    Set<UUID> transactionIds = new HashSet<>();
+    for (InternalMatch match : matches) {
+      transactionIds.add(match.getDebitTransactionId());
+      transactionIds.add(match.getCreditTransactionId());
+    }
+    Map<UUID, Transaction> transactions = new HashMap<>();
+    for (Transaction transaction :
+        transactionRepository.findByUserIdAndIdIn(userId, transactionIds)) {
+      transactions.put(transaction.getId(), transaction);
+    }
+    Map<UUID, String> accountNames = accountNames(userId);
+    List<InternalMatchView> views = new ArrayList<>(matches.size());
+    for (InternalMatch match : matches) {
+      InternalMatchLeg debit = leg(transactions.get(match.getDebitTransactionId()), accountNames);
+      InternalMatchLeg credit = leg(transactions.get(match.getCreditTransactionId()), accountNames);
+      views.add(
+          InternalMatchView.from(
+              match,
+              debit,
+              credit,
+              differenceAmount(debit, credit),
+              differenceDays(debit, credit)));
+    }
+    return views;
+  }
+
+  private Map<UUID, String> accountNames(UUID userId) {
+    Map<UUID, String> names = new HashMap<>();
+    for (FinancialAccount account : accountRepository.findByUserIdOrderByCreatedAtAsc(userId)) {
+      names.put(account.getId(), accountName(account));
+    }
+    return names;
+  }
+
+  private String accountName(FinancialAccount account) {
+    String custom =
+        encryptedValueReader
+            .tryRead(
+                account.getUserId(),
+                "financial_account",
+                "display_name",
+                account.getId(),
+                account.getDisplayNameEnc())
+            .orElse(null);
+    if (custom != null && !custom.isBlank()) {
+      return custom;
+    }
+    String alias =
+        encryptedValueReader
+            .tryRead(
+                account.getUserId(),
+                "financial_account",
+                "alias",
+                account.getId(),
+                account.getAliasEnc())
+            .orElse(null);
+    if (alias != null && !alias.isBlank()) {
+      return alias;
+    }
+    String institution =
+        encryptedValueReader
+            .tryRead(
+                account.getUserId(),
+                "financial_account",
+                "institution_name",
+                account.getId(),
+                account.getInstitutionNameEnc())
+            .orElse(null);
+    return institution != null && !institution.isBlank() ? institution : "Conta";
+  }
+
+  private InternalMatchLeg leg(Transaction transaction, Map<UUID, String> accountNames) {
+    if (transaction == null) {
+      return null;
+    }
+    UUID userId = transaction.getUserId();
+    UUID transactionId = transaction.getId();
+    String description =
+        encryptedValueReader
+            .tryRead(
+                userId,
+                "transaction",
+                "description_effective",
+                transactionId,
+                transaction.getDescriptionEffectiveEnc())
+            .orElse("");
+    String amount =
+        encryptedValueReader
+            .tryReadMoney(
+                userId,
+                "transaction",
+                "amount_effective",
+                transactionId,
+                transaction.getAmountEffectiveEnc())
+            .map(Money::plain)
+            .orElse(null);
+    return new InternalMatchLeg(
+        transactionId,
+        description,
+        transaction.getAccountId(),
+        accountNames.getOrDefault(transaction.getAccountId(), "Conta"),
+        transaction.getPostedOn(),
+        amount,
+        transaction.getCurrency(),
+        transaction.getStatus().name());
+  }
+
+  private static String differenceAmount(InternalMatchLeg debit, InternalMatchLeg credit) {
+    if (debit == null
+        || credit == null
+        || debit.currency() == null
+        || credit.currency() == null
+        || !debit.currency().equalsIgnoreCase(credit.currency())
+        || debit.amount() == null
+        || credit.amount() == null) {
+      return null;
+    }
+    BigDecimal debitAbs = new BigDecimal(debit.amount()).abs();
+    BigDecimal creditAbs = new BigDecimal(credit.amount()).abs();
+    return Money.plain(debitAbs.subtract(creditAbs).abs());
+  }
+
+  private static Integer differenceDays(InternalMatchLeg debit, InternalMatchLeg credit) {
+    if (debit == null || credit == null || debit.postedOn() == null || credit.postedOn() == null) {
+      return null;
+    }
+    long days = Math.abs(ChronoUnit.DAYS.between(debit.postedOn(), credit.postedOn()));
+    return Math.toIntExact(days);
+  }
+
+  /**
+   * Revalida um par antes da confirmação usando os mesmos critérios da sugestão.
+   *
+   * <p>A sugestão pode ter sido criada antes de uma sincronização ou correção; confirmar um par
+   * obsoleto transformaria um movimento incompatível em interno. A decisão só é aceita quando
+   * contas, sinais, moeda, janela e tolerância continuam válidos.
+   */
+  public boolean isCompatible(UUID userId, Transaction debit, Transaction credit) {
+    if (debit == null
+        || credit == null
+        || debit.getStatus() == TransactionStatus.PENDING
+        || credit.getStatus() == TransactionStatus.PENDING
+        || debit.getStatus() == TransactionStatus.SOURCE_REMOVED
+        || credit.getStatus() == TransactionStatus.SOURCE_REMOVED) {
+      return false;
+    }
+    FinancialAccount debitAccount =
+        accountRepository.findByIdAndUserId(debit.getAccountId(), userId).orElse(null);
+    FinancialAccount creditAccount =
+        accountRepository.findByIdAndUserId(credit.getAccountId(), userId).orElse(null);
+    BigDecimal debitAmount =
+        encryptedValueReader
+            .tryReadMoney(
+                userId,
+                "transaction",
+                "amount_effective",
+                debit.getId(),
+                debit.getAmountEffectiveEnc())
+            .orElse(null);
+    BigDecimal creditAmount =
+        encryptedValueReader
+            .tryReadMoney(
+                userId,
+                "transaction",
+                "amount_effective",
+                credit.getId(),
+                credit.getAmountEffectiveEnc())
+            .orElse(null);
+    return evaluatePair(debit, credit, debitAccount, creditAccount, debitAmount, creditAmount)
+        != null;
   }
 
   /** Quantidade de movimentos internos aguardando decisão do usuário. */
@@ -349,7 +536,10 @@ public class InternalMatchService {
     if (debitAccount == null
         || creditAccount == null
         || debit.getAccountId().equals(credit.getAccountId())
-        || !sameCurrency(debitAccount, creditAccount)) {
+        || !sameCurrency(debitAccount, creditAccount)
+        || !sameCurrency(debit.getCurrency(), credit.getCurrency())
+        || debitAmount == null
+        || creditAmount == null) {
       return null;
     }
     InternalMatchKind kind = kindOf(debitAccount, creditAccount);
@@ -377,11 +567,63 @@ public class InternalMatchService {
   }
 
   private static boolean sameCurrency(FinancialAccount debit, FinancialAccount credit) {
-    String debitCurrency = debit.getCurrency();
-    String creditCurrency = credit.getCurrency();
+    return sameCurrency(debit.getCurrency(), credit.getCurrency());
+  }
+
+  private static boolean sameCurrency(String debitCurrency, String creditCurrency) {
     return debitCurrency == null
         || creditCurrency == null
         || debitCurrency.equalsIgnoreCase(creditCurrency);
+  }
+
+  /**
+   * Código sanitizado do motivo pelo qual um par confirmado deixou de atender aos critérios.
+   *
+   * <p>Nunca inclui descrição, valor ou qualquer dado financeiro; é usado apenas na auditoria.
+   */
+  private static String revalidationFailureCode(
+      Transaction debit,
+      Transaction credit,
+      FinancialAccount debitAccount,
+      FinancialAccount creditAccount,
+      BigDecimal debitAmount,
+      BigDecimal creditAmount) {
+    if (debitAccount == null || creditAccount == null) {
+      return "ACCOUNT_UNAVAILABLE";
+    }
+    if (debit.getAccountId().equals(credit.getAccountId())) {
+      return "SAME_ACCOUNT";
+    }
+    if (!sameCurrency(debitAccount, creditAccount)
+        || !sameCurrency(debit.getCurrency(), credit.getCurrency())) {
+      return "CURRENCY_MISMATCH";
+    }
+    InternalMatchKind kind = kindOf(debitAccount, creditAccount);
+    if (kind == null) {
+      return "KIND_INCOMPATIBLE";
+    }
+    if (debitAmount == null || creditAmount == null) {
+      return "AMOUNT_UNAVAILABLE";
+    }
+    if (debitAmount.signum() >= 0 || creditAmount.signum() <= 0) {
+      return "SIGN_MISMATCH";
+    }
+    int window =
+        kind == InternalMatchKind.CARD_PAYMENT ? CARD_PAYMENT_WINDOW_DAYS : TRANSFER_WINDOW_DAYS;
+    long dayDiff =
+        Math.abs(
+            Duration.between(
+                    debit.getPostedOn().atStartOfDay(), credit.getPostedOn().atStartOfDay())
+                .toDays());
+    if (dayDiff > window) {
+      return "DATE_OUT_OF_WINDOW";
+    }
+    BigDecimal debitAbs = debitAmount.abs();
+    BigDecimal tolerance = debitAbs.max(creditAmount).multiply(TOLERANCE_RATE).max(MIN_TOLERANCE);
+    if (debitAbs.subtract(creditAmount).abs().compareTo(tolerance) > 0) {
+      return "VALUE_OUT_OF_TOLERANCE";
+    }
+    return "CRITERIA_MISMATCH";
   }
 
   /**
@@ -408,6 +650,7 @@ public class InternalMatchService {
               .findByIdAndUserId(match.getCreditTransactionId(), userId)
               .orElse(null);
       boolean invalid = debit == null || credit == null;
+      String reasonCode = invalid ? "LEG_MISSING" : null;
       if (!invalid) {
         FinancialAccount debitAccount = accounts.get(debit.getAccountId());
         FinancialAccount creditAccount = accounts.get(credit.getAccountId());
@@ -416,12 +659,25 @@ public class InternalMatchService {
         invalid =
             evaluatePair(debit, credit, debitAccount, creditAccount, debitAmount, creditAmount)
                 == null;
+        if (invalid) {
+          reasonCode =
+              revalidationFailureCode(
+                  debit, credit, debitAccount, creditAccount, debitAmount, creditAmount);
+        }
       }
       if (!invalid) {
         ensureMatchedState(debit);
         ensureMatchedState(credit);
         continue;
       }
+      // A reavaliação por sincronização é auditada antes de remover o par: não há reversão
+      // silenciosa e o metadata contém apenas o código sanitizado do motivo, nunca descrição/valor.
+      auditService.record(
+          userId,
+          AuditEventType.INTERNAL_MATCH_REOPENED,
+          "internal_match",
+          match.getId(),
+          Map.of("reasonCode", reasonCode));
       matchRepository.delete(match);
       clearMatchedState(debit);
       clearMatchedState(credit);

@@ -67,6 +67,10 @@ public class CardPaymentCategoryBackfillService {
     for (Transaction transaction : transactionRepository.findByUserIdOrderByCreatedAtDesc(userId)) {
       if (transaction.getType() != TransactionType.DEBIT
           || transaction.hasEdited("category")
+          || transaction.getCategorySource()
+              == com.deltafinance.transactions.domain.CategorySource.USER_RULE
+          || transaction.getCategorySource()
+              == com.deltafinance.transactions.domain.CategorySource.USER_OVERRIDE
           || transferId.equals(transaction.getCategoryId())) {
         continue;
       }
@@ -98,6 +102,8 @@ public class CardPaymentCategoryBackfillService {
       amount = amount.add(value.abs());
       if (!dryRun) {
         transaction.setCategoryId(transferId);
+        transaction.applyCategoryProvenance(
+            com.deltafinance.transactions.domain.CategorySource.DEFAULT_TAXONOMY, null, null);
         transactionRepository.save(transaction);
         auditService.record(
             userId,

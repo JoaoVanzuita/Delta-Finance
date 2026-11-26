@@ -1,0 +1,240 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+const USER = {
+  id: '11111111-1111-1111-1111-111111111111',
+  username: 'alice.categorizacao',
+  createdAt: '2026-10-22T12:00:00Z',
+}
+
+const CATEGORIES = [
+  { id: 'cat-1', name: 'Feira', kind: 'EXPENSE', active: true },
+  { id: 'cat-2', name: 'Casa', kind: 'EXPENSE', active: true },
+]
+
+function transaction(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'tx-1',
+    accountId: 'acc-1',
+    categoryId: null,
+    categoryName: null,
+    categorySource: 'PROVIDER',
+    source: 'IMPORTED',
+    type: 'DEBIT',
+    status: 'POSTED',
+    postedOn: '2026-10-20',
+    amount: '-45.00',
+    currency: 'BRL',
+    description: 'Padaria Central',
+    editedFields: [],
+    reconciliationState: 'NONE',
+    providerCategory: 'Food and drink',
+    externalIdMasked: '1234',
+    ...overrides,
+  }
+}
+
+const RULE = {
+  id: 'rule-1',
+  name: 'Padaria',
+  matcherKind: 'TOKEN',
+  matcherValue: 'padaria',
+  categoryId: 'cat-2',
+  categoryName: 'Casa',
+  priority: 500,
+  definitionVersion: 1,
+  active: true,
+}
+
+const BATCH = {
+  id: 'batch-1',
+  mode: 'SELECTION',
+  status: 'PREVIEW',
+  categoryId: 'cat-2',
+  categoryName: 'Casa',
+  candidateCount: 2,
+  affectedCount: 2,
+  protectedCount: 0,
+  appliedCount: 0,
+  failedCount: 0,
+  previewExpiresAt: '2026-11-24T23:59:59Z',
+  sample: [
+    {
+      transactionId: 'tx-1',
+      description: 'Padaria Central',
+      accountName: 'Conta Casa',
+      amount: '-45.00',
+      currency: 'BRL',
+      postedOn: '2026-10-20',
+      result: 'PENDING',
+    },
+  ],
+}
+
+async function installStub(page: Page) {
+  let current = transaction()
+  await page
+    .context()
+    .addCookies([{ name: 'XSRF-TOKEN', value: 'csrf-token', domain: '127.0.0.1', path: '/' }])
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const path = url.pathname.replace('/api/v1', '')
+    const method = request.method()
+    const json = (body: unknown, status = 200) =>
+      route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+
+    if (path === '/auth/csrf') return route.fulfill({ status: 204 })
+    if (path === '/auth/me') return json(USER)
+    if (path === '/accounts') {
+      return json({
+        items: [
+          {
+            id: 'acc-1',
+            type: 'BANK',
+            origin: 'MANUAL',
+            alias: 'Conta Casa',
+            currency: 'BRL',
+            currentBalance: '500.00',
+            status: 'ACTIVE',
+          },
+        ],
+      })
+    }
+    if (path === '/categories') return json({ items: CATEGORIES })
+    if (path === '/transactions' && method === 'GET') {
+      return json({ items: [current], hasMore: false, total: null, coverage: null })
+    }
+    if (path.startsWith('/transactions/') && path.endsWith('/category-history')) {
+      return json({ items: [], hasMore: false })
+    }
+    if (path === '/transactions/tx-1' && method === 'GET') return json(current)
+    if (path === '/transactions/tx-1' && method === 'PATCH') {
+      const body = request.postDataJSON() as Record<string, unknown>
+      current = transaction({
+        categoryId: body.clearCategory ? null : (body.categoryId ?? 'cat-2'),
+        categorySource: 'USER_OVERRIDE',
+      })
+      return json(current)
+    }
+    if (path === '/transactions/category-batches/preview') return json(BATCH)
+    if (path === '/transactions/category-batches/batch-1/apply') {
+      return json({ ...BATCH, status: 'APPLIED', appliedCount: 2 })
+    }
+    if (path === '/transactions/category-batches/batch-1/undo') {
+      return json({ ...BATCH, status: 'REVERTED', appliedCount: 2 })
+    }
+    if (path === '/categorization-rules' && method === 'GET') return json([RULE])
+    if (path === '/categorization-rules' && method === 'POST') {
+      return json({ ...RULE, id: 'rule-new', name: 'Nova regra' }, 201)
+    }
+    if (path === '/categorization-rules/rule-1' && method === 'PATCH') {
+      return json({ ...RULE, active: false })
+    }
+    if (path === '/categorization-rules/rule-1/preview') {
+      return json({
+        ...BATCH,
+        mode: 'RULE',
+        ruleId: 'rule-1',
+        currencies: [{ key: 'BRL', count: 2, total: '90.00' }],
+        statuses: [{ key: 'POSTED', count: 2 }],
+        types: [{ key: 'DEBIT', count: 2 }],
+        conflicts: [
+          {
+            ruleId: 'rule-1',
+            ruleName: 'Padaria',
+            priority: 500,
+            matchedCount: 2,
+            winnerCount: 2,
+            winner: true,
+          },
+        ],
+      })
+    }
+    if (path === '/categorization-rules/rule-1/revert') return json({ reverted: 1 })
+    return json({ items: [] })
+  })
+}
+
+test('corrige e limpa categoria sem sair da transação', async ({ page }) => {
+  await installStub(page)
+  await page.goto('/transactions')
+  await page.waitForLoadState('networkidle')
+  await page.getByText('Padaria Central').first().click()
+  const drawer = page.getByRole('dialog', { name: 'Detalhes da transação' })
+  await expect(drawer.getByText('Origem da categoria')).toBeVisible()
+  await expect(drawer.getByText('Provedor', { exact: true })).toBeVisible()
+  await drawer.getByLabel('Categoria', { exact: true }).selectOption('cat-2')
+  await drawer.getByRole('button', { name: 'Salvar categoria' }).click()
+  await expect(page.getByText('Correção manual').first()).toBeVisible({ timeout: 5_000 })
+
+  await drawer.getByLabel('Categoria', { exact: true }).selectOption('')
+  await drawer.getByRole('button', { name: 'Salvar categoria' }).click()
+  await expect(drawer.getByText('Correção manual').first()).toBeVisible()
+})
+
+test('preview de lote confirma, desfaz e mantém acessibilidade', async ({ page }) => {
+  await installStub(page)
+  await page.goto('/transactions')
+  await page.waitForLoadState('networkidle')
+  await page.getByLabel('Selecionar Padaria Central').check()
+  await page.getByLabel('Categoria de destino').selectOption('cat-2')
+  await page.getByRole('button', { name: 'Revisar e aplicar' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Prévia do lote' })
+  await expect(dialog.getByText('Padaria Central')).toBeVisible()
+  await dialog.getByRole('button', { name: /Confirmar 2 alteração/ }).click()
+  await expect(dialog.getByRole('button', { name: 'Desfazer' })).toBeVisible({ timeout: 5_000 })
+  await dialog.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(dialog.getByText(/2 aplicada/)).toBeVisible()
+  await expect(dialog.getByText(/Reversão concluída/)).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Desfazer' })).toHaveCount(0)
+  const audit = await new AxeBuilder({ page: page as never })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  expect(audit.violations, JSON.stringify(audit.violations, null, 2)).toEqual([])
+})
+
+test('regra mostra preview e reversão na própria página', async ({ page }) => {
+  await installStub(page)
+  await page.goto('/categories/rules')
+  await page.waitForLoadState('networkidle')
+  await expect(page.getByText('Padaria', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Testar' }).click()
+  await expect(page.getByText('Testar regra em transações')).toBeVisible()
+  await expect(page.getByText('Candidatos')).toBeVisible()
+  await expect(page.getByText('Conflitos de regra')).toBeVisible()
+  await page.getByRole('button', { name: 'Reverter aplicação' }).click()
+  await expect(page.getByText(/revertida/)).toBeVisible({ timeout: 5_000 })
+})
+
+test('cria, edita prioridade e desativa regra sem novo destino de menu', async ({ page }) => {
+  await installStub(page)
+  await page.goto('/categories/rules')
+  await page.waitForLoadState('networkidle')
+
+  await page.getByRole('button', { name: 'Nova regra' }).click()
+  const create = page.getByRole('dialog', { name: 'Nova regra' })
+  await create.getByLabel('Nome').fill('Regra nova')
+  await create.getByLabel('Categoria de destino').selectOption('cat-2')
+  await create.getByLabel('Texto da condição').fill('padaria')
+  await create.getByRole('button', { name: 'Salvar regra' }).click()
+  await expect(page.getByRole('dialog', { name: 'Nova regra' })).toBeHidden({ timeout: 5_000 })
+
+  await page.getByRole('button', { name: 'Editar' }).click()
+  const edit = page.getByRole('dialog', { name: 'Editar regra' })
+  await edit.getByLabel('Prioridade (0–1000)').fill('700')
+  await edit.getByRole('button', { name: 'Salvar regra' }).click()
+  await expect(page.getByRole('dialog', { name: 'Editar regra' })).toBeHidden({ timeout: 5_000 })
+
+  const patch = page.waitForRequest(
+    (request) =>
+      request.url().includes('/categorization-rules/rule-1') && request.method() === 'PATCH',
+  )
+  await page.getByRole('button', { name: 'Desativar' }).click()
+  await patch
+  await expect(page.getByRole('button', { name: 'Desativar' })).toBeEnabled()
+  const audit = await new AxeBuilder({ page: page as never })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  expect(audit.violations, JSON.stringify(audit.violations, null, 2)).toEqual([])
+})

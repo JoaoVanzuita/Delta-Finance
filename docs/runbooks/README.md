@@ -8,6 +8,7 @@ os arquivos abaixo são criados quando o procedimento correspondente é validado
 | `connection.md` | configurar uma conexão Meu Pluggy e validar credenciais | disponível |
 | `reconnect.md` | autorização anual expirada, itemId alterado ou conexão removida | disponível |
 | `key-rotation.md` | rotacionar chaves de criptografia/índice com reencriptação | disponível |
+| `search-index.md` | inspecionar, pausar/retomar, reconstruir e validar o índice de busca | disponível |
 | `backup.md` | rotina diária de backup, verificação e retenção de 30 dias | disponível |
 | `restore.md` | restaurar em banco limpo após incidente ou perda | disponível |
 | `update-rollback.md` | atualizar o stack e reverter com segurança | disponível |

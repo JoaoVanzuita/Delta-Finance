@@ -51,6 +51,8 @@ public class ManualTransactionService {
   private final TransactionQueryService queryService;
   private final RefundMatcher refundMatcher;
   private final CryptoService cryptoService;
+  private final TransactionSearchIndexService searchIndexService;
+  private final CategoryNatureGuard categoryNatureGuard;
   private final AuditService auditService;
   private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
@@ -63,6 +65,8 @@ public class ManualTransactionService {
       TransactionQueryService queryService,
       RefundMatcher refundMatcher,
       CryptoService cryptoService,
+      TransactionSearchIndexService searchIndexService,
+      CategoryNatureGuard categoryNatureGuard,
       AuditService auditService,
       ApplicationEventPublisher eventPublisher,
       Clock clock) {
@@ -73,6 +77,8 @@ public class ManualTransactionService {
     this.queryService = queryService;
     this.refundMatcher = refundMatcher;
     this.cryptoService = cryptoService;
+    this.searchIndexService = searchIndexService;
+    this.categoryNatureGuard = categoryNatureGuard;
     this.auditService = auditService;
     this.eventPublisher = eventPublisher;
     this.clock = clock;
@@ -85,7 +91,7 @@ public class ManualTransactionService {
     String description = requireDescription(request.description());
     BigDecimal amount = parseAmount(request.amount());
     LocalDate postedOn = request.postedOn() == null ? clock.today() : request.postedOn();
-    UUID categoryId = validateCategory(userId, request.categoryId(), type, account);
+    UUID categoryId = validateCategory(userId, request.categoryId(), type, account, description);
 
     if (type == TransactionType.TRANSFER) {
       return createTransfer(userId, request, account, description, amount, postedOn, categoryId);
@@ -130,6 +136,8 @@ public class ManualTransactionService {
       transaction.linkRelatedTransaction(relatedTransactionId);
       transactionRepository.save(transaction);
     }
+    transactionRepository.saveAndFlush(transaction);
+    searchIndexService.reindex(transaction);
     eventPublisher.publishEvent(new TransactionFinancialChangedEvent(userId, transaction.getId()));
     auditService.record(
         userId,
@@ -172,9 +180,11 @@ public class ManualTransactionService {
       }
       transaction.linkRelatedTransaction(null);
       Transaction first = transactionRepository.saveAndFlush(transaction);
+      searchIndexService.deleteByTransaction(userId, first.getId());
       if (counterpart != null) {
         counterpart.linkRelatedTransaction(null);
         Transaction second = transactionRepository.saveAndFlush(counterpart);
+        searchIndexService.deleteByTransaction(userId, second.getId());
         transactionRepository.deleteAll(java.util.List.of(first, second));
       } else {
         transactionRepository.delete(first);
@@ -182,6 +192,7 @@ public class ManualTransactionService {
     } else {
       eventPublisher.publishEvent(
           new TransactionDeletedEvent(userId, transaction.getId(), transaction.getAccountId()));
+      searchIndexService.deleteByTransaction(userId, transaction.getId());
       transactionRepository.delete(transaction);
     }
     auditService.record(
@@ -243,6 +254,10 @@ public class ManualTransactionService {
     credit.linkRelatedTransaction(debit.getId());
     transactionRepository.save(debit);
     transactionRepository.save(credit);
+    transactionRepository.saveAndFlush(debit);
+    transactionRepository.saveAndFlush(credit);
+    searchIndexService.reindex(debit);
+    searchIndexService.reindex(credit);
 
     internalMatchPort.confirmManualTransfer(userId, debit.getId(), credit.getId());
     eventPublisher.publishEvent(new TransactionFinancialChangedEvent(userId, debit.getId()));
@@ -298,6 +313,9 @@ public class ManualTransactionService {
             descriptionSourceEnc,
             descriptionEnc);
     transaction.setCategoryId(categoryId);
+    if (categoryId != null) {
+      transaction.markUserOverride();
+    }
     if (notes != null && !notes.isBlank()) {
       transaction.setNotesEnc(
           cryptoService.encrypt(notes.strip(), new CryptoContext(userId, TABLE, "notes", id)));
@@ -352,11 +370,16 @@ public class ManualTransactionService {
   }
 
   private UUID validateCategory(
-      UUID userId, UUID categoryId, TransactionType type, FinancialAccount account) {
+      UUID userId,
+      UUID categoryId,
+      TransactionType type,
+      FinancialAccount account,
+      String description) {
     if (categoryId == null) {
       return null;
     }
     var category = categoryService.requireActiveCategory(userId, categoryId);
+    categoryNatureGuard.validateForMovement(userId, type, description, categoryId);
     // Mesma regra do import: um crédito bancário não deve ficar sob categoria de despesa;
     // sem isso, o gráfico mostraria a despesa e o drill-down misturaria os sentidos.
     if (type == TransactionType.CREDIT
