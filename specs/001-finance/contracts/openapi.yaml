@@ -603,6 +603,38 @@ paths:
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
       operationId: patchAccountsId
+  /accounts/{id}/cash-summary:
+    get:
+      tags:
+        - Accounts
+      summary: Resume entradas, saídas e variação de caixa da conta no período
+      description: Soma movimentos efetivados na moeda da conta e pagamentos de fatura confirmados sem transação de origem, sem dupla contagem. Pendências não entram. Conta importada indica cobertura DERIVED; manual indica COMPLETE.
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Caixa efetivo da conta no período.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountCashSummary"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+      operationId: getAccountsIdCashSummary
   /accounts/{id}/display-name:
     parameters:
       - $ref: "#/components/parameters/PathId"
@@ -1457,6 +1489,38 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
       operationId: getInvoicesId
+  /invoices/{id}/payment-pairs/decision:
+    post:
+      tags:
+        - Invoices
+      summary: Confirma a identidade ou a independência de um pagamento manual e um importado
+      description: Persiste uma decisão auditável sobre dois pagamentos confirmados com mesmo valor e data. SAME_PAYMENT reconhece uma única liquidação mantendo as duas evidências; DISTINCT_PAYMENTS preserva as duas. Em fatura paga, SAME_PAYMENT exige cobertura pelos pagamentos reconhecidos, crédito comprovado ou Bill oficial aplicável; sem cobertura a decisão é rejeitada por inteiro.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoicePaymentPairDecisionRequest"
+      responses:
+        "200":
+          description: Decisão registrada e fatura relida.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceDetail"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+      operationId: postInvoicesIdPaymentPairsDecision
   /invoices/{id}/reconcile-provider:
     post:
       tags:
@@ -3485,6 +3549,49 @@ components:
             - ACTION_REQUIRED
             - AUTHORIZATION_EXPIRED
             - ITEM_UNAVAILABLE
+        balanceCoverageState:
+          type: string
+          enum:
+            - COMPLETE
+            - PARTIAL
+            - UNKNOWN
+            - ERROR
+            - NOT_APPLICABLE
+          description: Cobertura do saldo no escopo da conexão da própria conta;
+            NOT_APPLICABLE em conta manual.
+        balanceFreshnessState:
+          type:
+            - string
+            - "null"
+          enum:
+            - CURRENT
+            - POSSIBLY_OUTDATED
+            - UNKNOWN
+            - null
+          description: Frescor da evidência temporal da conta, independente da
+            cobertura. Nulo em conta manual, cuja data de referência é própria.
+        balanceFreshnessReason:
+          type: [string, "null"]
+          description: Código estável do motivo de frescor; nulo quando atual.
+        cardBillImportStatus:
+          type: [string, "null"]
+          enum:
+            - IMPORTED
+            - PENDING
+            - PARTIAL
+            - FAILED
+            - EMPTY
+            - NOT_STARTED
+            - UNKNOWN
+            - null
+          description:
+            Última importação do produto de cartões. PARTIAL ou FAILED
+            indica que a leitura oficial das Bills falhou, mesmo com a conexão
+            saudável; nulo em conta manual ou sem conexão.
+        cardBillImportError:
+          type: [string, "null"]
+          description: Código estável da falha da última importação de cartões;
+            BILL_READ_FAILED quando a leitura oficial das Bills falhou.
     ManualAccountRequest:
       type: object
       required:
@@ -3682,25 +3789,59 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Account"
+    AccountCashSummary:
+      type: object
+      required:
+        - from
+        - to
+        - currency
+        - inflows
+        - outflows
+        - net
+        - coverage
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        currency:
+          type: string
+        inflows:
+          type: string
+          description: Soma das entradas efetivadas no período, na moeda da conta.
+        outflows:
+          type: string
+          description: Soma das saídas efetivadas e pagamentos confirmados sem transação de origem.
+        net:
+          type: string
+          description: inflows menos outflows; variação de caixa, não resultado de competência.
+        coverage:
+          type: string
+          enum:
+            - COMPLETE
+            - DERIVED
+          description: COMPLETE para conta manual; DERIVED quando os movimentos locais de uma conta importada podem ser parciais.
     CardProfile:
       type: object
       required:
         - accountId
-        - closingDay
-        - dueDay
         - creditBalance
       properties:
         accountId:
           type: string
           format: uuid
         closingDay:
-          type: integer
+          type: [integer, "null"]
           minimum: 1
           maximum: 31
+          description: Nulo quando a origem informa metadados do cartão sem ciclo; nesse caso não há fatura.
         dueDay:
-          type: integer
+          type: [integer, "null"]
           minimum: 1
           maximum: 31
+          description: Nulo quando a origem informa metadados do cartão sem ciclo; nesse caso não há fatura.
         creditLimit:
           type: string
         creditBalance:
@@ -3719,6 +3860,26 @@ components:
         availableCreditLimit:
           type: string
           description: Limite disponível oficial informado pelo provedor.
+        creditLimitSource:
+          type:
+            - string
+            - "null"
+          enum:
+            - PROVIDER
+            - USER
+            - null
+          description:
+            Proveniência comprovada do limite total; nulo quando não há
+            evidência gravada.
+        cycleSource:
+          type:
+            - string
+            - "null"
+          enum:
+            - PROVIDER
+            - USER
+            - null
+          description: Proveniência da configuração de fechamento e vencimento.
     CardOverview:
       type: object
       required:
@@ -3764,6 +3925,7 @@ components:
         - utilization
         - nextDueDate
         - currentInvoice
+        - latestInvoice
         - nextDueInvoice
         - pendingCount
         - unallocatedCount
@@ -3806,6 +3968,18 @@ components:
           type: [string, "null"]
         availableCreditLimit:
           type: [string, "null"]
+        creditLimitSource:
+          type: [string, "null"]
+          enum:
+            - PROVIDER
+            - USER
+            - null
+        cycleSource:
+          type: [string, "null"]
+          enum:
+            - PROVIDER
+            - USER
+            - null
         brand:
           type: [string, "null"]
         level:
@@ -3814,6 +3988,14 @@ components:
           type: [string, "null"]
         usedAmount:
           type: string
+          description: Uso do limite. Com total positivo e disponível oficial, é a diferença; sem essa combinação, é a estimativa apurada a partir da dívida.
+        usedAmountEstimated:
+          type: boolean
+          description: Verdadeiro quando o utilizado foi estimado pela dívida por faltar total positivo e disponível oficial.
+        lastSyncAt:
+          type: string
+          format: date-time
+          description: Sincronização local que referencia a posição do cartão.
         outstanding:
           type: string
           description: Dívida total do cartão, somando faturas não pagas e a diferença do saldo do provedor em relação à fatura corrente.
@@ -3833,6 +4015,11 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Invoice"
             - type: "null"
+        latestInvoice:
+          oneOf:
+            - $ref: "#/components/schemas/Invoice"
+            - type: "null"
+          description: Fatura mais recente por ciclo, paga ou não; usada como última fatura quando não há OPEN.
         nextDueInvoice:
           oneOf:
             - $ref: "#/components/schemas/Invoice"
@@ -4609,6 +4796,7 @@ components:
         - hasAdjustments
         - adjustmentCount
         - missingPurchases
+        - officialOnly
       properties:
         id:
           type: string
@@ -4652,6 +4840,7 @@ components:
           type: string
           enum:
             - LOCAL
+            - PROVIDER_BILL
         hasAdjustments:
           type: boolean
           description: Indica ajuste manual em fatura fechada/paga; não substitui o status de pagamento.
@@ -4666,18 +4855,24 @@ components:
         missingPurchases:
           type: boolean
           description: Verdadeiro quando há pagamento confirmado sem compras locais no ciclo; indica lacuna no histórico do conector.
+        officialOnly:
+          type: boolean
+          description: Fatura lida apenas de uma Bill oficial, sem registro local. Não cria compras nem habilita pagamento; o detalhamento local é incompleto.
     ProviderBill:
       type: object
       required:
         - dueDate
+        - currency
+        - comparable
         - total
+        - localPayments
         - paymentsTotal
         - financeCharges
         - settled
-        - totalDifference
-        - paymentsDifference
         - reconciled
         - ignoredPayments
+        - attributionState
+        - localDetailComplete
         - syncedOn
         - payments
       properties:
@@ -4687,37 +4882,58 @@ components:
         dueDate:
           type: string
           format: date
+        currency:
+          type: string
+          description: Moeda declarada pela Bill; nunca presumida como BRL.
+        comparable:
+          type: boolean
+          description: Verdadeiro quando a moeda da Bill coincide com a do cartão. Falso mantém a evidência sem comparação nem ajuste.
         total:
           type: string
         minimumPayment:
           type: string
+        localPayments:
+          type: string
+          description: Liquidações confirmadas nos registros locais, após decisões de identidade do par manual/importado. É o lado Delta da comparação de Pago.
         paymentsTotal:
           type: string
-          description: Pagamentos da Bill seguinte aplicados a esta fatura, limitados ao total oficial.
+          description: Liquidações atribuídas a esta Bill pela regra de mesmo ciclo ou ciclo seguinte, limitadas ao total oficial. É o lado Instituição da comparação de Pago.
         financeCharges:
           type: string
-          description: Encargos financeiros da Bill seguinte usados na verificação de quitação.
+          description: Encargos financeiros efetivamente cobrados no ciclo seguinte, usados apenas na interpretação de ciclo seguinte.
         settled:
           type: boolean
-          description: Verdadeiro quando os pagamentos da Bill seguinte cobrem o total desta Bill e os encargos do ciclo.
+          description: Verdadeiro quando a interpretação aceita cobre o total desta Bill e os encargos aplicáveis.
+        attributionState:
+          type: string
+          enum:
+            - SAME_CYCLE
+            - NEXT_CYCLE
+            - AMBIGUOUS
+            - NONE
+          description: Resultado da atribuição dos pagamentos oficiais. AMBIGUOUS exige revisão e não quita automaticamente.
+        localDetailComplete:
+          type: boolean
+          description: Falso quando a Bill não tem fatura local correspondente; há total oficial e detalhamento local incompleto.
         totalDifference:
-          type: string
-          description: total local menos total oficial.
+          type: [string, "null"]
+          description: total local menos total oficial; nulo quando as moedas não são comparáveis.
         paymentsDifference:
-          type: string
-          description: pagamentos locais menos pagamentos oficiais aplicados.
+          type: [string, "null"]
+          description: pagamentos locais menos pagamentos oficiais aplicados; nulo quando as moedas não são comparáveis.
         reconciled:
           type: boolean
           description: Verdadeiro quando total e pagamentos oficiais aplicados coincidem com os locais.
         ignoredPayments:
           type: integer
           minimum: 0
-          description: Pagamentos da Bill seguinte descartados por estarem fora da janela do ciclo (dados antigos do conector).
+          description: Pagamentos da Bill seguinte descartados por estarem fora da janela do ciclo (dados antigos do conector) ou em moeda diferente da Bill.
         syncedOn:
           type: string
           format: date
         payments:
           type: array
+          description: Pagamentos usados como evidência da atribuição; em AMBIGUOUS, as duas interpretações.
           items:
             $ref: "#/components/schemas/ProviderBillPayment"
     ProviderBillPayment:
@@ -4731,6 +4947,9 @@ components:
           format: date
         amount:
           type: string
+        currency:
+          type: [string, "null"]
+          description: Moeda do pagamento oficial; nula apenas em evidência legada. Pagamento em moeda diferente da Bill não é somado nem quita o ciclo.
         paymentMode:
           type: string
         valueType:
@@ -4748,6 +4967,10 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/InvoicePayment"
+            paymentPairs:
+              type: array
+              items:
+                $ref: "#/components/schemas/InvoicePaymentPair"
     InvoicePage:
       type: object
       required:
@@ -4961,6 +5184,65 @@ components:
           enum:
             - MANUAL
             - IMPORTED
+    InvoicePaymentPair:
+      type: object
+      required:
+        - manualPaymentId
+        - importedPaymentId
+        - amount
+        - paidOn
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador da decisão; ausente na coincidência ainda não decidida.
+        manualPaymentId:
+          type: string
+          format: uuid
+        importedPaymentId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+        paidOn:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+            - POSSIBLE
+            - SAME_PAYMENT
+            - DISTINCT_PAYMENTS
+          description: POSSIBLE sinaliza coincidência sem decisão. SAME_PAYMENT reconhece uma liquidação; DISTINCT_PAYMENTS mantém as duas.
+        decidedAt:
+          type: string
+          format: date-time
+        invalidatedAt:
+          type: string
+          format: date-time
+          description: Preenchido quando uma reimportação alterou valor, data ou fatura e a decisão precisa ser revista.
+    InvoicePaymentPairDecisionRequest:
+      type: object
+      required:
+        - manualPaymentId
+        - importedPaymentId
+        - decision
+      properties:
+        manualPaymentId:
+          type: string
+          format: uuid
+        importedPaymentId:
+          type: string
+          format: uuid
+        decision:
+          type: string
+          enum:
+            - SAME_PAYMENT
+            - DISTINCT_PAYMENTS
+        reason:
+          type: string
+          maxLength: 300
     InvoiceReconciliationRequest:
       type: object
       required:

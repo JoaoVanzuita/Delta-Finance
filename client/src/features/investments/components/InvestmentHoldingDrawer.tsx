@@ -23,7 +23,6 @@ export function InvestmentHoldingDrawer({
       open={open}
       onClose={onClose}
       title={holding?.name ?? 'Detalhes da posição'}
-      description="Posição importada do provedor."
       width="lg"
       bodyClassName="space-y-5"
     >
@@ -37,7 +36,7 @@ export function InvestmentHoldingDrawer({
               <p className="numeric mt-1 text-metric-lg font-semibold text-ink">
                 {formatMoney(holding.balance, holding.currency || 'BRL')}
               </p>
-              <p className="text-caption text-ink-muted">Valor atual informado pelo provedor</p>
+              <p className="text-caption text-ink-muted">Valor atual informado pela instituição</p>
             </div>
             <Badge variant={holding.unavailableAt ? 'neutral' : 'income'}>
               {holding.unavailableAt
@@ -53,7 +52,7 @@ export function InvestmentHoldingDrawer({
               value={formatUnitPrice(holding.unitValue, holding.currency || 'BRL')}
             />
             <Value
-              label="Resultado do provedor"
+              label="Resultado da instituição"
               value={formatMoney(holding.amountProfit, holding.currency || 'BRL')}
             />
             <Value
@@ -84,7 +83,7 @@ export function InvestmentHoldingDrawer({
 
           <details className="rounded-card border border-line">
             <summary className="min-h-11 cursor-pointer px-3 py-2.5 text-body-sm font-medium text-ink">
-              Informações do provedor
+              Informações da instituição
             </summary>
             <dl className="grid grid-cols-2 gap-3 border-t border-line p-4 text-body-sm sm:grid-cols-3">
               <Value
@@ -104,7 +103,7 @@ export function InvestmentHoldingDrawer({
                         holding.costBasisSource === 'MANUAL'
                           ? 'informado por você'
                           : holding.costBasisSource === 'PROVIDER'
-                            ? 'provedor'
+                            ? 'instituição'
                             : holding.costBasisSource === 'DERIVED'
                               ? 'derivado das compras'
                               : 'sem custo'
@@ -143,7 +142,7 @@ export function InvestmentHoldingDrawer({
             </dl>
             {holding.costBasisSource === 'DERIVED' ? (
               <p className="px-4 pb-4 text-caption text-ink-muted">
-                Custo derivado da soma das compras do provedor. As quantidades compradas conferem
+                Custo derivado da soma das compras da instituição. As quantidades compradas conferem
                 com a posição atual; custos de corretagem não entram neste valor.
               </p>
             ) : null}

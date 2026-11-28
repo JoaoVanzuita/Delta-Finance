@@ -6,6 +6,7 @@ import com.deltafinance.accounts.domain.FinancialAccount;
 import com.deltafinance.accounts.domain.FinancialAccountRepository;
 import com.deltafinance.shared.errors.NotFoundException;
 import com.deltafinance.shared.time.Clock;
+import com.deltafinance.transactions.domain.Transaction;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Optional;
@@ -39,7 +40,9 @@ public class CardCycleService {
   }
 
   public Optional<CardProfile> profileFor(UUID userId, UUID cardAccountId) {
-    return cardProfileRepository.findByAccountIdAndUserId(cardAccountId, userId);
+    return cardProfileRepository
+        .findByAccountIdAndUserId(cardAccountId, userId)
+        .filter(CardProfile::hasCycle);
   }
 
   public Optional<CardCycle> cycleFor(UUID userId, UUID cardAccountId, LocalDate date) {
@@ -47,6 +50,9 @@ public class CardCycleService {
   }
 
   public CardCycle cycleFor(CardProfile profile, LocalDate date) {
+    if (!profile.hasCycle()) {
+      throw new IllegalArgumentException("Perfil de cartão sem ciclo não gera fatura.");
+    }
     LocalDate closingThisMonth = closingDate(date.getYear(), date.getMonthValue(), profile);
     LocalDate start;
     LocalDate end;
@@ -83,6 +89,20 @@ public class CardCycleService {
     return profileFor(userId, cardAccountId).isPresent();
   }
 
+  /**
+   * A moeda efetiva do lançamento precisa ser a do cartão para compor o ciclo.
+   *
+   * <p>Uma compra internacional sem conversão explícita mantém a moeda de origem; somá-la ao total
+   * local acrescentaria um valor nominal em outra moeda. O lançamento permanece consultável na
+   * moeda original e não gera item nem pagamento na fatura.
+   */
+  public boolean currencyMatchesCard(Transaction transaction) {
+    return accountRepository
+        .findByIdAndUserId(transaction.getAccountId(), transaction.getUserId())
+        .map(account -> account.getCurrency().equalsIgnoreCase(transaction.getCurrency()))
+        .orElse(false);
+  }
+
   public FinancialAccount requireCard(UUID userId, UUID cardAccountId) {
     FinancialAccount account =
         accountRepository
@@ -101,18 +121,26 @@ public class CardCycleService {
 
   private static LocalDate closingDate(int year, int month, CardProfile profile) {
     YearMonth yearMonth = YearMonth.of(year, month);
-    int day = Math.min(profile.getClosingDay(), yearMonth.lengthOfMonth());
+    int day = Math.min(requireDay(profile.getClosingDay()), yearMonth.lengthOfMonth());
     return yearMonth.atDay(day);
   }
 
   private static LocalDate dueDate(LocalDate closingDate, CardProfile profile) {
     YearMonth closingMonth = YearMonth.from(closingDate);
-    int sameMonthDay = Math.min(profile.getDueDay(), closingMonth.lengthOfMonth());
+    int dueDay = requireDay(profile.getDueDay());
+    int sameMonthDay = Math.min(dueDay, closingMonth.lengthOfMonth());
     LocalDate sameMonth = closingMonth.atDay(sameMonthDay);
     if (!sameMonth.isBefore(closingDate)) {
       return sameMonth;
     }
     YearMonth nextMonth = closingMonth.plusMonths(1);
-    return nextMonth.atDay(Math.min(profile.getDueDay(), nextMonth.lengthOfMonth()));
+    return nextMonth.atDay(Math.min(dueDay, nextMonth.lengthOfMonth()));
+  }
+
+  private static int requireDay(Integer day) {
+    if (day == null) {
+      throw new IllegalArgumentException("Perfil de cartão sem ciclo não gera fatura.");
+    }
+    return day;
   }
 }

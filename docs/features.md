@@ -327,7 +327,10 @@ Classificação financeira predefinida e personalizada por usuário.
   `Credit card payment` usam `Transferências` (internas, fora dos totais).
   `Transfers`, `Transfer - TED/PIX/DOC/Bank slip` e `Third-party transfers` usam
   `Transferências externas` e seguem a direção: crédito é receita, débito é
-  despesa. Categorias de investimento do provedor (`Investments`, `Automatic
+  despesa. A exceção é a descrição que nomeia explicitamente uma conta própria
+  (`conta investimento`, `mesma titularidade`, `entre contas`): nesse caso a
+  importação usa `Transferências`, mesmo que o rótulo do provedor seja genérico.
+  Categorias de investimento do provedor (`Investments`, `Automatic
 investment`, `Fixed income`, `Mutual funds`, `Variable income`, `Margin`,
   `Pension`) são movimentos patrimoniais: débito de corretagem vira `Aplicações`,
   crédito de venda/resgate vira `Resgates`, ambos `kind=TRANSFER` e fora de
@@ -348,6 +351,10 @@ interests and dividends` continua em `Rendimentos de investimentos`. Novos
   interna/externa de transferências usa o histórico do provedor; no banco local
   foi aplicada com backup. Ambientes já existentes precisam de re-sync amplo ou
   de um backfill equivalente para reclassificar o histórico.
+  `InternalTransferCategoryBackfillService` corrige descrições que nomeiam conta
+  própria importadas como transferência externa; execute com
+  `--delta.categories.internal-transfer-backfill=true` (e
+  `.dry-run=true` para simular).
 - Desativação reatribui transações via JDBC (marca `edited_fields` com
   "category") sem apagar lançamentos.
 - `kind`: `INCOME`, `EXPENSE`, `TRANSFER`, `OTHER`.

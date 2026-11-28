@@ -1,5 +1,6 @@
 package com.deltafinance.connections.application;
 
+import com.deltafinance.accounts.application.AccountImportResult;
 import com.deltafinance.accounts.application.AccountImportService;
 import com.deltafinance.accounts.domain.AccountType;
 import com.deltafinance.connections.config.SyncProperties;
@@ -193,7 +194,9 @@ public class PluggySyncService {
       connection = connectionRepository.save(connection);
 
       cancellationRegistry.checkpoint();
-      accountImportService.importAccounts(integration, connection.getId(), itemId);
+      AccountImportResult accountImport =
+          accountImportService.importAccounts(integration, connection.getId(), itemId);
+      boolean billsReadFailed = accountImport.billsReadFailed();
       cancellationRegistry.checkpoint();
       ImportStats investmentStats = ImportStats.empty();
       boolean investmentFailed = false;
@@ -222,7 +225,7 @@ public class PluggySyncService {
       integrationRepository.save(integration);
 
       boolean hasRead = stats.read() > 0 || investmentStats.read() > 0;
-      boolean hasFailure = stats.failed() > 0 || investmentFailed;
+      boolean hasFailure = stats.failed() > 0 || investmentFailed || billsReadFailed;
       SyncRunStatus status =
           !hasRead
               ? (hasFailure ? SyncRunStatus.PARTIAL : SyncRunStatus.EMPTY)
@@ -230,12 +233,14 @@ public class PluggySyncService {
       String errorCode =
           stats.failed() > 0
               ? "IMPORT_MISSING_FIELDS"
-              : investmentFailed ? "INVESTMENT_IMPORT_FAILED" : null;
+              : investmentFailed
+                  ? "INVESTMENT_IMPORT_FAILED"
+                  : billsReadFailed ? "BILL_READ_FAILED" : null;
       qualityRecorder.recordImportOutcome(
           connection,
           new ConnectionImportOutcome(
               ProductImportStatus.IMPORTED,
-              ProductImportStatus.IMPORTED,
+              billsReadFailed ? ProductImportStatus.PARTIAL : ProductImportStatus.IMPORTED,
               transactionImportStatus(stats),
               investmentFailed ? ProductImportStatus.FAILED : ProductImportStatus.IMPORTED),
           finishedAt,

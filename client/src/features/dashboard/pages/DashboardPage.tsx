@@ -273,9 +273,11 @@ function DashboardContent() {
       ? 'Atualizando dashboard. Valores ocultos.'
       : 'Atualizando dashboard…'
     : summary
-      ? hidden
-        ? 'Dashboard atualizado. Valores ocultos.'
-        : `Dashboard atualizado. Receitas ${formatMoney(summary.income, 'BRL')}, despesas ${formatMoney(summary.expenses, 'BRL')}, resultado ${formatMoney(summary.periodResult, 'BRL')}.`
+      ? noAccountsOrConnections
+        ? 'Dashboard pronto. Conecte uma instituição ou crie uma conta manual para começar.'
+        : hidden
+          ? 'Dashboard atualizado. Valores ocultos.'
+          : `Dashboard atualizado. Receitas ${formatMoney(summary.income, 'BRL')}, despesas ${formatMoney(summary.expenses, 'BRL')}, resultado ${formatMoney(summary.periodResult, 'BRL')}.`
       : 'Carregando dashboard…'
 
   function applyFilters(next: DashboardFiltersValue) {
@@ -333,13 +335,10 @@ function DashboardContent() {
 
   const header = (
     <PageHeader
-      overline="Início"
       title="Dashboard"
-      description="Sua situação financeira no período."
       meta={
         <>
           <Badge variant="neutral">{periodLabel}</Badge>
-          <Badge variant="neutral">Valores em BRL</Badge>
         </>
       }
       actions={
@@ -465,11 +464,7 @@ function DashboardContent() {
       ) : (
         <>
           <div data-dashboard-block="chart">
-            <DashboardSection
-              id="primary-chart"
-              title="Análise do período"
-              description="Um gráfico por vez. Alterne entre evolução, despesas e receitas para analisar o mesmo recorte."
-            >
+            <DashboardSection id="primary-chart" title="Análise do período">
               <DashboardPrimaryChart
                 view={chartView}
                 onViewChange={setChartView}

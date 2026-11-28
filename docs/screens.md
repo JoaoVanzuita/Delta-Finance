@@ -337,7 +337,10 @@ UNAVAILABLE`. A tela nunca filtra apenas os registros carregados nem apresenta
   Rendimentos de investimentos, Aplicações, Resgates e Transferências externas).
   `Transferências` representa movimentos internos; `Transferências externas`
   representa TED/PIX/DOC com terceiros e entra em receitas ou despesas conforme
-  a direção. `Aplicações` e `Resgates` são movimentos patrimoniais (aplicação e venda de
+  a direção. Descrições que nomeiam conta própria (por exemplo, “conta
+  investimento” ou “mesma titularidade”) prevalecem sobre o rótulo genérico e
+  permanecem como transferência interna, inclusive em dados importados antes
+  dessa regra. `Aplicações` e `Resgates` são movimentos patrimoniais (aplicação e venda de
   ativo), ficam no grupo de transferências e não entram em receitas/despesas.
   O conceito de **aporte** continua no relatório de investimentos.
 - **Formulários:** criação/edição em dialog (`name`, `kind`); desativação em

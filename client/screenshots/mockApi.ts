@@ -230,7 +230,11 @@ function cardOverview(db: Db) {
     totalLimit: items.reduce((sum, item) => sum + Number(item.creditLimit ?? 0), 0).toFixed(2),
     totalUsed: items.reduce((sum, item) => sum + Number(item.usedAmount), 0).toFixed(2),
     nextDueDate: items.find((item) => item.nextDueDate)?.nextDueDate ?? null,
-    items,
+    items: items.map((item) => ({
+      ...item,
+      usedAmountEstimated: item.availableCreditLimit == null,
+      lastSyncAt: '2026-10-27T09:30:00Z',
+    })),
   }
 }
 
@@ -573,6 +577,45 @@ export async function installMockApi(
     if (path === '/accounts' && method === 'POST') {
       return json(route, 201, { ...(db.accounts[0] ?? {}), id: 'acc-new' })
     }
+    if (path.startsWith('/accounts/') && path.endsWith('/cash-summary') && method === 'GET') {
+      const accountId = path.split('/')[2]
+      const account = db.accounts.find((item) => item.id === accountId)
+      if (!account) return notFound(route)
+      const from = url.searchParams.get('from') ?? '2026-10-01'
+      const to = url.searchParams.get('to') ?? '2026-10-31'
+      const posted = db.transactions.filter(
+        (transaction) =>
+          transaction.accountId === accountId &&
+          ['POSTED', 'RECONCILED'].includes(transaction.status) &&
+          transaction.postedOn >= from &&
+          transaction.postedOn <= to,
+      )
+      const amounts = posted.map((transaction) => Number(transaction.amount))
+      const payments = db.invoices
+        .flatMap((invoice) => invoice.payments ?? [])
+        .filter(
+          (payment) =>
+            payment.paymentAccountId === accountId &&
+            payment.status === 'CONFIRMED' &&
+            payment.source === 'MANUAL' &&
+            payment.paidOn >= from &&
+            payment.paidOn <= to,
+        )
+      amounts.push(...payments.map((payment) => -Number(payment.amount)))
+      const inflows = amounts.filter((value) => value >= 0).reduce((sum, value) => sum + value, 0)
+      const outflows = amounts
+        .filter((value) => value < 0)
+        .reduce((sum, value) => sum + Math.abs(value), 0)
+      return json(route, 200, {
+        from,
+        to,
+        currency: account.currency,
+        inflows: inflows.toFixed(2),
+        outflows: outflows.toFixed(2),
+        net: (inflows - outflows).toFixed(2),
+        coverage: account.origin === 'MANUAL' ? 'COMPLETE' : 'DERIVED',
+      })
+    }
     if (path.startsWith('/accounts/') && path.endsWith('/reserved-balances') && method === 'GET') {
       const accountId = path.split('/')[2]
       const items = db.reservedBalances.filter((item) => item.accountId === accountId)
@@ -851,14 +894,54 @@ export async function installMockApi(
       ])
     }
     if (path.startsWith('/invoices/') && path.endsWith('/payments') && method === 'POST') {
-      return json(route, 201, {
+      const id = path.split('/')[2]
+      const body = JSON.parse(request.postData() ?? '{}') as {
+        amount?: string
+        paymentAccountId?: string
+        paidOn?: string
+      }
+      const invoice = db.invoices.find((item) => item.id === id)
+      const amount = body.amount ?? '100.00'
+      const payment = {
         id: 'pay-new',
-        invoiceId: 'inv-open',
-        paymentAccountId: 'acc-bank',
-        amount: '100.00',
-        paidOn: '2026-10-27',
-        status: 'CONFIRMED',
-        source: 'MANUAL',
+        invoiceId: id ?? 'inv-open',
+        paymentAccountId: body.paymentAccountId ?? 'acc-bank',
+        amount,
+        paidOn: body.paidOn ?? '2026-10-27',
+        status: 'CONFIRMED' as const,
+        source: 'MANUAL' as const,
+      }
+      if (invoice) {
+        const paymentsTotal = (Number(invoice.paymentsTotal) + Number(amount)).toFixed(2)
+        const outstanding = Math.max(0, Number(invoice.outstanding) - Number(amount)).toFixed(2)
+        invoice.paymentsTotal = paymentsTotal
+        invoice.outstanding = outstanding
+        invoice.payments = [...(invoice.payments ?? []), payment]
+        const overview = db.cardOverviewItems.find(
+          (item) => item.accountId === invoice.cardAccountId,
+        )
+        if (overview) {
+          overview.outstanding = Math.max(0, Number(overview.outstanding) - Number(amount)).toFixed(
+            2,
+          )
+        }
+      }
+      return json(route, 201, payment)
+    }
+    if (
+      path.startsWith('/invoices/') &&
+      path.endsWith('/payment-pairs/decision') &&
+      method === 'POST'
+    ) {
+      const id = path.split('/')[2]
+      const invoice = db.invoices.find((item) => item.id === id)
+      if (!invoice) return notFound(route)
+      const body = JSON.parse(request.postData() ?? '{}') as { decision?: string }
+      const same = body.decision === 'SAME_PAYMENT'
+      return json(route, 200, {
+        ...invoice,
+        paymentsTotal: same ? '100.00' : '200.00',
+        outstanding: same ? '200.00' : '100.00',
       })
     }
     if (

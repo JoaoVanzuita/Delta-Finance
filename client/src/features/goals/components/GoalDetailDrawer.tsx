@@ -221,7 +221,8 @@ export function GoalDetailDrawer({
                 </p>
                 {allocation.capacityExceeded ? (
                   <p className="text-caption text-expense">
-                    Capacidade da fonte excedida. Ajuste esta alocação explicitamente.
+                    Capacidade da fonte {allocation.sourceName ?? 'selecionada'} excedida em{' '}
+                    {formatMoney(allocation.allocatedAmount)}. Ajuste esta alocação explicitamente.
                   </p>
                 ) : null}
               </li>

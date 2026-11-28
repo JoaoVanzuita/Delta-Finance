@@ -58,8 +58,8 @@ describe('ConnectionOnboardingWizard acessibilidade', () => {
     stub()
     const { container } = renderWizard('/settings/integration/connect?from=accounts&step=intro')
 
-    await screen.findByText('Entenda como conectar sua instituição')
-    const heading = screen.getByRole('heading', { name: 'Entenda como conectar sua instituição' })
+    await screen.findByText('Conecte sua instituição')
+    const heading = screen.getByRole('heading', { name: 'Conecte sua instituição' })
     await vi.waitFor(() => expect(document.activeElement).toBe(heading))
     await expectNoA11yViolations(container)
   })

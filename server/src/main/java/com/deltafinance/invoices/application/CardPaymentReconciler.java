@@ -5,6 +5,8 @@ import com.deltafinance.invoices.domain.Invoice;
 import com.deltafinance.invoices.domain.InvoiceItem;
 import com.deltafinance.invoices.domain.InvoiceItemRepository;
 import com.deltafinance.invoices.domain.InvoicePayment;
+import com.deltafinance.invoices.domain.InvoicePaymentPairDecisionEntity;
+import com.deltafinance.invoices.domain.InvoicePaymentPairDecisionRepository;
 import com.deltafinance.invoices.domain.InvoicePaymentRepository;
 import com.deltafinance.invoices.domain.InvoicePaymentSource;
 import com.deltafinance.invoices.domain.InvoicePaymentStatus;
@@ -36,6 +38,7 @@ class CardPaymentReconciler {
   private final InvoiceRepository invoiceRepository;
   private final InvoiceItemRepository itemRepository;
   private final InvoicePaymentRepository paymentRepository;
+  private final InvoicePaymentPairDecisionRepository pairDecisionRepository;
   private final TransactionRepository transactionRepository;
   private final InvoiceCycleLookup invoiceLookup;
   private final CardPaymentClassifier paymentClassifier;
@@ -50,6 +53,7 @@ class CardPaymentReconciler {
       InvoiceRepository invoiceRepository,
       InvoiceItemRepository itemRepository,
       InvoicePaymentRepository paymentRepository,
+      InvoicePaymentPairDecisionRepository pairDecisionRepository,
       TransactionRepository transactionRepository,
       InvoiceCycleLookup invoiceLookup,
       CardPaymentClassifier paymentClassifier,
@@ -62,6 +66,7 @@ class CardPaymentReconciler {
     this.invoiceRepository = invoiceRepository;
     this.itemRepository = itemRepository;
     this.paymentRepository = paymentRepository;
+    this.pairDecisionRepository = pairDecisionRepository;
     this.transactionRepository = transactionRepository;
     this.invoiceLookup = invoiceLookup;
     this.paymentClassifier = paymentClassifier;
@@ -79,6 +84,10 @@ class CardPaymentReconciler {
       Transaction transaction,
       CardProfile profile,
       Set<UUID> transferCategoryIds) {
+    if (!cardCycleService.currencyMatchesCard(transaction)) {
+      // Pagamento em outra moeda não liquida uma fatura na moeda do cartão.
+      return false;
+    }
     boolean changed = false;
     for (InvoiceItem legacy :
         itemRepository.findByUserIdAndTransactionId(userId, transaction.getId())) {
@@ -251,10 +260,10 @@ class CardPaymentReconciler {
     BigDecimal currentAmount =
         encryptedValueReader.readMoney(
             userId, "invoice_payment", "amount", payment.getId(), payment.getAmountEnc());
-    boolean changed =
+    boolean economicChange =
         currentAmount.compareTo(amount) != 0
-            || !payment.getPaidOn().equals(transaction.getPostedOn())
-            || !Arrays.equals(payment.getDedupKey(), dedupKey);
+            || !payment.getPaidOn().equals(transaction.getPostedOn());
+    boolean changed = economicChange || !Arrays.equals(payment.getDedupKey(), dedupKey);
 
     CardProfile profile =
         cardCycleService.profileFor(userId, transaction.getAccountId()).orElse(null);
@@ -274,12 +283,22 @@ class CardPaymentReconciler {
           transaction.setInvoiceId(target.getId());
           transactionRepository.save(transaction);
           changed = true;
+          economicChange = true;
         }
       }
     }
 
     if (!changed) {
       return false;
+    }
+    if (economicChange) {
+      // Valor, data ou fatura mudaram: a decisão anterior deixa de ser válida, mas permanece no
+      // histórico. O par volta a ser sinalizado para o titular revisar.
+      for (InvoicePaymentPairDecisionEntity decision :
+          pairDecisionRepository.findActiveByPayment(userId, payment.getId())) {
+        decision.invalidate(clock.now());
+        pairDecisionRepository.save(decision);
+      }
     }
     payment.applySourceData(
         cryptoService.encrypt(

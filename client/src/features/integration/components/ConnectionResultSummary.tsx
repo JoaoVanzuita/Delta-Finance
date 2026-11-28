@@ -86,7 +86,7 @@ export function ConnectionResultSummary({
           </h2>
           <p className="mt-1 text-caption text-ink-muted">
             {connection.nameCustomized && connection.institutionName
-              ? `Instituição no provedor: ${connection.institutionName}`
+              ? `Instituição na conexão: ${connection.institutionName}`
               : `Código da conexão ${connection.itemIdMasked ?? 'não informado'}`}
           </p>
         </div>
@@ -100,26 +100,25 @@ export function ConnectionResultSummary({
 
       {qualityQuery.isError ? (
         <Alert variant="info" className="mt-4">
-          O detalhe de qualidade está indisponível agora. O resumo abaixo usa o último estado
-          conhecido e não inventa contagens.
+          O detalhe de qualidade está indisponível. O resumo abaixo usa o último estado conhecido.
         </Alert>
       ) : null}
 
       <dl className="mt-5 grid gap-4 text-body-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <dt className="text-caption text-ink-muted">Contas encontradas no provedor</dt>
+          <dt className="text-caption text-ink-muted">Contas na instituição</dt>
           <dd className="numeric mt-1 text-body font-semibold text-ink">
             {pending ? 'em andamento' : countLabel(accounts?.resourceCount)}
           </dd>
         </div>
         <div>
-          <dt className="text-caption text-ink-muted">Cartões encontrados no provedor</dt>
+          <dt className="text-caption text-ink-muted">Cartões na instituição</dt>
           <dd className="numeric mt-1 text-body font-semibold text-ink">
             {pending ? 'em andamento' : countLabel(cards?.resourceCount)}
           </dd>
         </div>
         <div>
-          <dt className="text-caption text-ink-muted">Sincronização no provedor</dt>
+          <dt className="text-caption text-ink-muted">Instituição atualizou</dt>
           <dd className="mt-1 text-ink">{formatDateTime(summary?.providerLastUpdatedAt)}</dd>
         </div>
         <div>

@@ -41,7 +41,10 @@ for (const viewport of VIEWPORTS) {
       expect(skeletonBox, `${key} skeleton`).not.toBeNull()
       expect(finalBox, `${key} final`).not.toBeNull()
       expect(Math.abs((skeletonBox?.y ?? 0) - (finalBox?.y ?? 0))).toBeLessThanOrEqual(2)
-      expect(Math.abs((skeletonBox?.height ?? 0) - (finalBox?.height ?? 0))).toBeLessThanOrEqual(2)
+      expect(
+        Math.abs((skeletonBox?.height ?? 0) - (finalBox?.height ?? 0)),
+        `${key} height`,
+      ).toBeLessThanOrEqual(2)
     }
   })
 }

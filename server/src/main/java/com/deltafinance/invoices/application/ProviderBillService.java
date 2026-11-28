@@ -1,12 +1,18 @@
 package com.deltafinance.invoices.application;
 
+import com.deltafinance.accounts.domain.FinancialAccount;
+import com.deltafinance.accounts.domain.FinancialAccountRepository;
 import com.deltafinance.invoices.domain.Invoice;
+import com.deltafinance.invoices.domain.InvoiceStatus;
 import com.deltafinance.invoices.domain.ProviderBill;
+import com.deltafinance.invoices.domain.ProviderBillAttribution;
 import com.deltafinance.invoices.domain.ProviderBillPayment;
 import com.deltafinance.invoices.domain.ProviderBillPaymentRepository;
 import com.deltafinance.invoices.domain.ProviderBillRepository;
 import com.deltafinance.shared.crypto.EncryptedValueReader;
+import com.deltafinance.shared.errors.NotFoundException;
 import com.deltafinance.shared.money.Money;
+import com.deltafinance.shared.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -25,9 +31,10 @@ import org.springframework.stereotype.Service;
  * Associa as Bills oficiais às faturas locais para conciliação.
  *
  * <p>O vínculo é por ciclo: primeiro pela data de fechamento e, quando o provedor não a envia, pelo
- * vencimento. As Bills nunca reescrevem compras locais. Seguindo a semântica do Pluggy, os
- * pagamentos de uma Bill liquidam a fatura anterior; por isso a conciliação de uma fatura usa os
- * pagamentos da Bill seguinte, acrescidos dos encargos financeiros desse ciclo.
+ * vencimento. As Bills nunca reescrevem compras locais. Cada Bill é avaliada nas duas
+ * interpretações documentadas — pagamento no próprio ciclo e pagamento na Bill seguinte — e cada
+ * liquidação é usada uma única vez. Quando as duas são plausíveis, o resultado fica ambíguo para
+ * revisão em vez de quitar automaticamente.
  */
 @Service
 public class ProviderBillService {
@@ -40,23 +47,33 @@ public class ProviderBillService {
 
   private final ProviderBillRepository billRepository;
   private final ProviderBillPaymentRepository paymentRepository;
+  private final InvoicePaymentRecognitionService paymentRecognitionService;
+  private final FinancialAccountRepository accountRepository;
   private final EncryptedValueReader encryptedValueReader;
+  private final Clock clock;
 
   public ProviderBillService(
       ProviderBillRepository billRepository,
       ProviderBillPaymentRepository paymentRepository,
-      EncryptedValueReader encryptedValueReader) {
+      InvoicePaymentRecognitionService paymentRecognitionService,
+      FinancialAccountRepository accountRepository,
+      EncryptedValueReader encryptedValueReader,
+      Clock clock) {
     this.billRepository = billRepository;
     this.paymentRepository = paymentRepository;
+    this.paymentRecognitionService = paymentRecognitionService;
+    this.accountRepository = accountRepository;
     this.encryptedValueReader = encryptedValueReader;
+    this.clock = clock;
   }
 
   /**
    * Quitação oficial de uma fatura local.
    *
-   * <p>{@code officialPayments} é o total pago no ciclo seguinte; {@code appliedToInvoice} limita
-   * esse total ao valor da Bill anterior, porque os encargos do ciclo seguinte não pagam compras da
-   * fatura anterior. {@code settled} segue a regra documentada pelo provedor.
+   * <p>{@code officialPayments} é a soma das evidências consideradas na atribuição; {@code
+   * appliedToInvoice} limita esse total à obrigação da Bill. {@code attribution} distingue mesmo
+   * ciclo, ciclo seguinte, ambiguidade e ausência de evidência. {@code settled} só é verdadeiro
+   * quando a interpretação escolhida cobre custos e encargos.
    */
   public record InvoiceSettlement(
       BigDecimal providerTotal,
@@ -64,6 +81,7 @@ public class ProviderBillService {
       BigDecimal appliedToInvoice,
       BigDecimal financeCharges,
       boolean settled,
+      ProviderBillAttribution.State attribution,
       List<ProviderBillPayment> payments,
       int ignoredPayments) {}
 
@@ -80,33 +98,233 @@ public class ProviderBillService {
   public Map<UUID, ProviderBillView> views(
       UUID userId, UUID cardAccountId, List<Invoice> invoices) {
     List<ProviderBill> bills = bills(userId, cardAccountId);
-    Map<UUID, ProviderBill> matches = matches(invoices, bills);
+    Map<UUID, ProviderBill> matches = matches(invoices, bills, null);
+    String cardCurrency = cardCurrency(userId, cardAccountId);
+    Map<UUID, Attribution> attributions = attributions(userId, bills);
     Map<UUID, ProviderBillView> result = new HashMap<>();
     for (Invoice invoice : invoices) {
       ProviderBill bill = matches.get(invoice.getId());
       if (bill != null) {
-        result.put(invoice.getId(), view(userId, invoice, bill, bills));
+        result.put(invoice.getId(), view(invoice, attributions.get(bill.getId()), cardCurrency));
       }
     }
     return result;
+  }
+
+  /**
+   * Bills oficiais sem fatura local. São lidas como histórico oficial, sem criar compra, item ou
+   * ajuste e sem habilitar pagamento: o detalhamento local é explicitamente incompleto.
+   */
+  public Map<UUID, ProviderBillView> orphanViews(
+      UUID userId, UUID cardAccountId, List<Invoice> invoices) {
+    Map<UUID, ProviderBill> matches = matches(invoices, bills(userId, cardAccountId), null);
+    Set<UUID> matchedBillIds =
+        new HashSet<>(matches.values().stream().map(ProviderBill::getId).toList());
+    String cardCurrency = cardCurrency(userId, cardAccountId);
+    List<ProviderBill> bills = bills(userId, cardAccountId);
+    Map<UUID, Attribution> attributions = attributions(userId, bills);
+    Map<UUID, ProviderBillView> result = new HashMap<>();
+    for (ProviderBill bill : bills) {
+      if (!matchedBillIds.contains(bill.getId())) {
+        result.put(bill.getId(), orphanView(bill, attributions.get(bill.getId()), cardCurrency));
+      }
+    }
+    return result;
+  }
+
+  /** Bills oficiais sem fatura local, já projetadas como faturas de origem oficial. */
+  public List<InvoiceView> orphanInvoices(UUID userId, UUID cardAccountId, List<Invoice> invoices) {
+    Map<UUID, ProviderBillView> views = orphanViews(userId, cardAccountId, invoices);
+    List<InvoiceView> result = new ArrayList<>();
+    for (Map.Entry<UUID, ProviderBillView> entry : views.entrySet()) {
+      ProviderBill bill = billRepository.findByIdAndUserId(entry.getKey(), userId).orElse(null);
+      if (bill != null) {
+        result.add(officialOnlyInvoice(bill, entry.getValue()));
+      }
+    }
+    return result;
+  }
+
+  /** Detalhe de uma Bill sem fatura local, por identificador estável da Bill. */
+  public InvoiceView orphanInvoice(UUID userId, UUID billId) {
+    ProviderBill bill =
+        billRepository.findByIdAndUserId(billId, userId).orElseThrow(NotFoundException::new);
+    Map<UUID, Attribution> attributions =
+        attributions(userId, bills(userId, bill.getCardAccountId()));
+    Attribution attribution = attributions.get(bill.getId());
+    return officialOnlyInvoice(
+        bill, orphanView(bill, attribution, cardCurrency(userId, bill.getCardAccountId())));
+  }
+
+  private InvoiceView officialOnlyInvoice(ProviderBill bill, ProviderBillView providerBill) {
+    BigDecimal total = new BigDecimal(providerBill.total());
+    BigDecimal paid =
+        providerBill.paymentsTotal() == null ? ZERO : new BigDecimal(providerBill.paymentsTotal());
+    BigDecimal outstanding = total.subtract(paid).max(ZERO);
+    LocalDate closing =
+        bill.getClosingDate() == null ? bill.getDueDate().minusMonths(1) : bill.getClosingDate();
+    LocalDate cycleStart = closing.minusMonths(1).plusDays(1);
+    InvoiceStatus status;
+    if (outstanding.signum() == 0 && total.signum() > 0) {
+      status = InvoiceStatus.PAID;
+    } else if (bill.getDueDate().isBefore(clock.today())) {
+      status = InvoiceStatus.OVERDUE;
+    } else if (!closing.isAfter(clock.today())) {
+      status = InvoiceStatus.CLOSED;
+    } else {
+      status = InvoiceStatus.OPEN;
+    }
+    return new InvoiceView(
+        bill.getId(),
+        bill.getCardAccountId(),
+        cycleStart,
+        closing,
+        bill.getClosingDate(),
+        bill.getDueDate(),
+        status.name(),
+        providerBill.total(),
+        providerBill.paymentsTotal(),
+        format(outstanding),
+        format(ZERO),
+        providerBill.minimumPayment(),
+        "PROVIDER_BILL",
+        false,
+        0,
+        providerBill,
+        false,
+        true);
+  }
+
+  /** Moeda do cartão; ausência significa que nenhuma evidência em outra moeda é comparável. */
+  private String cardCurrency(UUID userId, UUID cardAccountId) {
+    return accountRepository
+        .findByIdAndUserId(cardAccountId, userId)
+        .map(FinancialAccount::getCurrency)
+        .orElse(null);
+  }
+
+  private static boolean comparable(String cardCurrency, ProviderBill bill) {
+    return cardCurrency != null
+        && bill.getCurrency() != null
+        && cardCurrency.equalsIgnoreCase(bill.getCurrency());
   }
 
   /** Quitação oficial por fatura local, usada pelo cálculo de saldo e status. */
   public Map<UUID, InvoiceSettlement> settlementsByInvoice(
       UUID userId, UUID cardAccountId, List<Invoice> invoices) {
     List<ProviderBill> bills = bills(userId, cardAccountId);
-    Map<UUID, ProviderBill> matches = matches(invoices, bills);
+    Map<UUID, ProviderBill> matches = matches(invoices, bills, cardCurrency(userId, cardAccountId));
+    Map<UUID, Attribution> attributions = attributions(userId, bills);
     Map<UUID, InvoiceSettlement> result = new HashMap<>();
     for (Invoice invoice : invoices) {
       ProviderBill bill = matches.get(invoice.getId());
       if (bill != null) {
-        result.put(invoice.getId(), settlement(userId, bill, bills));
+        result.put(invoice.getId(), settlement(attributions.get(bill.getId())));
       }
     }
     return result;
   }
 
-  private Map<UUID, ProviderBill> matches(List<Invoice> invoices, List<ProviderBill> bills) {
+  /** Resultado da atribuição com as entidades de pagamento que formaram a evidência. */
+  private record Attribution(
+      ProviderBill bill,
+      ProviderBillAttribution.Result result,
+      List<ProviderBillPayment> payments) {}
+
+  /**
+   * Resolve todas as Bills do cartão em conjunto, para que a mesma liquidação não seja usada pela
+   * Bill do próprio ciclo e pela anterior.
+   */
+  private Map<UUID, Attribution> attributions(UUID userId, List<ProviderBill> bills) {
+    Map<UUID, List<ProviderBillPayment>> paymentsByBill = new HashMap<>();
+    Map<UUID, ProviderBillPayment> paymentById = new HashMap<>();
+    for (ProviderBill bill : bills) {
+      List<ProviderBillPayment> payments =
+          paymentRepository.findByUserIdAndProviderBillIdOrderByPaymentDateAscCreatedAtAsc(
+              userId, bill.getId());
+      paymentsByBill.put(bill.getId(), payments);
+      for (ProviderBillPayment payment : payments) {
+        paymentById.put(payment.getId(), payment);
+      }
+    }
+    List<ProviderBillAttribution.Bill> inputs =
+        bills.stream()
+            .map(
+                bill ->
+                    new ProviderBillAttribution.Bill(
+                        bill.getId(),
+                        bill.getClosingDate(),
+                        bill.getDueDate(),
+                        bill.getCurrency(),
+                        decryptBill(bill, "total", bill.getTotalEnc()),
+                        decryptBill(
+                            bill, "finance_charges_total", bill.getFinanceChargesTotalEnc())))
+            .toList();
+    Map<UUID, List<ProviderBillAttribution.Payment>> inputPayments = new HashMap<>();
+    for (ProviderBill bill : bills) {
+      inputPayments.put(
+          bill.getId(),
+          paymentsByBill.get(bill.getId()).stream()
+              .map(
+                  payment ->
+                      new ProviderBillAttribution.Payment(
+                          payment.getId(),
+                          payment.getPaymentDate(),
+                          decryptPayment(payment),
+                          payment.getCurrency()))
+              .toList());
+    }
+    Map<UUID, ProviderBillAttribution.Result> results =
+        ProviderBillAttribution.resolve(inputs, inputPayments);
+    Map<UUID, Attribution> attributions = new HashMap<>();
+    for (int index = 0; index < bills.size(); index++) {
+      ProviderBill bill = bills.get(index);
+      ProviderBillAttribution.Result result = results.get(bill.getId());
+      Set<UUID> evidenceIds = new java.util.LinkedHashSet<>(result.paymentIds());
+      LocalDate start =
+          bill.getClosingDate() == null
+              ? bill.getDueDate().minusDays(37)
+              : bill.getClosingDate().minusDays(7);
+      LocalDate ownEnd = bill.getDueDate().plusDays(1);
+      for (ProviderBillPayment payment : paymentsByBill.get(bill.getId())) {
+        if (payment.getPaymentDate() != null
+            && !payment.getPaymentDate().isBefore(start)
+            && payment.getPaymentDate().isBefore(ownEnd)) {
+          evidenceIds.add(payment.getId());
+        }
+      }
+      if (index + 1 < bills.size()) {
+        ProviderBill next = bills.get(index + 1);
+        if (consecutive(bill, next)) {
+          Set<UUID> nextUsed = new HashSet<>(results.get(next.getId()).paymentIds());
+          LocalDate nextEnd = next.getDueDate().plusDays(1);
+          for (ProviderBillPayment payment : paymentsByBill.getOrDefault(next.getId(), List.of())) {
+            if (payment.getPaymentDate() != null
+                && !payment.getPaymentDate().isBefore(start)
+                && payment.getPaymentDate().isBefore(nextEnd)
+                && !nextUsed.contains(payment.getId())) {
+              evidenceIds.add(payment.getId());
+            }
+          }
+        }
+      }
+      List<ProviderBillPayment> evidence =
+          evidenceIds.stream().map(paymentById::get).filter(java.util.Objects::nonNull).toList();
+      attributions.put(bill.getId(), new Attribution(bill, result, evidence));
+    }
+    return attributions;
+  }
+
+  private static boolean consecutive(ProviderBill current, ProviderBill next) {
+    LocalDate currentDate =
+        current.getClosingDate() == null ? current.getDueDate() : current.getClosingDate();
+    LocalDate nextDate = next.getClosingDate() == null ? next.getDueDate() : next.getClosingDate();
+    long days = java.time.temporal.ChronoUnit.DAYS.between(currentDate, nextDate);
+    return days > 0 && days <= 45;
+  }
+
+  private Map<UUID, ProviderBill> matches(
+      List<Invoice> invoices, List<ProviderBill> bills, String cardCurrency) {
     Map<UUID, ProviderBill> result = new HashMap<>();
     if (bills.isEmpty() || invoices.isEmpty()) {
       return result;
@@ -118,93 +336,98 @@ public class ProviderBillService {
         continue;
       }
       used.add(bill.getId());
-      result.put(invoice.getId(), bill);
+      if (cardCurrency == null || comparable(cardCurrency, bill)) {
+        result.put(invoice.getId(), bill);
+      }
     }
     return result;
   }
 
-  private ProviderBillView view(
-      UUID userId, Invoice invoice, ProviderBill bill, List<ProviderBill> bills) {
+  private ProviderBillView view(Invoice invoice, Attribution attribution, String cardCurrency) {
+    ProviderBill bill = attribution.bill();
+    InvoiceSettlement settlement = settlement(attribution);
+    boolean comparable = comparable(cardCurrency, bill);
     BigDecimal localTotal = decryptInvoice(invoice, "total", invoice.getTotalEnc());
+    // O lado Delta da comparação usa as liquidações confirmadas nos registros, após as decisões de
+    // identidade; não o Pago consolidado da fatura, que pode ter sido elevado pela Bill oficial.
     BigDecimal localPayments =
-        decryptInvoice(invoice, "payments_total", invoice.getPaymentsTotalEnc());
+        paymentRecognitionService.recognizedTotal(invoice.getUserId(), invoice.getId());
     BigDecimal providerMinimum =
         bill.getMinimumPaymentEnc() == null
             ? null
             : decryptBill(bill, "minimum_payment", bill.getMinimumPaymentEnc());
-    InvoiceSettlement settlement = settlement(userId, bill, bills);
-
-    BigDecimal totalDifference = localTotal.subtract(settlement.providerTotal());
-    BigDecimal paymentsDifference = localPayments.subtract(settlement.appliedToInvoice());
-    List<ProviderBillPaymentView> paymentViews =
-        settlement.payments().stream().map(this::paymentView).toList();
+    BigDecimal totalDifference = null;
+    BigDecimal paymentsDifference = null;
+    boolean reconciled = false;
+    if (comparable) {
+      totalDifference = localTotal.subtract(settlement.providerTotal());
+      paymentsDifference = localPayments.subtract(settlement.appliedToInvoice());
+      reconciled = totalDifference.signum() == 0 && paymentsDifference.signum() == 0;
+    }
 
     return new ProviderBillView(
         bill.getClosingDate(),
         bill.getDueDate(),
+        bill.getCurrency(),
+        comparable,
         format(settlement.providerTotal()),
         providerMinimum == null ? null : format(providerMinimum),
+        format(localPayments),
+        format(settlement.appliedToInvoice()),
+        format(settlement.financeCharges()),
+        comparable && settlement.settled(),
+        totalDifference == null ? null : format(totalDifference),
+        paymentsDifference == null ? null : format(paymentsDifference),
+        reconciled,
+        settlement.ignoredPayments(),
+        settlement.attribution(),
+        true,
+        bill.getSyncedAt().atZone(ZONE).toLocalDate(),
+        settlement.payments().stream().map(this::paymentView).toList());
+  }
+
+  /** Bill sem fatura local: total oficial, sem lado Delta e sem habilitar ações de pagamento. */
+  private ProviderBillView orphanView(
+      ProviderBill bill, Attribution attribution, String cardCurrency) {
+    InvoiceSettlement settlement = settlement(attribution);
+    BigDecimal providerMinimum =
+        bill.getMinimumPaymentEnc() == null
+            ? null
+            : decryptBill(bill, "minimum_payment", bill.getMinimumPaymentEnc());
+    return new ProviderBillView(
+        bill.getClosingDate(),
+        bill.getDueDate(),
+        bill.getCurrency(),
+        comparable(cardCurrency, bill),
+        format(settlement.providerTotal()),
+        providerMinimum == null ? null : format(providerMinimum),
+        format(ZERO),
         format(settlement.appliedToInvoice()),
         format(settlement.financeCharges()),
         settlement.settled(),
-        format(totalDifference),
-        format(paymentsDifference),
-        totalDifference.signum() == 0 && paymentsDifference.signum() == 0,
+        null,
+        null,
+        false,
         settlement.ignoredPayments(),
+        settlement.attribution(),
+        false,
         bill.getSyncedAt().atZone(ZONE).toLocalDate(),
-        paymentViews);
+        settlement.payments().stream().map(this::paymentView).toList());
   }
 
-  private InvoiceSettlement settlement(UUID userId, ProviderBill bill, List<ProviderBill> bills) {
-    BigDecimal providerTotal = decryptBill(bill, "total", bill.getTotalEnc());
-    ProviderBill next = nextBill(bills, bill);
-    OfficialPayments official =
-        next == null ? new OfficialPayments(List.of(), 0) : officialPayments(userId, next);
-    BigDecimal officialPayments =
-        official.payments().stream()
-            .map(payment -> decryptPayment(payment))
-            .reduce(ZERO, BigDecimal::add);
-    BigDecimal financeCharges =
-        next == null
-            ? ZERO
-            : decryptBill(next, "finance_charges_total", next.getFinanceChargesTotalEnc());
-    BigDecimal required = providerTotal.add(financeCharges);
-    BigDecimal appliedToInvoice = officialPayments.min(providerTotal).max(ZERO);
-    boolean settled =
-        next != null && required.signum() > 0 && officialPayments.compareTo(required) >= 0;
+  private InvoiceSettlement settlement(Attribution attribution) {
+    ProviderBillAttribution.Result result = attribution.result();
+    BigDecimal providerTotal =
+        decryptBill(attribution.bill(), "total", attribution.bill().getTotalEnc());
     return new InvoiceSettlement(
         providerTotal,
-        officialPayments,
-        appliedToInvoice,
-        financeCharges,
-        settled,
-        official.payments(),
-        official.ignored());
-  }
-
-  private OfficialPayments officialPayments(UUID userId, ProviderBill bill) {
-    List<ProviderBillPayment> allPayments =
-        paymentRepository.findByUserIdAndProviderBillIdOrderByPaymentDateAscCreatedAtAsc(
-            userId, bill.getId());
-    LocalDate windowStart =
-        (bill.getClosingDate() == null ? bill.getDueDate() : bill.getClosingDate()).minusMonths(2);
-    LocalDate windowEnd = bill.getDueDate().plusMonths(1);
-    List<ProviderBillPayment> filtered =
-        allPayments.stream()
-            .filter(
-                payment ->
-                    !payment.getPaymentDate().isBefore(windowStart)
-                        && !payment.getPaymentDate().isAfter(windowEnd))
-            .toList();
-    return new OfficialPayments(filtered, allPayments.size() - filtered.size());
-  }
-
-  private static ProviderBill nextBill(List<ProviderBill> bills, ProviderBill bill) {
-    int index = bills.indexOf(bill);
-    if (index < 0 || index + 1 >= bills.size()) {
-      return null;
-    }
-    return bills.get(index + 1);
+        result.officialPayments(),
+        result.appliedToInvoice(),
+        result.financeCharges(),
+        result.settled(),
+        result.state(),
+        attribution.payments(),
+        result.ignoredPayments());
   }
 
   private ProviderBill match(Invoice invoice, List<ProviderBill> bills, Set<UUID> used) {
@@ -247,6 +470,7 @@ public class ProviderBillService {
     return new ProviderBillPaymentView(
         payment.getPaymentDate(),
         format(decryptPayment(payment)),
+        payment.getCurrency(),
         payment.getPaymentMode(),
         payment.getValueType());
   }
@@ -272,6 +496,4 @@ public class ProviderBillService {
   private static String format(BigDecimal value) {
     return Money.plain(value);
   }
-
-  private record OfficialPayments(List<ProviderBillPayment> payments, int ignored) {}
 }

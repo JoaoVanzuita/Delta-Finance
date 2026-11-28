@@ -5,7 +5,6 @@ import { KeyRound, LogOut, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Field } from '@/components/ui/field'
@@ -97,11 +96,7 @@ export function AccountSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        overline="Configurações"
-        title="Configurações da conta"
-        description="Gerencie seu acesso."
-      />
+      <PageHeader overline="Configurações" title="Configurações da conta" />
 
       <Card className="p-5 sm:p-6">
         <SectionHeader
@@ -120,10 +115,6 @@ export function AccountSettingsPage() {
           <dd className="font-medium text-ink">{user?.username ?? '—'}</dd>
           <dt className="text-ink-muted">Conta criada em</dt>
           <dd className="text-ink">{formatDate(user?.createdAt)}</dd>
-          <dt className="text-ink-muted">Sessão</dt>
-          <dd>
-            <Badge variant="income">Autenticado</Badge>
-          </dd>
         </dl>
       </Card>
 

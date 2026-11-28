@@ -3,6 +3,7 @@ import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Dialog } from '@/components/ui/dialog'
 import { ApiError } from '@/lib/api/problem'
+import { plural } from '@/lib/format'
 import { connectionsApi } from '@/lib/api/finance'
 import { queryKeys } from '@/lib/query-keys'
 
@@ -71,19 +72,21 @@ export function ConnectionQualityDrawer({
                   detail.summary.coverageState}
               </Badge>
             ) : null}
-            <span className="text-body-sm text-ink-muted">
-              {qualityActionLabels[detail.summary.action] ?? detail.summary.action}
-            </span>
+            {detail.summary.action !== 'NONE' ? (
+              <span className="text-body-sm text-ink-muted">
+                {qualityActionLabels[detail.summary.action] ?? detail.summary.action}
+              </span>
+            ) : null}
           </div>
 
           <dl className="grid gap-3 text-body-sm sm:grid-cols-3">
             <div>
-              <dt className="text-caption text-ink-muted">Sincronização no provedor</dt>
+              <dt className="text-caption text-ink-muted">Instituição atualizou</dt>
               <dd className="mt-0.5 text-ink">
                 {formatDateTime(detail.summary.providerLastUpdatedAt)}
               </dd>
               <p className="text-caption text-ink-muted">
-                Informado pelo provedor para este Item; não confirma atualização na instituição.
+                Informado pela instituição; não confirma que os dados estão atuais.
               </p>
             </div>
             <div>
@@ -92,7 +95,7 @@ export function ConnectionQualityDrawer({
                 {formatDateTime(detail.summary.metadataCheckedAt)}
               </dd>
               <p className="text-caption text-ink-muted">
-                Quando o Delta leu os metadados/recursos disponíveis.
+                Quando o Delta consultou os dados disponíveis.
               </p>
             </div>
             <div>
@@ -100,9 +103,7 @@ export function ConnectionQualityDrawer({
               <dd className="mt-0.5 text-ink">
                 {formatDateTime(detail.summary.lastImportCompletedAt)}
               </dd>
-              <p className="text-caption text-ink-muted">
-                Quando o Delta terminou de importar para o banco local.
-              </p>
+              <p className="text-caption text-ink-muted">Quando o Delta terminou a importação.</p>
             </div>
           </dl>
 
@@ -111,23 +112,24 @@ export function ConnectionQualityDrawer({
               <>Cobertura não verificada; contagens de produtos indisponíveis.</>
             ) : (
               <>
-                Cobertura: {coverageSummary.knownProducts ?? 'não informado'} produto(s)
-                conhecido(s), {coverageSummary.pendingProducts ?? 'não informado'} pendente(s) e{' '}
-                {coverageSummary.unknownProducts ?? 'não informado'} desconhecido(s).
+                Cobertura:{' '}
+                {plural(
+                  coverageSummary.knownProducts ?? 0,
+                  'produto conhecido',
+                  'produtos conhecidos',
+                )}
+                , {plural(coverageSummary.pendingProducts ?? 0, 'pendente', 'pendentes')} e{' '}
+                {plural(coverageSummary.unknownProducts ?? 0, 'desconhecido', 'desconhecidos')}.
               </>
             )}{' '}
-            Cobertura parcial não significa que o dado não existe; significa que a origem ainda não
-            pôde ser confirmada por completo.
+            Parcial não significa ausente.
           </p>
 
           {detail.summary.state === 'TEMPORARY_ERROR' ||
           detail.summary.state === 'PARTIAL' ||
           detail.summary.coverageState === 'ERROR' ||
           detail.summary.coverageState === 'UNKNOWN' ? (
-            <Alert variant="info">
-              Os dados anteriores foram preservados. A última cobertura conhecida continua
-              consultável; esta visão não solicita atualização à instituição.
-            </Alert>
+            <Alert variant="info">A última cobertura conhecida continua disponível.</Alert>
           ) : null}
 
           <details className="rounded-card border border-line bg-surface-muted p-3">
@@ -136,7 +138,7 @@ export function ConnectionQualityDrawer({
             </summary>
             <dl className="mt-3 grid gap-2 text-body-sm sm:grid-cols-2">
               <div>
-                <dt className="text-caption text-ink-muted">Coleta de recursos pelo provedor</dt>
+                <dt className="text-caption text-ink-muted">Coleta na instituição</dt>
                 <dd className="text-ink">
                   {formatOptionalDateTime(detail.summary.providerResourcesCollectedAt)}
                 </dd>
@@ -175,7 +177,7 @@ export function ConnectionQualityDrawer({
                     Importação local
                   </th>
                   <th scope="col" className="py-2 pr-3 font-medium">
-                    Evidência
+                    Coleta
                   </th>
                   <th scope="col" className="py-2 font-medium">
                     Ação
@@ -193,9 +195,7 @@ export function ConnectionQualityDrawer({
                         product.originAvailability}
                       {product.originAvailability === 'UNKNOWN' ||
                       product.originAvailability === 'ERROR' ? (
-                        <span className="block text-caption">
-                          Cobertura não verificada; sem contagem conclusiva.
-                        </span>
+                        <span className="block text-caption">Cobertura não verificada.</span>
                       ) : product.product !== 'TRANSACTIONS' ? (
                         <span className="block text-caption">
                           {product.resourceCount === undefined ||
@@ -206,15 +206,18 @@ export function ConnectionQualityDrawer({
                           ) : (
                             <>
                               {product.availableResourceCount} de {product.resourceCount}{' '}
-                              disponível(is), {product.pendingResourceCount} pendente(s),{' '}
-                              {product.unavailableResourceCount} indisponível(is)
+                              disponíveis,{' '}
+                              {plural(product.pendingResourceCount, 'pendente', 'pendentes')},{' '}
+                              {plural(
+                                product.unavailableResourceCount,
+                                'indisponível',
+                                'indisponíveis',
+                              )}
                             </>
                           )}
                         </span>
                       ) : (
-                        <span className="block text-caption">
-                          não é um recurso separado; depende de contas/cartões
-                        </span>
+                        <span className="block text-caption">Depende de contas e cartões.</span>
                       )}
                     </td>
                     <td className="py-2 pr-3 text-ink-muted">
@@ -238,7 +241,9 @@ export function ConnectionQualityDrawer({
                       </span>
                     </td>
                     <td className="py-2 text-ink-muted">
-                      {qualityActionLabels[product.action ?? 'NONE'] ?? product.action}
+                      {product.action && product.action !== 'NONE'
+                        ? (qualityActionLabels[product.action] ?? product.action)
+                        : '—'}
                     </td>
                   </tr>
                 ))}

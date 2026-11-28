@@ -7,7 +7,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { ApiError } from '@/lib/api/problem'
-import { formatDate, formatMoney } from '@/lib/format'
+import { formatDate, formatMoney, plural } from '@/lib/format'
 import { CATEGORY_BATCH_PROTECTION_LABELS } from '@/lib/labels'
 import { invalidateTransactionViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
@@ -121,7 +121,6 @@ export function BatchPreviewDialog({
       open={open}
       onClose={onClose}
       title="Prévia do lote"
-      description="Confira o conjunto exato antes de alterar as categorias."
       size="lg"
       busy={apply.isPending || undo.isPending}
     >
@@ -146,7 +145,7 @@ export function BatchPreviewDialog({
               <dd className="font-semibold text-ink">{batchView.protectedCount}</dd>
             </div>
             <div>
-              <dt className="text-ink-muted">Overrides</dt>
+              <dt className="text-ink-muted">Mantidos por correção manual</dt>
               <dd className="font-semibold text-ink">{batchView.overrideCount ?? 0}</dd>
             </div>
           </dl>
@@ -163,8 +162,8 @@ export function BatchPreviewDialog({
           ) : null}
           {batchView.coverage && batchView.coverage.status !== 'FULL' ? (
             <Alert variant="warning" title="Busca parcial">
-              A prévia com termo usa o índice disponível ({batchView.coverage.indexedCount} de{' '}
-              {batchView.coverage.totalCount}). Resultados ainda não indexados não entram no lote.
+              A prévia usa a busca disponível ({batchView.coverage.indexedCount} de{' '}
+              {batchView.coverage.totalCount}). Resultados ainda não atualizados não entram no lote.
             </Alert>
           ) : null}
           <div className="grid gap-2 text-caption text-ink-muted sm:grid-cols-3">
@@ -210,15 +209,15 @@ export function BatchPreviewDialog({
                 onChange={(event) => setIncludeProtected(event.target.checked)}
               />
               <span>
-                Incluir {batchView.overrideCount} transação(ões) com correção manual. Elas serão
-                sobrescritas de forma explícita e identificadas na lista.
+                Incluir {plural(batchView.overrideCount, 'transação', 'transações')} com correção
+                manual. Elas serão sobrescritas de forma explícita e identificadas na lista.
               </span>
             </label>
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-caption text-ink-muted">
               {showAll
-                ? `${fullItems.length} de ${batchView.candidateCount} item(ns) carregado(s)`
+                ? `${fullItems.length} de ${plural(batchView.candidateCount, 'item carregado', 'itens carregados')}`
                 : 'Amostra do conjunto'}
             </p>
             <Button
@@ -287,7 +286,7 @@ export function BatchPreviewDialog({
                     loadingLabel="Repetindo…"
                     onClick={() => apply.mutate(result.id)}
                   >
-                    Repetir {result.failedCount} falha(s)
+                    Repetir {plural(result.failedCount, 'falha', 'falhas')}
                   </Button>
                 ) : null}
                 <Button
@@ -307,14 +306,15 @@ export function BatchPreviewDialog({
                 onClick={() => batch && apply.mutate(batch.id)}
                 disabled={batchView.status !== 'PREVIEW'}
               >
-                Confirmar {batchView.affectedCount} alteração(ões)
+                Confirmar {plural(batchView.affectedCount, 'alteração', 'alterações')}
               </Button>
             ) : null}
           </div>
           {result ? (
             <p role="status" className="text-caption text-ink-muted">
-              {result.appliedCount} aplicada(s), {result.failedCount} falha(s),{' '}
-              {result.protectedCount} protegida(s).
+              {plural(result.appliedCount, 'aplicada', 'aplicadas')},{' '}
+              {plural(result.failedCount, 'falha', 'falhas')},{' '}
+              {plural(result.protectedCount, 'protegida', 'protegidas')}.
               {undo.data
                 ? undo.data.status === 'REVERTED'
                   ? ' Reversão concluída para todo o lote.'

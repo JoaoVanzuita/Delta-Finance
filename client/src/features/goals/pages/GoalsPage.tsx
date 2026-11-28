@@ -58,9 +58,7 @@ export function GoalsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        overline="Planejar"
         title="Metas"
-        description="Objetivos e progresso por alocação ou patrimônio líquido."
         actions={
           <Button
             type="button"
@@ -102,7 +100,7 @@ export function GoalsPage() {
         <EmptyState
           icon={<Target className="size-5" />}
           title="Nenhuma meta registrada"
-          description="Crie a primeira meta para acompanhar progresso por alocações planejadas ou patrimônio líquido."
+          description="Crie a primeira meta para acompanhar alvo, progresso e prazo."
           action={
             <Button type="button" onClick={() => setForm('new')}>
               Criar meta
@@ -112,10 +110,7 @@ export function GoalsPage() {
       ) : null}
 
       {goals.length > 0 ? (
-        <section aria-labelledby="goals-heading" className="space-y-3">
-          <h2 id="goals-heading" className="text-section-title font-semibold text-ink">
-            Metas registradas
-          </h2>
+        <section aria-label="Metas" className="space-y-3">
           <ul className="grid gap-3 md:grid-cols-2">
             {goals.map((goal) => (
               <li key={goal.id}>
@@ -130,7 +125,6 @@ export function GoalsPage() {
         open={form !== null}
         onClose={() => setForm(null)}
         title={form === 'new' || form === null ? 'Nova meta' : 'Editar meta'}
-        description="Progresso e alocações são planejamento; nenhuma ação movimenta dinheiro."
         width="lg"
         busy={save.isPending}
       >
@@ -235,6 +229,9 @@ function GoalCard({ goal, onOpen }: { readonly goal: Goal; readonly onOpen: () =
           </dd>
         </div>
       </dl>
+      {Number(goal.unallocatedAmount) > 0 ? (
+        <p className="text-caption text-warning">A alocar: {formatMoney(goal.unallocatedAmount)}</p>
+      ) : null}
 
       <button
         type="button"

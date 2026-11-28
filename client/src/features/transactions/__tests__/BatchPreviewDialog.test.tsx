@@ -90,7 +90,7 @@ describe('preview de lote', () => {
     expect(await screen.findByText('Mercado')).toBeInTheDocument()
     expect(screen.getByText(/categoria anterior: Casa/)).toBeInTheDocument()
     expect(screen.getAllByText('2').length).toBeGreaterThan(0)
-    await user.click(screen.getByRole('button', { name: /Confirmar 2 alteração/ }))
+    await user.click(screen.getByRole('button', { name: /Confirmar 2 alterações/ }))
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/v1/transactions/category-batches/batch-1/apply',
@@ -142,7 +142,7 @@ describe('preview de lote', () => {
     )
 
     await screen.findByText('Mercado')
-    await user.click(screen.getByRole('button', { name: /Confirmar 2 alteração/ }))
+    await user.click(screen.getByRole('button', { name: /Confirmar 2 alterações/ }))
     await screen.findByRole('button', { name: 'Desfazer' })
     await waitFor(() => expect(previewCalls).toBeGreaterThanOrEqual(2))
     await user.click(screen.getByRole('button', { name: 'Ver lista completa' }))
@@ -164,7 +164,7 @@ describe('preview de lote', () => {
       />,
     )
     await screen.findByText('Mercado')
-    await user.click(screen.getByRole('button', { name: /Confirmar 2 alteração/ }))
+    await user.click(screen.getByRole('button', { name: /Confirmar 2 alterações/ }))
     await user.click(await screen.findByRole('button', { name: 'Desfazer' }))
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(

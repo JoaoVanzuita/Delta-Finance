@@ -30,6 +30,7 @@ public class InvoiceQueryService {
   private final InvoicePaymentRepository paymentRepository;
   private final InvoiceItemService itemService;
   private final InvoicePaymentService paymentService;
+  private final InvoicePaymentPairService paymentPairService;
   private final ProviderBillService providerBillService;
   private final EncryptedValueReader encryptedValueReader;
 
@@ -39,6 +40,7 @@ public class InvoiceQueryService {
       InvoicePaymentRepository paymentRepository,
       InvoiceItemService itemService,
       InvoicePaymentService paymentService,
+      InvoicePaymentPairService paymentPairService,
       ProviderBillService providerBillService,
       EncryptedValueReader encryptedValueReader) {
     this.invoiceRepository = invoiceRepository;
@@ -46,6 +48,7 @@ public class InvoiceQueryService {
     this.paymentRepository = paymentRepository;
     this.itemService = itemService;
     this.paymentService = paymentService;
+    this.paymentPairService = paymentPairService;
     this.providerBillService = providerBillService;
     this.encryptedValueReader = encryptedValueReader;
   }
@@ -53,35 +56,47 @@ public class InvoiceQueryService {
   public CursorPage<InvoiceView> list(UUID userId, UUID cardAccountId, String cursor, int limit) {
     List<Invoice> all =
         invoiceRepository.findByUserIdAndCardAccountIdOrderByCycleStartDesc(userId, cardAccountId);
+    Map<UUID, ProviderBillView> providerBills =
+        providerBillService.views(userId, cardAccountId, all);
+    List<InvoiceView> views = new java.util.ArrayList<>();
+    for (Invoice invoice : all) {
+      views.add(toView(invoice, providerBills.get(invoice.getId())));
+    }
+    // Bills sem fatura local entram no histórico com origem oficial e detalhamento incompleto.
+    views.addAll(providerBillService.orphanInvoices(userId, cardAccountId, all));
+    views.sort(
+        java.util.Comparator.comparing(InvoiceView::cycleStart)
+            .thenComparing(InvoiceView::id)
+            .reversed());
     Cursor decoded = decode(cursor);
-    List<Invoice> filtered = all;
+    List<InvoiceView> filtered = views;
     if (decoded != null) {
       filtered =
-          all.stream()
+          views.stream()
               .filter(
                   invoice ->
-                      invoice.getCycleStart().isBefore(decoded.cycleStart())
-                          || (invoice.getCycleStart().equals(decoded.cycleStart())
-                              && invoice.getId().compareTo(decoded.id()) < 0))
+                      invoice.cycleStart().isBefore(decoded.cycleStart())
+                          || (invoice.cycleStart().equals(decoded.cycleStart())
+                              && invoice.id().compareTo(decoded.id()) < 0))
               .toList();
     }
     int pageSize = Math.min(100, Math.max(1, limit));
     boolean hasMore = filtered.size() > pageSize;
-    List<Invoice> page = hasMore ? filtered.subList(0, pageSize) : filtered;
-    Map<UUID, ProviderBillView> providerBills =
-        providerBillService.views(userId, cardAccountId, page);
-    List<InvoiceView> views =
-        page.stream().map(invoice -> toView(invoice, providerBills.get(invoice.getId()))).toList();
+    List<InvoiceView> page = hasMore ? filtered.subList(0, pageSize) : filtered;
     String nextCursor =
         hasMore && !page.isEmpty()
-            ? encode(page.getLast().getCycleStart(), page.getLast().getId())
+            ? encode(page.getLast().cycleStart(), page.getLast().id())
             : null;
-    return hasMore ? CursorPage.of(views, nextCursor) : CursorPage.last(views);
+    return hasMore ? CursorPage.of(page, nextCursor) : CursorPage.last(page);
   }
 
   public InvoiceDetailView detail(UUID userId, UUID invoiceId) {
-    Invoice invoice =
-        invoiceRepository.findByIdAndUserId(invoiceId, userId).orElseThrow(NotFoundException::new);
+    Invoice invoice = invoiceRepository.findByIdAndUserId(invoiceId, userId).orElse(null);
+    if (invoice == null) {
+      // Identificador de Bill sem fatura local: leitura oficial, sem itens nem pagamentos.
+      return new InvoiceDetailView(
+          providerBillService.orphanInvoice(userId, invoiceId), List.of(), List.of(), List.of());
+    }
     List<InvoiceItemView> items =
         itemRepository
             .findByUserIdAndInvoiceIdAndRemovedAtIsNullOrderByOccurredOnAscCreatedAtAsc(
@@ -96,7 +111,10 @@ public class InvoiceQueryService {
             .map(paymentService::toView)
             .toList();
     return new InvoiceDetailView(
-        toViews(userId, invoice.getCardAccountId(), List.of(invoice)).getFirst(), items, payments);
+        toViews(userId, invoice.getCardAccountId(), List.of(invoice)).getFirst(),
+        items,
+        payments,
+        paymentPairService.pairs(userId, invoiceId));
   }
 
   public InvoiceView get(UUID userId, UUID invoiceId) {
@@ -142,6 +160,15 @@ public class InvoiceQueryService {
         .toList();
   }
 
+  /** Visões locais e Bills oficiais sem fatura local, para listas e totais consolidados. */
+  public List<InvoiceView> viewsWithOfficialOnly(UUID userId, UUID cardAccountId) {
+    List<Invoice> invoices =
+        invoiceRepository.findByUserIdAndCardAccountIdOrderByCycleStartDesc(userId, cardAccountId);
+    List<InvoiceView> views = new java.util.ArrayList<>(toViews(userId, cardAccountId, invoices));
+    views.addAll(providerBillService.orphanInvoices(userId, cardAccountId, invoices));
+    return views;
+  }
+
   public Invoice requireInvoice(UUID userId, UUID invoiceId) {
     return invoiceRepository
         .findByIdAndUserId(invoiceId, userId)
@@ -179,7 +206,8 @@ public class InvoiceQueryService {
         invoice.isHasAdjustments(),
         invoice.getAdjustmentCount(),
         providerBill,
-        missingPurchases);
+        missingPurchases,
+        false);
   }
 
   private String decrypt(Invoice invoice, String column, byte[] value) {

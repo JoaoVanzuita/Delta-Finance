@@ -2,6 +2,7 @@ package com.deltafinance.invoices.api;
 
 import com.deltafinance.invoices.application.InvoiceDetailView;
 import com.deltafinance.invoices.application.InvoiceItemView;
+import com.deltafinance.invoices.application.InvoicePaymentPairView;
 import com.deltafinance.invoices.application.InvoicePaymentView;
 import com.deltafinance.invoices.application.ProviderBillView;
 import java.time.LocalDate;
@@ -26,8 +27,10 @@ public record InvoiceDetailResponse(
     int adjustmentCount,
     ProviderBillView providerBill,
     boolean missingPurchases,
+    boolean officialOnly,
     List<InvoiceItemView> items,
-    List<InvoicePaymentView> payments) {
+    List<InvoicePaymentView> payments,
+    List<InvoicePaymentPairView> paymentPairs) {
 
   public static InvoiceDetailResponse from(InvoiceDetailView view) {
     var invoice = view.invoice();
@@ -49,7 +52,9 @@ public record InvoiceDetailResponse(
         invoice.adjustmentCount(),
         invoice.providerBill(),
         invoice.missingPurchases(),
+        invoice.officialOnly(),
         view.items().stream().toList(),
-        view.payments().stream().toList());
+        view.payments().stream().toList(),
+        view.paymentPairs().stream().toList());
   }
 }

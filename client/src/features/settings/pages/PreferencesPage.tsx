@@ -71,11 +71,7 @@ export function PreferencesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        overline="Configurações"
-        title="Preferências"
-        description="Escolha o tema e a cor de destaque."
-      />
+      <PageHeader overline="Configurações" title="Preferências" />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
         <div className="space-y-6">

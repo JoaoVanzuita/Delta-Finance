@@ -1,4 +1,5 @@
 import {
+  connectionsApi,
   investmentsApi,
   type InvestmentHolding,
   type InvestmentIncomeItem,
@@ -18,6 +19,7 @@ import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/tabs'
 import { ApiError } from '@/lib/api/problem'
+import { plural } from '@/lib/format'
 import { invalidateInvestmentViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
 import { InvestmentAllocation } from '../components/InvestmentAllocation'
@@ -90,6 +92,11 @@ export function InvestmentsPage() {
     queryKey: queryKeys.investmentOverview,
     queryFn: investmentsApi.investmentOverview,
   })
+  const connectionsQuery = useQuery({
+    queryKey: queryKeys.connections,
+    queryFn: connectionsApi.connections,
+    enabled: Boolean(overviewQuery.data),
+  })
   const holdingsQuery = useQuery({
     queryKey: queryKeys.investmentHoldingsPositions(status, assetClass || undefined),
     queryFn: () => investmentsApi.investmentHoldings(status, assetClass || undefined),
@@ -115,6 +122,14 @@ export function InvestmentsPage() {
   })
 
   const overview = overviewQuery.data
+  const connectionNames = new Map(
+    (connectionsQuery.data?.items ?? []).map((connection) => [
+      connection.id,
+      connection.displayName ??
+        connection.institutionName ??
+        `Conexão ${connection.id.slice(0, 8)}`,
+    ]),
+  )
   const holdings = holdingsQuery.data?.items ?? []
   const searchTerm = search.trim().toLocaleLowerCase('pt-BR')
   const filteredHoldings = searchTerm
@@ -139,7 +154,6 @@ export function InvestmentsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        overline="Planejar"
         title="Investimentos"
         description="Posições importadas do Meu Pluggy."
         actions={
@@ -204,21 +218,7 @@ export function InvestmentsPage() {
                 />
               </section>
               <InvestmentHistorySection />
-              <InvestmentCoverage sources={overview.coverage} />
-              <details className="rounded-card border border-line bg-surface-muted p-4">
-                <summary className="min-h-11 cursor-pointer text-body-sm font-semibold text-ink">
-                  Limites deste módulo
-                </summary>
-                <ul className="mt-2 space-y-1 text-body-sm text-ink-muted">
-                  <li>Não há recomendação de compra, venda ou alocação.</li>
-                  <li>O valor atual não é cotação em tempo real.</li>
-                  <li>Não há histórico de valor de portfólio nem rentabilidade reconstruída.</li>
-                  <li>
-                    Resultado estimado não é rendimento realizado; proventos não entram no
-                    Dashboard.
-                  </li>
-                </ul>
-              </details>
+              <InvestmentCoverage sources={overview.coverage} connectionNames={connectionNames} />
             </div>
           </TabPanel>
 
@@ -233,8 +233,9 @@ export function InvestmentsPage() {
                     Posições importadas
                   </h2>
                   <p className="text-caption text-ink-muted">
-                    {overview.activeCount} ativa(s), {overview.closedCount} encerrada(s),{' '}
-                    {overview.unavailableCount} indisponível(is).
+                    {plural(overview.activeCount, 'ativa', 'ativas')},{' '}
+                    {plural(overview.closedCount, 'encerrada', 'encerradas')},{' '}
+                    {plural(overview.unavailableCount, 'indisponível', 'indisponíveis')}.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
@@ -308,7 +309,7 @@ export function InvestmentsPage() {
               {holdingsQuery.isSuccess ? (
                 <>
                   <p role="status" className="text-caption text-ink-muted">
-                    {filteredHoldings.length} posição(ões) no filtro
+                    {plural(filteredHoldings.length, 'posição', 'posições')} no filtro
                     {searchTerm ? ' e na busca local' : ''}.
                   </p>
                   <InvestmentHoldings items={visibleHoldings} onOpen={setOpenHolding} />

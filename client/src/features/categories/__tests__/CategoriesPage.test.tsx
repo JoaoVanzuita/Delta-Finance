@@ -74,6 +74,7 @@ describe('categorias', () => {
     renderWithProviders(<CategoriesPage />, { route: '/categories' })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Categorias' })).toBeInTheDocument()
+    expect(screen.queryByText('Organizar')).not.toBeInTheDocument()
     expect(await screen.findByText('Moradia')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Despesas' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Receitas' })).toBeInTheDocument()

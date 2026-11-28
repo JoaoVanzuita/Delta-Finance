@@ -154,7 +154,7 @@ export function AdvancedPluggyCredentialsSection({
           label="Client Secret"
           value={clientSecret}
           onChange={setClientSecret}
-          hint="Não é exibido depois de salvo e não fica gravado no navegador."
+          hint="Para substituir, informe um novo Client Secret; o valor atual não é exibido novamente."
           autoComplete="off"
           disabled={busy}
         />

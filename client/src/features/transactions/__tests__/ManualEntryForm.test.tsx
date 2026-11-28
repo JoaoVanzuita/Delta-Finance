@@ -112,7 +112,7 @@ describe('formulário de lançamento manual', () => {
     })
   })
 
-  it('avisa que conta importada não ajusta o saldo do provedor', async () => {
+  it('avisa que conta importada não ajusta o saldo da instituição', async () => {
     stubApi()
     const user = userEvent.setup()
     renderWithProviders(<ManualEntryForm />)
@@ -121,7 +121,7 @@ describe('formulário de lançamento manual', () => {
     await user.selectOptions(screen.getByLabelText('Conta'), 'acc-3')
 
     expect(
-      await screen.findByText(/o saldo do provedor não é ajustado por lançamentos manuais/i),
+      await screen.findByText(/o saldo da instituição não é ajustado por lançamentos manuais/i),
     ).toBeInTheDocument()
   })
 

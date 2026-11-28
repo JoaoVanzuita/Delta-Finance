@@ -111,7 +111,7 @@ export function ConnectionOnboardingWizard({
   }
 
   const titles: Record<OnboardingStep, string> = {
-    intro: 'Entenda como conectar sua instituição',
+    intro: 'Conecte sua instituição',
     credentials: 'Configure o Meu Pluggy',
     code: 'Informe o código da conexão',
   }
@@ -141,29 +141,11 @@ export function ConnectionOnboardingWizard({
 
         {step === 'intro' ? (
           <div className="mt-4 space-y-5">
-            <div className="space-y-2 text-body-sm text-ink-muted">
-              <p>
-                A autorização da instituição acontece no{' '}
-                <strong className="text-ink">Meu Pluggy</strong>. O Delta apenas lê os dados que
-                você autorizar.
-              </p>
-              <ul className="list-disc space-y-1 pl-5">
-                <li>O Delta não executa pagamentos.</li>
-                <li>
-                  A atualização dos dados costuma ocorrer na cadência suportada pelo provedor,
-                  atualmente diária.
-                </li>
-                <li>
-                  Você vai precisar do <strong className="text-ink">código da conexão</strong>,
-                  exibido pelo Meu Pluggy depois da autorização.
-                </li>
-                <li>
-                  {configured
-                    ? 'Suas credenciais do Meu Pluggy já estão configuradas.'
-                    : 'Será necessário informar as credenciais da sua aplicação pessoal Meu Pluggy.'}
-                </li>
-              </ul>
-            </div>
+            <p className="text-body-sm text-ink-muted">
+              Você autoriza a leitura no <strong className="text-ink">Meu Pluggy</strong> no passo
+              indicado. O Delta apenas lê os dados autorizados e não executa pagamentos.
+              {configured ? ' Suas credenciais já estão configuradas.' : ''}
+            </p>
 
             {limitReached &&
             connectionLimit !== undefined &&
@@ -196,8 +178,8 @@ export function ConnectionOnboardingWizard({
         {step === 'credentials' ? (
           <div className="mt-4 space-y-4">
             <p className="flex items-center gap-2 text-body-sm text-ink-muted">
-              <ShieldCheck aria-hidden="true" className="size-4 text-ink-muted" />O Client Secret é
-              write-only: não é exibido depois de salvo e não fica gravado no navegador.
+              <ShieldCheck aria-hidden="true" className="size-4 text-ink-muted" />O Client Secret
+              não fica gravado no navegador.
             </p>
             <AdvancedPluggyCredentialsSection
               integration={integration}

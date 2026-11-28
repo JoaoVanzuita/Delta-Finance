@@ -1,5 +1,6 @@
 package com.deltafinance.connections.application;
 
+import com.deltafinance.accounts.application.AccountImportResult;
 import com.deltafinance.accounts.application.AccountImportService;
 import com.deltafinance.connections.domain.ConnectionStatus;
 import com.deltafinance.connections.domain.PluggyConnection;
@@ -185,7 +186,9 @@ public class ItemReconciliationService {
       ResourceCoverageCollection coverage = coverageService.collect(integration, item);
       qualityRecorder.recordCoverage(connection, coverage.snapshot(), clock.now());
       connection = connectionRepository.save(connection);
-      accountImportService.importAccounts(integration, connection.getId(), normalizedItemId);
+      AccountImportResult accountImport =
+          accountImportService.importAccounts(integration, connection.getId(), normalizedItemId);
+      boolean billsReadFailed = accountImport.billsReadFailed();
       ImportStats investmentStats = ImportStats.empty();
       boolean investmentFailed = false;
       try {
@@ -211,7 +214,7 @@ public class ItemReconciliationService {
         // A reconexão continua válida mesmo se a geração de sugestões falhar.
       }
       boolean hasRead = stats.read() > 0 || investmentStats.read() > 0;
-      boolean hasFailure = stats.failed() > 0 || investmentFailed;
+      boolean hasFailure = stats.failed() > 0 || investmentFailed || billsReadFailed;
       SyncRunStatus status =
           !hasRead
               ? (hasFailure ? SyncRunStatus.PARTIAL : SyncRunStatus.EMPTY)
@@ -219,12 +222,14 @@ public class ItemReconciliationService {
       String errorCode =
           stats.failed() > 0
               ? "IMPORT_MISSING_FIELDS"
-              : investmentFailed ? "INVESTMENT_IMPORT_FAILED" : null;
+              : investmentFailed
+                  ? "INVESTMENT_IMPORT_FAILED"
+                  : billsReadFailed ? "BILL_READ_FAILED" : null;
       qualityRecorder.recordImportOutcome(
           connection,
           new ConnectionImportOutcome(
               ProductImportStatus.IMPORTED,
-              ProductImportStatus.IMPORTED,
+              billsReadFailed ? ProductImportStatus.PARTIAL : ProductImportStatus.IMPORTED,
               transactionImportStatus(stats),
               investmentFailed ? ProductImportStatus.FAILED : ProductImportStatus.IMPORTED),
           finishedAt,

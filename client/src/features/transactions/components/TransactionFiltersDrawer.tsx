@@ -78,7 +78,6 @@ export function TransactionFiltersDrawer({
       open={open}
       onClose={onClose}
       title="Filtros de transações"
-      description="Aplicados à lista e preservados na URL."
       width="md"
       initialFocusRef={accountRef}
       footer={
@@ -217,11 +216,7 @@ export function TransactionFiltersDrawer({
               onChange={(event) => update('to', event.target.value || undefined)}
             />
           </Field>
-          <Field
-            id="filter-min"
-            label="Valor mínimo"
-            hint="Magnitude na moeda do filtro, quando informada."
-          >
+          <Field id="filter-min" label="Valor mínimo" hint="Valor absoluto na moeda do filtro.">
             <Input
               id="filter-min"
               inputMode="decimal"
@@ -229,11 +224,7 @@ export function TransactionFiltersDrawer({
               onChange={(event) => update('minAmount', event.target.value || undefined)}
             />
           </Field>
-          <Field
-            id="filter-max"
-            label="Valor máximo"
-            hint="Magnitude na moeda do filtro, quando informada."
-          >
+          <Field id="filter-max" label="Valor máximo">
             <Input
               id="filter-max"
               inputMode="decimal"

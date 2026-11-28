@@ -5,26 +5,29 @@ import {
   type Invoice,
   type Transaction,
 } from '@/lib/api/finance'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { CalendarClock, CircleDollarSign, ReceiptText, Settings2, ShoppingCart } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/tabs'
-import { addDecimals, formatDate, formatMoney } from '@/lib/format'
+import { formatDate, formatMoney, isPositiveDecimal, plural } from '@/lib/format'
 import { INVOICE_STATUS_LABELS } from '@/lib/labels'
 import { queryKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/cn'
 import { ApiError } from '@/lib/api/problem'
 
 import { CardCycleSettings } from '../components/CardCycleSettings'
+import { InstallmentsSection } from '../components/InstallmentsSection'
+import { InvoicePaymentDialog } from '../components/InvoicePaymentDialog'
 
 type InvoiceTab = 'current' | 'history' | 'pending' | 'settings'
 
@@ -37,11 +40,11 @@ function absoluteAmount(value: string): string {
 }
 
 function isCreditTransaction(transaction: Transaction): boolean {
+  // Classificação pelo tipo decidido no domínio; o sinal isolado não define a natureza.
   return (
     transaction.type === 'CREDIT' ||
     transaction.type === 'REFUND' ||
-    transaction.type === 'CHARGEBACK' ||
-    Number(transaction.amount) > 0
+    transaction.type === 'CHARGEBACK'
   )
 }
 
@@ -54,21 +57,26 @@ export function InvoicesPage() {
   const { accountId = '' } = useParams<{ accountId: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = parseTab(searchParams.get('tab'))
+  const [paymentOpen, setPaymentOpen] = useState(false)
+  const [paymentNotice, setPaymentNotice] = useState<string | null>(null)
 
   const accountQuery = useQuery({
     queryKey: queryKeys.account(accountId),
     queryFn: () => accountsApi.account(accountId),
     enabled: Boolean(accountId),
   })
-  const invoicesQuery = useQuery({
+  const invoicesQuery = useInfiniteQuery({
     queryKey: queryKeys.invoicesByCard(accountId),
-    queryFn: () => cardsApi.invoices(accountId),
+    queryFn: ({ pageParam }) => cardsApi.invoices(accountId, pageParam ?? undefined),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     enabled: Boolean(accountId),
   })
   const transactionsQuery = useQuery({
     queryKey: queryKeys.transactionFilters({ accountId, scope: 'card-invoices' }),
     queryFn: () => transactionsApi.transactions({ limit: 100, accountId }),
-    enabled: Boolean(accountId),
+    // Leitura secundária: só é necessária nas abas que exibem pendências e não alocadas.
+    enabled: Boolean(accountId) && (tab === 'current' || tab === 'pending'),
   })
   const overviewQuery = useQuery({
     queryKey: queryKeys.cardOverview,
@@ -77,9 +85,26 @@ export function InvoicesPage() {
 
   const account = accountQuery.data
   const cardSummary = overviewQuery.data?.items.find((item) => item.accountId === accountId)
-  const currency = account?.currency ?? 'BRL'
-  const invoices = invoicesQuery.data?.items ?? []
-  const currentInvoice = invoices.find((invoice) => invoice.status === 'OPEN') ?? null
+  const currency = account?.currency
+  const invoices = invoicesQuery.data?.pages.flatMap((page) => page.items ?? []) ?? []
+  const currentInvoice =
+    invoices.find((invoice) => invoice.status === 'OPEN') ??
+    (cardSummary?.currentInvoice?.status === 'OPEN' ? cardSummary.currentInvoice : null)
+  const latestInvoice =
+    [...invoices].sort((left, right) => right.cycleStart.localeCompare(left.cycleStart))[0] ??
+    cardSummary?.latestInvoice ??
+    cardSummary?.currentInvoice ??
+    null
+  const nextDueInvoice =
+    cardSummary?.nextDueInvoice && isPositiveDecimal(cardSummary.nextDueInvoice.outstanding)
+      ? cardSummary.nextDueInvoice
+      : (invoices
+          .filter((invoice) => invoice.status !== 'PAID' && isPositiveDecimal(invoice.outstanding))
+          .sort((left, right) => left.dueDate.localeCompare(right.dueDate))[0] ?? null)
+  const paymentTarget =
+    (nextDueInvoice && isPositiveDecimal(nextDueInvoice.outstanding) ? nextDueInvoice : null) ??
+    (currentInvoice && isPositiveDecimal(currentInvoice.outstanding) ? currentInvoice : null) ??
+    (latestInvoice && isPositiveDecimal(latestInvoice.outstanding) ? latestInvoice : null)
   const history = currentInvoice
     ? invoices.filter((invoice) => invoice.id !== currentInvoice.id)
     : invoices
@@ -93,11 +118,9 @@ export function InvoicesPage() {
           transaction.postedOn <= currentInvoice.cycleEnd,
       )
     : []
-  const pendingPreviewTotal = addDecimals(
-    pendingTransactions.map((transaction) => absoluteAmount(transaction.amount)),
-  )
-  const pendingTotal = cardSummary?.pendingPurchaseTotal ?? pendingPreviewTotal
-  const pendingCount = cardSummary?.pendingPurchaseCount ?? pendingTransactions.length
+  // O total de pendentes só existe com a leitura autoritativa do overview; nunca somar a página.
+  const pendingTotal = cardSummary?.pendingPurchaseTotal
+  const pendingCount = cardSummary?.pendingPurchaseCount
   const unallocated = allTransactions.filter(
     (transaction) =>
       !transaction.invoiceId &&
@@ -107,10 +130,57 @@ export function InvoicesPage() {
     (transaction) => !isCreditTransaction(transaction),
   )
   const unallocatedCredits = unallocated.filter(isCreditTransaction)
-  const unallocatedPurchaseCount =
-    cardSummary?.unallocatedPurchaseCount ?? unallocatedPurchases.length
-  const unallocatedCreditCount = cardSummary?.unallocatedCreditCount ?? unallocatedCredits.length
+  // Totais não alocados só existem com a leitura autoritativa do overview. A página de
+  // movimentos é um recorte e nunca substitui a contagem do domínio.
+  const unallocatedPurchaseCount = cardSummary?.unallocatedPurchaseCount
+  const unallocatedCreditCount = cardSummary?.unallocatedCreditCount
+  const transactionsHasMore = transactionsQuery.data?.hasMore ?? false
   const transactionsHref = `/transactions?accountId=${encodeURIComponent(accountId)}`
+
+  if (accountQuery.isLoading) {
+    return (
+      <div className="space-y-3" role="status" aria-live="polite">
+        <span className="sr-only">Carregando cartão e moeda…</span>
+        <Skeleton className="h-24 rounded-panel" />
+        <Skeleton className="h-56 rounded-card" />
+      </div>
+    )
+  }
+
+  const accountNotFound =
+    accountQuery.isError &&
+    accountQuery.error instanceof ApiError &&
+    accountQuery.error.status === 404
+
+  if (!account || !currency) {
+    if (accountNotFound) {
+      return (
+        <Alert variant="warning" title="Cartão não encontrado">
+          Este cartão não existe ou não pertence ao seu usuário.{' '}
+          <Link
+            to="/cards"
+            className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+          >
+            Voltar aos cartões
+          </Link>
+        </Alert>
+      )
+    }
+    return (
+      <Alert variant="danger" title="Moeda do cartão indisponível">
+        {accountQuery.error instanceof ApiError
+          ? accountQuery.error.message
+          : 'Não foi possível identificar a moeda do cartão. Os valores e o pagamento ficam indisponíveis até a leitura da conta.'}{' '}
+        <button
+          type="button"
+          onClick={() => void accountQuery.refetch()}
+          className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+        >
+          Tentar novamente
+        </button>
+      </Alert>
+    )
+  }
 
   function selectTab(next: string) {
     const params = new URLSearchParams(searchParams)
@@ -131,11 +201,9 @@ export function InvoicesPage() {
       <PageHeader
         overline="Cartões"
         title={`Faturas · ${account?.alias ?? 'Cartão'}`}
-        description="Faturas organizadas por ciclo do cartão."
         meta={
           <>
             <Badge variant="neutral">{currency}</Badge>
-            {currentInvoice ? <Badge variant="info">Fatura atual aberta</Badge> : null}
           </>
         }
         actions={
@@ -150,7 +218,14 @@ export function InvoicesPage() {
         <Alert variant="danger" title="Não foi possível carregar as faturas">
           {(accountQuery.error ?? invoicesQuery.error) instanceof ApiError
             ? ((accountQuery.error ?? invoicesQuery.error) as ApiError).message
-            : 'Tente novamente em instantes.'}
+            : 'Tente novamente em instantes.'}{' '}
+          <button
+            type="button"
+            onClick={() => void invoicesQuery.refetch()}
+            className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+          >
+            Tentar novamente
+          </button>
         </Alert>
       ) : null}
 
@@ -158,8 +233,40 @@ export function InvoicesPage() {
         <Alert variant="danger" title="Não foi possível carregar as transações do cartão">
           {transactionsQuery.error instanceof ApiError
             ? transactionsQuery.error.message
-            : 'Os totais de pendentes e não alocadas podem estar incompletos.'}
+            : 'Os totais de pendentes e não alocadas podem estar incompletos.'}{' '}
+          <button
+            type="button"
+            onClick={() => void transactionsQuery.refetch()}
+            className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+          >
+            Tentar novamente
+          </button>
         </Alert>
+      ) : null}
+
+      {overviewQuery.isError ? (
+        <Alert variant="danger" title="Resumo do cartão indisponível">
+          {overviewQuery.error instanceof ApiError
+            ? overviewQuery.error.message
+            : 'Os totais de pendentes e o próximo compromisso podem estar incompletos.'}{' '}
+          <button
+            type="button"
+            onClick={() => void overviewQuery.refetch()}
+            className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+          >
+            Tentar novamente
+          </button>
+        </Alert>
+      ) : null}
+
+      {paymentNotice ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="rounded-card border border-income/30 bg-income/5 p-3 text-body-sm text-ink"
+        >
+          {paymentNotice}
+        </p>
       ) : null}
 
       {invoicesQuery.isLoading ? (
@@ -180,12 +287,36 @@ export function InvoicesPage() {
         <TabPanel value="current">
           <div className="space-y-4">
             {currentInvoice ? (
-              <CurrentInvoiceSection
-                invoice={currentInvoice}
-                currency={currency}
-                pendingTransactions={pendingTransactions}
-                pendingTotal={pendingTotal}
-              />
+              <div className="space-y-4">
+                <CurrentInvoiceSection
+                  invoice={currentInvoice}
+                  currency={currency}
+                  pendingTransactions={pendingTransactions}
+                  pendingTotal={pendingTotal}
+                  pendingCount={pendingCount}
+                  pendingUnavailable={overviewQuery.isError}
+                  onPay={() => setPaymentOpen(true)}
+                />
+                {paymentTarget && paymentTarget.id !== currentInvoice.id ? (
+                  <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <p className="text-body-sm text-ink">
+                      Fatura pendente:{' '}
+                      <span className="numeric font-semibold">
+                        {formatMoney(paymentTarget.outstanding, currency)}
+                      </span>{' '}
+                      · ciclo {formatDate(paymentTarget.cycleStart)} a{' '}
+                      {formatDate(paymentTarget.cycleEnd)}.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentOpen(true)}
+                      className={cn(buttonVariants({ variant: 'secondary' }))}
+                    >
+                      Registrar pagamento do ciclo vencido
+                    </button>
+                  </Card>
+                ) : null}
+              </div>
             ) : (
               <Card className="p-5">
                 <h2 className="text-section-title font-semibold text-ink">
@@ -198,6 +329,21 @@ export function InvoicesPage() {
                       ? 'Compras efetivadas aparecem aqui quando o ciclo gerar a primeira fatura.'
                       : 'Configure o ciclo do cartão para gerar faturas.'}
                 </p>
+                {latestInvoice ? (
+                  <p className="mt-2 text-body-sm text-ink-muted">
+                    Última fatura: {formatDate(latestInvoice.cycleStart)} a{' '}
+                    {formatDate(latestInvoice.cycleEnd)} ·{' '}
+                    {INVOICE_STATUS_LABELS[latestInvoice.status] ?? latestInvoice.status} · Total{' '}
+                    {formatMoney(latestInvoice.total, currency)} · Restante{' '}
+                    {formatMoney(latestInvoice.outstanding, currency)}
+                  </p>
+                ) : null}
+                {nextDueInvoice ? (
+                  <p className="mt-1 text-body-sm text-ink-muted">
+                    Próximo vencimento com saldo: {formatDate(nextDueInvoice.dueDate)} · Restante{' '}
+                    {formatMoney(nextDueInvoice.outstanding, currency)}
+                  </p>
+                ) : null}
                 <div className="mt-4 flex flex-wrap gap-2">
                   {!account?.cardProfile ? (
                     <Link
@@ -205,6 +351,23 @@ export function InvoicesPage() {
                       className={cn(buttonVariants({ variant: 'primary' }))}
                     >
                       Configurar ciclo
+                    </Link>
+                  ) : null}
+                  {paymentTarget ? (
+                    <button
+                      type="button"
+                      onClick={() => setPaymentOpen(true)}
+                      className={cn(buttonVariants({ variant: 'primary' }))}
+                    >
+                      Registrar pagamento
+                    </button>
+                  ) : null}
+                  {latestInvoice ? (
+                    <Link
+                      to={`/invoices/${latestInvoice.id}`}
+                      className={cn(buttonVariants({ variant: 'secondary' }))}
+                    >
+                      Abrir última fatura
                     </Link>
                   ) : null}
                   {history.length > 0 ? (
@@ -225,9 +388,6 @@ export function InvoicesPage() {
           <div className="space-y-3">
             <div>
               <h2 className="text-section-title font-semibold text-ink">Histórico de faturas</h2>
-              <p className="text-caption text-ink-muted">
-                Faturas já fechadas ou pagas não são reescritas.
-              </p>
             </div>
             {history.length === 0 ? (
               <p className="rounded-card border border-line bg-surface p-4 text-body-sm text-ink-muted">
@@ -242,6 +402,15 @@ export function InvoicesPage() {
                 ))}
               </ul>
             )}
+            {invoicesQuery.hasNextPage ? (
+              <Button
+                variant="secondary"
+                loading={invoicesQuery.isFetchingNextPage}
+                onClick={() => void invoicesQuery.fetchNextPage()}
+              >
+                Carregar mais faturas
+              </Button>
+            ) : null}
           </div>
         </TabPanel>
 
@@ -250,8 +419,7 @@ export function InvoicesPage() {
             <div>
               <h2 className="text-section-title font-semibold text-ink">Compras pendentes</h2>
               <p className="text-caption text-ink-muted">
-                Pendentes ainda não entram no total nem no saldo devedor. Elas passam a compor a
-                fatura quando forem efetivadas.
+                Pendentes entram na fatura quando efetivadas.
               </p>
             </div>
 
@@ -264,7 +432,9 @@ export function InvoicesPage() {
                       {formatDate(currentInvoice.cycleEnd)}
                     </p>
                     <p className="text-caption text-ink-muted">
-                      {pendingCount} compra(s) pendente(s)
+                      {pendingCount !== undefined
+                        ? plural(pendingCount, 'compra pendente', 'compras pendentes')
+                        : 'Total de pendentes indisponível'}
                     </p>
                   </div>
                   <p className="numeric text-body-sm font-semibold text-expense">
@@ -288,17 +458,19 @@ export function InvoicesPage() {
                       </li>
                     ))}
                   </ul>
-                ) : transactionsQuery.isSuccess ? (
+                ) : transactionsQuery.isSuccess && pendingCount === 0 ? (
                   <p className="mt-3 text-body-sm text-ink-muted">
                     Nenhuma compra pendente neste ciclo.
                   </p>
+                ) : transactionsQuery.isSuccess && pendingCount === undefined ? (
+                  <p className="mt-3 text-body-sm text-ink-muted">Nenhuma compra pendente.</p>
                 ) : null}
-                {pendingCount > pendingTransactions.length ? (
+                {pendingCount !== undefined && pendingCount > pendingTransactions.length ? (
                   <p className="mt-3 text-caption text-ink-muted">
                     Mostrando {pendingTransactions.length} de {pendingCount}.{' '}
                     <Link
                       to={transactionsHref}
-                      className="font-medium text-action underline underline-offset-4"
+                      className="inline-flex min-h-11 items-center font-medium text-action underline underline-offset-4"
                     >
                       Ver todas em Transações
                     </Link>
@@ -308,7 +480,7 @@ export function InvoicesPage() {
               </Card>
             ) : (
               <p className="rounded-card border border-line bg-surface p-4 text-body-sm text-ink-muted">
-                Sem fatura aberta, não há compras pendentes de ciclo para revisar.
+                Nenhuma compra pendente sem fatura aberta.
               </p>
             )}
 
@@ -317,17 +489,15 @@ export function InvoicesPage() {
                 <h2 id="unallocated-heading" className="text-section-title font-semibold text-ink">
                   Não alocadas
                 </h2>
-                <p className="text-caption text-ink-muted">
-                  Compras e créditos efetivados que ainda não pertencem a uma fatura gerada.
-                </p>
+                <p className="text-caption text-ink-muted">Compras e créditos ainda sem fatura.</p>
               </div>
 
               <UnallocatedGroup
                 title="Compras não alocadas"
                 description={
                   account?.cardProfile
-                    ? 'Compras ainda sem fatura. Verifique o ciclo ou a data da compra.'
-                    : 'Sem ciclo configurado, as compras permanecem não alocadas.'
+                    ? 'Compras ainda sem fatura.'
+                    : 'Sem ciclo, as compras ficam não alocadas.'
                 }
                 icon={<ShoppingCart aria-hidden="true" className="size-4" />}
                 transactions={unallocatedPurchases}
@@ -335,7 +505,10 @@ export function InvoicesPage() {
                 moreHref={transactionsHref}
                 currency={currency}
                 tone="expense"
+                isLoading={transactionsQuery.isLoading}
                 isError={transactionsQuery.isError}
+                hasMore={transactionsHasMore}
+                onRetry={() => void transactionsQuery.refetch()}
               />
 
               <UnallocatedGroup
@@ -347,7 +520,10 @@ export function InvoicesPage() {
                 moreHref={transactionsHref}
                 currency={currency}
                 tone="income"
+                isLoading={transactionsQuery.isLoading}
                 isError={transactionsQuery.isError}
+                hasMore={transactionsHasMore}
+                onRetry={() => void transactionsQuery.refetch()}
               />
             </section>
           </div>
@@ -367,6 +543,35 @@ export function InvoicesPage() {
           </div>
         </TabPanel>
       </Tabs>
+
+      <InstallmentsSection
+        invoices={invoices}
+        currency={currency}
+        hasNextPage={invoicesQuery.hasNextPage}
+        isFetchingNextPage={invoicesQuery.isFetchingNextPage}
+        onLoadMore={() => void invoicesQuery.fetchNextPage()}
+      />
+
+      {paymentOpen && paymentTarget ? (
+        <InvoicePaymentDialog
+          invoiceId={paymentTarget.id}
+          outstanding={paymentTarget.outstanding}
+          currency={currency}
+          context={`${account.alias ?? 'Cartão'} · ciclo ${formatDate(paymentTarget.cycleStart)} a ${formatDate(paymentTarget.cycleEnd)}`}
+          onRecorded={(remaining, credit) =>
+            setPaymentNotice(
+              remaining
+                ? `Pagamento registrado. Restante: ${formatMoney(remaining, currency)}.${
+                    credit && isPositiveDecimal(credit)
+                      ? ` Crédito: ${formatMoney(credit, currency)}.`
+                      : ''
+                  }`
+                : 'Pagamento registrado. Consulte a fatura para o restante atualizado.',
+            )
+          }
+          onClose={() => setPaymentOpen(false)}
+        />
+      ) : null}
     </div>
   )
 }
@@ -376,18 +581,23 @@ function CurrentInvoiceSection({
   currency,
   pendingTransactions,
   pendingTotal,
+  pendingCount,
+  pendingUnavailable,
+  onPay,
 }: {
   readonly invoice: Invoice
   readonly currency: string
   readonly pendingTransactions: readonly Transaction[]
-  readonly pendingTotal: string
+  readonly pendingTotal?: string
+  readonly pendingCount?: number
+  readonly pendingUnavailable?: boolean
+  readonly onPay: () => void
 }) {
   return (
     <Card className="space-y-4 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="overline text-ink-muted">Ciclo em andamento</p>
-          <h2 className="mt-1 text-section-title font-semibold text-ink">Fatura atual</h2>
+          <h2 className="text-section-title font-semibold text-ink">Fatura atual</h2>
           <p className="mt-1 text-body-sm text-ink-muted">
             {formatDate(invoice.cycleStart)} a {formatDate(invoice.cycleEnd)} · fecha{' '}
             {formatDate(invoice.closingDate)} · vence {formatDate(invoice.dueDate)}
@@ -399,25 +609,29 @@ function CurrentInvoiceSection({
       </div>
 
       <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Total efetivado" value={formatMoney(invoice.total, currency)} />
+        <Metric label="Total" value={formatMoney(invoice.total, currency)} />
         <Metric label="Pago" value={formatMoney(invoice.paymentsTotal, currency)} />
-        <Metric label="Saldo devedor" value={formatMoney(invoice.outstanding, currency)} />
-        <Metric
-          label={`Pendentes (${pendingTransactions.length})`}
-          value={formatMoney(pendingTotal, currency)}
-        />
+        <Metric label="Restante" value={formatMoney(invoice.outstanding, currency)} />
+        {pendingTotal !== undefined ? (
+          <Metric
+            label={`Pendentes (${pendingCount !== undefined ? pendingCount : pendingTransactions.length})`}
+            value={formatMoney(pendingTotal, currency)}
+          />
+        ) : (
+          <Metric label="Pendentes" value={pendingUnavailable ? 'Indisponível' : 'Não informado'} />
+        )}
         {invoice.minimumPayment ? (
           <Metric label="Pagamento mínimo" value={formatMoney(invoice.minimumPayment, currency)} />
         ) : null}
-        {Number(invoice.appliedCredit) > 0 ? (
+        {isPositiveDecimal(invoice.appliedCredit) ? (
           <Metric label="Crédito aplicado" value={formatMoney(invoice.appliedCredit, currency)} />
         ) : null}
       </dl>
 
       {invoice.missingPurchases ? (
         <Alert variant="warning" title="Histórico do ciclo incompleto">
-          Há pagamento registrado sem compras locais no ciclo. Concilie com o total do provedor ou
-          registre um ajuste explícito.
+          Há pagamento registrado sem compras locais no ciclo. Concilie com o total da instituição
+          ou registre um ajuste explícito.
         </Alert>
       ) : null}
 
@@ -425,6 +639,15 @@ function CurrentInvoiceSection({
         <Link to={`/invoices/${invoice.id}`} className={cn(buttonVariants({ variant: 'primary' }))}>
           Abrir fatura atual
         </Link>
+        {isPositiveDecimal(invoice.outstanding) ? (
+          <button
+            type="button"
+            onClick={onPay}
+            className={cn(buttonVariants({ variant: 'secondary' }))}
+          >
+            Registrar pagamento
+          </button>
+        ) : null}
         <Link
           to={`/cards/${invoice.cardAccountId}/invoices?tab=pending`}
           className={cn(buttonVariants({ variant: 'secondary' }))}
@@ -474,7 +697,7 @@ function InvoiceHistoryCard({ invoice, currency }: { invoice: Invoice; currency:
           </dd>
         </div>
         <div>
-          <dt className="text-caption text-ink-muted">Em aberto</dt>
+          <dt className="text-caption text-ink-muted">Restante</dt>
           <dd className="numeric font-semibold text-expense">
             {formatMoney(invoice.outstanding, currency)}
           </dd>
@@ -487,12 +710,36 @@ function InvoiceHistoryCard({ invoice, currency }: { invoice: Invoice; currency:
             </dd>
           </div>
         ) : null}
+        {isPositiveDecimal(invoice.appliedCredit) ? (
+          <div>
+            <dt className="text-caption text-ink-muted">Crédito aplicado</dt>
+            <dd className="numeric font-semibold text-ink">
+              {formatMoney(invoice.appliedCredit, currency)}
+            </dd>
+          </div>
+        ) : null}
       </dl>
       <div className="mt-2 flex flex-wrap gap-1">
+        {invoice.officialOnly ? <Badge variant="warning">Sem detalhamento local</Badge> : null}
+        {invoice.providerBill?.attributionState === 'AMBIGUOUS' ? (
+          <Badge variant="warning">Revisão de pagamento</Badge>
+        ) : null}
         {invoice.missingPurchases ? <Badge variant="warning">Histórico incompleto</Badge> : null}
         {invoice.providerBill ? (
-          <Badge variant={invoice.providerBill.reconciled ? 'income' : 'warning'}>
-            {invoice.providerBill.reconciled ? 'Conciliada' : 'Divergente'}
+          <Badge
+            variant={
+              invoice.providerBill.comparable === false
+                ? 'warning'
+                : invoice.providerBill.reconciled
+                  ? 'income'
+                  : 'warning'
+            }
+          >
+            {invoice.providerBill.comparable === false
+              ? `Fatura do banco em ${invoice.providerBill.currency ?? 'moeda não informada'}`
+              : invoice.providerBill.reconciled
+                ? 'Conciliada'
+                : 'Divergente'}
           </Badge>
         ) : null}
       </div>
@@ -509,30 +756,56 @@ function UnallocatedGroup({
   moreHref,
   currency,
   tone,
+  isLoading = false,
   isError = false,
+  hasMore = false,
+  onRetry,
 }: {
   readonly title: string
   readonly description: string
   readonly icon: ReactNode
   readonly transactions: readonly Transaction[]
-  readonly count: number
+  readonly count?: number
   readonly moreHref: string
   readonly currency: string
   readonly tone: 'expense' | 'income'
+  readonly isLoading?: boolean
   readonly isError?: boolean
+  readonly hasMore?: boolean
+  readonly onRetry?: () => void
 }) {
+  const showEmpty = !isLoading && !isError && transactions.length === 0 && count === 0
+  const partial =
+    transactions.length > 0 && (hasMore || (count !== undefined && count > transactions.length))
   return (
     <Card variant={transactions.length > 0 ? 'muted' : 'default'} className="p-4">
       <div className="flex items-start gap-2">
         <span className={tone === 'expense' ? 'text-expense' : 'text-income'}>{icon}</span>
         <div>
           <h3 className="text-body-sm font-semibold text-ink">
-            {title} <Badge variant="neutral">{count}</Badge>
+            {title} {count !== undefined ? <Badge variant="neutral">{count}</Badge> : null}
           </h3>
           <p className="mt-1 text-caption text-ink-muted">{description}</p>
         </div>
       </div>
-      {transactions.length > 0 ? (
+      {isLoading ? (
+        <p role="status" className="mt-3 text-caption text-ink-muted">
+          Carregando itens…
+        </p>
+      ) : isError ? (
+        <div className="mt-3 text-caption text-ink-muted">
+          <p>Não foi possível carregar os itens.</p>
+          {onRetry ? (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-1 inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+            >
+              Tentar novamente
+            </button>
+          ) : null}
+        </div>
+      ) : transactions.length > 0 ? (
         <ul className="mt-3 divide-y divide-line rounded-control border border-line bg-surface">
           {transactions.map((transaction) => (
             <li
@@ -556,17 +829,22 @@ function UnallocatedGroup({
             </li>
           ))}
         </ul>
+      ) : showEmpty ? (
+        <p className="mt-3 text-caption text-ink-muted">Nenhum item.</p>
+      ) : hasMore ? (
+        <p className="mt-3 text-caption text-ink-muted">Há mais itens em Transações.</p>
+      ) : count === undefined ? (
+        <p className="mt-3 text-caption text-ink-muted">Total não informado.</p>
       ) : (
-        <p className="mt-3 text-caption text-ink-muted">
-          {isError
-            ? 'Não foi possível carregar os itens desta situação.'
-            : 'Nenhum item nesta situação.'}
-        </p>
+        <p className="mt-3 text-caption text-ink-muted">Nenhum item carregado nesta página.</p>
       )}
-      {count > transactions.length ? (
+      {partial ? (
         <p className="mt-2 text-caption text-ink-muted">
-          Mostrando {transactions.length} de {count}.{' '}
-          <Link to={moreHref} className="font-medium text-action underline underline-offset-4">
+          Mostrando {transactions.length} de {count ?? 'itens não informados'}.{' '}
+          <Link
+            to={moreHref}
+            className="inline-flex min-h-11 items-center font-medium text-action underline underline-offset-4"
+          >
             Ver todas em Transações
           </Link>
           .

@@ -39,7 +39,14 @@ class ImportCategoryResolver {
       Transaction existing,
       Map<String, UUID> categoryCache) {
     boolean providerProvided = providerCategory != null && !providerCategory.isBlank();
-    if (existing != null && existing.getCategoryId() != null && !providerProvided) {
+    boolean internalTransferDescription =
+        (type == TransactionType.CREDIT || type == TransactionType.DEBIT)
+            && account.getType() != AccountType.CREDIT
+            && CategoryTaxonomy.isInternalTransferDescription(description);
+    if (existing != null
+        && existing.getCategoryId() != null
+        && !providerProvided
+        && !internalTransferDescription) {
       return CategoryResolution.legacy(existing.getCategoryId(), null);
     }
     String canonicalKey =
@@ -47,6 +54,14 @@ class ImportCategoryResolver {
             ? CategoryTaxonomy.canonicalKey(providerCategory)
             : CategoryTaxonomy.OUTROS;
     boolean heuristic = !providerProvided;
+    // Alguns provedores rotulam transferências entre contas do titular como "Transfers" ou
+    // "Transfer - PIX/TED". A descrição que nomeia a conta própria (por exemplo, "conta
+    // investimento") é evidência mais forte que o rótulo genérico e mantém o movimento fora das
+    // receitas/despesas. Salário explícito continua prevalecendo logo abaixo.
+    if (internalTransferDescription) {
+      canonicalKey = CategoryTaxonomy.TRANSFERENCIAS;
+      heuristic = true;
+    }
     // Salário costuma chegar como "Same person transfer" porque a conta pagadora não está
     // conectada. A descrição explícita prevalece sobre esse rótulo genérico e garante que a
     // entrada componha receitas.

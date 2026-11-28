@@ -1,6 +1,7 @@
 import { cardsApi, type CardOverviewItem, type Invoice } from '@/lib/api/finance'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { CreditCard, Wallet } from 'lucide-react'
+import { CreditCard, ReceiptText, Wallet } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
@@ -10,12 +11,21 @@ import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatDate, formatMoney, formatPercent } from '@/lib/format'
+import {
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  formatPercent,
+  isPositiveDecimal,
+  plural,
+} from '@/lib/format'
 import { CARD_STATUS_LABELS, INVOICE_STATUS_LABELS } from '@/lib/labels'
 import { queryKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/cn'
 import { ApiError } from '@/lib/api/problem'
 import { ConnectInstitutionLink } from '@/features/integration/components/ConnectInstitutionLink'
+import { InvoicePaymentDialog } from '@/features/invoices/components/InvoicePaymentDialog'
+import { creditLimitSourceLabel, cycleSourceLabel, usedAmountSourceLabel } from '../sourceLabels'
 
 function invoiceIsCurrent(invoice: Invoice | null | undefined): invoice is Invoice {
   return invoice?.status === 'OPEN'
@@ -38,13 +48,12 @@ export function CardsPage() {
   const cards = overview?.items ?? []
   const foreignCards = cards.filter((card) => card.currency !== 'BRL')
   const brlCards = cards.filter((card) => card.currency === 'BRL')
+  const knownLimitCount = brlCards.filter((card) => card.creditLimit != null).length
 
   return (
     <div className="space-y-6">
       <PageHeader
-        overline="Meu dinheiro"
         title="Cartões de crédito"
-        description="Faturas, limites e vencimentos por cartão."
         actions={
           <>
             <ConnectInstitutionLink from="cards" />
@@ -71,7 +80,14 @@ export function CardsPage() {
         <Alert variant="danger" title="Não foi possível carregar os cartões">
           {overviewQuery.error instanceof ApiError
             ? overviewQuery.error.message
-            : 'Tente novamente em instantes.'}
+            : 'Tente novamente em instantes.'}{' '}
+          <button
+            type="button"
+            onClick={() => void overviewQuery.refetch()}
+            className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+          >
+            Tentar novamente
+          </button>
         </Alert>
       ) : null}
 
@@ -106,10 +122,23 @@ export function CardsPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-body-sm">
                   <div>
-                    <p className="text-caption text-ink-muted">Limite total</p>
-                    <p className="numeric font-semibold text-ink">
-                      {formatMoney(overview.totalLimit, 'BRL')}
+                    <p className="text-caption text-ink-muted">
+                      {knownLimitCount < brlCards.length
+                        ? 'Limite total conhecido'
+                        : 'Limite total'}
                     </p>
+                    <p className="numeric font-semibold text-ink">
+                      {brlCards.length === 0
+                        ? 'Sem cartões em BRL'
+                        : knownLimitCount === 0
+                          ? 'Não informado'
+                          : formatMoney(overview.totalLimit, 'BRL')}
+                    </p>
+                    {knownLimitCount > 0 && knownLimitCount < brlCards.length ? (
+                      <p className="text-caption text-ink-muted">
+                        Soma de {knownLimitCount} de {brlCards.length} cartões; ausência não é zero.
+                      </p>
+                    ) : null}
                   </div>
                   <div>
                     <p className="text-caption text-ink-muted">Cartões em BRL</p>
@@ -123,27 +152,16 @@ export function CardsPage() {
                   </div>
                 </div>
               </div>
-              <p className="mt-4 text-caption text-ink-muted">
-                A utilização é exibida por cartão, na base informada pelo provedor.
-              </p>
               {foreignCards.length > 0 ? (
                 <p className="mt-4 rounded-control border border-warning/35 bg-warning-soft p-3 text-caption text-ink">
-                  {foreignCards.length} cartão(ões) em outra moeda aparecem abaixo na moeda original
-                  e não entram no total em BRL.
+                  {plural(foreignCards.length, 'cartão', 'cartões')} em outra moeda, fora do total
+                  em BRL. Os valores aparecem abaixo na moeda original.
                 </p>
               ) : null}
             </Card>
           </section>
 
-          <section aria-labelledby="cards-list-heading" className="space-y-3">
-            <div>
-              <h2 id="cards-list-heading" className="text-section-title font-semibold text-ink">
-                Seus cartões
-              </h2>
-              <p className="text-caption text-ink-muted">
-                Ordenados pela API. Cada cartão mantém a moeda original.
-              </p>
-            </div>
+          <section aria-label="Cartões" className="space-y-3">
             <ul className="grid gap-4 lg:grid-cols-2">
               {cards.map((card) => (
                 <li key={card.accountId}>
@@ -159,10 +177,19 @@ export function CardsPage() {
 }
 
 function CardTile({ card }: { readonly card: CardOverviewItem }) {
+  const [paymentOpen, setPaymentOpen] = useState(false)
+  const [paymentNotice, setPaymentNotice] = useState<string | null>(null)
   const utilization = card.utilization == null ? null : Number(card.utilization)
   const hasOverdueInvoice = card.nextDueInvoice?.status === 'OVERDUE'
   const current = invoiceIsCurrent(card.currentInvoice) ? card.currentInvoice : null
-  const lastInvoice = current ? null : card.currentInvoice
+  const lastInvoice = current ? null : (card.latestInvoice ?? card.currentInvoice)
+  const highlighted = current ?? lastInvoice
+  const payableInvoice =
+    card.nextDueInvoice && isPositiveDecimal(card.nextDueInvoice.outstanding)
+      ? card.nextDueInvoice
+      : lastInvoice && isPositiveDecimal(lastInvoice.outstanding)
+        ? lastInvoice
+        : null
 
   return (
     <article className="flex h-full flex-col gap-4 rounded-card border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
@@ -194,7 +221,7 @@ function CardTile({ card }: { readonly card: CardOverviewItem }) {
           </p>
           <p className="mt-1 text-caption text-ink-muted">
             {formatMoney(card.invoicedOutstanding, card.currency)} faturado ·{' '}
-            {formatMoney(card.providerDifference, card.currency)} de diferença do provedor
+            {formatMoney(card.providerDifference, card.currency)} de diferença da instituição
           </p>
         </div>
       ) : (
@@ -237,33 +264,50 @@ function CardTile({ card }: { readonly card: CardOverviewItem }) {
             />
           </div>
         )}
-        {card.hasCycle ? (
-          <dl className="mt-3 grid grid-cols-3 gap-2 text-caption">
-            <div>
-              <dt className="text-ink-muted">Limite</dt>
-              <dd className="numeric mt-0.5 font-semibold text-ink">
-                {formatMoney(card.creditLimit, card.currency)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-ink-muted">Disponível</dt>
-              <dd className="numeric mt-0.5 font-semibold text-ink">
-                {card.availableCreditLimit
-                  ? formatMoney(card.availableCreditLimit, card.currency)
-                  : 'Não informado'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-ink-muted">Vencimento</dt>
-              <dd className="mt-0.5 font-semibold text-ink">
-                {card.nextDueDate ? formatDate(card.nextDueDate) : 'Sem pendência'}
-              </dd>
-            </div>
-          </dl>
-        ) : null}
+        <dl className="mt-3 grid grid-cols-3 gap-2 text-caption">
+          <div>
+            <dt className="text-ink-muted">Limite total</dt>
+            <dd className="numeric mt-0.5 font-semibold text-ink">
+              {card.creditLimit == null
+                ? 'Não informado'
+                : formatMoney(card.creditLimit, card.currency)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-ink-muted">
+              Utilizado{card.usedAmountEstimated ? ' (estimativa)' : ''}
+            </dt>
+            <dd className="numeric mt-0.5 font-semibold text-ink">
+              {formatMoney(card.usedAmount, card.currency)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-ink-muted">Disponível</dt>
+            <dd className="numeric mt-0.5 font-semibold text-ink">
+              {card.availableCreditLimit == null
+                ? 'Não informado'
+                : formatMoney(card.availableCreditLimit, card.currency)}
+            </dd>
+          </div>
+        </dl>
+        <details className="mt-2 text-caption text-ink-muted">
+          <summary className="cursor-pointer font-medium text-ink">
+            De onde vêm estes números
+          </summary>
+          <p className="mt-1">
+            {[
+              usedAmountSourceLabel(card.usedAmountEstimated, card.creditLimitSource),
+              creditLimitSourceLabel(card.creditLimitSource),
+              cycleSourceLabel(card.cycleSource),
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'Origem não informada'}
+            {card.lastSyncAt ? ` · última leitura ${formatDateTime(card.lastSyncAt)}` : ''}.
+          </p>
+        </details>
       </div>
 
-      {current || lastInvoice ? (
+      {highlighted ? (
         <div className="rounded-control border border-line bg-surface-muted p-3">
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -271,28 +315,45 @@ function CardTile({ card }: { readonly card: CardOverviewItem }) {
                 {current ? 'Fatura atual' : 'Última fatura'}
               </p>
               <p className="text-caption text-ink-muted">
-                {formatDate((current ?? lastInvoice)?.cycleStart ?? '')} a{' '}
-                {formatDate((current ?? lastInvoice)?.cycleEnd ?? '')} · vence{' '}
-                {formatDate((current ?? lastInvoice)?.dueDate ?? '')}
+                {formatDate(highlighted.cycleStart)} a {formatDate(highlighted.cycleEnd)} · fecha{' '}
+                {formatDate(highlighted.closingDate)} · vence {formatDate(highlighted.dueDate)}
               </p>
             </div>
             <div className="text-right">
               <p className="numeric text-body-sm font-semibold text-ink">
-                {formatMoney((current ?? lastInvoice)?.total, card.currency)}
+                {formatMoney(highlighted.total, card.currency)}
               </p>
               <Badge
                 variant={
-                  (current ?? lastInvoice)?.status === 'OVERDUE'
+                  highlighted.status === 'OVERDUE'
                     ? 'expense'
-                    : (current ?? lastInvoice)?.status === 'PAID'
+                    : highlighted.status === 'PAID'
                       ? 'income'
                       : 'neutral'
                 }
               >
-                {INVOICE_STATUS_LABELS[(current ?? lastInvoice)?.status ?? ''] ?? '—'}
+                {INVOICE_STATUS_LABELS[highlighted.status] ?? '—'}
               </Badge>
             </div>
           </div>
+          <p className="mt-2 text-caption text-ink-muted">
+            Pago {formatMoney(highlighted.paymentsTotal, card.currency)} · Restante{' '}
+            {formatMoney(highlighted.outstanding, card.currency)}
+          </p>
+        </div>
+      ) : null}
+
+      {card.nextDueInvoice &&
+      card.nextDueInvoice.id !== highlighted?.id &&
+      isPositiveDecimal(card.nextDueInvoice.outstanding) ? (
+        <div className="rounded-control border border-warning/40 bg-warning-soft p-3">
+          <p className="text-caption font-semibold text-ink">Próximo vencimento com saldo</p>
+          <p className="text-caption text-ink-muted">
+            {formatDate(card.nextDueInvoice.cycleStart)} a{' '}
+            {formatDate(card.nextDueInvoice.cycleEnd)} · vence{' '}
+            {formatDate(card.nextDueInvoice.dueDate)} · restante{' '}
+            {formatMoney(card.nextDueInvoice.outstanding, card.currency)}
+          </p>
         </div>
       ) : null}
 
@@ -304,8 +365,13 @@ function CardTile({ card }: { readonly card: CardOverviewItem }) {
 
       {card.unallocatedCount > 0 ? (
         <p className="rounded-control border border-warning/40 bg-warning-soft p-3 text-caption text-ink">
-          {card.unallocatedCount} transação(ões) sem fatura. Verifique o ciclo ou abra as compras
-          pendentes.
+          {plural(card.unallocatedCount, 'compra sem fatura', 'compras sem fatura')}.
+        </p>
+      ) : null}
+
+      {paymentNotice ? (
+        <p role="status" aria-live="polite" className="text-caption text-ink">
+          {paymentNotice}
         </p>
       ) : null}
 
@@ -316,9 +382,27 @@ function CardTile({ card }: { readonly card: CardOverviewItem }) {
         >
           Abrir cartão
         </Link>
+        {payableInvoice ? (
+          <button
+            type="button"
+            onClick={() => setPaymentOpen(true)}
+            className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }))}
+          >
+            <ReceiptText aria-hidden="true" className="size-4" />
+            Registrar pagamento
+          </button>
+        ) : null}
+        {highlighted ? (
+          <Link
+            to={`/invoices/${highlighted.id}`}
+            className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }))}
+          >
+            Abrir fatura
+          </Link>
+        ) : null}
         <Link
           to={`/cards/${card.accountId}/invoices`}
-          className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }))}
+          className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }))}
         >
           Faturas
         </Link>
@@ -329,6 +413,27 @@ function CardTile({ card }: { readonly card: CardOverviewItem }) {
           Transações
         </Link>
       </div>
+
+      {paymentOpen && payableInvoice ? (
+        <InvoicePaymentDialog
+          invoiceId={payableInvoice.id}
+          outstanding={payableInvoice.outstanding}
+          currency={card.currency}
+          context={`${card.alias ?? 'Cartão'} · ciclo ${formatDate(payableInvoice.cycleStart)} a ${formatDate(payableInvoice.cycleEnd)}`}
+          onRecorded={(remaining, credit) =>
+            setPaymentNotice(
+              remaining
+                ? `Pagamento registrado. Restante: ${formatMoney(remaining, card.currency)}.${
+                    credit && isPositiveDecimal(credit)
+                      ? ` Crédito: ${formatMoney(credit, card.currency)}.`
+                      : ''
+                  }`
+                : 'Pagamento registrado. Consulte a fatura para o restante atualizado.',
+            )
+          }
+          onClose={() => setPaymentOpen(false)}
+        />
+      ) : null}
     </article>
   )
 }

@@ -28,6 +28,8 @@ public class AccountQueryService {
   private final ConnectionStatusPort connectionStatusPort;
   private final ConnectionNamePort connectionNamePort;
   private final ConnectionReservedBalanceTreatmentPort connectionReservedBalanceTreatmentPort;
+  private final AccountBalanceQualityPort balanceQualityPort;
+  private final CardBillImportQualityPort cardBillQualityPort;
   private final AccountBalanceService balanceService;
   private final EncryptedValueReader encryptedValueReader;
 
@@ -38,6 +40,8 @@ public class AccountQueryService {
       ConnectionStatusPort connectionStatusPort,
       ConnectionNamePort connectionNamePort,
       ConnectionReservedBalanceTreatmentPort connectionReservedBalanceTreatmentPort,
+      AccountBalanceQualityPort balanceQualityPort,
+      CardBillImportQualityPort cardBillQualityPort,
       AccountBalanceService balanceService,
       EncryptedValueReader encryptedValueReader) {
     this.accountRepository = accountRepository;
@@ -46,20 +50,52 @@ public class AccountQueryService {
     this.connectionStatusPort = connectionStatusPort;
     this.connectionNamePort = connectionNamePort;
     this.connectionReservedBalanceTreatmentPort = connectionReservedBalanceTreatmentPort;
+    this.balanceQualityPort = balanceQualityPort;
+    this.cardBillQualityPort = cardBillQualityPort;
     this.balanceService = balanceService;
     this.encryptedValueReader = encryptedValueReader;
   }
 
   public List<AccountView> list(UUID userId) {
-    return accountRepository.findByUserIdOrderByCreatedAtAsc(userId).stream()
-        .map(this::toView)
-        .toList();
+    List<FinancialAccount> accounts = accountRepository.findByUserIdOrderByCreatedAtAsc(userId);
+    Map<UUID, AccountBalanceQualityView> qualities = balanceQualities(userId, accounts);
+    Map<UUID, CardBillImportQualityView> cardBillQualities = cardBillQualities(userId, accounts);
+    return accounts.stream().map(account -> toView(account, qualities, cardBillQualities)).toList();
   }
 
   public AccountView get(UUID userId, UUID accountId) {
     FinancialAccount account =
         accountRepository.findByIdAndUserId(accountId, userId).orElseThrow(NotFoundException::new);
-    return toView(account);
+    List<FinancialAccount> single = List.of(account);
+    return toView(account, balanceQualities(userId, single), cardBillQualities(userId, single));
+  }
+
+  private Map<UUID, AccountBalanceQualityView> balanceQualities(
+      UUID userId, List<FinancialAccount> accounts) {
+    java.util.Set<UUID> connectionIds = new java.util.LinkedHashSet<>();
+    for (FinancialAccount account : accounts) {
+      if (account.getConnectionId() != null) {
+        connectionIds.add(account.getConnectionId());
+      }
+    }
+    if (connectionIds.isEmpty()) {
+      return Map.of();
+    }
+    return balanceQualityPort.byConnection(userId, connectionIds);
+  }
+
+  private Map<UUID, CardBillImportQualityView> cardBillQualities(
+      UUID userId, List<FinancialAccount> accounts) {
+    java.util.Set<UUID> accountIds = new java.util.LinkedHashSet<>();
+    for (FinancialAccount account : accounts) {
+      if (account.getConnectionId() != null) {
+        accountIds.add(account.getId());
+      }
+    }
+    if (accountIds.isEmpty()) {
+      return Map.of();
+    }
+    return cardBillQualityPort.byAccount(userId, accountIds);
   }
 
   public long countByConnection(UUID connectionId) {
@@ -82,7 +118,10 @@ public class AccountQueryService {
     return result;
   }
 
-  private AccountView toView(FinancialAccount account) {
+  private AccountView toView(
+      FinancialAccount account,
+      Map<UUID, AccountBalanceQualityView> qualities,
+      Map<UUID, CardBillImportQualityView> cardBillQualities) {
     CardProfileView cardView =
         account.getType() == com.deltafinance.accounts.domain.AccountType.CREDIT
             ? cardProfileRepository
@@ -101,6 +140,13 @@ public class AccountQueryService {
     String providerName = account.getOrigin() == AccountOrigin.IMPORTED ? providerAlias : null;
     ReservedBalanceTreatment treatment = effectiveReservedBalanceTreatment(account);
 
+    String connectionStatus = connectionStatus(account);
+    AccountBalanceQualityView quality =
+        account.getConnectionId() == null
+            ? AccountBalanceQualityView.MANUAL
+            : qualities.getOrDefault(account.getConnectionId(), AccountBalanceQualityView.UNKNOWN);
+    CardBillImportQualityView cardBillQuality =
+        account.getConnectionId() == null ? null : cardBillQualities.get(account.getId());
     return new AccountView(
         account.getId(),
         account.getType().name(),
@@ -124,7 +170,12 @@ public class AccountQueryService {
         account.getLastSyncAt(),
         decrypt(account, account.getNotesEnc(), "notes"),
         cardView,
-        connectionStatus(account));
+        connectionStatus,
+        quality.coverageState(),
+        quality.freshnessState(),
+        quality.freshnessReason(),
+        cardBillQuality == null ? null : cardBillQuality.importStatus(),
+        cardBillQuality == null ? null : cardBillQuality.errorCode());
   }
 
   private ReservedBalanceTreatment effectiveReservedBalanceTreatment(FinancialAccount account) {
@@ -222,7 +273,9 @@ public class AccountQueryService {
             "card_profile",
             "available_credit_limit",
             profile.getId(),
-            profile.getAvailableCreditLimitEnc()));
+            profile.getAvailableCreditLimitEnc()),
+        profile.getCreditLimitSource() == null ? null : profile.getCreditLimitSource().name(),
+        profile.hasCycle() && profile.getSource() != null ? profile.getSource().name() : null);
   }
 
   private String decrypt(FinancialAccount account, byte[] ciphertext, String column) {

@@ -80,7 +80,7 @@ export function IntegrationSetupPage() {
       <PageHeader
         overline="Configurações"
         title="Instituições conectadas"
-        description="Autorize instituições no Meu Pluggy e acompanhe o que foi importado, a cobertura e a sincronização no provedor."
+        description="Autorize instituições no Meu Pluggy e acompanhe o que foi importado, a cobertura e a atualização dos dados."
         meta={
           <Badge
             variant={
@@ -207,11 +207,7 @@ export function IntegrationSetupPage() {
             </dl>
 
             <div className="mt-4">
-              <SectionHeader
-                title="Revisar credenciais"
-                description="O Client Secret é write-only e só é enviado quando você salva."
-                level={3}
-              />
+              <SectionHeader title="Revisar credenciais" level={3} />
               <div className="mt-3">
                 <AdvancedPluggyCredentialsSection
                   integration={integration}

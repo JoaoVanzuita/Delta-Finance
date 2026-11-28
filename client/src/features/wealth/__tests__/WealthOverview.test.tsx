@@ -277,8 +277,8 @@ describe('visão patrimonial', () => {
     expect(within(detail).getByText('Conta Alfa')).toBeInTheDocument()
     expect(within(detail).getByText(/Saldo não informado/)).toBeInTheDocument()
 
-    await user.click(within(history).getByRole('button', { name: /Registrar snapshot/ }))
-    expect(await screen.findByText('Snapshot registrado.')).toBeInTheDocument()
+    await user.click(within(history).getByRole('button', { name: /Registrar posição/ }))
+    expect(await screen.findByText('Registro criado.')).toBeInTheDocument()
   })
 
   it('cria item manual como ativo com valor e data de referência', async () => {
@@ -289,7 +289,7 @@ describe('visão patrimonial', () => {
     await screen.findByRole('heading', { level: 1, name: 'Patrimônio' })
     await user.click(screen.getByRole('button', { name: 'Adicionar item manual' }))
     const drawer = await screen.findByRole('dialog', { name: 'Novo item manual' })
-    expect(within(drawer).getByText(/não é cotação de mercado/i)).toBeInTheDocument()
+    expect(within(drawer).getByText(/não uma cotação/i)).toBeInTheDocument()
     await user.selectOptions(within(drawer).getByLabelText('Natureza'), 'ASSET')
     await user.type(within(drawer).getByLabelText('Tipo do item'), 'IMOVEL')
     await user.type(within(drawer).getByLabelText('Descrição'), 'Apartamento')

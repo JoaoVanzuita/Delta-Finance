@@ -100,3 +100,30 @@ export function toFiniteNumber(value: string): number {
 export function subtractDecimals(left: string, right: string): string {
   return addDecimals([left, right.startsWith('-') ? right.slice(1) : `-${right}`])
 }
+
+/** `true` para zero decimal conhecido; entrada inválida não é tratada como zero. */
+export function isZeroDecimal(value: string): boolean {
+  try {
+    return addDecimals([value]) === '0.00'
+  } catch {
+    return false
+  }
+}
+
+export function isPositiveDecimal(value: string): boolean {
+  try {
+    return addDecimals([value]).startsWith('-') === false && !isZeroDecimal(value)
+  } catch {
+    return false
+  }
+}
+
+export function absoluteDecimal(value: string): string {
+  return value.trim().startsWith('-') ? value.trim().slice(1) : value.trim()
+}
+
+/** Inverte o sinal sem aritmética de ponto flutuante. */
+export function negateDecimal(value: string): string {
+  const trimmed = value.trim()
+  return trimmed.startsWith('-') ? trimmed.slice(1) : `-${trimmed}`
+}

@@ -4,11 +4,10 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 
-import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table'
 import { ApiError } from '@/lib/api/problem'
-import { addDecimals, formatMoney, formatPercent } from '@/lib/format'
+import { addDecimals, formatMoney, formatPercent, plural } from '@/lib/format'
 import { formatReferenceDate } from '../format'
 import { InvestmentIncomeChart } from './InvestmentIncomeChart'
 
@@ -89,11 +88,11 @@ export function InvestmentIncomeSection({
           <p className="mt-1 text-caption text-ink-muted">
             {formatReferenceDate(income.from)} a {formatReferenceDate(income.to)} ·{' '}
             {income.source === 'PROVIDER'
-              ? 'provedor'
+              ? 'instituição'
               : income.source === 'MANUAL'
                 ? 'manual'
                 : income.source === 'MIXED'
-                  ? 'provedor e manual'
+                  ? 'instituição e manual'
                   : 'origem não informada'}
           </p>
         </div>
@@ -102,10 +101,10 @@ export function InvestmentIncomeSection({
         </Button>
       </div>
 
-      <Alert variant="info" title="Proventos não entram no Dashboard">
-        Proventos importados e manuais aparecem neste painel e no resultado estimado da posição
-        quando há custo conhecido. Eles não são somados automaticamente às receitas do Dashboard.
-      </Alert>
+      <p className="text-caption text-ink-muted">
+        Proventos não entram nas receitas do Dashboard; compõem o resultado estimado quando há custo
+        conhecido.
+      </p>
 
       {error ? (
         <p role="alert" className="text-body-sm text-expense">
@@ -115,8 +114,7 @@ export function InvestmentIncomeSection({
 
       {income.items.length === 0 ? (
         <div className="rounded-card border border-line bg-surface-muted p-4 text-body-sm leading-relaxed text-ink-muted">
-          Nenhum provento informado pelo provedor ou manualmente no período. O sistema não estima
-          dividendos, JCP, aluguel de FII ou cupons sem um lançamento.
+          Nenhum provento no período.
         </div>
       ) : (
         <>
@@ -138,7 +136,7 @@ export function InvestmentIncomeSection({
                     </span>
                     <span className="text-caption text-ink-muted">
                       {group.code ? `${group.code} · ` : ''}
-                      {group.count} lançamento(s) ·{' '}
+                      {plural(group.count, 'lançamento', 'lançamentos')} ·{' '}
                       {formatPercent(
                         Number(total) > 0 ? (Number(group.amount) / Number(total)) * 100 : 0,
                         { maximumFractionDigits: 1 },
@@ -203,7 +201,7 @@ export function InvestmentIncomeSection({
                     </TD>
                     <TD>{INCOME_TYPE_LABELS[item.incomeType] ?? item.incomeType}</TD>
                     <TD className="text-caption text-ink-muted">
-                      {item.source === 'PROVIDER' ? 'Provedor' : 'Manual'}
+                      {item.source === 'PROVIDER' ? 'Instituição' : 'Manual'}
                     </TD>
                     <TD className="numeric text-right text-ink">
                       {formatMoney(item.amount, 'BRL')}
@@ -277,7 +275,7 @@ export function InvestmentIncomeSection({
                     <p className="mt-0.5 text-caption text-ink-muted">
                       {formatReferenceDate(item.date)} ·{' '}
                       {INCOME_TYPE_LABELS[item.incomeType] ?? item.incomeType} ·{' '}
-                      {item.source === 'PROVIDER' ? 'Provedor' : 'Manual'}
+                      {item.source === 'PROVIDER' ? 'Instituição' : 'Manual'}
                     </p>
                   </div>
                   <p className="numeric shrink-0 text-body-sm font-semibold text-ink">

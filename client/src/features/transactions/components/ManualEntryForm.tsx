@@ -186,11 +186,7 @@ export function ManualEntryForm({
           <p className="overline text-ink-muted">Primeiro passo</p>
           <h2 className="mt-1 text-section-title font-semibold text-ink">Tipo de movimentação</h2>
         </div>
-        <Field
-          id="manual-entry-type"
-          label="Tipo"
-          hint="O tipo define o efeito nos relatórios e os campos seguintes."
-        >
+        <Field id="manual-entry-type" label="Tipo">
           <Select
             id="manual-entry-type"
             value={type}
@@ -294,7 +290,7 @@ export function ManualEntryForm({
         {isImportedAccount ? (
           <Alert variant="neutral">
             Esta conta é importada. O lançamento entra no histórico e nos relatórios, mas o saldo
-            atual continua sendo o informado pela instituição; o saldo do provedor não é ajustado
+            atual continua sendo o informado pela instituição; o saldo da instituição não é ajustado
             por lançamentos manuais.
           </Alert>
         ) : null}
@@ -303,7 +299,7 @@ export function ManualEntryForm({
           <Field
             id="manual-entry-transfer-account"
             label="Conta de destino"
-            hint="A transferência cria duas pernas e não é receita nem despesa."
+            hint="A transferência não é receita nem despesa."
           >
             <Select
               id="manual-entry-transfer-account"

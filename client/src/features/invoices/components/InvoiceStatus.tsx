@@ -1,4 +1,4 @@
-import { formatDate } from '@/lib/format'
+import { formatDate, plural } from '@/lib/format'
 import { INVOICE_STATUS_LABELS } from '@/lib/labels'
 
 import { formatMoney } from '@/features/accounts/format'
@@ -12,11 +12,6 @@ interface InvoiceStatusProps {
 
 /** Estado, atraso, progresso de pagamento, ajustes e crédito separado dos totais. */
 export function InvoiceStatus({ invoice, creditBalance, currency = 'BRL' }: InvoiceStatusProps) {
-  const total = Number(invoice.total)
-  const paid = Number(invoice.paymentsTotal)
-  // Sem total ainda não há pagamento: não exiba uma barra cheia em fatura vazia.
-  const percent = total <= 0 ? 0 : Math.min(100, Math.round((paid / total) * 100))
-
   return (
     <section
       aria-labelledby="invoice-status-heading"
@@ -49,7 +44,7 @@ export function InvoiceStatus({ invoice, creditBalance, currency = 'BRL' }: Invo
           </span>
           {invoice.hasAdjustments ? (
             <span className="rounded-card border border-warning/40 bg-warning/5 px-3 py-1 text-sm text-ink">
-              {invoice.adjustmentCount} ajuste(s)
+              {plural(invoice.adjustmentCount, 'ajuste', 'ajustes')}
             </span>
           ) : null}
         </div>
@@ -69,7 +64,7 @@ export function InvoiceStatus({ invoice, creditBalance, currency = 'BRL' }: Invo
           </dd>
         </div>
         <div className="rounded-card border border-line bg-surface-muted p-3">
-          <dt className="text-xs text-ink-muted">Saldo devedor</dt>
+          <dt className="text-xs text-ink-muted">Restante</dt>
           <dd className="numeric mt-1 text-sm font-semibold text-ink">
             {formatMoney(invoice.outstanding, currency)}
           </dd>
@@ -81,23 +76,6 @@ export function InvoiceStatus({ invoice, creditBalance, currency = 'BRL' }: Invo
           </dd>
         </div>
       </dl>
-
-      <div>
-        <div className="flex items-center justify-between text-xs text-ink-muted">
-          <span>Progresso do pagamento</span>
-          <span>{percent}%</span>
-        </div>
-        <div
-          role="progressbar"
-          aria-valuenow={percent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="Progresso do pagamento da fatura"
-          className="mt-1 h-2 overflow-hidden rounded-full bg-surface-muted"
-        >
-          <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
-        </div>
-      </div>
 
       {creditBalance ? (
         <p className="text-sm text-ink-muted">

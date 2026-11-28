@@ -184,6 +184,32 @@ class ManualEntriesIT extends PostgresTestBase {
   }
 
   @Test
+  void cashSummaryRespeitaTitularEPeriodo() throws Exception {
+    String cash = createAccount("CASH", "Caixa isolado", "100.00");
+    createTransactionOn("CREDIT", cash, "50.00", "Entrada", "2026-10-24", null);
+    createTransactionOn("DEBIT", cash, "20.00", "Saída", "2026-10-25", null);
+
+    JsonNode summary =
+        json(
+            alice
+                .get("/api/v1/accounts/" + cash + "/cash-summary?from=2026-10-01&to=2026-10-31")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(summary.path("inflows").asString()).isEqualTo("50.00");
+    assertThat(summary.path("outflows").asString()).isEqualTo("20.00");
+    assertThat(summary.path("net").asString()).isEqualTo("30.00");
+    assertThat(summary.path("coverage").asString()).isEqualTo("COMPLETE");
+
+    bob.get("/api/v1/accounts/" + cash + "/cash-summary?from=2026-10-01&to=2026-10-31")
+        .andExpect(status().isNotFound());
+    alice
+        .get("/api/v1/accounts/" + cash + "/cash-summary?from=2026-10-31&to=2026-10-01")
+        .andExpect(status().isUnprocessableEntity());
+  }
+
+  @Test
   void filtroPorPeriodoInclusivoFuncionaComPaginacao() throws Exception {
     String cash = createAccount("CASH", "Período", "100.00");
     createTransactionOn("DEBIT", cash, "10.00", "Antes do período", "2026-09-30", null);
@@ -496,6 +522,71 @@ class ManualEntriesIT extends PostgresTestBase {
             .getResponse()
             .getContentAsString();
     return json(body).path("id").asString();
+  }
+
+  @Test
+  void cashSummaryIncluiDiaDaReferenciaNaoDependeDaPaginaEMantemMoeda() throws Exception {
+    String cash = createAccount("CASH", "Caixa completo", "500.00");
+    // A referência é 2026-10-23; o próprio dia entra no saldo derivado e no caixa do período.
+    createTransactionOn("CREDIT", cash, "50.00", "No dia da referência", "2026-10-23", null);
+    for (int index = 0; index < 25; index++) {
+      createTransactionOn("DEBIT", cash, "1.00", "Saída " + index, "2026-10-24", null);
+    }
+
+    JsonNode cashSummary =
+        json(
+            alice
+                .get("/api/v1/accounts/" + cash + "/cash-summary?from=2026-10-01&to=2026-10-31")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(cashSummary.path("currency").asString()).isEqualTo("BRL");
+    assertThat(cashSummary.path("inflows").asString()).isEqualTo("50.00");
+    assertThat(cashSummary.path("outflows").asString()).isEqualTo("25.00");
+    assertThat(cashSummary.path("net").asString()).isEqualTo("25.00");
+    assertThat(cashSummary.path("coverage").asString()).isEqualTo("COMPLETE");
+
+    // O extrato tem mais de uma página; a leitura do caixa não muda com o recorte paginado.
+    JsonNode firstPage =
+        json(
+            alice
+                .get("/api/v1/transactions?limit=20&accountId=" + cash)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(firstPage.path("items")).hasSize(20);
+    assertThat(firstPage.path("hasMore").asBoolean()).isTrue();
+
+    String usd =
+        json(alice
+                .post(
+                    "/api/v1/accounts",
+                    Map.of(
+                        "type", "CASH",
+                        "alias", "Caixa dólar",
+                        "referenceBalance", "100.00",
+                        "referenceDate", "2026-10-23T12:00:00Z",
+                        "currency", "USD"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    createTransactionOn("CREDIT", usd, "20.00", "Entrada dólar", "2026-10-24", null);
+    JsonNode usdCash =
+        json(
+            alice
+                .get("/api/v1/accounts/" + usd + "/cash-summary?from=2026-10-01&to=2026-10-31")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(usdCash.path("currency").asString()).isEqualTo("USD");
+    assertThat(usdCash.path("inflows").asString()).isEqualTo("20.00");
+    assertThat(usdCash.path("outflows").asString()).isEqualTo("0.00");
   }
 
   private JsonNode createTransactionOn(

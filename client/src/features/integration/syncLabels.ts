@@ -1,5 +1,5 @@
 import type { Connection, ConnectionOverallQuality, Integration, SyncRun } from '@/lib/api/finance'
-import { formatDateTime as formatDateTimeShared } from '@/lib/format'
+import { formatDateTime as formatDateTimeShared, plural } from '@/lib/format'
 
 export const connectionStatusLabels: Record<string, string> = {
   INCOMPLETE: 'Configuração incompleta',
@@ -13,9 +13,9 @@ export const connectionStatusLabels: Record<string, string> = {
 }
 
 export const qualityStateLabels: Record<string, string> = {
-  UPDATED: 'Provedor atualizado',
-  POSSIBLY_OUTDATED: 'Provedor possivelmente desatualizado',
-  UNKNOWN: 'Frescor da origem desconhecido',
+  UPDATED: 'Dados atualizados',
+  POSSIBLY_OUTDATED: 'Dados possivelmente desatualizados',
+  UNKNOWN: 'Atualização da origem desconhecida',
   IMPORT_PENDING: 'Importação pendente',
   PARTIAL: 'Importação parcial',
   TEMPORARY_ERROR: 'Erro temporário',
@@ -48,7 +48,7 @@ export const originAvailabilityLabels: Record<string, string> = {
   PENDING_AUTHORIZATION: 'Aguardando autorização',
   UNAVAILABLE: 'Indisponível',
   TEMPORARILY_UNAVAILABLE: 'Temporariamente indisponível',
-  NOT_SHARED: 'Não compartilhado neste consentimento',
+  NOT_SHARED: 'Não compartilhado nesta autorização',
   UNKNOWN: 'Desconhecido',
   ERROR: 'Erro de verificação',
   NOT_APPLICABLE: 'Não se aplica',
@@ -89,7 +89,7 @@ export const syncRunStatusLabels: Record<SyncRun['status'], string> = {
   EMPTY: 'Sem novidades',
   PARTIAL: 'Parcial',
   AUTH_ERROR: 'Falha de autorização',
-  RATE_LIMITED: 'Limite do provedor',
+  RATE_LIMITED: 'Limite da instituição',
   TIMEOUT: 'Tempo esgotado',
   FAILED: 'Falha',
 }
@@ -138,12 +138,13 @@ const ERROR_MESSAGES: Record<string, string> = {
   USER_AUTHORIZATION_EXPIRED:
     'Renove a autorização anual da aplicação no Meu Pluggy e atualize o código da conexão.',
   CONSENT_EXPIRED:
-    'O consentimento bancário expirou. Reautorize a conexão no Meu Pluggy e atualize o código da conexão.',
+    'A autorização bancária expirou. Reautorize a conexão no Meu Pluggy e atualize o código da conexão.',
   LOGIN_ERROR: 'Houve erro de login na instituição. Reabra a conexão no Meu Pluggy.',
   CREDENTIAL_FAILURE: 'Client ID ou Client Secret recusados. Revise as credenciais.',
-  RATE_LIMITED: 'O provedor limitou requisições; a próxima sincronização tentará novamente.',
-  TIMEOUT: 'O provedor demorou para responder; os dados já importados continuam disponíveis.',
-  PROVIDER_UNAVAILABLE: 'Provedor temporariamente indisponível; os dados já importados continuam.',
+  RATE_LIMITED: 'A instituição limitou requisições; a próxima sincronização tentará novamente.',
+  TIMEOUT: 'A instituição demorou para responder; os dados já importados continuam disponíveis.',
+  PROVIDER_UNAVAILABLE:
+    'Instituição temporariamente indisponível; os dados já importados continuam.',
   CONNECTION_UNAVAILABLE:
     'A conexão não está disponível; reautorize e atualize o código da conexão.',
   ITEM_UNAVAILABLE: 'A conexão não está disponível; reautorize e atualize o código da conexão.',
@@ -185,18 +186,16 @@ export interface OverallSyncState {
  * integração retornada.
  */
 export const qualityReasonLabels: Record<string, string> = {
-  PROVIDER_TIMESTAMP_MISSING:
-    'O provedor não informou quando os dados da origem foram sincronizados.',
-  PROVIDER_TIMESTAMP_IN_FUTURE:
-    'O provedor informou uma sincronização no futuro; a evidência é inconsistente.',
-  COVERAGE_UNKNOWN: 'A cobertura dos produtos ainda não pôde ser verificada.',
-  NOT_YET_VERIFIED: 'A conexão ainda não produziu evidência suficiente de frescor.',
+  PROVIDER_TIMESTAMP_MISSING: 'A instituição não informou a data dos dados.',
+  PROVIDER_TIMESTAMP_IN_FUTURE: 'A data informada é futura; não é confiável.',
+  COVERAGE_UNKNOWN: 'A cobertura ainda não pôde ser verificada.',
+  NOT_YET_VERIFIED: 'Ainda não há informação suficiente sobre a atualização.',
   NO_CONNECTIONS: 'Nenhuma conexão cadastrada ainda.',
 }
 
 export function qualityReasonMessage(code: string | null | undefined): string {
-  if (!code) return 'A evidência de frescor é insuficiente.'
-  return qualityReasonLabels[code] ?? 'A evidência de frescor é insuficiente.'
+  if (!code) return 'A informação sobre a atualização é insuficiente.'
+  return qualityReasonLabels[code] ?? 'A informação sobre a atualização é insuficiente.'
 }
 
 export function overallSyncState(
@@ -221,7 +220,7 @@ export function overallSyncState(
         overallQuality.state === 'UNKNOWN'
           ? qualityReasonMessage(overallQuality.reasonCode)
           : (overallQuality.actionRequiredCount ?? 0) > 0
-            ? `${overallQuality.actionRequiredCount} conexão(ões) exigem ação.`
+            ? `${plural(overallQuality.actionRequiredCount ?? 0, 'conexão exige', 'conexões exigem')} ação.`
             : 'Qualidade derivada das conexões do usuário.',
       tone: qualityTone(overallQuality.state),
     }
@@ -239,7 +238,7 @@ export function overallSyncState(
   if (connections.some((connection) => connection.status === 'SYNCING')) {
     return {
       label: 'Sincronizando',
-      detail: 'Uma consulta ao provedor está em andamento.',
+      detail: 'Uma consulta à instituição está em andamento.',
       tone: 'neutral',
     }
   }
@@ -254,7 +253,7 @@ export function overallSyncState(
 
   if (integration.lastErrorCode && isTransientError(integration.lastErrorCode)) {
     return {
-      label: 'Erro temporário no provedor',
+      label: 'Erro temporário na atualização',
       detail:
         'A última tentativa falhou de forma temporária; os dados anteriores continuam disponíveis.',
       tone: 'attention',

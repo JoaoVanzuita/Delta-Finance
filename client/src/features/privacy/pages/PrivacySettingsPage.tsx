@@ -134,11 +134,7 @@ export function PrivacySettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        overline="Configurações"
-        title="Privacidade e dados"
-        description="Exporte seus dados, desconecte a integração ou encerre sua conta."
-      />
+      <PageHeader overline="Configurações" title="Privacidade e dados" />
 
       <Card className="p-5 sm:p-6">
         <SectionHeader

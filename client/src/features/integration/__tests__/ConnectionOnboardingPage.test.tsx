@@ -85,7 +85,7 @@ describe('ConnectionOnboardingPage', () => {
   it('inicia na introdução por padrão e retoma o contexto de origem', async () => {
     stub(true)
     const { container } = renderPage('/settings/integration/connect?from=dashboard')
-    expect(await screen.findByText('Entenda como conectar sua instituição')).toBeInTheDocument()
+    expect(await screen.findByText('Conecte sua instituição')).toBeInTheDocument()
     expect(container.textContent).toContain('Meu Pluggy')
   })
 })

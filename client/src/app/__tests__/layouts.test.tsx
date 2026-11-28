@@ -146,9 +146,7 @@ describe('composição real de rotas', () => {
     stubUnauthenticated()
     await renderRealRoute('/endereco-inexistente')
 
-    expect(
-      await screen.findByRole('heading', { name: 'Não encontramos este endereço' }),
-    ).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Página não encontrada' })).toBeVisible()
     expect(screen.getByRole('navigation', { name: 'Navegação pública' })).toBeInTheDocument()
     expect(
       screen.queryByRole('navigation', { name: 'Navegação principal' }),
@@ -159,9 +157,7 @@ describe('composição real de rotas', () => {
     stubAuthenticated()
     await renderRealRoute('/endereco-inexistente')
 
-    expect(
-      await screen.findByRole('heading', { name: 'Não encontramos este endereço' }),
-    ).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Página não encontrada' })).toBeVisible()
     expect(
       await screen.findByRole('navigation', { name: 'Navegação principal' }),
     ).toBeInTheDocument()

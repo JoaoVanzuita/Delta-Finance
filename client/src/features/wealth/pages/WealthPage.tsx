@@ -34,6 +34,15 @@ function messageFrom(caught: unknown, fallback: string): string {
  * Patrimônio consolidado em ativos, passivos e patrimônio líquido.
  * Itens manuais são cadastrados/editados em drawer e nunca viram cotação.
  */
+const MANUAL_TYPE_LABELS: Record<string, string> = {
+  INVESTMENT: 'Investimento',
+  PROPERTY: 'Imóvel',
+  VEHICLE: 'Veículo',
+  LOAN: 'Empréstimo',
+  FINANCING: 'Financiamento',
+  OTHER: 'Outro',
+}
+
 export function WealthPage() {
   const queryClient = useQueryClient()
   const overviewQuery = useQuery({
@@ -94,9 +103,7 @@ export function WealthPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        overline="Planejar"
         title="Patrimônio"
-        description="Ativos, passivos e patrimônio líquido."
         actions={
           <Button
             type="button"
@@ -198,7 +205,7 @@ export function WealthPage() {
         open={form !== null}
         onClose={() => setForm(null)}
         title={form === 'new' || form === null ? 'Novo item manual' : 'Editar item manual'}
-        description="O valor é uma referência informada por você, não é cotação de mercado."
+        description="Valor informado por você, não uma cotação."
         width="md"
         busy={save.isPending}
       >
@@ -318,7 +325,7 @@ function WealthOverviewSections({ overview }: { readonly overview: WealthOvervie
         ) : null}
         {overview.completeness === 'ESTIMATED' ? (
           <Alert variant="info" title="Visão estimada">
-            Há valores de referência com mais de 30 dias. A visão é uma referência.
+            Há valores de referência com mais de 30 dias.
           </Alert>
         ) : null}
       </section>
@@ -400,7 +407,7 @@ function ManualItemRow({
         <div className="min-w-0">
           <p className="truncate text-body-sm font-medium text-ink">{item.description}</p>
           <p className="text-caption text-ink-muted">
-            {item.type} · {formatDate(item.referenceDate)}
+            {MANUAL_TYPE_LABELS[item.type] ?? item.type} · {formatDate(item.referenceDate)}
           </p>
         </div>
         <p

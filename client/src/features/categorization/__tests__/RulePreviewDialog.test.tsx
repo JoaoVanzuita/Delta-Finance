@@ -83,9 +83,9 @@ describe('preview de regra', () => {
     expect(screen.getByText('Protegidos')).toBeInTheDocument()
     expect(screen.getByText('1')).toBeInTheDocument()
     expect(screen.getByText(/Categoria de destino:/).closest('p')).toHaveTextContent('Casa')
-    expect(screen.getByText(/categoria anterior: Padaria antiga/)).toHaveTextContent('Provedor')
+    expect(screen.getByText(/categoria anterior: Padaria antiga/)).toHaveTextContent('Instituição')
     expect(screen.getByText(/especificidade 1/)).toHaveTextContent('maior prioridade')
-    expect(screen.getByRole('button', { name: /Aplicar a 2 transação/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Aplicar a 2 transações/ })).toBeInTheDocument()
   })
 
   it('aplica e reverte pela própria regra', async () => {
@@ -94,7 +94,7 @@ describe('preview de regra', () => {
     const user = userEvent.setup()
     renderWithProviders(<RulePreviewDialog ruleId="rule-1" onClose={vi.fn()} />)
 
-    await user.click(await screen.findByRole('button', { name: /Aplicar a 2 transação/ }))
+    await user.click(await screen.findByRole('button', { name: /Aplicar a 2 transações/ }))
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/v1/transactions/category-batches/batch-rule/apply',
@@ -102,7 +102,7 @@ describe('preview de regra', () => {
       )
     })
     await user.click(screen.getByRole('button', { name: 'Reverter aplicação' }))
-    expect(await screen.findByText(/1 transação\(ões\) revertida/)).toBeInTheDocument()
+    expect(await screen.findByText(/1 transação revertida/)).toBeInTheDocument()
   })
 
   it('mantém a lista completa presa ao lote aplicado após recriar a prévia', async () => {
@@ -136,8 +136,8 @@ describe('preview de regra', () => {
     const user = userEvent.setup()
     renderWithProviders(<RulePreviewDialog ruleId="rule-1" onClose={vi.fn()} />)
 
-    await user.click(await screen.findByRole('button', { name: /Aplicar a 2 transação/ }))
-    await screen.findByText(/2 aplicada/)
+    await user.click(await screen.findByRole('button', { name: /Aplicar a 2 transações/ }))
+    await screen.findByText(/2 aplicadas/)
     await waitFor(() => expect(previewCalls).toBeGreaterThanOrEqual(2))
     await user.click(screen.getByRole('button', { name: 'Ver lista completa' }))
 
@@ -156,9 +156,9 @@ describe('preview de regra', () => {
     const user = userEvent.setup()
     renderWithProviders(<RulePreviewDialog ruleId="rule-1" onClose={vi.fn()} />)
 
-    await user.click(await screen.findByRole('button', { name: /Aplicar a 2 transação/ }))
-    expect(await screen.findByText(/1 aplicada\(s\), 1 falha\(s\)/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Repetir 1 falha(s)' }))
+    await user.click(await screen.findByRole('button', { name: /Aplicar a 2 transações/ }))
+    expect(await screen.findByText(/1 aplicada, 1 falha/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Repetir 1 falha' }))
     await waitFor(() => {
       expect(
         fetchMock.mock.calls.filter(([url]) =>

@@ -116,7 +116,7 @@ describe('detalhe de qualidade e cobertura', () => {
     expect(await screen.findByText('Qualidade e cobertura')).toBeInTheDocument()
     expect((await screen.findAllByText(/Cobertura parcial/)).length).toBeGreaterThan(0)
     expect(screen.getAllByText('Aguardando autorização').length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/não é um recurso separado/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Depende de contas e cartões/).length).toBeGreaterThan(0)
     expect(screen.getByText('Detalhes técnicos da cobertura')).toBeInTheDocument()
     expect(screen.getAllByText('Autorizar produtos no banco').length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Coleta:/).length).toBeGreaterThanOrEqual(3)
@@ -170,6 +170,8 @@ describe('detalhe de qualidade e cobertura', () => {
     expect(screen.getAllByText(/Contagens não informadas/).length).toBeGreaterThan(0)
     expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
     expect(screen.queryByText(/0 de 0 disponível/)).not.toBeInTheDocument()
-    expect(screen.getAllByText(/dados anteriores foram preservados/i).length).toBeGreaterThan(0)
+    expect(
+      screen.getAllByText(/última cobertura conhecida continua disponível/i).length,
+    ).toBeGreaterThan(0)
   })
 })

@@ -26,8 +26,7 @@ export function DashboardEmptyOnboarding() {
       </h2>
       <p className="mt-2 max-w-prose text-body-sm text-ink-muted">
         A autorização acontece no Meu Pluggy. O Delta apenas lê os dados que você autorizar e não
-        executa pagamentos. A atualização ocorre na cadência suportada pelo provedor, atualmente
-        diária.
+        executa pagamentos. A atualização ocorre na cadência do Meu Pluggy, atualmente diária.
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <ConnectInstitutionLink from="dashboard" />

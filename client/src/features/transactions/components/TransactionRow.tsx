@@ -25,6 +25,7 @@ export function TransactionRow({
   onSelectChange,
   onDetails,
   onCorrect,
+  showDate = true,
 }: {
   readonly transaction: Transaction
   readonly accountName: string
@@ -33,6 +34,7 @@ export function TransactionRow({
   readonly onSelectChange?: (checked: boolean) => void
   readonly onDetails: () => void
   readonly onCorrect: () => void
+  readonly showDate?: boolean
 }) {
   const technicalStatus =
     transaction.status === 'PENDING' || transaction.status === 'SOURCE_REMOVED'
@@ -66,8 +68,12 @@ export function TransactionRow({
           <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-ink-muted">
             <span>{categoryName}</span>
             <span aria-hidden="true">·</span>
-            <span>{formatDate(transaction.postedOn)}</span>
-            <span aria-hidden="true">·</span>
+            {showDate ? (
+              <>
+                <span>{formatDate(transaction.postedOn)}</span>
+                <span aria-hidden="true">·</span>
+              </>
+            ) : null}
             <span>{accountName}</span>
             <span aria-hidden="true">·</span>
             <span>{TRANSACTION_TYPE_LABELS[transaction.type] ?? transaction.type}</span>

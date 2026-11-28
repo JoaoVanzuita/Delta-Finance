@@ -1,5 +1,7 @@
 package com.deltafinance.invoices.application;
 
+import com.deltafinance.accounts.domain.FinancialAccount;
+import com.deltafinance.accounts.domain.FinancialAccountRepository;
 import com.deltafinance.integrations.infrastructure.PluggyModels;
 import com.deltafinance.invoices.domain.ProviderBill;
 import com.deltafinance.invoices.domain.ProviderBillPayment;
@@ -35,6 +37,7 @@ public class ProviderBillImportService {
 
   private final ProviderBillRepository billRepository;
   private final ProviderBillPaymentRepository paymentRepository;
+  private final FinancialAccountRepository accountRepository;
   private final InvoiceBalanceService balanceService;
   private final CryptoService cryptoService;
   private final IndexHmacService hmacService;
@@ -43,12 +46,14 @@ public class ProviderBillImportService {
   public ProviderBillImportService(
       ProviderBillRepository billRepository,
       ProviderBillPaymentRepository paymentRepository,
+      FinancialAccountRepository accountRepository,
       InvoiceBalanceService balanceService,
       CryptoService cryptoService,
       IndexHmacService hmacService,
       Clock clock) {
     this.billRepository = billRepository;
     this.paymentRepository = paymentRepository;
+    this.accountRepository = accountRepository;
     this.balanceService = balanceService;
     this.cryptoService = cryptoService;
     this.hmacService = hmacService;
@@ -59,6 +64,16 @@ public class ProviderBillImportService {
   @Transactional
   public int importBills(UUID userId, UUID cardAccountId, List<PluggyModels.PluggyBill> bills) {
     if (bills == null || bills.isEmpty()) {
+      return 0;
+    }
+    // A moeda da Bill é a do cartão quando o provedor não a envia. Nunca presumir BRL: uma Bill
+    // estrangeira não pode ser comparada nem quitar um ciclo em outra moeda.
+    String cardCurrency =
+        accountRepository
+            .findByIdAndUserId(cardAccountId, userId)
+            .map(FinancialAccount::getCurrency)
+            .orElse(null);
+    if (cardCurrency == null) {
       return 0;
     }
     Instant now = clock.now();
@@ -91,7 +106,7 @@ public class ProviderBillImportService {
                   .map(charge -> scale(charge.amount()))
                   .reduce(Money.scaled(BigDecimal.ZERO), BigDecimal::add);
       String currency =
-          bill.currency() == null || bill.currency().isBlank() ? "BRL" : bill.currency();
+          bill.currency() == null || bill.currency().isBlank() ? cardCurrency : bill.currency();
 
       if (entity == null) {
         UUID billId = UUID.randomUUID();

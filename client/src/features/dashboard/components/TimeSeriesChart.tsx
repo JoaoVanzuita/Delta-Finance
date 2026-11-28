@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table'
 import type { DashboardBucket } from '@/features/dashboard/api'
 import { MoneyText, useValueVisibility } from '@/features/dashboard/visibility'
-import { addDecimals, toFiniteNumber } from '@/lib/format'
+import { addDecimals, plural, toFiniteNumber } from '@/lib/format'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 
 interface TimeSeriesChartProps {
@@ -183,7 +183,7 @@ export function TimeSeriesChart({ buckets, selectedStart, onDrillDown }: TimeSer
             .map((series) => series.label.toLowerCase())
             .join(
               ', ',
-            )} em ${chartBuckets.length} período(s). Consulte a tabela e os pontos navegáveis para os valores exatos.${hidden ? ' Valores ocultos.' : ''}`}
+            )} em ${plural(chartBuckets.length, 'período', 'períodos')}. Consulte a tabela para os valores exatos.${hidden ? ' Valores ocultos.' : ''}`}
         >
           {ticks.map((tick) => (
             <g key={tick}>

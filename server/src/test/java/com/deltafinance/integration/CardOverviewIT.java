@@ -119,6 +119,46 @@ class CardOverviewIT extends PostgresTestBase {
   }
 
   @Test
+  void distingueOrigemDoLimiteEConfiguracaoDoCiclo() throws Exception {
+    JsonNode imported = item(overview(), cardWithCycleId);
+    assertThat(imported.path("creditLimitSource").asString()).isEqualTo("PROVIDER");
+    assertThat(imported.path("cycleSource").asString()).isEqualTo("PROVIDER");
+
+    alice
+        .put(
+            "/api/v1/cards/" + cardWithCycleId + "/profile",
+            Map.of("closingDay", 5, "dueDay", 15, "creditLimit", "6000.00"))
+        .andExpect(status().isOk());
+
+    JsonNode local = item(overview(), cardWithCycleId);
+    assertThat(local.path("creditLimit").asString()).isEqualTo("6000.00");
+    assertThat(local.path("creditLimitSource").asString()).isEqualTo("USER");
+    assertThat(local.path("cycleSource").asString()).isEqualTo("USER");
+
+    JsonNode withoutCycle = item(overview(), cardWithoutCycleId);
+    assertThat(withoutCycle.path("creditLimitSource").isNull()).isTrue();
+    assertThat(withoutCycle.path("cycleSource").isNull()).isTrue();
+  }
+
+  @Test
+  void limiteConfiguradoLocalmentePrevaleceSobreReimportacao() throws Exception {
+    alice
+        .put(
+            "/api/v1/cards/" + cardWithCycleId + "/profile",
+            Map.of("closingDay", 5, "dueDay", 15, "creditLimit", "6000.00"))
+        .andExpect(status().isOk());
+
+    alice
+        .post("/api/v1/connections/" + connectionId + "/sync", null)
+        .andExpect(status().isAccepted());
+    syncJobService.processNext("card-overview", "local-limit-precedence");
+
+    JsonNode local = item(overview(), cardWithCycleId);
+    assertThat(local.path("creditLimit").asString()).isEqualTo("6000.00");
+    assertThat(local.path("creditLimitSource").asString()).isEqualTo("USER");
+  }
+
+  @Test
   void consolidaFaturaLimiteUsoEProximoVencimentoSemMisturarContas() throws Exception {
     JsonNode overview = overview();
 
@@ -134,10 +174,14 @@ class CardOverviewIT extends PostgresTestBase {
     assertThat(card.path("dueDay").asInt()).isEqualTo(15);
     assertThat(card.path("creditLimit").asString()).isEqualTo("5000.00");
     assertThat(card.path("usedAmount").asString()).isEqualTo("100.00");
+    assertThat(card.path("usedAmountEstimated").asBoolean()).isTrue();
+    assertThat(card.path("lastSyncAt").isNull()).isFalse();
     assertThat(card.path("outstanding").asString()).isEqualTo("100.00");
     assertThat(card.path("utilization").asString()).isEqualTo("2.00");
     assertThat(card.path("nextDueDate").asString()).isEqualTo("2026-10-15");
     assertThat(card.path("currentInvoice").path("total").asString()).isEqualTo("100.00");
+    assertThat(card.path("latestInvoice").path("id").asString())
+        .isEqualTo(card.path("currentInvoice").path("id").asString());
     assertThat(card.path("currentInvoice").path("closingDate").asString()).isEqualTo("2026-10-05");
     assertThat(card.path("nextDueInvoice").path("dueDate").asString()).isEqualTo("2026-10-15");
     assertThat(card.path("unallocatedCount").asInt()).isZero();
@@ -219,6 +263,136 @@ class CardOverviewIT extends PostgresTestBase {
 
     assertThat(overview.path("items")).isEmpty();
     assertThat(overview.path("totalOutstanding").asString()).isEqualTo("0.00");
+  }
+
+  @Test
+  void cartaoComMetadadosSemCicloPreservaLimitesEBandeira() throws Exception {
+    PLUGGY.addAccount(
+        "item-cartoes",
+        new AccountFixture(
+            "acc-card-metadata",
+            "CREDIT",
+            "CREDIT_CARD",
+            "Cartão metadados",
+            "0.00",
+            Map.of(
+                "creditLimit", "1500.00",
+                "availableCreditLimit", "1200.00",
+                "brand", "VISA",
+                "level", "GOLD")));
+    sync("card-metadata");
+
+    String metadataCardId = accountIdByAlias("Cartão metadados");
+    JsonNode summary = item(overview(), metadataCardId);
+    assertThat(summary.path("hasCycle").asBoolean()).isFalse();
+    assertThat(summary.path("closingDay").isNull()).isTrue();
+    assertThat(summary.path("dueDay").isNull()).isTrue();
+    assertThat(summary.path("cycleSource").isNull()).isTrue();
+    assertThat(summary.path("creditLimit").asString()).isEqualTo("1500.00");
+    assertThat(summary.path("availableCreditLimit").asString()).isEqualTo("1200.00");
+    assertThat(summary.path("creditLimitSource").asString()).isEqualTo("PROVIDER");
+    assertThat(summary.path("brand").asString()).isEqualTo("VISA");
+    assertThat(summary.path("usedAmount").asString()).isEqualTo("300.00");
+    assertThat(summary.path("currentInvoice").isNull()).isTrue();
+    assertThat(summary.path("latestInvoice").isNull()).isTrue();
+
+    JsonNode profile =
+        json(alice
+                .get("/api/v1/accounts/" + metadataCardId)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("cardProfile");
+    assertThat(profile.path("closingDay").isNull()).isTrue();
+    assertThat(profile.path("creditLimit").asString()).isEqualTo("1500.00");
+    assertThat(profile.path("brand").asString()).isEqualTo("VISA");
+    assertThat(
+            json(alice
+                    .get("/api/v1/cards/" + metadataCardId + "/invoices")
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+                .path("items"))
+        .isEmpty();
+  }
+
+  @Test
+  void proximoVencimentoExigeRestantePositivoDoCicloComprometido() throws Exception {
+    // Fatura vencida anterior com R$ 100 e fatura aberta de valor zero no ciclo atual.
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-pending-zero",
+            "acc-card",
+            "Compra pendente",
+            "50.00",
+            "2026-11-20",
+            "PENDING",
+            null));
+    sync("card-open-zero");
+
+    JsonNode card = item(overview(), cardWithCycleId);
+    assertThat(card.path("currentInvoice").path("status").asString()).isEqualTo("OPEN");
+    assertThat(card.path("currentInvoice").path("total").asString()).isEqualTo("0.00");
+    assertThat(card.path("nextDueInvoice").path("id").asString())
+        .isNotEqualTo(card.path("currentInvoice").path("id").asString());
+    assertThat(card.path("nextDueInvoice").path("dueDate").asString()).isEqualTo("2026-10-15");
+    assertThat(card.path("nextDueDate").asString()).isEqualTo("2026-10-15");
+  }
+
+  @Test
+  void utilizadoUsaLimiteEDisponivelOficiaisIndependentementeDaFatura() throws Exception {
+    PLUGGY.addAccount(
+        "item-cartoes",
+        new AccountFixture(
+            "acc-card-limit",
+            "CREDIT",
+            "CREDIT_CARD",
+            "Cartão limite oficial",
+            "0.00",
+            Map.of(
+                "balanceCloseDate", "2026-10-05",
+                "balanceDueDate", "2026-10-15",
+                "creditLimit", "5000.00",
+                "availableCreditLimit", "3800.00")));
+    PLUGGY.addTransaction(
+        "acc-card-limit",
+        new TransactionFixture(
+            "tx-limit-purchase",
+            "acc-card-limit",
+            "Compra limite",
+            "700.00",
+            "2026-09-03",
+            "POSTED",
+            "Groceries"));
+    PLUGGY.setCreditCardMetadata("tx-limit-purchase", Map.of("billForecastDate", "2026-09"));
+    sync("card-official-limit");
+
+    JsonNode card = item(overview(), accountIdByAlias("Cartão limite oficial"));
+    assertThat(card.path("creditLimit").asString()).isEqualTo("5000.00");
+    assertThat(card.path("availableCreditLimit").asString()).isEqualTo("3800.00");
+    assertThat(card.path("usedAmount").asString()).isEqualTo("1200.00");
+    assertThat(card.path("usedAmountEstimated").asBoolean()).isFalse();
+    assertThat(card.path("utilization").asString()).isEqualTo("24.00");
+    assertThat(card.path("currentInvoice").path("total").asString()).isEqualTo("700.00");
+  }
+
+  private void sync(String correlationId) throws Exception {
+    alice
+        .post("/api/v1/connections/" + connectionId + "/sync", null)
+        .andExpect(status().isAccepted());
+    syncJobService.processNext("card-overview", correlationId);
+  }
+
+  private String accountIdByAlias(String alias) throws Exception {
+    for (JsonNode account : accounts().path("items")) {
+      if (alias.equals(account.path("alias").asString())) {
+        return account.path("id").asString();
+      }
+    }
+    throw new AssertionError("Conta não encontrada: " + alias);
   }
 
   private JsonNode item(JsonNode overview, String accountId) {

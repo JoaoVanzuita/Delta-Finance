@@ -96,7 +96,7 @@ export function InvestmentIncomeForm({
   if (targets.length === 0) {
     return (
       <p className="rounded-card border border-line bg-surface-muted p-3 text-sm text-ink-muted">
-        Nenhuma posição importada disponível para receber provento. Sincronize o provedor primeiro.
+        Nenhuma posição importada disponível para receber provento. Atualize a instituição primeiro.
       </p>
     )
   }
@@ -116,7 +116,7 @@ export function InvestmentIncomeForm({
               {initial ? 'Editar provento manual' : 'Registrar provento manual'}
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-              Use quando o provedor não informar dividendos, JCP, aluguel de FII ou cupons.
+              Use quando a instituição não informar dividendos, JCP, aluguel de FII ou cupons.
             </p>
           </div>
           {initial && onCancel ? (

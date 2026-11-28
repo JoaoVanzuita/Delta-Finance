@@ -143,7 +143,7 @@ describe('InstitutionConnectionCard', () => {
       },
     }
     const { unmount } = renderCard({ connection: withAttempt })
-    expect(screen.getByText('Última tentativa de importação')).toBeInTheDocument()
+    expect(screen.getByText('Última tentativa')).toBeInTheDocument()
     expect(screen.getByText(/Falha/)).toBeInTheDocument()
     unmount()
 

@@ -9,9 +9,7 @@ describe('ConnectionLimitNotice', () => {
     render(<ConnectionLimitNotice used={2} limit={5} checkedAt="2026-11-22" />)
 
     expect(screen.getByText('2 de 5 conexões da modalidade Meu Pluggy')).toBeInTheDocument()
-    expect(
-      screen.getByText(/não se confunde com a quantidade de contas ou cartões/),
-    ).toBeInTheDocument()
+    expect(screen.getByText(/Verificado em/)).toBeInTheDocument()
     expect(screen.queryByText(/Limite atingido/)).not.toBeInTheDocument()
   })
 

@@ -27,10 +27,27 @@ const TREATMENT_HINTS: Record<ReservedBalanceTreatment, string> = {
     'O saldo da conta não contém a reserva; ela é somada ao patrimônio como ativo separado.',
 }
 
-const SOURCE_LABELS: Record<string, string> = {
-  ACCOUNT: 'Definido nesta conta.',
-  CONNECTION: 'Herdado da conexão.',
-  UNKNOWN: 'Não definido.',
+const CALCULATION_LABELS: Record<string, string> = {
+  DIAS_UTEIS: 'dias úteis',
+  DIAS_CORRIDOS: 'dias corridos',
+}
+
+const RATE_TYPE_LABELS: Record<string, string> = {
+  EXPONENCIAL: 'exponencial',
+  LINEAR: 'linear',
+  PRE_FIXADA: 'prefixada',
+  POS_FIXADA: 'pós-fixada',
+}
+
+const PERIODICITY_LABELS: Record<string, string> = {
+  ANUAL: 'ao ano',
+  MENSAL: 'ao mês',
+  DIARIA: 'ao dia',
+}
+
+function readable(value: string | null | undefined, labels: Record<string, string>): string | null {
+  if (!value) return null
+  return labels[value] ?? value.toLowerCase().replaceAll('_', ' ')
 }
 
 function formatFraction(value: string | null | undefined): string | null {
@@ -44,11 +61,11 @@ function formatRemuneration(amount: ReservedBalanceAmount): string {
   const parts = [
     amount.indexer,
     rate,
-    amount.rateType,
-    amount.ratePeriodicity,
-    amount.calculation,
+    readable(amount.rateType, RATE_TYPE_LABELS),
+    readable(amount.ratePeriodicity, PERIODICITY_LABELS),
+    readable(amount.calculation, CALCULATION_LABELS),
   ].filter(Boolean)
-  return parts.length > 0 ? parts.join(' · ') : 'Informada pelo provedor'
+  return parts.length > 0 ? parts.join(' · ') : 'Informada pela instituição'
 }
 
 interface ReservedBalancesSectionProps {
@@ -59,6 +76,7 @@ interface ReservedBalancesSectionProps {
   readonly onRename: (id: string, displayName: string) => Promise<unknown>
   readonly onReset: (id: string) => Promise<unknown>
   readonly onTreatmentChange: (treatment: ReservedBalanceTreatment) => Promise<unknown>
+  readonly onRetry?: () => void
 }
 
 /** Saldos reservados da conta, com nome local e tratamento no patrimônio. */
@@ -70,14 +88,12 @@ export function ReservedBalancesSection({
   onRename,
   onReset,
   onTreatmentChange,
+  onRetry,
 }: ReservedBalancesSectionProps) {
   const treatment = (account.reservedBalanceTreatment ?? 'UNKNOWN') as ReservedBalanceTreatment
-  const source = account.reservedBalanceTreatmentSource ?? 'UNKNOWN'
-  const selectedTreatment = source === 'CONNECTION' ? 'UNKNOWN' : treatment
-  const treatmentHint =
-    source === 'CONNECTION'
-      ? `Herdado da conexão: ${TREATMENT_LABELS[treatment]}.`
-      : `${TREATMENT_HINTS[treatment]} ${SOURCE_LABELS[source]}`
+  const selectedTreatment =
+    account.reservedBalanceTreatmentSource === 'CONNECTION' ? 'UNKNOWN' : treatment
+  const treatmentHint = TREATMENT_HINTS[treatment]
 
   return (
     <Card className="p-5">
@@ -92,7 +108,6 @@ export function ReservedBalancesSection({
             </h2>
             <p className="mt-1 text-caption text-ink-muted">
               Valores reservados pelo banco ou pela carteira, como cofrinhos, caixinhas e bloqueios.
-              Não são contas nem investimentos.
             </p>
           </div>
           <div className="text-right">
@@ -132,13 +147,22 @@ export function ReservedBalancesSection({
 
         {error ? (
           <Alert variant="danger" title="Saldos reservados indisponíveis">
-            Não foi possível carregar o detalhe dos valores reservados.
+            Não foi possível carregar o detalhe dos valores reservados.{' '}
+            {onRetry ? (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+              >
+                Tentar novamente
+              </button>
+            ) : null}
           </Alert>
         ) : null}
 
         {!loading && !error && items.length === 0 ? (
           <p className="rounded-card border border-line bg-surface-muted p-4 text-body-sm text-ink-muted">
-            O provedor sinalizou saldo reservado, mas não enviou o detalhe. O valor não foi
+            A instituição sinalizou saldo reservado, mas não enviou o detalhe. O valor não foi
             estimado.
           </p>
         ) : null}

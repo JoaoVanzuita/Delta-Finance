@@ -67,8 +67,8 @@ describe('ConnectionResultSummary', () => {
     renderWithProviders(<ConnectionResultSummary connection={CONNECTION} />)
 
     expect(await screen.findByText('Importação inicial em andamento')).toBeInTheDocument()
-    expect(screen.getByText('Contas encontradas no provedor')).toBeInTheDocument()
-    expect(screen.getByText('Cartões encontrados no provedor')).toBeInTheDocument()
+    expect(screen.getByText('Contas na instituição')).toBeInTheDocument()
+    expect(screen.getByText('Cartões na instituição')).toBeInTheDocument()
     expect(screen.getAllByText('em andamento').length).toBeGreaterThanOrEqual(3)
     expect(screen.getByText('não informado')).toBeInTheDocument()
   })

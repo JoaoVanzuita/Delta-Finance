@@ -117,6 +117,32 @@ class CategoryTaxonomyTest {
   }
 
   @Test
+  void reconheceDescricoesDeTransferenciaParaContaPropria() {
+    assertThat(
+            CategoryTaxonomy.isInternalTransferDescription(
+                "Transferência recebida da conta investimento"))
+        .isTrue();
+    assertThat(
+            CategoryTaxonomy.isInternalTransferDescription(
+                "Transferência enviada para a conta de investimento"))
+        .isTrue();
+    assertThat(
+            CategoryTaxonomy.isInternalTransferDescription(
+                "Transferência recebida da conta digital"))
+        .isTrue();
+    assertThat(CategoryTaxonomy.isInternalTransferDescription("Transferência entre contas"))
+        .isTrue();
+    assertThat(CategoryTaxonomy.isInternalTransferDescription("Dinheiro retirado Cofrinho"))
+        .isTrue();
+    assertThat(
+            CategoryTaxonomy.isInternalTransferDescription("Transferência recebida JOAO GABRIEL"))
+        .isFalse();
+    assertThat(CategoryTaxonomy.isInternalTransferDescription("Pix enviado para terceiro"))
+        .isFalse();
+    assertThat(CategoryTaxonomy.isInternalTransferDescription(null)).isFalse();
+  }
+
+  @Test
   void reconheceDebitoBancarioDePagamentoDeFatura() {
     assertThat(
             CategoryTaxonomy.isCardInvoicePaymentDescription(

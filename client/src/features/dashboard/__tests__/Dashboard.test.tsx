@@ -264,6 +264,7 @@ describe('dashboard', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(screen.queryByText('Valores em BRL')).not.toBeInTheDocument()
     expect(await screen.findByRole('heading', { level: 2, name: 'Saldo em contas' })).toBeVisible()
     expect(screen.getByRole('heading', { level: 3, name: 'Resultado do período' })).toBeVisible()
 
@@ -277,7 +278,7 @@ describe('dashboard', () => {
     expect(screen.queryByRole('heading', { name: 'Despesas' })).not.toBeInTheDocument()
     expect(screen.queryByText('Aportes no período')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Ver aportes' })).not.toBeInTheDocument()
-    expect(screen.getByText(/Não é fluxo de caixa/)).toBeInTheDocument()
+    expect(screen.getByText(/Resultado do período/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Acompanhar cartões' })).toHaveAttribute(
       'href',
       '/cards',
@@ -310,7 +311,7 @@ describe('dashboard', () => {
       .closest('section') as HTMLElement
     expect(within(hero).getByText('Cobertura parcial')).toBeVisible()
     expect(within(hero).getByRole('link', { name: 'Revisar cobertura' })).toBeVisible()
-    expect(within(hero).getByRole('link', { name: 'Verificar dados' })).toBeVisible()
+    expect(within(hero).getByRole('link', { name: 'Verificar dados na origem' })).toBeVisible()
     expect(screen.queryByText(/saldo total/i)).not.toBeInTheDocument()
   })
 
@@ -332,7 +333,7 @@ describe('dashboard', () => {
     const { unmount } = renderPage()
 
     expect(await screen.findByText('Cobertura desconhecida')).toBeVisible()
-    expect(screen.getByText('Frescor não informado')).toBeVisible()
+    expect(screen.getByText('Atualização do banco não confirmada')).toBeVisible()
     expect(screen.queryByText(/saldo total/i)).not.toBeInTheDocument()
     unmount()
 
@@ -351,8 +352,8 @@ describe('dashboard', () => {
       },
     })
     renderPage()
-    expect(await screen.findByText('Cobertura completa')).toBeVisible()
-    expect(screen.getByText('Desatualizado')).toBeVisible()
+    expect(screen.queryByText('Cobertura completa')).not.toBeInTheDocument()
+    expect(await screen.findByText('Desatualizado')).toBeVisible()
     expect(screen.queryByRole('link', { name: 'Revisar cobertura' })).not.toBeInTheDocument()
   })
 
@@ -378,7 +379,7 @@ describe('dashboard', () => {
       'section',
     ) as HTMLElement
     expect(within(attention).getByText('Fatura de Cartão Alfa')).toBeVisible()
-    expect(within(attention).getByText('Vence em 2 dia(s).', { exact: false })).toBeVisible()
+    expect(within(attention).getByText('Vence em 2 dias.', { exact: false })).toBeVisible()
     expect(within(attention).getByText(/Vencimento em 25\/10\/2026/)).toBeVisible()
     expect(within(attention).getByRole('link', { name: 'Revisar fatura' })).toHaveAttribute(
       'href',
@@ -610,7 +611,7 @@ describe('dashboard', () => {
     renderPage()
 
     expect(await screen.findByText(/Banco Beta/)).toBeInTheDocument()
-    expect(screen.getByText(/consentimento bancário expirou/i)).toBeInTheDocument()
+    expect(screen.getByText(/autorização bancária expirou/i)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Revisar conexões' })).toHaveAttribute(
       'href',
       '/settings/integration',
@@ -671,7 +672,7 @@ describe('dashboard', () => {
     })
     renderPage()
 
-    expect(await screen.findByText('Nenhuma conta de caixa elegível neste recorte')).toBeVisible()
+    expect(await screen.findByText('Nenhuma conta ativa em BRL atende ao filtro')).toBeVisible()
     const hero = screen
       .getByRole('heading', { level: 2, name: 'Saldo em contas' })
       .closest('section') as HTMLElement
@@ -742,8 +743,9 @@ describe('dashboard', () => {
     })
     renderPage()
 
-    expect(await screen.findByText(/Cobertura e frescor são estados independentes/)).toBeVisible()
-    expect(screen.getByText(/valor conhecido continua válido/i)).toBeVisible()
+    expect(await screen.findByText('Cobertura parcial')).toBeVisible()
+    expect(await screen.findByText('Desatualizado')).toBeVisible()
+    expect(screen.queryByText(/estados independentes/)).not.toBeInTheDocument()
   })
 
   it('limita a lista curta a seis movimentações', async () => {

@@ -65,7 +65,8 @@ public class CardProfileService {
       profile.updateCreditLimit(
           cryptoService.encrypt(
               limit.toPlainString(),
-              new CryptoContext(userId, TABLE, LIMIT_COLUMN, profile.getId())));
+              new CryptoContext(userId, TABLE, LIMIT_COLUMN, profile.getId())),
+          CardProfileSource.USER);
     }
     if (profile.getCreditBalanceEnc() == null) {
       profile.updateCreditBalance(

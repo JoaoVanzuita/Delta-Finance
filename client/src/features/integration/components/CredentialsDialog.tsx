@@ -24,7 +24,7 @@ export function CredentialsDialog({ open, onClose, integration, onSaved }: Crede
       open={open}
       onClose={onClose}
       title="Credenciais do Meu Pluggy"
-      description="Use a aplicação pessoal criada no Meu Pluggy; o Client Secret não é exibido depois de salvo."
+      description="Use os nomes dos campos como aparecem no Meu Pluggy."
       size="md"
     >
       <div className="space-y-4">

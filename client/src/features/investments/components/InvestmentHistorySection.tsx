@@ -68,7 +68,7 @@ export function InvestmentHistorySection() {
             Evolução dos investimentos
           </h2>
           <p className="text-caption text-ink-muted">
-            Posição mensal por classe, a partir dos snapshots patrimoniais.
+            Posição mensal por classe, a partir do histórico do patrimônio.
           </p>
         </div>
         <div className="flex flex-wrap gap-1" aria-label="Período do histórico de investimentos">
@@ -102,8 +102,8 @@ export function InvestmentHistorySection() {
       ) : null}
       {historyQuery.isSuccess && points.length === 0 ? (
         <p className="rounded-card border border-dashed border-line-strong bg-surface p-4 text-body-sm text-ink-muted">
-          Ainda não há snapshots com posições de investimento. O histórico começa no primeiro
-          fechamento mensal após a ativação.
+          Ainda não há histórico de investimentos. O primeiro registro é criado no fechamento
+          mensal.
         </p>
       ) : null}
 

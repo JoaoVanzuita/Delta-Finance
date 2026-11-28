@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { ApiError } from '@/lib/api/problem'
+import { plural } from '@/lib/format'
 import { invalidateIntegrationViews } from '@/lib/invalidation'
 
 import { connectionsApi, type Connection, type ReservedBalanceTreatment } from '@/lib/api/finance'
@@ -158,7 +159,7 @@ export function ConnectionsList({
         <Badge variant={configured ? 'neutral' : 'warning'}>
           {connectionLimit !== undefined
             ? `${connections.length} de ${connectionLimit} conexões`
-            : `${connections.length} conexão(ões)`}
+            : plural(connections.length, 'conexão', 'conexões')}
         </Badge>
       </div>
 

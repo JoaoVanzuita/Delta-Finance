@@ -19,7 +19,7 @@ import { invalidateTransactionViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
 
 const MATCHERS = [
-  { value: 'MERCHANT', label: 'Estabelecimento (merchant)' },
+  { value: 'MERCHANT', label: 'Estabelecimento contém' },
   { value: 'TOKEN', label: 'Palavra exata' },
   { value: 'PHRASE', label: 'Frase contígua' },
 ]
@@ -171,7 +171,7 @@ export function RuleFormDialog({
           <Field
             id="rule-value"
             label="Texto da condição"
-            hint="Sem regex; palavra exata aceita um único token de 2–64 caracteres."
+            hint="Sem regex; a palavra exata deve ter de 2 a 64 caracteres, sem espaços."
           >
             <Input
               id="rule-value"

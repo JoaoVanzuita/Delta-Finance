@@ -38,19 +38,13 @@ describe('investimentos sem aconselhamento', () => {
       screen.queryByRole('heading', { name: 'Cobertura das conexões' }),
     ).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Posições manuais' })).not.toBeInTheDocument()
-    expect(
-      await screen.findByText(/O valor atual não é cotação em tempo real/i),
-    ).toBeInTheDocument()
+    expect(screen.queryByText(/cotação em tempo real/i)).not.toBeInTheDocument()
   })
 
   it('não oferece recomendação, ranking ou chamada de compra, venda ou alocação', async () => {
     renderPage()
 
     await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
-    expect(
-      await screen.findByText(/não há recomendação de compra, venda ou alocação/i),
-    ).toBeInTheDocument()
-
     const forbidden = /comprar|vender|investir agora|melhor investimento/i
     expect(screen.queryByRole('button', { name: forbidden })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: forbidden })).not.toBeInTheDocument()

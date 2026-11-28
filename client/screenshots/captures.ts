@@ -323,6 +323,19 @@ export const CAPTURES: readonly Capture[] = [
   // ── Cartões e faturas ─────────────────────────────────────────────
   { slug: '17-cards', name: 'Cartões de crédito', route: '/cards', dark: true },
   { slug: '18-card-detail', name: 'Detalhe do cartão', route: '/cards/acc-card' },
+  {
+    slug: '18-card-detail-installments',
+    name: 'Detalhe do cartão — parcelas futuras expandidas',
+    route: '/cards/acc-card',
+    variantMode: 'state',
+    setup: async (page) => {
+      await page.getByText('Parcelas futuras').click()
+      await page
+        .getByText(/parcela \d+\/\d+/)
+        .first()
+        .waitFor({ timeout: 5000 })
+    },
+  },
   { slug: '19-invoices', name: 'Faturas do cartão', route: '/cards/acc-card/invoices' },
   {
     slug: '20-invoice-open',
@@ -365,6 +378,23 @@ export const CAPTURES: readonly Capture[] = [
     },
   },
   { slug: '21-invoice-paid', name: 'Detalhe da fatura paga', route: '/invoices/inv-paid' },
+  {
+    slug: '21-invoice-paid-reconcile-dialog',
+    name: 'Detalhe da fatura paga — conciliar Bill divergente',
+    route: '/invoices/inv-paid',
+    variantMode: 'state',
+    fullPage: false,
+    setup: async (page) => {
+      await page.getByRole('button', { name: 'Conciliar fatura' }).click()
+      await page.getByRole('dialog').waitFor({ timeout: 5000 })
+    },
+  },
+  {
+    slug: '21-invoice-duplicate',
+    name: 'Detalhe da fatura — possível duplicidade manual/importada',
+    route: '/invoices/inv-duplicate',
+    dark: true,
+  },
 
   // ── Transações ────────────────────────────────────────────────────
   { slug: '22-transactions', name: 'Transações', route: '/transactions', dark: true },
@@ -460,7 +490,7 @@ export const CAPTURES: readonly Capture[] = [
     variantMode: 'state',
     setup: async (page) => {
       await page.getByLabel('Conta').selectOption({ label: 'Conta Corrente' })
-      await page.getByText(/o saldo do provedor não é ajustado/i).waitFor({ timeout: 5000 })
+      await page.getByText(/o saldo da instituição não é ajustado/i).waitFor({ timeout: 5000 })
     },
   },
 

@@ -374,7 +374,8 @@ public class PluggyDataClient {
                 PluggyModels.civilDate(node, "dueDate"),
                 PluggyModels.decimal(node, "totalAmount"),
                 PluggyModels.decimal(node, "minimumPaymentAmount"),
-                firstText(node, "totalAmountCurrencyCode", "currencyCode", "BRL"),
+                // Moeda ausente não é BRL: o serviço de importação usa a moeda do cartão.
+                firstText(node, "totalAmountCurrencyCode", "currencyCode", null),
                 billPayments(node.path("payments")),
                 billFinanceCharges(node.path("financeCharges"))));
       }
@@ -553,7 +554,8 @@ public class PluggyDataClient {
               amount,
               payment.path("paymentMode").asString(null),
               payment.path("valueType").asString(null),
-              firstText(payment, "currencyCode", "totalAmountCurrencyCode", "BRL")));
+              // Sem moeda explícita, a importação usa a moeda da Bill/cartão, nunca BRL presumido.
+              firstText(payment, "currencyCode", "totalAmountCurrencyCode", null)));
     }
     return payments;
   }
@@ -573,7 +575,7 @@ public class PluggyDataClient {
               charge.path("id").asString(null),
               charge.path("type").asString(null),
               amount,
-              firstText(charge, "currencyCode", "totalAmountCurrencyCode", "BRL")));
+              firstText(charge, "currencyCode", "totalAmountCurrencyCode", null)));
     }
     return charges;
   }

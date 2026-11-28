@@ -107,7 +107,6 @@ describe('ConnectedInstitutionsPage', () => {
     renderPage()
     const notice = await screen.findByText(/1 de 5 conexões da modalidade Meu Pluggy/)
     expect(notice).toBeInTheDocument()
-    expect(screen.getByText(/verificado em/i)).toBeInTheDocument()
   })
 
   it('oferece ação de administrar quando o limite do conector é atingido', async () => {

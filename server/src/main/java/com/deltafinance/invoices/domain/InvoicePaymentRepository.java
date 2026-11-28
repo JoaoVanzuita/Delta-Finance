@@ -1,5 +1,6 @@
 package com.deltafinance.invoices.domain;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,6 +15,13 @@ public interface InvoicePaymentRepository extends JpaRepository<InvoicePayment, 
 
   Optional<InvoicePayment> findByUserIdAndDedupKey(UUID userId, byte[] dedupKey);
 
+  List<InvoicePayment> findByUserIdAndIdIn(UUID userId, Collection<UUID> ids);
+
   List<InvoicePayment> findByUserIdAndInvoiceIdOrderByPaidOnAscCreatedAtAsc(
       UUID userId, UUID invoiceId);
+
+  /** Pagamentos manuais confirmados da conta, sem transação de origem. */
+  List<InvoicePayment>
+      findByUserIdAndPaymentAccountIdAndStatusAndSourceTransactionIdIsNullOrderByPaidOnAscIdAsc(
+          UUID userId, UUID accountId, InvoicePaymentStatus status);
 }

@@ -96,17 +96,15 @@ describe('painel de sincronização', () => {
 
     expect((await screen.findAllByText('Sincronização local concluída')).length).toBeGreaterThan(0)
     expect(screen.queryByText('Atualizado')).not.toBeInTheDocument()
-    expect(
-      screen.getByText(/consultar agora não atualiza a instituição de origem/i),
-    ).toBeInTheDocument()
+    expect(screen.getAllByText('Última importação').length).toBeGreaterThan(0)
 
     const queue = screen.getByText('Consultas na fila').closest('div')
     expect(queue).not.toBeNull()
     expect(within(queue as HTMLElement).getByText('2')).toBeInTheDocument()
 
     expect(await screen.findByText('Concluída')).toBeInTheDocument()
-    expect(screen.getByText(/12 lida\(s\)/i)).toBeInTheDocument()
-    expect(screen.getByText(/3 nova\(s\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/12 lidas/i)).toBeInTheDocument()
+    expect(screen.getByText(/3 novas/i)).toBeInTheDocument()
   })
 
   it('mostra orientação acionável para consentimento expirado', async () => {
@@ -146,9 +144,9 @@ describe('painel de sincronização', () => {
     renderWithProviders(<SyncStatusPanel connections={[expiredConnection]} integrationConfigured />)
 
     expect(await screen.findByText('Ação necessária')).toBeInTheDocument()
-    expect(screen.getAllByText(/consentimento bancário expirou/i).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/autorização bancária expirou/i).length).toBeGreaterThan(0)
     expect(await screen.findByText('Falha de autorização')).toBeInTheDocument()
-    expect(screen.getAllByText(/consentimento bancário expirou/i).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/autorização bancária expirou/i).length).toBeGreaterThan(0)
   })
 
   it('não oculta frescor desconhecido real atrás de sincronização local', async () => {
@@ -168,8 +166,10 @@ describe('painel de sincronização', () => {
 
     renderWithProviders(<SyncStatusPanel connections={[CONNECTION]} integrationConfigured />)
 
-    expect((await screen.findAllByText('Frescor da origem desconhecido')).length).toBeGreaterThan(0)
-    expect(screen.getByText(/provedor não informou/i)).toBeInTheDocument()
+    expect(
+      (await screen.findAllByText('Atualização da origem desconhecida')).length,
+    ).toBeGreaterThan(0)
+    expect(screen.getByText(/instituição não informou/i)).toBeInTheDocument()
     expect(screen.queryAllByText('Sincronização local concluída')).toHaveLength(0)
   })
 
@@ -190,7 +190,7 @@ describe('painel de sincronização', () => {
     renderWithProviders(<SyncStatusPanel connections={[]} integrationConfigured />)
 
     expect((await screen.findAllByText('Sincronização local concluída')).length).toBeGreaterThan(0)
-    expect(screen.queryAllByText('Frescor da origem desconhecido')).toHaveLength(0)
+    expect(screen.queryAllByText('Atualização da origem desconhecida')).toHaveLength(0)
   })
 
   it('não inventa zero quando contadores de overallQuality não vieram', async () => {
@@ -209,7 +209,7 @@ describe('painel de sincronização', () => {
 
     renderWithProviders(<SyncStatusPanel connections={[CONNECTION]} integrationConfigured />)
 
-    expect((await screen.findAllByText('Provedor atualizado')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('Dados atualizados')).length).toBeGreaterThan(0)
     expect(screen.getAllByText('não informado').length).toBeGreaterThanOrEqual(8)
   })
 

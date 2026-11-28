@@ -189,11 +189,21 @@ class CardCycleImportIT extends PostgresTestBase {
     alice.post("/api/v1/transactions", transaction).andExpect(status().isCreated());
 
     JsonNode invoices = invoices(cardWithBillsId);
-    assertThat(invoices.path("items")).hasSize(1);
-    assertThat(invoices.path("items").get(0).path("closingDate").asString())
-        .isEqualTo("2026-10-12");
-    assertThat(invoices.path("items").get(0).path("dueDate").asString()).isEqualTo("2026-10-19");
-    assertThat(invoices.path("items").get(0).path("total").asString()).isEqualTo("50.00");
+    JsonNode localInvoice = null;
+    int officialOnly = 0;
+    for (JsonNode invoice : invoices.path("items")) {
+      if ("LOCAL".equals(invoice.path("source").asString())) {
+        localInvoice = invoice;
+      } else if (invoice.path("officialOnly").asBoolean()) {
+        officialOnly++;
+      }
+    }
+    assertThat(localInvoice).isNotNull();
+    assertThat(localInvoice.path("closingDate").asString()).isEqualTo("2026-10-12");
+    assertThat(localInvoice.path("dueDate").asString()).isEqualTo("2026-10-19");
+    assertThat(localInvoice.path("total").asString()).isEqualTo("50.00");
+    // Bills sem fatura local continuam no histórico, sem criar compras.
+    assertThat(officialOnly).isEqualTo(2);
   }
 
   private JsonNode accounts() throws Exception {

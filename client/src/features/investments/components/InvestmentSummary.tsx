@@ -1,4 +1,4 @@
-import { formatDateTime, formatMoney } from '@/lib/format'
+import { formatDateTime, formatMoney, plural } from '@/lib/format'
 import type { InvestmentOverview } from '@/lib/api/finance'
 
 import { formatReferenceDate } from '../format'
@@ -8,9 +8,9 @@ interface InvestmentSummaryProps {
 }
 
 function incomeSourceLabel(source: InvestmentOverview['incomeSource']): string {
-  if (source === 'PROVIDER') return 'proventos informados pelo provedor'
+  if (source === 'PROVIDER') return 'proventos informados pela instituição'
   if (source === 'MANUAL') return 'proventos manuais'
-  if (source === 'MIXED') return 'provedor e manuais'
+  if (source === 'MIXED') return 'instituição e manuais'
   return 'origem não informada'
 }
 
@@ -18,10 +18,10 @@ function incomeSourceLabel(source: InvestmentOverview['incomeSource']): string {
 export function InvestmentSummary({ overview }: InvestmentSummaryProps) {
   const profitHint =
     overview.profitReported == null
-      ? 'O provedor não informou resultado para as posições ativas.'
+      ? 'A instituição não informou resultado para as posições ativas.'
       : overview.profitCoverageCount < overview.activeCount
         ? `Informado para ${overview.profitCoverageCount} de ${overview.activeCount} posições ativas.`
-        : 'Informado pelo provedor para todas as posições ativas.'
+        : 'Informado pela instituição para todas as posições ativas.'
 
   return (
     <section aria-labelledby="investment-summary-heading" className="space-y-4">
@@ -31,17 +31,18 @@ export function InvestmentSummary({ overview }: InvestmentSummaryProps) {
             Resumo
           </h2>
           <p className="text-caption text-ink-muted">
-            Referência do provedor: {formatReferenceDate(overview.referenceDate)}
+            Data da posição: {formatReferenceDate(overview.referenceDate)}
           </p>
         </div>
         <p className="text-caption text-ink-muted">
-          {overview.activeCount} posição(ões) ativa(s) · {overview.closedCount} encerrada(s)
+          {plural(overview.activeCount, 'posição ativa', 'posições ativas')} ·{' '}
+          {plural(overview.closedCount, 'encerrada', 'encerradas')}
         </p>
       </div>
 
       {overview.stale ? (
         <p className="rounded-control border border-warning/40 bg-warning-soft p-3 text-body-sm text-ink">
-          Há posição ativa com referência antiga. O valor é o último informado pelo provedor.
+          Há posição ativa com referência antiga. O valor é o último informado pela instituição.
         </p>
       ) : null}
 
@@ -51,9 +52,6 @@ export function InvestmentSummary({ overview }: InvestmentSummaryProps) {
           {overview.activeCount === 0
             ? 'Sem posições ativas'
             : formatMoney(overview.totalValue, 'BRL')}
-        </p>
-        <p className="mt-1 text-body-sm text-ink-muted">
-          Último saldo importado das posições ativas.
         </p>
       </div>
 
@@ -68,7 +66,7 @@ export function InvestmentSummary({ overview }: InvestmentSummaryProps) {
           hint={`Inclui ${incomeSourceLabel(overview.incomeSource)}. Não são receita do Dashboard.`}
         />
         <SummaryTile
-          label="Resultado informado pelo provedor"
+          label="Resultado informado pela instituição"
           value={formatMoney(overview.profitReported, 'BRL')}
           hint={profitHint}
         />
@@ -78,20 +76,20 @@ export function InvestmentSummary({ overview }: InvestmentSummaryProps) {
           hint={
             overview.estimatedProfit == null
               ? 'Informe o custo ou sincronize as compras para estimar o resultado.'
-              : `Estimativa com custo e proventos, cobertura de ${overview.estimatedProfitCoverageCount} de ${overview.activeCount} posição(ões) ativa(s).`
+              : `Estimativa com custo e proventos; cobertura de ${overview.estimatedProfitCoverageCount} de ${plural(overview.activeCount, 'posição ativa', 'posições ativas')}.`
           }
         />
         <SummaryTile
           label="Posições não disponíveis"
           value={String(overview.unavailableCount)}
-          hint="Posições que o provedor não devolveu na última leitura. Não são tratadas como saldo zero."
+          hint="Posições não devolvidas pela instituição na última leitura."
         />
       </dl>
 
       <p className="text-caption text-ink-muted">
         Última sincronização:{' '}
         <span className="font-medium text-ink">{formatDateTime(overview.lastSyncedAt)}</span>. O
-        resultado estimado não é rendimento realizado e não substitui o resultado do provedor.
+        resultado estimado não é rendimento realizado e não substitui o resultado da instituição.
       </p>
     </section>
   )

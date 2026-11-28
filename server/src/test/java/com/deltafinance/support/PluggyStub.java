@@ -65,17 +65,57 @@ public final class PluggyStub {
       String amount,
       String date,
       String status,
-      String category) {}
+      String category,
+      String currency,
+      String amountInAccountCurrency) {
+
+    public TransactionFixture(
+        String externalId,
+        String accountId,
+        String description,
+        String amount,
+        String date,
+        String status,
+        String category) {
+      this(externalId, accountId, description, amount, date, status, category, "BRL", null);
+    }
+  }
 
   public record BillFixture(
       String externalId,
       String closingDate,
       String dueDate,
       String totalAmount,
-      String minimumPaymentAmount) {}
+      String minimumPaymentAmount,
+      String currency) {
+
+    public BillFixture(
+        String externalId,
+        String closingDate,
+        String dueDate,
+        String totalAmount,
+        String minimumPaymentAmount) {
+      this(externalId, closingDate, dueDate, totalAmount, minimumPaymentAmount, "BRL");
+    }
+  }
 
   public record BillPaymentFixture(
-      String externalId, String paymentDate, String amount, String paymentMode, String valueType) {}
+      String externalId,
+      String paymentDate,
+      String amount,
+      String paymentMode,
+      String valueType,
+      String currency) {
+
+    public BillPaymentFixture(
+        String externalId,
+        String paymentDate,
+        String amount,
+        String paymentMode,
+        String valueType) {
+      this(externalId, paymentDate, amount, paymentMode, valueType, "BRL");
+    }
+  }
 
   public record BillFinanceChargeFixture(String externalId, String type, String amount) {}
 
@@ -114,6 +154,7 @@ public final class PluggyStub {
   private final List<String> dataApiKeys = new CopyOnWriteArrayList<>();
   private final Set<String> validApiKeys = ConcurrentHashMap.newKeySet();
   private final Map<String, Integer> failuresRemaining = new ConcurrentHashMap<>();
+  private final Map<String, Integer> billFailuresRemaining = new ConcurrentHashMap<>();
   private final Map<String, Integer> failureStatus = new ConcurrentHashMap<>();
   private final Map<String, String> nextByAccount = new ConcurrentHashMap<>();
   private final Map<String, String> accountNumbers = new ConcurrentHashMap<>();
@@ -186,6 +227,7 @@ public final class PluggyStub {
     dataApiKeys.clear();
     validApiKeys.clear();
     failuresRemaining.clear();
+    billFailuresRemaining.clear();
     failureStatus.clear();
     nextByAccount.clear();
     accountNumbers.clear();
@@ -285,6 +327,26 @@ public final class PluggyStub {
 
   public void setAccounts(String itemId, List<AccountFixture> accounts) {
     accountsByItem.put(itemId, new CopyOnWriteArrayList<>(accounts));
+  }
+
+  /** Altera o saldo informado por uma conta existente, preservando os demais campos. */
+  public void setAccountBalance(String itemId, String externalId, String balance) {
+    List<AccountFixture> updated = new ArrayList<>();
+    for (AccountFixture account : accountsByItem.getOrDefault(itemId, List.of())) {
+      updated.add(
+          account.externalId().equals(externalId)
+              ? new AccountFixture(
+                  account.externalId(),
+                  account.type(),
+                  account.subtype(),
+                  account.name(),
+                  balance,
+                  account.creditData(),
+                  account.currency(),
+                  account.bankData())
+              : account);
+    }
+    setAccounts(itemId, updated);
   }
 
   public void setReservedBalances(String accountId, List<Map<String, Object>> balances) {
@@ -448,7 +510,9 @@ public final class PluggyStub {
                   item.amount(),
                   item.date(),
                   status,
-                  item.category())
+                  item.category(),
+                  item.currency(),
+                  item.amountInAccountCurrency())
               : item);
     }
     setTransactions(accountId, updated);
@@ -458,6 +522,12 @@ public final class PluggyStub {
   public void failPath(String pathPrefix, int status, int times) {
     failuresRemaining.put(pathPrefix, times);
     failureStatus.put(pathPrefix, status);
+  }
+
+  /** Faz a leitura de Bills falhar apenas para o cartão informado. */
+  public void failBillRead(String accountId, int status, int times) {
+    billFailuresRemaining.put(accountId, times);
+    failureStatus.put("bills:" + accountId, status);
   }
 
   /** Faz o provedor emitir uma nova API Key a cada POST /auth. */
@@ -535,7 +605,15 @@ public final class PluggyStub {
         return transactions(request.getRequestUrl().queryParameter("accountId"));
       }
       if (path.startsWith("/bills")) {
-        return bills(request.getRequestUrl().queryParameter("accountId"));
+        String billAccountId = request.getRequestUrl().queryParameter("accountId");
+        Integer remaining = billFailuresRemaining.get(billAccountId);
+        if (remaining != null && remaining > 0) {
+          billFailuresRemaining.computeIfPresent(billAccountId, (key, count) -> count - 1);
+          return response(
+              failureStatus.getOrDefault("bills:" + billAccountId, 500),
+              Map.of("message", "injected bill failure"));
+        }
+        return bills(billAccountId);
       }
       if (path.startsWith("/investments/") && path.endsWith("/transactions")) {
         String remainder = path.substring("/investments/".length());
@@ -676,7 +754,9 @@ public final class PluggyStub {
         body.put("billClosingDate", bill.closingDate());
         body.put("dueDate", bill.dueDate());
         body.put("totalAmount", bill.totalAmount());
-        body.put("totalAmountCurrencyCode", "BRL");
+        if (bill.currency() != null) {
+          body.put("totalAmountCurrencyCode", bill.currency());
+        }
         body.put("minimumPaymentAmount", bill.minimumPaymentAmount());
         List<BillPaymentFixture> payments =
             billPaymentsByBill.getOrDefault(accountId + "|" + bill.externalId(), List.of());
@@ -688,7 +768,9 @@ public final class PluggyStub {
           paymentBody.put("amount", payment.amount());
           paymentBody.put("paymentMode", payment.paymentMode());
           paymentBody.put("valueType", payment.valueType());
-          paymentBody.put("currencyCode", "BRL");
+          if (payment.currency() != null) {
+            paymentBody.put("currencyCode", payment.currency());
+          }
           paymentResults.add(paymentBody);
         }
         body.put("payments", paymentResults);
@@ -745,7 +827,10 @@ public final class PluggyStub {
         body.put("date", transaction.date());
         body.put("status", transaction.status());
         body.put("category", transaction.category());
-        body.put("currencyCode", "BRL");
+        body.put("currencyCode", transaction.currency());
+        if (transaction.amountInAccountCurrency() != null) {
+          body.put("amountInAccountCurrency", transaction.amountInAccountCurrency());
+        }
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("totalInstallments", 1);
         metadata.put("installmentNumber", 1);

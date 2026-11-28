@@ -12,6 +12,7 @@ import { Select } from '@/components/ui/select'
 import { cn } from '@/lib/cn'
 
 import type { Connection, ReservedBalanceTreatment } from '@/lib/api/finance'
+import { plural } from '@/lib/format'
 import { connectionJourneyState } from '../journeyState'
 import {
   connectionStatusLabels,
@@ -107,9 +108,6 @@ export function InstitutionConnectionCard({
               Instituição no Pluggy: {connection.institutionName}
             </p>
           ) : null}
-          <p className="mt-0.5 truncate text-caption text-ink-muted">
-            Código da conexão {connection.itemIdMasked ?? 'não informado'}
-          </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-1">
           <Badge
@@ -139,82 +137,125 @@ export function InstitutionConnectionCard({
         </div>
       </div>
 
-      <dl className="mt-4 grid gap-3 text-body-sm sm:grid-cols-3">
-        <div>
-          <dt className="text-caption text-ink-muted">Sincronização no provedor</dt>
-          <dd className="mt-0.5 text-ink">
-            {formatDateTime(connection.quality?.providerLastUpdatedAt)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-caption text-ink-muted">Consulta do Delta</dt>
-          <dd className="mt-0.5 text-ink">
-            {formatDateTime(connection.quality?.metadataCheckedAt)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-caption text-ink-muted">Importação local concluída</dt>
-          <dd className="mt-0.5 text-ink">
-            {formatDateTime(connection.quality?.lastImportCompletedAt)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-caption text-ink-muted">Última tentativa de importação</dt>
-          <dd className="mt-0.5 text-ink">
-            {connection.quality?.lastImportAttemptAt
-              ? `${formatDateTime(connection.quality.lastImportAttemptAt)}${
-                  connection.quality.lastImportAttemptStatus
-                    ? ` · ${syncRunStatusLabels[connection.quality.lastImportAttemptStatus] ?? connection.quality.lastImportAttemptStatus}`
-                    : ''
-                }`
-              : 'não informado'}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-caption text-ink-muted">Contas e cartões importados</dt>
-          <dd className="numeric mt-0.5 text-ink">
-            {pendingImport ? 'em andamento' : (connection.accountCount ?? 0)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-caption text-ink-muted">Próxima atualização automática</dt>
-          <dd className="mt-0.5 text-ink">
-            {formatOptionalDateTime(connection.quality?.nextAutoSyncAt)}
-          </dd>
-        </div>
-        {connection.consentExpiresAt ? (
-          <div>
-            <dt className="text-caption text-ink-muted">Consentimento até</dt>
-            <dd className="mt-0.5 text-ink">{formatDateTime(connection.consentExpiresAt)}</dd>
-          </div>
-        ) : null}
-      </dl>
+      <p className="mt-3 text-body-sm text-ink-muted">
+        Última importação: {formatDateTime(connection.quality?.lastImportCompletedAt)}
+      </p>
 
-      {connection.quality ? (
+      <details className="mt-3 rounded-card border border-line">
+        <summary className="min-h-11 cursor-pointer px-3 py-2 text-body-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+          Detalhes da conexão
+        </summary>
+        <div className="space-y-4 border-t border-line p-3 text-body-sm">
+          <section aria-labelledby={`connection-origin-${connection.id}`}>
+            <h3
+              id={`connection-origin-${connection.id}`}
+              className="text-caption font-semibold tracking-[0.04em] text-ink-muted uppercase"
+            >
+              Origem e atualização
+            </h3>
+            <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+              <div>
+                <dt className="text-caption text-ink-muted">Instituição atualizou</dt>
+                <dd className="mt-0.5 text-ink">
+                  {formatDateTime(connection.quality?.providerLastUpdatedAt)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-caption text-ink-muted">Delta consultou</dt>
+                <dd className="mt-0.5 text-ink">
+                  {formatDateTime(connection.quality?.metadataCheckedAt)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-caption text-ink-muted">Importação concluída</dt>
+                <dd className="mt-0.5 text-ink">
+                  {formatDateTime(connection.quality?.lastImportCompletedAt)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-caption text-ink-muted">Última tentativa</dt>
+                <dd className="mt-0.5 text-ink">
+                  {connection.quality?.lastImportAttemptAt
+                    ? `${formatDateTime(connection.quality.lastImportAttemptAt)}${
+                        connection.quality.lastImportAttemptStatus
+                          ? ` · ${syncRunStatusLabels[connection.quality.lastImportAttemptStatus] ?? connection.quality.lastImportAttemptStatus}`
+                          : ''
+                      }`
+                    : 'não informado'}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section aria-labelledby={`connection-authorization-${connection.id}`}>
+            <h3
+              id={`connection-authorization-${connection.id}`}
+              className="text-caption font-semibold tracking-[0.04em] text-ink-muted uppercase"
+            >
+              Autorização e dados
+            </h3>
+            <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+              <div>
+                <dt className="text-caption text-ink-muted">Código da conexão</dt>
+                <dd className="mt-0.5 break-all text-ink">
+                  {connection.itemIdMasked ?? 'não informado'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-caption text-ink-muted">Contas e cartões importados</dt>
+                <dd className="numeric mt-0.5 text-ink">
+                  {pendingImport ? 'em andamento' : (connection.accountCount ?? 0)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-caption text-ink-muted">Próxima atualização automática</dt>
+                <dd className="mt-0.5 text-ink">
+                  {formatOptionalDateTime(connection.quality?.nextAutoSyncAt)}
+                </dd>
+              </div>
+              {connection.consentExpiresAt ? (
+                <div>
+                  <dt className="text-caption text-ink-muted">Autorização válida até</dt>
+                  <dd className="mt-0.5 text-ink">{formatDateTime(connection.consentExpiresAt)}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </section>
+        </div>
+      </details>
+
+      {connection.quality &&
+      (connection.quality.action !== 'NONE' || coverageUnknown || coverageState !== 'COMPLETE') ? (
         <div className="mt-3 rounded-card border border-line bg-surface-muted p-3">
-          <p className="text-body-sm font-medium text-ink">
-            {qualityActionLabels[connection.quality.action] ?? connection.quality.action}
-          </p>
-          <p className="mt-1 text-caption text-ink-muted">
-            {coverageStateLabels[coverageState] ?? 'Cobertura desconhecida'}
-            {coverageUnknown ? (
-              <> · Cobertura não verificada; consulte o detalhe.</>
-            ) : (
-              <>
-                {' · '}
-                {coverageSummary?.knownProducts ?? 0} produto(s) conhecido(s),{' '}
-                {coverageSummary?.pendingProducts ?? 0} pendente(s),{' '}
-                {coverageSummary?.unknownProducts ?? 0} desconhecido(s).
-              </>
-            )}{' '}
-            Cobertura parcial não significa ausência de dados.
-          </p>
+          {connection.quality.action !== 'NONE' ? (
+            <p className="text-body-sm font-medium text-ink">
+              {qualityActionLabels[connection.quality.action] ?? connection.quality.action}
+            </p>
+          ) : null}
+          {coverageUnknown || coverageState !== 'COMPLETE' ? (
+            <p className="mt-1 text-caption text-ink-muted">
+              {coverageUnknown ? (
+                'Cobertura não verificada.'
+              ) : (
+                <>
+                  {coverageStateLabels[coverageState] ?? 'Cobertura desconhecida'}
+                  {' · '}
+                  {plural(
+                    coverageSummary?.knownProducts ?? 0,
+                    'produto conhecido',
+                    'produtos conhecidos',
+                  )}
+                  , {plural(coverageSummary?.pendingProducts ?? 0, 'pendente', 'pendentes')},{' '}
+                  {plural(coverageSummary?.unknownProducts ?? 0, 'desconhecido', 'desconhecidos')}.
+                </>
+              )}
+            </p>
+          ) : null}
           {connection.quality.state === 'TEMPORARY_ERROR' ||
           connection.quality.state === 'PARTIAL' ||
           coverageState === 'ERROR' ? (
             <p className="mt-1 text-caption text-ink-muted">
-              Os dados anteriores foram preservados; a última cobertura conhecida continua
-              consultável.
+              A última cobertura conhecida continua disponível.
             </p>
           ) : null}
         </div>
@@ -239,7 +280,17 @@ export function InstitutionConnectionCard({
         </Alert>
       ) : null}
 
-      {state.key !== 'READY' ? (
+      {pendingImport ? (
+        <button
+          type="button"
+          onClick={() => onAction?.('check-data')}
+          className="mt-3 inline-flex min-h-11 items-center text-body-sm font-semibold text-action hover:text-action-hover"
+        >
+          Acompanhar
+        </button>
+      ) : null}
+
+      {state.key !== 'READY' && !pendingImport ? (
         <ConnectionIssueAction
           connection={connection}
           credentialsConfigured={configured}
@@ -287,8 +338,8 @@ export function InstitutionConnectionCard({
         </Button>
       </div>
       <p className="mt-2 text-caption text-ink-muted">
-        Consulta e importa o que o provedor já disponibilizou. Não solicita atualização imediata à
-        instituição.
+        Consulta e importa o que a instituição já disponibilizou. Não solicita atualização imediata
+        à instituição.
       </p>
 
       <div className="mt-3">

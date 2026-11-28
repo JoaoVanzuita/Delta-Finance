@@ -1,6 +1,7 @@
 package com.deltafinance.reporting.application;
 
 import com.deltafinance.accounts.application.AccountView;
+import com.deltafinance.categories.application.CategoryTaxonomy;
 import com.deltafinance.categories.domain.CategoryKind;
 import com.deltafinance.invoices.application.InvoiceReportingService;
 import com.deltafinance.invoices.application.InvoiceReportingService.InvoiceReportItem;
@@ -476,6 +477,15 @@ class ReportEntryAssembler {
       // infle receitas e apareça ao mesmo tempo no indicador de aportes.
       return false;
     }
+    if (!isCreditAccount(resolved, transaction.accountId())
+        && !hasUserCategory(transaction)
+        && CategoryTaxonomy.isInternalTransferDescription(transaction.description())) {
+      // Dados antigos podem ter sido importados como "Transferências externas" antes de a
+      // descrição revelar que a conta de origem/destino é do próprio titular. A descrição
+      // prevalece sobre o rótulo genérico para não inflar receitas/despesas enquanto uma
+      // eventual reclassificação não é persistida.
+      return false;
+    }
     if ("TRANSFER".equals(transaction.type())) {
       return false;
     }
@@ -496,6 +506,13 @@ class ReportEntryAssembler {
 
   private static String normalizedInvoiceOrigin(String source) {
     return "MANUAL".equals(source) ? "MANUAL" : "IMPORTED";
+  }
+
+  /** Categoria escolhida pelo usuário não é sobrescrita pela heurística de descrição. */
+  private static boolean hasUserCategory(TransactionView transaction) {
+    return (transaction.editedFields() != null && transaction.editedFields().contains("category"))
+        || "USER_OVERRIDE".equals(transaction.categorySource())
+        || "USER_RULE".equals(transaction.categorySource());
   }
 
   private boolean isInvestmentContributionCredit(

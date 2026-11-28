@@ -121,6 +121,124 @@ class ConnectionQualityIT extends PostgresTestBase {
   }
 
   @Test
+  void contaExpoeCoberturaEFrescorNoProprioSescopo() throws Exception {
+    PLUGGY.addItem("item-quality-partial", "Banco Quality", "UPDATED");
+    PLUGGY.setItemLastUpdatedAt("item-quality-partial", PROVIDER_UPDATED);
+    PLUGGY.setItemNextAutoSyncAt("item-quality-partial", null);
+    PLUGGY.addAccount(
+        "item-quality-partial",
+        new AccountFixture(
+            "acc-quality-partial",
+            "BANK",
+            "CHECKING_ACCOUNT",
+            "Conta Quality Parcial",
+            "200.00",
+            null));
+    PLUGGY.setInvestmentResources(
+        "item-quality-partial",
+        List.of(
+            Map.of("resourceId", "acc-partial", "type", "ACCOUNT", "status", "AVAILABLE"),
+            Map.of(
+                "resourceId",
+                "card-partial",
+                "type",
+                "CREDIT_CARD_ACCOUNT",
+                "status",
+                "PENDING_AUTHORISATION")));
+    alice
+        .post("/api/v1/connections", Map.of("itemId", "item-quality-partial"))
+        .andExpect(status().isCreated());
+    alice
+        .post(
+            "/api/v1/accounts",
+            Map.of(
+                "type", "CASH",
+                "alias", "Carteira Quality",
+                "referenceBalance", "50.00",
+                "referenceDate", "2026-11-01T12:00:00Z",
+                "currency", "BRL"))
+        .andExpect(status().isCreated());
+
+    JsonNode items = json(alice.get("/api/v1/accounts")).path("items");
+    JsonNode complete = accountByAlias(items, "Conta Quality");
+    assertThat(complete.path("institutionName").asString()).isEqualTo("Banco Quality");
+    assertThat(complete.path("connectionStatus").asString()).isEqualTo("SYNCED");
+    assertThat(complete.path("balanceCoverageState").asString()).isEqualTo("COMPLETE");
+    assertThat(complete.path("balanceFreshnessState").asString()).isEqualTo("CURRENT");
+    assertThat(complete.path("balanceFreshnessReason").isNull()).isTrue();
+
+    JsonNode partial = accountByAlias(items, "Conta Quality Parcial");
+    assertThat(partial.path("institutionName").asString()).isEqualTo("Banco Quality");
+    assertThat(partial.path("connectionStatus").asString()).isEqualTo("SYNCED");
+    // O cartão pendente é de outro produto: o saldo da conta continua com cobertura completa.
+    assertThat(partial.path("balanceCoverageState").asString()).isEqualTo("COMPLETE");
+    assertThat(partial.path("balanceFreshnessState").asString()).isEqualTo("CURRENT");
+
+    JsonNode manual = accountByAlias(items, "Carteira Quality");
+    assertThat(manual.path("balanceCoverageState").asString()).isEqualTo("NOT_APPLICABLE");
+    assertThat(manual.path("balanceFreshnessState").isNull()).isTrue();
+  }
+
+  @Test
+  void coberturaDoProdutoDeContasEFalhaDeConsultaNaoViramPosicaoAtual() throws Exception {
+    PLUGGY.addItem("item-accounts-partial", "Banco Parcial", "UPDATED");
+    PLUGGY.setItemLastUpdatedAt("item-accounts-partial", PROVIDER_UPDATED);
+    PLUGGY.setItemNextAutoSyncAt("item-accounts-partial", null);
+    PLUGGY.addAccount(
+        "item-accounts-partial",
+        new AccountFixture(
+            "acc-accounts-partial",
+            "BANK",
+            "CHECKING_ACCOUNT",
+            "Conta Contas Parcial",
+            "300.00",
+            null));
+    PLUGGY.setInvestmentResources(
+        "item-accounts-partial",
+        List.of(
+            Map.of(
+                "resourceId", "acc-partial", "type", "ACCOUNT", "status", "PENDING_AUTHORISATION"),
+            Map.of("resourceId", "card-ok", "type", "CREDIT_CARD_ACCOUNT", "status", "AVAILABLE")));
+    String connectionId =
+        json(alice.post("/api/v1/connections", Map.of("itemId", "item-accounts-partial")))
+            .path("id")
+            .asString();
+
+    JsonNode account = accountByAlias(accounts().path("items"), "Conta Contas Parcial");
+    String accountId = account.path("id").asString();
+    String reference = account.path("balanceReferenceAt").asString();
+    assertThat(account.path("balanceCoverageState").asString()).isEqualTo("PARTIAL");
+    assertThat(account.path("balanceFreshnessState").asString()).isEqualTo("CURRENT");
+
+    // Falha de autorização deixa a última posição conhecida como possivelmente desatualizada.
+    PLUGGY.setItemStatus("item-accounts-partial", "LOGIN_ERROR");
+    alice
+        .post("/api/v1/connections/" + connectionId + "/sync", null)
+        .andExpect(status().isAccepted());
+    syncJobService.processNext("quality-worker", "accounts-partial");
+
+    JsonNode stale = accountByAlias(accounts().path("items"), "Conta Contas Parcial");
+    assertThat(stale.path("id").asString()).isEqualTo(accountId);
+    assertThat(stale.path("currentBalance").asString()).isEqualTo("300.00");
+    assertThat(stale.path("balanceReferenceAt").asString()).isEqualTo(reference);
+    assertThat(stale.path("balanceFreshnessState").asString()).isEqualTo("POSSIBLY_OUTDATED");
+    assertThat(stale.path("balanceFreshnessReason").isNull()).isFalse();
+  }
+
+  private JsonNode accounts() throws Exception {
+    return json(alice.get("/api/v1/accounts"));
+  }
+
+  private JsonNode accountByAlias(JsonNode items, String alias) {
+    for (JsonNode item : items) {
+      if (alias.equals(item.path("alias").asString())) {
+        return item;
+      }
+    }
+    throw new AssertionError("Conta não encontrada: " + alias);
+  }
+
+  @Test
   void conexaoCriadaAssincronamenteExpoeQualidadePendenteEConclui() throws Exception {
     PLUGGY.addItem("item-quality-async", "Banco Async", "UPDATED");
     PLUGGY.setItemNextAutoSyncAt("item-quality-async", null);

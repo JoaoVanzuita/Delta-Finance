@@ -92,6 +92,10 @@ public class InvoiceGenerationService {
       if (!isEffective(transaction) || !mirrorsInvoice(transaction.getType())) {
         continue;
       }
+      if (!cardCycleService.currencyMatchesCard(transaction)) {
+        // Moeda efetiva diferente da moeda do cartão: preserva a origem sem compor o ciclo.
+        continue;
+      }
       if (paymentClassifier.isCardPayment(transaction, transferCategoryIds)) {
         if (paymentReconciler.ensureCardPayment(
             userId, cardAccountId, transaction, profile, transferCategoryIds)) {
@@ -168,6 +172,10 @@ public class InvoiceGenerationService {
 
   public InvoiceItem ensureInvoiceForTransaction(UUID userId, Transaction transaction) {
     if (!isEffective(transaction) || !mirrorsInvoice(transaction.getType())) {
+      return null;
+    }
+    if (!cardCycleService.currencyMatchesCard(transaction)) {
+      // Sem conversão comprovada para a moeda do cartão, o lançamento não entra no ciclo local.
       return null;
     }
     CardProfile profile =

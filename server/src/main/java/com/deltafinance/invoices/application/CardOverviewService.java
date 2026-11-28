@@ -2,7 +2,6 @@ package com.deltafinance.invoices.application;
 
 import com.deltafinance.accounts.application.AccountQueryService;
 import com.deltafinance.accounts.application.AccountView;
-import com.deltafinance.invoices.domain.InvoiceRepository;
 import com.deltafinance.shared.crypto.EncryptedValueReader;
 import com.deltafinance.shared.money.Money;
 import com.deltafinance.transactions.domain.Transaction;
@@ -34,7 +33,6 @@ public class CardOverviewService {
 
   private final AccountQueryService accountQueryService;
   private final InvoiceQueryService invoiceQueryService;
-  private final InvoiceRepository invoiceRepository;
   private final TransactionRepository transactionRepository;
   private final CardDebtService cardDebtService;
   private final EncryptedValueReader encryptedValueReader;
@@ -42,13 +40,11 @@ public class CardOverviewService {
   public CardOverviewService(
       AccountQueryService accountQueryService,
       InvoiceQueryService invoiceQueryService,
-      InvoiceRepository invoiceRepository,
       TransactionRepository transactionRepository,
       CardDebtService cardDebtService,
       EncryptedValueReader encryptedValueReader) {
     this.accountQueryService = accountQueryService;
     this.invoiceQueryService = invoiceQueryService;
-    this.invoiceRepository = invoiceRepository;
     this.transactionRepository = transactionRepository;
     this.cardDebtService = cardDebtService;
     this.encryptedValueReader = encryptedValueReader;
@@ -75,7 +71,10 @@ public class CardOverviewService {
         continue;
       }
       totalOutstanding = totalOutstanding.add(parse(item.outstanding(), ZERO));
-      totalLimit = totalLimit.add(parse(item.creditLimit(), ZERO));
+      // Só entra no subtotal o teto efetivamente declarado; ausência não é zero.
+      if (item.creditLimit() != null) {
+        totalLimit = totalLimit.add(parse(item.creditLimit(), ZERO));
+      }
       totalUsed = totalUsed.add(parse(item.usedAmount(), ZERO));
     }
 
@@ -142,19 +141,19 @@ public class CardOverviewService {
         account.cardProfile() == null
             ? null
             : parse(account.cardProfile().availableCreditLimit(), null);
+    boolean hasCycle = account.cardProfile() != null && account.cardProfile().hasCycle();
     // O limite disponível oficial reflete o uso total. O saldo da conta isolado representa apenas
     // a fatura corrente e não serve como "utilizado" quando há faturas anteriores em aberto.
-    BigDecimal used =
-        limit != null && availableLimit != null && limit.signum() > 0
-            ? limit.subtract(availableLimit).max(ZERO)
-            : outstanding;
+    // O limite pode ser local: a interface usa creditLimitSource para não chamar de posição oficial
+    // um utilizado calculado a partir do limite do titular.
+    boolean usedEstimated = limit == null || availableLimit == null || limit.signum() <= 0;
+    BigDecimal used = !usedEstimated ? limit.subtract(availableLimit).max(ZERO) : outstanding;
     used = used.max(ZERO);
     LocalDate nextDueDate = nextDueInvoice == null ? null : nextDueInvoice.dueDate();
-    if (nextDueDate == null && currentInvoice != null && "OPEN".equals(currentInvoice.status())) {
-      nextDueDate = currentInvoice.dueDate();
-    }
-
-    AttentionTotals attention = attentionTotals(userId, account.id(), currentInvoice);
+    // O compromisso agregado exige restante positivo. O vencimento do ciclo em acompanhamento
+    // continua disponível na própria fatura, mas não é anunciado como próximo pagamento.
+    AttentionTotals attention =
+        attentionTotals(userId, account.id(), account.currency(), currentInvoice);
 
     return new CardOverviewView.CardItem(
         account.id(),
@@ -162,22 +161,27 @@ public class CardOverviewService {
         account.institutionName(),
         account.status(),
         account.currency(),
-        account.cardProfile() != null,
-        account.cardProfile() == null ? null : account.cardProfile().closingDay(),
-        account.cardProfile() == null ? null : account.cardProfile().dueDay(),
+        hasCycle,
+        hasCycle ? account.cardProfile().closingDay() : null,
+        hasCycle ? account.cardProfile().dueDay() : null,
         account.cardProfile() == null ? null : account.cardProfile().creditLimit(),
         account.cardProfile() == null ? null : account.cardProfile().creditBalance(),
         account.cardProfile() == null ? null : account.cardProfile().availableCreditLimit(),
+        account.cardProfile() == null ? null : account.cardProfile().creditLimitSource(),
+        hasCycle ? account.cardProfile().cycleSource() : null,
         account.cardProfile() == null ? null : account.cardProfile().brand(),
         account.cardProfile() == null ? null : account.cardProfile().level(),
         account.cardProfile() == null ? null : account.cardProfile().last4(),
         format(used),
+        usedEstimated,
+        account.lastSyncAt(),
         format(outstanding),
         format(invoicedOutstanding),
         format(providerDifference),
         utilization(used, limit),
         nextDueDate,
         currentInvoice,
+        latestInvoice,
         nextDueInvoice,
         attention.pendingAllCount(),
         attention.unallocatedAllCount(),
@@ -189,7 +193,8 @@ public class CardOverviewService {
         format(attention.unallocatedCreditTotal()));
   }
 
-  private AttentionTotals attentionTotals(UUID userId, UUID accountId, InvoiceView currentInvoice) {
+  private AttentionTotals attentionTotals(
+      UUID userId, UUID accountId, String accountCurrency, InvoiceView currentInvoice) {
     int pendingAllCount = 0;
     int pendingPurchaseCount = 0;
     BigDecimal pendingPurchaseTotal = ZERO;
@@ -202,6 +207,10 @@ public class CardOverviewService {
     for (Transaction transaction :
         transactionRepository.findByUserIdAndAccountIdOrderByPostedOnDescIdDesc(
             userId, accountId)) {
+      if (!accountCurrency.equalsIgnoreCase(transaction.getCurrency())) {
+        // Posição em outra moeda não é pendência nem compra não alocada do ciclo local.
+        continue;
+      }
       if (transaction.getStatus() == TransactionStatus.PENDING) {
         pendingAllCount++;
         boolean inCurrentCycle =
@@ -268,13 +277,12 @@ public class CardOverviewService {
       BigDecimal unallocatedCreditTotal) {}
 
   private List<InvoiceView> invoicesFor(UUID userId, AccountView account) {
-    if (account.cardProfile() == null) {
+    if (account.cardProfile() == null || !account.cardProfile().hasCycle()) {
       return List.of();
     }
-    return invoiceQueryService.toViews(
-        userId,
-        account.id(),
-        invoiceRepository.findByUserIdAndCardAccountIdOrderByCycleStartDesc(userId, account.id()));
+    return invoiceQueryService.viewsWithOfficialOnly(userId, account.id()).stream()
+        .filter(invoice -> !invoice.officialOnly() || new BigDecimal(invoice.total()).signum() > 0)
+        .toList();
   }
 
   private static String utilization(BigDecimal used, BigDecimal limit) {

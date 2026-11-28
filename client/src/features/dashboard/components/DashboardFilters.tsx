@@ -375,7 +375,6 @@ export function DashboardFilters({
         open={advancedOpen}
         onClose={() => setAdvancedOpen(false)}
         title="Filtros do dashboard"
-        description="Refine por conta, categoria, tipo, origem ou valor."
         width="md"
         footer={
           <div className="flex flex-wrap justify-end gap-2">

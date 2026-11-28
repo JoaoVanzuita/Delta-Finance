@@ -60,6 +60,17 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function stubApi() {
   const mock = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.includes('/accounts/acc-1/cash-summary')) {
+      return jsonResponse({
+        from: '2026-10-01',
+        to: '2026-10-31',
+        currency: 'BRL',
+        inflows: '0.00',
+        outflows: '45.00',
+        net: '-45.00',
+        coverage: 'COMPLETE',
+      })
+    }
     if (url.includes('/accounts/acc-1/reserved-balances')) {
       return jsonResponse({ items: currentReserved ? [currentReserved] : [] })
     }
@@ -227,7 +238,9 @@ describe('detalhe da conta com nome personalizado', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Conta da Casa' })
     await user.click(screen.getByRole('tab', { name: 'Configurações' }))
-    const checkbox = screen.getByRole('checkbox', { name: /fronteira de caixa/i })
+    const checkbox = screen.getByRole('checkbox', {
+      name: /Usar esta conta para aportes e resgates/i,
+    })
     expect(checkbox).not.toBeChecked()
     await user.click(checkbox)
 
@@ -259,7 +272,7 @@ describe('detalhe da conta com nome personalizado', () => {
     expect(within(section).getByText('Cofrinho Vai Brasil')).toBeInTheDocument()
     expect(within(section).getAllByText(/R\$\s*9\.000,00/).length).toBeGreaterThan(0)
     expect(within(section).getByText(/Remuneração: CDI · 114,9992%/)).toBeInTheDocument()
-    expect(screen.getByText(/R\$\s*9\.100,00/)).toBeInTheDocument()
+    expect(screen.queryByText(/R\$\s*9\.100,00/)).not.toBeInTheDocument()
 
     await user.click(within(section).getByRole('button', { name: 'Renomear' }))
     const input = screen.getByLabelText('Nome de exibição')
@@ -291,15 +304,19 @@ describe('detalhe da conta com nome personalizado', () => {
     })
   })
 
-  it('mostra movimentações recentes em aba própria', async () => {
+  it('mostra saldo, caixa do período e movimentações recentes antes dos dados técnicos', async () => {
     stubApi()
-    const user = userEvent.setup()
     renderPage()
 
     await screen.findByRole('heading', { level: 1, name: 'Conta da Casa' })
-    await user.click(screen.getByRole('tab', { name: 'Movimentações' }))
-    expect(await screen.findByText('Conta de luz')).toBeInTheDocument()
-    expect(screen.getByText(/R\$\s*45,00/)).toBeInTheDocument()
+    expect(await screen.findByText('Caixa do período')).toBeInTheDocument()
+    expect(screen.getByText('Entradas')).toBeInTheDocument()
+    expect(screen.getByText('Saídas')).toBeInTheDocument()
+    expect(screen.getByText('Variação de caixa')).toBeInTheDocument()
+    expect(screen.getAllByText('Conta de luz').length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/R\$\s*45,00/).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Disponível declarado')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Comparação de saldos/)).not.toBeInTheDocument()
   })
 
   it('mantém o editor fora de contas manuais', async () => {
@@ -315,5 +332,176 @@ describe('detalhe da conta com nome personalizado', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Carteira' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Renomear' })).not.toBeInTheDocument()
+  })
+})
+
+describe('comparação de saldos e leitura por seção', () => {
+  beforeEach(() => {
+    currentAccount = { ...ACCOUNT }
+    document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
+  })
+
+  it('preserva o saldo conhecido e não inventa segunda posição quando a origem está desconectada', async () => {
+    currentAccount = {
+      ...ACCOUNT,
+      referenceBalance: undefined,
+      connectionStatus: 'ITEM_UNAVAILABLE',
+      balanceCoverageState: 'ERROR',
+      balanceFreshnessState: 'UNKNOWN',
+    }
+    stubApi()
+    renderPage()
+
+    await screen.findByRole('heading', { level: 1, name: 'Conta da Casa' })
+    expect(screen.getAllByText(/R\$\s*100,00/).length).toBeGreaterThan(0)
+    expect(screen.getByText('Saldo na origem')).toBeInTheDocument()
+    expect(screen.getAllByText('Não informado').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Comparação de saldos/)).not.toBeInTheDocument()
+    expect(screen.getAllByText(/Conexão indisponível/).length).toBeGreaterThan(0)
+  })
+
+  it('repete apenas a seção que falhou e conserva a outra leitura', async () => {
+    let failCash = true
+    let failTransactions = true
+    let cashCalls = 0
+    let transactionCalls = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.includes('/accounts/acc-1/cash-summary')) {
+          cashCalls++
+          return failCash
+            ? jsonResponse({}, 500)
+            : jsonResponse({
+                from: '2026-10-01',
+                to: '2026-10-31',
+                currency: 'BRL',
+                inflows: '0.00',
+                outflows: '45.00',
+                net: '-45.00',
+                coverage: 'COMPLETE',
+              })
+        }
+        if (url.includes('/accounts/acc-1')) return jsonResponse(currentAccount)
+        if (url.includes('/transactions')) {
+          transactionCalls++
+          return failTransactions
+            ? jsonResponse({}, 500)
+            : jsonResponse({
+                items: [
+                  {
+                    id: 'tx-1',
+                    accountId: 'acc-1',
+                    source: 'MANUAL',
+                    type: 'DEBIT',
+                    status: 'POSTED',
+                    postedOn: '2026-10-20',
+                    amount: '-45.00',
+                    currency: 'BRL',
+                    description: 'Conta de luz',
+                    categoryName: 'Casa',
+                  },
+                ],
+                hasMore: false,
+              })
+        }
+        return jsonResponse({}, 404)
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+
+    expect(await screen.findByText('Caixa do período indisponível')).toBeInTheDocument()
+    expect(screen.getAllByText('Movimentações indisponíveis').length).toBeGreaterThan(0)
+    expect(cashCalls).toBe(1)
+    expect(transactionCalls).toBe(1)
+
+    failCash = false
+    await user.click(screen.getAllByRole('button', { name: 'Tentar novamente' })[0]!)
+
+    expect(await screen.findByText('Saídas')).toBeInTheDocument()
+    expect(screen.getAllByText('Movimentações indisponíveis').length).toBeGreaterThan(0)
+    expect(cashCalls).toBe(2)
+    expect(transactionCalls).toBe(1)
+
+    failTransactions = false
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    expect(await screen.findAllByText('Conta de luz')).toHaveLength(2)
+    expect(transactionCalls).toBe(2)
+  })
+
+  it('permite tentar novamente quando a conta falha ao carregar', async () => {
+    let fail = true
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.includes('/accounts/acc-1/cash-summary')) {
+          return jsonResponse({
+            from: '2026-10-01',
+            to: '2026-10-31',
+            currency: 'BRL',
+            inflows: '0.00',
+            outflows: '0.00',
+            net: '0.00',
+            coverage: 'COMPLETE',
+          })
+        }
+        if (url.includes('/accounts/acc-1')) {
+          return fail ? jsonResponse({}, 500) : jsonResponse(currentAccount)
+        }
+        if (url.includes('/transactions')) return jsonResponse({ items: [], hasMore: false })
+        return jsonResponse({}, 404)
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+
+    expect(await screen.findByText('Não foi possível carregar a conta')).toBeInTheDocument()
+    fail = false
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Conta da Casa' }),
+    ).toBeInTheDocument()
+  })
+
+  it('permite tentar novamente o detalhe dos saldos reservados', async () => {
+    currentAccount = { ...ACCOUNT, hasReservedBalance: true }
+    let fail = true
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.includes('/accounts/acc-1/reserved-balances')) {
+          return fail ? jsonResponse({}, 500) : jsonResponse({ items: [currentReserved] })
+        }
+        if (url.includes('/accounts/acc-1/cash-summary')) {
+          return jsonResponse({
+            from: '2026-10-01',
+            to: '2026-10-31',
+            currency: 'BRL',
+            inflows: '0.00',
+            outflows: '0.00',
+            net: '0.00',
+            coverage: 'COMPLETE',
+          })
+        }
+        if (url.includes('/accounts/acc-1')) return jsonResponse(currentAccount)
+        if (url.includes('/transactions')) return jsonResponse({ items: [], hasMore: false })
+        return jsonResponse({}, 404)
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+
+    expect(await screen.findByText('Saldos reservados indisponíveis')).toBeInTheDocument()
+    fail = false
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+
+    expect(await screen.findByText('Cofrinho Vai Brasil')).toBeInTheDocument()
   })
 })

@@ -62,17 +62,10 @@ function contentFor(state: JourneyState, connection: Connection): IssueContent |
       }
     case 'TEMPORARY_ERROR':
       return {
-        text: 'O provedor não respondeu; os dados anteriores continuam disponíveis.',
+        text: 'A instituição não respondeu; os dados anteriores continuam disponíveis.',
         actionLabel: 'Aguardar nova tentativa',
         kind: 'wait',
         tone: 'attention',
-      }
-    case 'IMPORT_PENDING':
-      return {
-        text: 'A importação inicial está em andamento.',
-        actionLabel: 'Acompanhar',
-        kind: 'check-data',
-        tone: 'neutral',
       }
     case 'PARTIAL':
       return {
@@ -133,9 +126,7 @@ export function ConnectionIssueAction({
             content.tone === 'attention' ? 'text-warning' : 'text-ink-muted',
           )}
         />
-        <span>
-          <strong className="font-semibold">{state.label}.</strong> {content.text}
-        </span>
+        <span>{content.text}</span>
       </p>
       {content.actionLabel ? (
         <button

@@ -357,9 +357,7 @@ test.describe('jornada de instituições conectadas', () => {
     const startedAt = Date.now()
     await page.getByRole('link', { name: 'Conectar instituição' }).first().click()
     await expect(page).toHaveURL(/from=accounts/)
-    await expect(
-      page.getByRole('heading', { name: 'Entenda como conectar sua instituição' }),
-    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Conecte sua instituição' })).toBeVisible()
 
     await page.getByRole('button', { name: 'Continuar' }).click()
     await expect(page.getByRole('heading', { name: 'Informe o código da conexão' })).toBeVisible()
@@ -499,8 +497,9 @@ test.describe('jornada de instituições conectadas', () => {
       state.connections = [connection(state, { quality: quality(qualityState) })]
       await page.goto('/settings/integration?connected=1')
       await expect(page.getByText(label).first()).toBeVisible()
-      await expect(page.getByText('Sincronização no provedor').first()).toBeVisible()
-      await expect(page.getByText('Consulta do Delta').first()).toBeVisible()
+      await page.getByText('Detalhes da conexão').first().click()
+      await expect(page.getByText('Instituição atualizou').first()).toBeVisible()
+      await expect(page.getByText('Delta consultou').first()).toBeVisible()
     }
   })
 
@@ -527,9 +526,7 @@ test.describe('jornada de instituições conectadas', () => {
     await page.goto('/cards')
     await page.getByRole('link', { name: 'Conectar instituição' }).first().click()
     await expect(page).toHaveURL(/from=cards/)
-    await expect(
-      page.getByRole('heading', { name: 'Entenda como conectar sua instituição' }),
-    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Conecte sua instituição' })).toBeVisible()
   })
 
   test('credenciais inválidas preservam a configuração anterior', async ({ page }) => {
@@ -564,8 +561,8 @@ test.describe('jornada de instituições conectadas', () => {
     state.connections = [connection(state, { quality: quality('UPDATED') })]
     await page.goto('/settings/integration?connected=1')
 
-    await expect(page.getByText('Contas encontradas no provedor')).toBeVisible()
-    await expect(page.getByText('Cartões encontrados no provedor')).toBeVisible()
+    await expect(page.getByText('Contas na instituição')).toBeVisible()
+    await expect(page.getByText('Cartões na instituição')).toBeVisible()
     await expect(page.getByText('Conexão pronta').first()).toBeVisible()
     await expect(page.getByText('2', { exact: true }).first()).toBeVisible()
     await expect(page.getByText('1', { exact: true }).first()).toBeVisible()

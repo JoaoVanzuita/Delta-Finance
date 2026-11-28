@@ -1,5 +1,5 @@
 import { accountsApi, transactionsApi, type ReservedBalanceTreatment } from '@/lib/api/finance'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, IdCard, Settings2, Wallet } from 'lucide-react'
@@ -10,10 +10,11 @@ import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
+import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/tabs'
 import { DisplayNameEditor } from '@/components/DisplayNameEditor'
-import { formatDate, formatDateTime, formatMoney, addDecimals } from '@/lib/format'
+import { formatDate, formatDateTime, formatMoney, todayIsoDate } from '@/lib/format'
 import { ACCOUNT_STATUS_LABELS, ACCOUNT_SUBTYPE_LABELS, ACCOUNT_TYPE_LABELS } from '@/lib/labels'
 import { invalidateAccountViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
@@ -25,9 +26,30 @@ import { connectionStatusLabels } from '@/features/integration/syncLabels'
 import { ReservedBalancesSection } from '../components/ReservedBalancesSection'
 
 type AccountTab = 'overview' | 'transactions' | 'settings'
+type CashPeriod = 'CURRENT_MONTH' | 'PREVIOUS_MONTH' | 'LAST_30_DAYS'
 
 function parseTab(value: string | null): AccountTab {
   return value === 'transactions' || value === 'settings' ? value : 'overview'
+}
+
+function periodRange(period: CashPeriod): { from: string; to: string } {
+  const today = todayIsoDate()
+  const date = new Date(`${today}T12:00:00Z`)
+  if (period === 'LAST_30_DAYS') {
+    const start = new Date(date)
+    start.setUTCDate(start.getUTCDate() - 29)
+    return { from: start.toISOString().slice(0, 10), to: today }
+  }
+  const offset = period === 'PREVIOUS_MONTH' ? -1 : 0
+  const start = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + offset, 1, 12))
+  const end =
+    period === 'CURRENT_MONTH'
+      ? date
+      : new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0, 12))
+  return {
+    from: start.toISOString().slice(0, 10),
+    to: end.toISOString().slice(0, 10),
+  }
 }
 
 export function AccountDetailPage() {
@@ -35,6 +57,8 @@ export function AccountDetailPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const queryClient = useQueryClient()
   const tab = parseTab(searchParams.get('tab'))
+  const [cashPeriod, setCashPeriod] = useState<CashPeriod>('CURRENT_MONTH')
+  const range = periodRange(cashPeriod)
 
   const accountQuery = useQuery({
     queryKey: queryKeys.account(id ?? ''),
@@ -42,9 +66,25 @@ export function AccountDetailPage() {
     enabled: Boolean(id),
   })
   const transactionsQuery = useQuery({
-    queryKey: queryKeys.transactionFilters({ accountId: id, limit: 20 }),
-    queryFn: () => transactionsApi.transactions({ accountId: id ?? '', limit: 20 }),
-    enabled: Boolean(id) && tab === 'transactions',
+    queryKey: queryKeys.transactionFilters({
+      accountId: id,
+      limit: 20,
+      from: range.from,
+      to: range.to,
+    }),
+    queryFn: () =>
+      transactionsApi.transactions({
+        accountId: id ?? '',
+        limit: 20,
+        from: range.from,
+        to: range.to,
+      }),
+    enabled: Boolean(id),
+  })
+  const cashQuery = useQuery({
+    queryKey: queryKeys.accountCashSummary(id ?? '', range.from, range.to),
+    queryFn: () => accountsApi.cashSummary(id ?? '', range.from, range.to),
+    enabled: Boolean(id) && Boolean(accountQuery.data) && accountQuery.data?.type !== 'CREDIT',
   })
 
   const account = accountQuery.data
@@ -130,14 +170,31 @@ export function AccountDetailPage() {
   }
 
   if (accountQuery.isError || !account) {
+    const notFound = accountQuery.error instanceof ApiError && accountQuery.error.status === 404
     return (
-      <Alert variant="danger" title="Conta não encontrada">
+      <Alert
+        variant="danger"
+        title={notFound ? 'Conta não encontrada' : 'Não foi possível carregar a conta'}
+      >
         {accountQuery.error instanceof ApiError
           ? accountQuery.error.message
           : 'Não foi possível carregar a conta.'}{' '}
-        <Link to="/accounts" className="font-semibold text-action underline underline-offset-4">
-          Voltar para contas
-        </Link>
+        {notFound ? (
+          <Link
+            to="/accounts"
+            className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+          >
+            Voltar para contas
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void accountQuery.refetch()}
+            className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+          >
+            Tentar novamente
+          </button>
+        )}
       </Alert>
     )
   }
@@ -198,22 +255,197 @@ export function AccountDetailPage() {
               <p className="mt-2 text-body-sm text-ink-muted">
                 {account.origin === 'MANUAL'
                   ? account.balanceReferenceAt
-                    ? `Saldo de referência em ${formatDate(account.balanceReferenceAt)}.`
+                    ? `Saldo derivado do valor de referência de ${formatDate(account.balanceReferenceAt)}.`
                     : 'Data de referência não informada.'
                   : 'Valor informado pela instituição na última sincronização.'}
               </p>
-              {account.hasReservedBalance &&
-              account.reservedBalanceTreatment === 'SEPARATE_ASSET' ? (
-                <p className="mt-1 text-caption text-ink-muted">
-                  Total com reservas:{' '}
-                  {formatMoney(
-                    addDecimals([
-                      account.currentBalance ?? '0.00',
-                      account.reservedBalanceTotal ?? '0.00',
-                    ]),
-                    account.currency,
-                  )}
+              <dl className="mt-4 grid gap-x-6 gap-y-2 text-body-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-caption text-ink-muted">
+                    {account.origin === 'MANUAL' ? 'Saldo de referência' : 'Saldo na origem'}
+                  </dt>
+                  <dd className="numeric text-ink">
+                    {account.referenceBalance == null
+                      ? 'Não informado'
+                      : formatMoney(account.referenceBalance, account.currency)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-caption text-ink-muted">Data de referência</dt>
+                  <dd className="text-ink">
+                    {account.balanceReferenceAt
+                      ? formatDate(account.balanceReferenceAt)
+                      : 'Não informada'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-caption text-ink-muted">Origem do saldo atual</dt>
+                  <dd className="text-ink">
+                    {account.origin === 'MANUAL' ? 'Derivado dos movimentos' : 'Instituição'}
+                  </dd>
+                </div>
+              </dl>
+              {account.connectionStatus === 'ITEM_UNAVAILABLE' ||
+              account.connectionStatus === 'AUTHORIZATION_EXPIRED' ||
+              account.connectionStatus === 'CREDENTIAL_FAILURE' ? (
+                <p className="mt-2 rounded-control border border-warning/35 bg-warning-soft p-2 text-caption text-ink">
+                  Conexão indisponível. O último saldo e a referência conhecidos foram preservados;
+                  os valores não são apresentados como atuais.
                 </p>
+              ) : null}
+            </Card>
+
+            <Card className="p-5">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-section-title font-semibold text-ink">Caixa do período</h2>
+                  <p className="mt-1 text-caption text-ink-muted">
+                    Entradas e saídas efetivadas no período.
+                  </p>
+                </div>
+                <label className="text-caption font-medium text-ink" htmlFor="account-cash-period">
+                  Período
+                  <Select
+                    id="account-cash-period"
+                    className="mt-1 min-w-44"
+                    value={cashPeriod}
+                    onChange={(event) => setCashPeriod(event.target.value as CashPeriod)}
+                  >
+                    <option value="CURRENT_MONTH">Mês atual</option>
+                    <option value="PREVIOUS_MONTH">Mês anterior</option>
+                    <option value="LAST_30_DAYS">Últimos 30 dias</option>
+                  </Select>
+                </label>
+              </div>
+
+              {cashQuery.isLoading ? (
+                <p role="status" className="mt-4 text-body-sm text-ink-muted">
+                  Carregando caixa do período…
+                </p>
+              ) : null}
+              {cashQuery.isError ? (
+                <Alert variant="danger" className="mt-4" title="Caixa do período indisponível">
+                  {cashQuery.error instanceof ApiError
+                    ? cashQuery.error.message
+                    : 'Não foi possível apurar entradas e saídas deste período.'}{' '}
+                  <button
+                    type="button"
+                    onClick={() => void cashQuery.refetch()}
+                    className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+                  >
+                    Tentar novamente
+                  </button>
+                </Alert>
+              ) : null}
+              {cashQuery.data ? (
+                <>
+                  <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+                    <div className="rounded-control border border-line bg-surface-muted p-3">
+                      <dt className="text-caption text-ink-muted">Entradas</dt>
+                      <dd className="numeric mt-1 text-body-sm font-semibold text-income">
+                        {formatMoney(cashQuery.data.inflows, cashQuery.data.currency)}
+                      </dd>
+                    </div>
+                    <div className="rounded-control border border-line bg-surface-muted p-3">
+                      <dt className="text-caption text-ink-muted">Saídas</dt>
+                      <dd className="numeric mt-1 text-body-sm font-semibold text-expense">
+                        {formatMoney(cashQuery.data.outflows, cashQuery.data.currency)}
+                      </dd>
+                    </div>
+                    <div className="rounded-control border border-line bg-surface-muted p-3">
+                      <dt className="text-caption text-ink-muted">Variação de caixa</dt>
+                      <dd className="numeric mt-1 text-body-sm font-semibold text-ink">
+                        {formatMoney(cashQuery.data.net, cashQuery.data.currency)}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="mt-2 text-caption text-ink-muted">
+                    {formatDate(cashQuery.data.from)} a {formatDate(cashQuery.data.to)} ·{' '}
+                    {cashQuery.data.coverage === 'COMPLETE'
+                      ? 'Cobertura completa dos movimentos locais.'
+                      : 'Cobertura derivada dos movimentos locais; o extrato da instituição pode ser parcial.'}
+                  </p>
+                  {cashQuery.data.coverage === 'DERIVED' &&
+                  cashQuery.data.inflows === '0.00' &&
+                  cashQuery.data.outflows === '0.00' ? (
+                    <p className="mt-1 text-caption text-ink-muted">
+                      Nenhum movimento local no período.
+                    </p>
+                  ) : null}
+                </>
+              ) : null}
+            </Card>
+
+            <Card className="p-5">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <h2 className="text-section-title font-semibold text-ink">
+                    Movimentações recentes
+                  </h2>
+                  <p className="text-caption text-ink-muted">
+                    Período do extrato: {formatDate(range.from)} a {formatDate(range.to)}.
+                  </p>
+                </div>
+                <Link
+                  to={`/transactions?accountId=${account.id}&from=${range.from}&to=${range.to}`}
+                  className="inline-flex min-h-11 items-center gap-2 text-body-sm inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4 hover:text-action-hover"
+                >
+                  <ArrowLeftRight aria-hidden="true" className="size-4" />
+                  Abrir extrato
+                </Link>
+              </div>
+
+              {transactionsQuery.isLoading ? (
+                <p role="status" className="mt-3 text-body-sm text-ink-muted">
+                  Carregando movimentações…
+                </p>
+              ) : null}
+              {transactionsQuery.isError ? (
+                <Alert variant="danger" className="mt-3" title="Movimentações indisponíveis">
+                  {transactionsQuery.error instanceof ApiError
+                    ? transactionsQuery.error.message
+                    : 'Não foi possível carregar as movimentações desta conta.'}{' '}
+                  <button
+                    type="button"
+                    onClick={() => void transactionsQuery.refetch()}
+                    className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+                  >
+                    Tentar novamente
+                  </button>
+                </Alert>
+              ) : null}
+              {transactionsQuery.isSuccess && transactions.length === 0 ? (
+                <p className="mt-3 rounded-card border border-line bg-surface-muted p-4 text-body-sm text-ink-muted">
+                  Nenhuma movimentação registrada neste período.
+                </p>
+              ) : null}
+              {transactions.length > 0 ? (
+                <ul className="mt-3 divide-y divide-line rounded-card border border-line">
+                  {transactions.map((transaction) => (
+                    <li
+                      key={transaction.id}
+                      className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-body-sm font-medium text-ink">
+                          {transaction.description || 'Sem descrição'}
+                        </p>
+                        <p className="text-caption text-ink-muted">
+                          {formatDate(transaction.postedOn)}
+                          {transaction.status === 'PENDING' ? ' · Pendente' : ''}
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          'numeric shrink-0 text-body-sm font-semibold',
+                          Number(transaction.amount) < 0 ? 'text-expense' : 'text-income',
+                        )}
+                      >
+                        {formatMoney(transaction.amount, transaction.currency)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               ) : null}
             </Card>
 
@@ -233,6 +465,7 @@ export function AccountDetailPage() {
                   resetReservedBalanceName.mutateAsync(reservedBalanceId)
                 }
                 onTreatmentChange={(treatment) => reservedBalanceTreatment.mutateAsync(treatment)}
+                onRetry={() => void reservedBalancesQuery.refetch()}
               />
             ) : null}
 
@@ -243,20 +476,6 @@ export function AccountDetailPage() {
                 <dd className="text-ink">{ACCOUNT_TYPE_LABELS[account.type] ?? account.type}</dd>
                 <dt className="text-ink-muted">Moeda</dt>
                 <dd className="text-ink">{account.currency}</dd>
-                {account.origin === 'MANUAL' ? (
-                  <>
-                    <dt className="text-ink-muted">Saldo de referência</dt>
-                    <dd className="numeric text-ink">
-                      {formatMoney(account.referenceBalance, account.currency)}
-                    </dd>
-                    <dt className="text-ink-muted">Data de referência</dt>
-                    <dd className="text-ink">{formatDate(account.balanceReferenceAt)}</dd>
-                  </>
-                ) : null}
-                <dt className="text-ink-muted">Origem</dt>
-                <dd className="text-ink">
-                  {account.origin === 'IMPORTED' ? 'Importada' : 'Manual'}
-                </dd>
                 <dt className="text-ink-muted">Estado</dt>
                 <dd className="text-ink">
                   {ACCOUNT_STATUS_LABELS[account.status ?? ''] ?? 'Não informado'}
@@ -295,11 +514,13 @@ export function AccountDetailPage() {
                 <h2 className="text-section-title font-semibold text-ink">
                   Movimentações recentes
                 </h2>
-                <p className="text-caption text-ink-muted">Últimas 20 movimentações.</p>
+                <p className="text-caption text-ink-muted">
+                  Período do extrato: {formatDate(range.from)} a {formatDate(range.to)}.
+                </p>
               </div>
               <Link
-                to={`/transactions?accountId=${account.id}`}
-                className="inline-flex min-h-11 items-center gap-2 text-body-sm font-semibold text-action underline underline-offset-4 hover:text-action-hover"
+                to={`/transactions?accountId=${account.id}&from=${range.from}&to=${range.to}`}
+                className="inline-flex min-h-11 items-center gap-2 text-body-sm inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4 hover:text-action-hover"
               >
                 <ArrowLeftRight aria-hidden="true" className="size-4" />
                 Abrir transações
@@ -315,7 +536,14 @@ export function AccountDetailPage() {
               <Alert variant="danger" title="Movimentações indisponíveis">
                 {transactionsQuery.error instanceof ApiError
                   ? transactionsQuery.error.message
-                  : 'Não foi possível carregar as movimentações desta conta.'}
+                  : 'Não foi possível carregar as movimentações desta conta.'}{' '}
+                <button
+                  type="button"
+                  onClick={() => void transactionsQuery.refetch()}
+                  className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+                >
+                  Tentar novamente
+                </button>
               </Alert>
             ) : null}
             {transactionsQuery.isSuccess && transactions.length === 0 ? (
@@ -398,13 +626,12 @@ export function AccountDetailPage() {
                 <div className="flex items-center gap-2">
                   <Wallet aria-hidden="true" className="size-4 text-ink-muted" />
                   <h2 className="text-section-title font-semibold text-ink">
-                    Perímetro de investimento
+                    Conta para investimentos
                   </h2>
                 </div>
                 <p className="mt-2 text-body-sm text-ink-muted">
-                  Marque a conta onde o dinheiro chega antes de ser aplicado. Créditos nessa conta
-                  viram aportes; débitos de corretagem viram aplicações; transferências para fora
-                  viram resgates. A marcação não altera o saldo nem os lançamentos.
+                  Aportes e resgates usam esta conta como origem e destino. A marcação não altera o
+                  saldo nem os lançamentos.
                 </p>
                 <label className="mt-3 flex items-start gap-2 rounded-card border border-line bg-surface-muted p-3 text-body-sm text-ink">
                   <input
@@ -415,7 +642,7 @@ export function AccountDetailPage() {
                     className="mt-1 size-4 accent-[var(--df-primary)]"
                   />
                   <span>
-                    Esta conta é a fronteira de caixa do meu perímetro de investimento.
+                    Usar esta conta para aportes e resgates.
                     {investmentFlag.isPending ? ' Salvando…' : ''}
                   </span>
                 </label>
@@ -443,7 +670,7 @@ export function AccountDetailPage() {
                 <dd className="break-all text-ink-muted">{account.id}</dd>
                 {account.providerName ? (
                   <>
-                    <dt className="text-ink-muted">Nome no provedor</dt>
+                    <dt className="text-ink-muted">Nome na instituição</dt>
                     <dd className="text-ink">{account.providerName}</dd>
                   </>
                 ) : null}

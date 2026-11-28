@@ -1,7 +1,6 @@
-import { ArrowDownRight, ArrowUpRight, CreditCard, Scale } from 'lucide-react'
+import { CreditCard } from 'lucide-react'
 import { Link } from 'react-router'
 
-import { Badge } from '@/components/ui/badge'
 import type { DashboardSummary } from '@/features/dashboard/api'
 import { MoneyText } from '@/features/dashboard/visibility'
 import { cn } from '@/lib/cn'
@@ -53,13 +52,10 @@ export function DashboardHero({
           {noEligibleBalanceAccounts ? (
             <div className="mt-3 rounded-control border border-dashed border-line-strong bg-surface-muted p-3">
               <p className="text-body-sm font-semibold text-ink">
-                Nenhuma conta de caixa elegível neste recorte
+                Nenhuma conta ativa em BRL atende ao filtro
               </p>
               <p className="mt-1 text-caption leading-relaxed text-ink-muted">
-                O saldo em contas soma apenas contas ativas em BRL dos tipos banco, caixa e
-                carteira. Cartões, dívida, posições de investimento, patrimônio, metas e reservas
-                separadas não entram — por isso não exibimos um saldo zerado artificial como se
-                houvesse uma conta zerada.
+                O saldo não é exibido como zero porque nenhuma conta elegível atende a este filtro.
               </p>
               <div className="mt-2 flex flex-wrap gap-3 text-caption">
                 <Link
@@ -81,12 +77,6 @@ export function DashboardHero({
               <p className="numeric mt-2 text-metric-xl font-bold tracking-tight text-ink">
                 <MoneyText value={summary.currentBalance} />
               </p>
-              <p className="mt-1 text-caption text-ink-muted">
-                Contas ativas em BRL (banco, caixa e carteira), incluindo a conta marcada como
-                fronteira de investimento. Não soma cartões, dívida, posições de investimento,
-                patrimônio, metas ou reservas separadas.
-              </p>
-
               <div className="mt-4 border-t border-line pt-3">
                 <BalanceStatus referenceAt={summary.currentBalanceReferenceAt} quality={quality} />
               </div>
@@ -112,19 +102,7 @@ export function DashboardHero({
         </div>
 
         <div className="min-w-0 lg:border-l lg:border-line lg:pl-8">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-body-sm font-semibold text-ink-muted">Resultado do período</h3>
-            <Badge variant={positive ? 'income' : negative ? 'expense' : 'neutral'}>
-              {positive ? (
-                <ArrowUpRight aria-hidden="true" className="size-3" />
-              ) : negative ? (
-                <ArrowDownRight aria-hidden="true" className="size-3" />
-              ) : (
-                <Scale aria-hidden="true" className="size-3" />
-              )}
-              {positive ? 'Positivo' : negative ? 'Negativo' : 'Equilibrado'}
-            </Badge>
-          </div>
+          <h3 className="text-body-sm font-semibold text-ink-muted">Resultado do período</h3>
 
           {emptyPeriod ? (
             <p className="mt-3 rounded-control border border-dashed border-line-strong p-3 text-body-sm text-ink-muted">
@@ -158,11 +136,7 @@ export function DashboardHero({
               </div>
             </dl>
           )}
-          <p className="mt-2 text-caption text-ink-muted">
-            {accountFiltered ? 'Recorte de contas selecionado. ' : ''}
-            Receitas menos despesas efetivadas no período: {periodLabel}. Não é fluxo de caixa nem
-            variação de saldo.
-          </p>
+          <p className="mt-2 text-caption text-ink-muted">{periodLabel}</p>
         </div>
       </div>
 

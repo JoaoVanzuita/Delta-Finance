@@ -5,7 +5,7 @@ import type { DashboardCategory } from '@/features/dashboard/api'
 import { categoryDisplayName } from '@/features/dashboard/format'
 import { MoneyText, useValueVisibility } from '@/features/dashboard/visibility'
 import type { CategoryDirection } from './CategoryChart'
-import { addDecimals, formatPercent, toFiniteNumber } from '@/lib/format'
+import { addDecimals, formatPercent, plural, toFiniteNumber } from '@/lib/format'
 
 interface DashboardCategoryDrawerProps {
   readonly open: boolean
@@ -55,7 +55,7 @@ export function DashboardCategoryDrawer({
                   {categoryDisplayName(category.categoryName, direction)}
                 </p>
                 <p className="text-caption text-ink-muted">
-                  {category.transactionCount} lançamento(s) ·{' '}
+                  {plural(category.transactionCount, 'lançamento', 'lançamentos')} ·{' '}
                   {formatPercent(
                     totalNumber > 0 ? (toFiniteNumber(category.amount) / totalNumber) * 100 : 0,
                     { maximumFractionDigits: 1 },

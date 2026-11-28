@@ -46,9 +46,6 @@ export function DashboardMovements({
           <h2 id="movements-heading" className="text-section-title font-semibold text-ink">
             Últimas movimentações
           </h2>
-          <p className="text-caption text-ink-muted">
-            Mesmos filtros e período dos indicadores acima.
-          </p>
         </div>
         <button
           type="button"

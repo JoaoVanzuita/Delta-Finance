@@ -17,6 +17,7 @@ import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CategoryIcon } from '@/features/categories/CategoryIcon'
 import { ApiError } from '@/lib/api/problem'
+import { plural } from '@/lib/format'
 import { invalidateCategoryViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/cn'
@@ -37,10 +38,6 @@ const GROUP_LABELS: Record<Kind, string> = {
   INCOME: 'Receitas',
   TRANSFER: 'Transferências',
   OTHER: 'Outras',
-}
-
-function kindLabel(kind: string): string {
-  return KIND_OPTIONS.find((option) => option.value === kind)?.label ?? kind
 }
 
 /**
@@ -73,9 +70,7 @@ export function CategoriesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        overline="Organizar"
         title="Categorias"
-        description="Classificação de receitas e despesas."
         actions={
           <div className="flex flex-wrap gap-2">
             <Link
@@ -114,7 +109,7 @@ export function CategoriesPage() {
         </label>
         {search.trim() ? (
           <p role="status" className="text-caption text-ink-muted">
-            {visible.length} de {categories.length} categoria(s)
+            {visible.length} de {plural(categories.length, 'categoria', 'categorias')}
           </p>
         ) : null}
       </div>
@@ -242,15 +237,12 @@ function CategoryRow({
           {category.name}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-1">
-          <span className="text-caption text-ink-muted">{kindLabel(category.kind)}</span>
           <Badge variant="neutral">{category.predefined ? 'Predefinida' : 'Personalizada'}</Badge>
           {!category.active ? <Badge variant="warning">Inativa</Badge> : null}
         </div>
       </div>
       <div className="flex flex-wrap gap-2 sm:ml-auto">
-        {category.predefined ? (
-          <span className="text-caption text-ink-muted">Gerenciada pela taxonomia</span>
-        ) : (
+        {category.predefined ? null : (
           <>
             <Button type="button" variant="secondary" size="sm" onClick={onEdit}>
               Editar

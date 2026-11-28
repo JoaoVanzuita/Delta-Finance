@@ -234,8 +234,11 @@ public class FinancialAccount extends BaseEntity {
         Objects.requireNonNull(externalAccountIdHash, "externalAccountIdHash");
     this.institutionNameEnc = institutionNameEnc;
     this.aliasEnc = aliasEnc;
-    this.balanceEnc = balanceEnc;
-    this.balanceReferenceAt = balanceReferenceAt;
+    if (balanceEnc != null) {
+      // Leitura parcial sem saldo não pode apagar a última posição conhecida nem avançar a data.
+      this.balanceEnc = balanceEnc;
+      this.balanceReferenceAt = balanceReferenceAt;
+    }
     this.status = Objects.requireNonNull(status, "status");
     this.lastSyncAt = Instant.now();
   }

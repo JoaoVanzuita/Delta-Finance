@@ -21,4 +21,5 @@ public record InvoiceView(
     boolean hasAdjustments,
     int adjustmentCount,
     ProviderBillView providerBill,
-    boolean missingPurchases) {}
+    boolean missingPurchases,
+    boolean officialOnly) {}

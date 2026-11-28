@@ -188,6 +188,37 @@ public final class CategoryTaxonomy {
   }
 
   /**
+   * Reconhece descrições que identificam explicitamente uma transferência entre contas do próprio
+   * titular.
+   *
+   * <p>Rótulos genéricos do provedor ({@code Transfers}, {@code Transfer - PIX/TED}) não bastam
+   * para afirmar que a contraparte é terceiro: alguns bancos os usam também em transferências entre
+   * contas da mesma pessoa. A descrição, porém, pode nomear a conta de origem/destino (“conta
+   * investimento”, “conta digital”) ou a titularidade (“mesma titularidade”, “entre contas”).
+   * Nesses casos o movimento é interno e não pode inflar receitas ou despesas.
+   *
+   * <p>A regra é deliberadamente restrita a marcadores explícitos; descrições genéricas continuam
+   * seguindo a categoria do provedor e a direção do lançamento.
+   */
+  public static boolean isInternalTransferDescription(String description) {
+    String normalized = normalizeDescription(description);
+    if (normalized.isEmpty()) {
+      return false;
+    }
+    return normalized.contains("conta investimento")
+        || normalized.contains("conta de investimento")
+        || normalized.contains("conta poupanca")
+        || normalized.contains("mesma titularidade")
+        || normalized.contains("minha conta")
+        || normalized.contains("minhas contas")
+        || normalized.contains("conta propria")
+        || normalized.contains("entre contas")
+        || normalized.contains("cofrinho")
+        || normalized.contains("recebida da conta digital")
+        || normalized.contains("enviada para a conta digital");
+  }
+
+  /**
    * Reconhece créditos de salário pela descrição do lançamento.
    *
    * <p>O provedor costuma rotular a TED de salário como {@code Same person transfer}, que a
@@ -196,15 +227,7 @@ public final class CategoryTaxonomy {
    * receita. A regra é deliberadamente restrita a descrições explícitas de salário.
    */
   public static boolean isSalaryDescription(String description) {
-    if (description == null || description.isBlank()) {
-      return false;
-    }
-    String normalized =
-        Normalizer.normalize(description, Normalizer.Form.NFD)
-            .replaceAll("\\p{M}", "")
-            .toLowerCase(Locale.ROOT)
-            .replaceAll("\\s+", " ")
-            .strip();
+    String normalized = normalizeDescription(description);
     return normalized.contains("conta salario")
         || normalized.contains("salario")
         || normalized.contains("folha de pagamento")
@@ -219,15 +242,7 @@ public final class CategoryTaxonomy {
    * custos e saldo ocioso.
    */
   public static boolean isBrokerageSettlementDescription(String description) {
-    if (description == null || description.isBlank()) {
-      return false;
-    }
-    String normalized =
-        Normalizer.normalize(description, Normalizer.Form.NFD)
-            .replaceAll("\\p{M}", "")
-            .toLowerCase(Locale.ROOT)
-            .replaceAll("\\s+", " ")
-            .strip();
+    String normalized = normalizeDescription(description);
     return normalized.contains("operacoes em bolsa")
         || normalized.contains("operacao em bolsa")
         || normalized.contains("nota de corretagem")
@@ -246,15 +261,7 @@ public final class CategoryTaxonomy {
    * categorias do provedor e cairia em “Outros”, duplicando a despesa já lançada no cartão.
    */
   public static boolean isCardInvoicePaymentDescription(String description) {
-    if (description == null || description.isBlank()) {
-      return false;
-    }
-    String normalized =
-        Normalizer.normalize(description, Normalizer.Form.NFD)
-            .replaceAll("\\p{M}", "")
-            .toLowerCase(Locale.ROOT)
-            .replaceAll("\\s+", " ")
-            .strip();
+    String normalized = normalizeDescription(description);
     return normalized.contains("pagamento de fatura")
         || normalized.contains("pagamento fatura")
         || (normalized.contains("pagamento")
@@ -269,5 +276,16 @@ public final class CategoryTaxonomy {
         .strip()
         .toLowerCase(Locale.ROOT)
         .replaceAll("\\s+", " ");
+  }
+
+  private static String normalizeDescription(String description) {
+    if (description == null || description.isBlank()) {
+      return "";
+    }
+    return Normalizer.normalize(description, Normalizer.Form.NFD)
+        .replaceAll("\\p{M}", "")
+        .toLowerCase(Locale.ROOT)
+        .replaceAll("\\s+", " ")
+        .strip();
   }
 }

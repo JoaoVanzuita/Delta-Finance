@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
+import { plural } from '@/lib/format'
 import { queryKeys } from '@/lib/query-keys'
 
 /**
@@ -36,7 +37,7 @@ export function BatchToolbar({
   return (
     <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-panel border border-line bg-surface p-3 shadow-[var(--shadow-card)]">
       <p className="min-w-0 flex-1 text-body-sm text-ink" role="status">
-        {selectedCount} selecionada(s)
+        {plural(selectedCount, 'selecionada', 'selecionadas')}
         {totalCount != null ? ` de ${totalCount}` : ''}
       </p>
       {onSelectAll && totalCount != null && selectedCount < totalCount ? (

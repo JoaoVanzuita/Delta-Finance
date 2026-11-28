@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Drawer } from '@/components/ui/drawer'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table'
-import { formatDateTime, formatMoney as formatMoneyInCurrency } from '@/lib/format'
+import { formatDateTime, formatMoney as formatMoneyInCurrency, plural } from '@/lib/format'
 import { queryKeys } from '@/lib/query-keys'
 
 import { ApiError } from '@/lib/api/problem'
@@ -35,10 +35,10 @@ export function WealthSnapshotDrawer({ open, snapshotId, onClose }: WealthSnapsh
     <Drawer
       open={open}
       onClose={onClose}
-      title={snapshot ? `Posição de ${formatDate(snapshot.referenceDate)}` : 'Snapshot patrimonial'}
+      title={snapshot ? `Posição de ${formatDate(snapshot.referenceDate)}` : 'Registro patrimonial'}
       description={
         snapshot
-          ? `Capturado em ${formatDateTime(snapshot.capturedAt)} · ${snapshot.itemCount} item(ns)`
+          ? `Capturado em ${formatDateTime(snapshot.capturedAt)} · ${plural(snapshot.itemCount, 'item', 'itens')}`
           : 'Composição datada do patrimônio.'
       }
       width="lg"
@@ -46,17 +46,17 @@ export function WealthSnapshotDrawer({ open, snapshotId, onClose }: WealthSnapsh
     >
       {query.isLoading ? (
         <div className="space-y-3" role="status" aria-live="polite">
-          <span className="sr-only">Carregando snapshot…</span>
+          <span className="sr-only">Carregando registro…</span>
           <Skeleton className="h-28 rounded-card" />
           <Skeleton className="h-52 rounded-card" />
         </div>
       ) : null}
 
       {query.isError ? (
-        <Alert variant="danger" title="Snapshot indisponível">
+        <Alert variant="danger" title="Registro indisponível">
           {query.error instanceof ApiError
             ? query.error.message
-            : 'Não foi possível carregar este snapshot.'}
+            : 'Não foi possível carregar este registro.'}
         </Alert>
       ) : null}
 
@@ -98,7 +98,7 @@ export function WealthSnapshotDrawer({ open, snapshotId, onClose }: WealthSnapsh
           </dl>
 
           {snapshot.hasPartialData ? (
-            <Alert variant="warning" title="Snapshot parcial">
+            <Alert variant="warning" title="Registro parcial">
               Alguns itens não compõem os totais. O motivo aparece na tabela abaixo.
             </Alert>
           ) : null}
@@ -109,10 +109,10 @@ export function WealthSnapshotDrawer({ open, snapshotId, onClose }: WealthSnapsh
             </h3>
             {included.length === 0 ? (
               <p className="rounded-card border border-dashed border-line-strong p-4 text-body-sm text-ink-muted">
-                Nenhum item incluído neste snapshot.
+                Nenhum item incluído neste registro.
               </p>
             ) : (
-              <Table caption="Itens incluídos no snapshot patrimonial">
+              <Table caption="Itens incluídos no registro patrimonial">
                 <THead>
                   <TR>
                     <TH>Item</TH>
@@ -149,7 +149,7 @@ export function WealthSnapshotDrawer({ open, snapshotId, onClose }: WealthSnapsh
           {excluded.length > 0 ? (
             <section aria-labelledby="snapshot-excluded-heading" className="space-y-2">
               <h3 id="snapshot-excluded-heading" className="text-body-sm font-semibold text-ink">
-                Fora do cálculo ({excluded.length})
+                Itens fora do cálculo ({excluded.length})
               </h3>
               <ul className="divide-y divide-line rounded-card border border-line bg-surface-muted">
                 {excluded.map((item) => (

@@ -14,7 +14,7 @@ export const ASSET_CLASS_LABELS: Record<string, string> = {
 }
 
 export const CLASSIFICATION_SOURCE_LABELS: Record<string, string> = {
-  PROVIDER: 'Classificação do provedor',
+  PROVIDER: 'Classificação da instituição',
   CODE_HEURISTIC: 'Classificação por código',
   USER: 'Classificação informada por você',
 }
@@ -35,13 +35,10 @@ export const SCOPE_LABELS: Record<string, string> = {
 }
 
 export const SCOPE_HINTS: Record<string, string> = {
-  AVAILABLE: 'A instituição declarou recursos de investimento para este consentimento.',
-  NOT_SHARED:
-    'A instituição não compartilhou investimentos neste consentimento; nenhuma posição foi inventada.',
   PENDING_AUTHORIZATION:
-    'Autorize o compartilhamento de investimentos no aplicativo da instituição e sincronize novamente.',
-  UNKNOWN: 'A lista de recursos ainda não foi lida. Sincronize para verificar a cobertura.',
-  ERROR: 'Não foi possível ler a cobertura desta conexão. Os demais dados continuam disponíveis.',
+    'Autorize no aplicativo da instituição e atualize os dados para verificar.',
+  UNKNOWN: 'Ainda não verificado. Atualize os dados para verificar.',
+  ERROR: 'Não foi possível verificar a cobertura desta conexão.',
 }
 
 export function assetClassLabel(value: string | null | undefined): string {

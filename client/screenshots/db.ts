@@ -141,6 +141,7 @@ export interface ProviderBill {
   dueDate: string
   total: string
   minimumPayment?: string
+  localPayments: string
   paymentsTotal: string
   totalDifference: string
   paymentsDifference: string
@@ -193,6 +194,19 @@ export interface InvoicePayment {
 export interface InvoiceDetail extends Invoice {
   items: InvoiceItem[]
   payments: InvoicePayment[]
+  paymentPairs?: InvoicePaymentPair[]
+}
+
+/** Coincidência sintética entre um pagamento manual e outro importado. */
+export interface InvoicePaymentPair {
+  id?: string
+  manualPaymentId: string
+  importedPaymentId: string
+  amount: string
+  paidOn: string
+  status: 'POSSIBLE' | 'SAME_PAYMENT' | 'DISTINCT_PAYMENTS'
+  decidedAt?: string
+  invalidatedAt?: string
 }
 
 export interface InternalMatch {
@@ -200,11 +214,26 @@ export interface InternalMatch {
   kind: 'TRANSFER' | 'CARD_PAYMENT'
   debitTransactionId: string
   creditTransactionId: string
+  debit?: InternalMatchLeg
+  credit?: InternalMatchLeg
+  differenceAmount?: string | null
+  differenceDays?: number | null
   score: number
   status: 'PENDING' | 'CONFIRMED' | 'REJECTED'
   reason?: string
   decidedAt?: string
   criteriaVersion: string
+}
+
+export interface InternalMatchLeg {
+  id: string
+  description: string
+  accountId: string
+  accountName: string
+  postedOn: string
+  amount: string
+  currency: string
+  status: string
 }
 
 export interface CardOverviewItem {
@@ -667,6 +696,32 @@ function transactions(): Transaction[] {
       description: 'Ajuste de arredondamento',
       adjustmentReason: 'Divergência no troco registrado.',
     },
+    {
+      id: 'tx-pagamento-saida',
+      accountId: 'acc-bank',
+      categoryId: 'cat-transferencias',
+      categoryName: 'Transferências',
+      source: 'IMPORTED',
+      type: 'DEBIT',
+      status: 'POSTED',
+      postedOn: '2026-10-15',
+      amount: '-700.00',
+      currency: 'BRL',
+      description: 'Pagamento da fatura do cartão',
+    },
+    {
+      id: 'tx-pagamento-entrada',
+      accountId: 'acc-card',
+      categoryId: 'cat-transferencias',
+      categoryName: 'Transferências',
+      source: 'MANUAL',
+      type: 'CREDIT',
+      status: 'POSTED',
+      postedOn: '2026-10-16',
+      amount: '700.00',
+      currency: 'BRL',
+      description: 'Pagamento recebido na fatura',
+    },
   ]
 }
 
@@ -677,8 +732,31 @@ function internalMatches(): InternalMatch[] {
       kind: 'TRANSFER',
       debitTransactionId: 'tx-transfer-saida',
       creditTransactionId: 'tx-transfer-entrada',
+      debit: {
+        id: 'tx-transfer-saida',
+        description: 'Transferência para carteira',
+        accountId: 'acc-bank',
+        accountName: 'Conta principal',
+        postedOn: '2026-10-14',
+        amount: '-1000.00',
+        currency: 'BRL',
+        status: 'POSTED',
+      },
+      credit: {
+        id: 'tx-transfer-entrada',
+        description: 'Entrada da transferência',
+        accountId: 'acc-cash',
+        accountName: 'Carteira',
+        postedOn: '2026-10-14',
+        amount: '1000.00',
+        currency: 'BRL',
+        status: 'POSTED',
+      },
+      differenceAmount: '0.00',
+      differenceDays: 0,
       score: 100,
       status: 'PENDING',
+      reason: 'Mesmo valor, contas distintas e movimentos no mesmo dia.',
       criteriaVersion: 'v1',
     },
     {
@@ -686,8 +764,31 @@ function internalMatches(): InternalMatch[] {
       kind: 'CARD_PAYMENT',
       debitTransactionId: 'tx-pagamento-saida',
       creditTransactionId: 'tx-pagamento-entrada',
+      debit: {
+        id: 'tx-pagamento-saida',
+        description: 'Pagamento da fatura do cartão',
+        accountId: 'acc-bank',
+        accountName: 'Conta principal',
+        postedOn: '2026-10-15',
+        amount: '-700.00',
+        currency: 'BRL',
+        status: 'POSTED',
+      },
+      credit: {
+        id: 'tx-pagamento-entrada',
+        description: 'Pagamento recebido na fatura',
+        accountId: 'acc-card',
+        accountName: 'Cartão Platinum',
+        postedOn: '2026-10-16',
+        amount: '700.00',
+        currency: 'BRL',
+        status: 'POSTED',
+      },
+      differenceAmount: '0.00',
+      differenceDays: 1,
       score: 88,
       status: 'PENDING',
+      reason: 'Pagamento de fatura identificado pela conta e pelo valor.',
       criteriaVersion: 'v1',
     },
   ]
@@ -716,6 +817,7 @@ function invoices(): InvoiceDetail[] {
         dueDate: '2026-11-15',
         total: '228.50',
         minimumPayment: '34.28',
+        localPayments: '0.00',
         paymentsTotal: '0.00',
         totalDifference: '-8.50',
         paymentsDifference: '0.00',
@@ -762,6 +864,64 @@ function invoices(): InvoiceDetail[] {
         },
       ],
       payments: [],
+    },
+    {
+      id: 'inv-duplicate',
+      cardAccountId: 'acc-card',
+      cycleStart: '2026-10-06',
+      cycleEnd: '2026-11-05',
+      closingDate: '2026-11-05',
+      dueDate: '2026-11-15',
+      status: 'OPEN',
+      total: '300.00',
+      paymentsTotal: '200.00',
+      outstanding: '100.00',
+      appliedCredit: '0.00',
+      source: 'LOCAL',
+      hasAdjustments: false,
+      adjustmentCount: 0,
+      missingPurchases: false,
+      items: [
+        {
+          id: 'item-duplicate-1',
+          invoiceId: 'inv-duplicate',
+          kind: 'PURCHASE',
+          reportingEffect: 'EXPENSE_INCREASE',
+          source: 'IMPORTED',
+          description: 'Compra do ciclo',
+          amount: '300.00',
+          occurredOn: '2026-10-10',
+        },
+      ],
+      payments: [
+        {
+          id: 'p-duplicate-manual',
+          invoiceId: 'inv-duplicate',
+          paymentAccountId: 'acc-bank',
+          amount: '100.00',
+          paidOn: '2026-10-20',
+          status: 'CONFIRMED',
+          source: 'MANUAL',
+        },
+        {
+          id: 'p-duplicate-imported',
+          invoiceId: 'inv-duplicate',
+          paymentAccountId: 'acc-card',
+          amount: '100.00',
+          paidOn: '2026-10-20',
+          status: 'CONFIRMED',
+          source: 'IMPORTED',
+        },
+      ],
+      paymentPairs: [
+        {
+          manualPaymentId: 'p-duplicate-manual',
+          importedPaymentId: 'p-duplicate-imported',
+          amount: '100.00',
+          paidOn: '2026-10-20',
+          status: 'POSSIBLE',
+        },
+      ],
     },
     {
       id: 'inv-closed',
@@ -835,6 +995,20 @@ function invoices(): InvoiceDetail[] {
           source: 'MANUAL',
         },
       ],
+      providerBill: {
+        closingDate: '2026-09-05',
+        dueDate: '2026-10-15',
+        total: '220.00',
+        minimumPayment: '22.00',
+        localPayments: '200.00',
+        paymentsTotal: '200.00',
+        totalDifference: '-20.00',
+        paymentsDifference: '0.00',
+        reconciled: false,
+        ignoredPayments: 0,
+        syncedOn: '2026-10-27T09:30:00Z',
+        payments: [],
+      },
     },
     {
       id: 'inv-overdue',

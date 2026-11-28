@@ -1,5 +1,6 @@
 package com.deltafinance.invoices.application;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -25,16 +26,21 @@ public record CardOverviewView(
       String creditLimit,
       String creditBalance,
       String availableCreditLimit,
+      String creditLimitSource,
+      String cycleSource,
       String brand,
       String level,
       String last4,
       String usedAmount,
+      boolean usedAmountEstimated,
+      Instant lastSyncAt,
       String outstanding,
       String invoicedOutstanding,
       String providerDifference,
       String utilization,
       LocalDate nextDueDate,
       InvoiceView currentInvoice,
+      InvoiceView latestInvoice,
       InvoiceView nextDueInvoice,
       int pendingCount,
       int unallocatedCount,

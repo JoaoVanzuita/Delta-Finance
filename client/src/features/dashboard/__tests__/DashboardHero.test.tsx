@@ -78,7 +78,7 @@ describe('DashboardHero', () => {
     expect(within(hero).getByText(/R\$\s*390,00/)).toBeVisible()
     expect(within(hero).getAllByRole('definition').length).toBeGreaterThanOrEqual(3)
     expect(hero.querySelectorAll('article')).toHaveLength(0)
-    expect(within(hero).getByText(/Não é fluxo de caixa/)).toBeVisible()
+    expect(within(hero).getByText(/Resultado do período/)).toBeVisible()
   })
 
   it('deixa o recorte de conta explícito no rótulo do saldo', () => {
@@ -106,8 +106,8 @@ describe('DashboardHero', () => {
     expect(within(referenceLine as HTMLElement).getByText('Desatualizado')).toBeVisible()
     expect(screen.getByText('Cobertura parcial')).toBeVisible()
     expect(screen.getByRole('link', { name: 'Revisar cobertura' })).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Verificar dados' })).toBeVisible()
-    expect(screen.getByText(/Cobertura e frescor são estados independentes/)).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Verificar dados na origem' })).toBeVisible()
+    expect(screen.queryByText(/estados independentes/)).not.toBeInTheDocument()
     expect(screen.queryByText(/saldo total/i)).not.toBeInTheDocument()
   })
 
@@ -125,7 +125,7 @@ describe('DashboardHero', () => {
     })
 
     expect(screen.getByText('Cobertura desconhecida')).toBeVisible()
-    expect(screen.getByText('Frescor não informado')).toBeVisible()
+    expect(screen.getByText('Atualização do banco não confirmada')).toBeVisible()
     expect(screen.queryByText(/saldo total/i)).not.toBeInTheDocument()
   })
 
@@ -138,7 +138,7 @@ describe('DashboardHero', () => {
 
   it('não exibe R$ 0,00 quando não há conta de caixa elegível', () => {
     renderHero({ currentBalance: '0.00' }, false, false, true)
-    expect(screen.getByText('Nenhuma conta de caixa elegível neste recorte')).toBeVisible()
+    expect(screen.getByText('Nenhuma conta ativa em BRL atende ao filtro')).toBeVisible()
     expect(screen.queryByText('R$ 0,00')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Criar conta manual' })).toHaveAttribute(
       'href',

@@ -36,6 +36,8 @@ describe('AppShell', () => {
     expect(screen.getByRole('navigation', { name: 'Navegação principal' })).toBeInTheDocument()
     expect(screen.getByRole('main')).toHaveAttribute('id', 'conteudo')
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByText(/saldos consolidados em BRL/)).toBeInTheDocument()
+    expect(screen.queryByText(/valores em BRL/)).not.toBeInTheDocument()
   })
 
   it('organiza os treze destinos em cinco grupos, com Configurações ao final', () => {

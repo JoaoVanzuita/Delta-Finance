@@ -29,10 +29,7 @@ export function ConnectionCreatedBanner({
             <CircleCheck aria-hidden="true" className="size-4 text-income" />
             Instituição conectada
           </p>
-          <p className="mt-1">
-            A importação inicial pode continuar em segundo plano; você pode navegar. O resultado é
-            atualizado ao concluir, sem prometer tempo real.
-          </p>
+          <p className="mt-1">A importação continua em segundo plano.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {onViewResult ? (

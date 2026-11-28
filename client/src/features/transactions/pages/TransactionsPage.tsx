@@ -29,7 +29,7 @@ import {
   searchParamsFromFilters,
   type TransactionFilterState,
 } from '@/features/transactions/filters'
-import { formatDate, formatMoney, formatRelativeDate } from '@/lib/format'
+import { formatDate, formatMoney, formatRelativeDate, plural } from '@/lib/format'
 import {
   TRANSACTION_ORIGIN_LABELS,
   TRANSACTION_STATUS_LABELS,
@@ -294,8 +294,8 @@ export function TransactionsPage() {
         ? 'Buscando…'
         : ''
       : searchActive
-        ? `${total} resultado(s)`
-        : `${loaded.length} transação(ões) exibida(s)`
+        ? plural(total, 'resultado', 'resultados')
+        : plural(loaded.length, 'transação exibida', 'transações exibidas')
   const retryAfter =
     transactionsQuery.error instanceof ApiError
       ? transactionsQuery.error.retryAfterSeconds
@@ -304,19 +304,17 @@ export function TransactionsPage() {
     coverage?.status === 'FULL'
       ? 'A busca considera todo o histórico. Tente outro termo ou remova filtros.'
       : coverage?.status === 'REBUILDING'
-        ? 'O índice está em reconstrução; a busca ainda não cobre todo o histórico.'
+        ? 'A busca está sendo atualizada; ainda não cobre todo o histórico.'
         : coverage?.status === 'PARTIAL'
-          ? 'A busca usa o índice parcial disponível; resultados ainda não indexados podem não aparecer.'
-          : 'A cobertura do índice ainda não foi confirmada; a busca pode não alcançar todo o histórico.'
+          ? 'A busca pode não encontrar itens ainda não atualizados.'
+          : 'A cobertura da busca ainda não foi confirmada.'
   const searchInputLabel =
     coverage?.status === 'FULL' ? 'Buscar em todas as transações' : 'Buscar no histórico'
 
   return (
     <div className="space-y-6">
       <PageHeader
-        overline="Meu dinheiro"
         title="Transações"
-        description="Busque no histórico e refine com filtros."
         actions={
           <Link to="/transactions/new" className={cn(buttonVariants({ variant: 'primary' }))}>
             <Plus aria-hidden="true" className="size-4" />
@@ -602,7 +600,7 @@ export function TransactionsPage() {
             {searchActive
               ? emptySearchMessage
               : hasAnyFilter
-                ? 'Remova os filtros para consultar todos os movimentos disponíveis.'
+                ? 'Nenhuma movimentação corresponde aos filtros.'
                 : 'Importe uma conexão bancária ou registre um lançamento manual para começar.'}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -630,10 +628,13 @@ export function TransactionsPage() {
                     <span className="ml-2 font-normal text-ink-muted">{formatDate(date)}</span>
                   </h2>
                   <span className="text-caption text-ink-muted">
-                    {dayTransactions.length} lançamento(s)
+                    {plural(dayTransactions.length, 'lançamento', 'lançamentos')}
                   </span>
                 </div>
-                <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+                <ul
+                  aria-labelledby={`day-${date}`}
+                  className="divide-y divide-line rounded-card border border-line bg-surface"
+                >
                   {dayTransactions.map((transaction) => (
                     <TransactionRow
                       key={transaction.id}
@@ -653,6 +654,7 @@ export function TransactionsPage() {
                       onSelectChange={(checked) => toggleSelection(transaction.id, checked)}
                       onDetails={() => setDetailId(transaction.id)}
                       onCorrect={() => openCorrection(transaction)}
+                      showDate={false}
                     />
                   ))}
                 </ul>
@@ -783,11 +785,11 @@ function coverageLabel(status: string, indexed: number, totalCount: number): str
     case 'PARTIAL':
       return `busca parcial (${indexed} de ${totalCount})`
     case 'REBUILDING':
-      return 'índice em reconstrução'
+      return 'busca em atualização'
     case 'UNAVAILABLE':
-      return 'índice indisponível'
+      return 'busca indisponível'
     default:
-      return 'cobertura do índice ainda não confirmada'
+      return 'cobertura da busca não confirmada'
   }
 }
 

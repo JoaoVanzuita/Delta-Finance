@@ -10,10 +10,7 @@ describe('ConnectionCreatedBanner', () => {
     render(<ConnectionCreatedBanner connectionId="conn-1" onDismiss={vi.fn()} />)
 
     expect(screen.getByText('Instituição conectada')).toBeInTheDocument()
-    expect(
-      screen.getByText(/importação inicial pode continuar em segundo plano/),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/sem prometer tempo real/)).toBeInTheDocument()
+    expect(screen.getByText(/A importação continua em segundo plano/)).toBeInTheDocument()
     expect(localStorage.length).toBe(0)
     expect(sessionStorage.length).toBe(0)
   })

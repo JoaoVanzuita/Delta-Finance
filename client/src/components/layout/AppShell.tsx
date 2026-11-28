@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { ChevronDown, Menu } from 'lucide-react'
@@ -221,6 +221,16 @@ export function AppShell({ children, actionCounts }: AppShellProps) {
   const isTabletUp = useMediaQuery('(min-width: 768px)')
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
+  const mainRef = useRef<HTMLElement>(null)
+  const lastPath = useRef(location.pathname)
+  // Navegação da SPA move o foco para o conteúdo; sem isso o próximo Tab volta ao topo da página.
+  useEffect(() => {
+    if (lastPath.current === location.pathname) {
+      return
+    }
+    lastPath.current = location.pathname
+    mainRef.current?.focus()
+  }, [location.pathname])
   const lookupPath = navigationLookupPath(location.pathname)
   const currentItem = NAVIGATION_GROUPS.flatMap((group) => group.items).find(
     (item) => lookupPath === item.to || lookupPath.startsWith(`${item.to}/`),
@@ -279,6 +289,7 @@ export function AppShell({ children, actionCounts }: AppShellProps) {
 
         <div className="flex min-h-dvh min-w-0 flex-col">
           <main
+            ref={mainRef}
             id="conteudo"
             tabIndex={-1}
             className="flex-1 px-4 py-6 focus-visible:outline-none sm:px-6 md:px-6 lg:px-10 lg:py-10"
@@ -287,7 +298,7 @@ export function AppShell({ children, actionCounts }: AppShellProps) {
           </main>
 
           <footer className="border-t border-line px-4 py-4 text-caption text-ink-muted sm:px-6 lg:px-10">
-            Delta Finance · valores em BRL
+            Delta Finance · saldos consolidados em BRL
           </footer>
         </div>
       </div>

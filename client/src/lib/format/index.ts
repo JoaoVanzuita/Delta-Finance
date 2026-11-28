@@ -260,6 +260,16 @@ function asDecimalString(value: string | number | null | undefined): string | nu
  * Formata número/percentual. `value` é o número já na escala exibida (12,3
  * significa 12,3%, não 0,123).
  */
+/** Pluralização simples para textos de interface. */
+export function plural(
+  count: number | null | undefined,
+  singular: string,
+  pluralForm: string,
+): string {
+  const value = count ?? 0
+  return `${value} ${value === 1 ? singular : pluralForm}`
+}
+
 export function formatNumber(
   value: string | number | null | undefined,
   options: NumberFormatOptions = {},
@@ -499,7 +509,11 @@ export function formatRelativeDate(
 }
 
 export {
+  absoluteDecimal,
   addDecimals,
+  isPositiveDecimal,
+  isZeroDecimal,
+  negateDecimal,
   normalizeMoneyInput,
   parseMoneyInput,
   subtractDecimals,

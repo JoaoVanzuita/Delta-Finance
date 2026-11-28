@@ -3,6 +3,7 @@ package com.deltafinance.invoices.api;
 import com.deltafinance.invoices.application.InvoiceItemCorrectionView;
 import com.deltafinance.invoices.application.InvoiceItemService;
 import com.deltafinance.invoices.application.InvoiceItemView;
+import com.deltafinance.invoices.application.InvoicePaymentPairService;
 import com.deltafinance.invoices.application.InvoicePaymentService;
 import com.deltafinance.invoices.application.InvoicePaymentView;
 import com.deltafinance.invoices.application.InvoiceQueryService;
@@ -32,6 +33,7 @@ public class InvoiceController {
   private final InvoiceQueryService queryService;
   private final InvoiceItemService itemService;
   private final InvoicePaymentService paymentService;
+  private final InvoicePaymentPairService paymentPairService;
   private final InvoiceReconciliationService reconciliationService;
   private final AuthenticatedUser authenticatedUser;
 
@@ -39,11 +41,13 @@ public class InvoiceController {
       InvoiceQueryService queryService,
       InvoiceItemService itemService,
       InvoicePaymentService paymentService,
+      InvoicePaymentPairService paymentPairService,
       InvoiceReconciliationService reconciliationService,
       AuthenticatedUser authenticatedUser) {
     this.queryService = queryService;
     this.itemService = itemService;
     this.paymentService = paymentService;
+    this.paymentPairService = paymentPairService;
     this.reconciliationService = reconciliationService;
     this.authenticatedUser = authenticatedUser;
   }
@@ -97,6 +101,14 @@ public class InvoiceController {
       @PathVariable UUID id, @Valid @RequestBody InvoicePaymentRequest request) {
     InvoicePaymentView view = paymentService.add(authenticatedUser.requireId(), id, request);
     return view;
+  }
+
+  @PostMapping("/invoices/{id}/payment-pairs/decision")
+  public InvoiceDetailResponse decidePaymentPair(
+      @PathVariable UUID id, @Valid @RequestBody InvoicePaymentPairDecisionRequest request) {
+    UUID userId = authenticatedUser.requireId();
+    paymentPairService.decide(userId, id, request);
+    return InvoiceDetailResponse.from(queryService.detail(userId, id));
   }
 
   @PostMapping("/invoices/{id}/reconcile-provider")

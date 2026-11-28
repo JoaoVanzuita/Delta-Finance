@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import { installMockApi } from '../screenshots/mockApi'
+import { seedDb } from '../screenshots/db'
 
 /**
  * Regressão de apresentação financeira.
@@ -51,7 +52,7 @@ test('investimentos preservam valor atual, proventos e resultados distintos', as
   await expect(page.getByText('R$ 1.500,00').first()).toBeVisible()
   await expect(page.getByText('R$ 12,50').first()).toBeVisible()
   await expect(page.getByText('R$ 50,00').first()).toBeVisible()
-  await expect(page.getByText('Resultado informado pelo provedor')).toBeVisible()
+  await expect(page.getByText('Resultado informado pela instituição')).toBeVisible()
   await expect(page.getByText('Resultado estimado', { exact: true })).toBeVisible()
   await expect(page.getByText(/O resultado estimado não é rendimento realizado/)).toBeVisible()
   await expect(page.getByText(/não são receita do Dashboard/i)).toBeVisible()
@@ -62,7 +63,7 @@ test('cartões e faturas mantêm status, saldo devedor e origem', async ({ page 
   await page.goto('/cards')
   await page.waitForLoadState('networkidle')
 
-  await expect(page.getByText('Limite total', { exact: true })).toBeVisible()
+  await expect(page.getByText('Limite total', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('R$ 1.070,00').first()).toBeVisible()
   await expect(page.getByText('Cartão Alfa').first()).toBeVisible()
 
@@ -70,8 +71,124 @@ test('cartões e faturas mantêm status, saldo devedor e origem', async ({ page 
   await page.waitForLoadState('networkidle')
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
   await expect(page.getByText('R$ 220,00').first()).toBeVisible()
-  await expect(page.getByText('Total informado pelo provedor')).toBeVisible()
-  await expect(page.getByText(/Diferença de total/)).toBeVisible()
+  await expect(page.getByText('Fatura do banco')).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Instituição' })).toBeVisible()
+})
+
+test('conta manual percorre lista, detalhe, movimentos e reserva por teclado', async ({ page }) => {
+  await installMockApi(page)
+  await page.goto('/accounts')
+  await page.waitForLoadState('networkidle')
+
+  const accountLink = page
+    .getByRole('article')
+    .filter({ hasText: 'Conta Corrente' })
+    .getByRole('link', { name: 'Ver detalhes' })
+  await accountLink.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Conta Corrente' })).toBeVisible()
+
+  const movementsTab = page.getByRole('tab', { name: 'Movimentações' })
+  await movementsTab.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('tabpanel', { name: 'Movimentações' })).toBeVisible()
+
+  const overviewTab = page.getByRole('tab', { name: 'Visão geral' })
+  await overviewTab.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Saldos reservados' })).toBeVisible()
+  await expect(page.getByText('Data de referência')).toBeVisible()
+})
+
+test('contas excluídas identificam instituição, referência e falha isolada', async ({ page }) => {
+  await installMockApi(page)
+  await page.goto('/accounts')
+  await page.waitForLoadState('networkidle')
+
+  await expect(page.getByText('R$ 6.682,10')).toBeVisible()
+  await expect(page.getByText(/2 de 2 contas ativas em BRL/)).toBeVisible()
+  await expect(page.getByText('Banco Alfa').first()).toBeVisible()
+
+  await page.getByText('Outras contas').click()
+  await expect(page.getByRole('heading', { name: 'Banco Dólar' })).toBeVisible()
+  await expect(page.getByText('Conta Dólar')).toBeVisible()
+  const dollar = page.getByRole('article').filter({ hasText: 'Conta Dólar' })
+  await expect(dollar.getByText(/Data do saldo indisponível|Saldo em/)).toBeVisible()
+
+  // Falha isolada do caixa preserva o saldo e a referência já lidos.
+  await page.route('**/api/v1/accounts/acc-bank/cash-summary**', (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({ code: 'INTERNAL_ERROR', detail: 'Falha simulada.' }),
+    }),
+  )
+  await page.goto('/accounts/acc-bank')
+  await page.waitForLoadState('networkidle')
+  await expect(page.getByText('R$ 5.432,10').first()).toBeVisible()
+  await expect(page.getByText('Caixa do período indisponível')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Tentar novamente' }).first()).toBeVisible()
+})
+
+test('cartão e fatura abrem o mesmo diálogo de pagamento', async ({ page }) => {
+  await installMockApi(page)
+  await page.goto('/cards/acc-card')
+  await page.waitForLoadState('networkidle')
+
+  const card = page.getByRole('main')
+  await card.getByRole('button', { name: 'Registrar pagamento' }).first().click()
+  let dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByText(/Cartão Alfa · ciclo/)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(dialog).toBeHidden()
+
+  await page.goto('/invoices/inv-open')
+  await page.waitForLoadState('networkidle')
+  await page.getByRole('button', { name: 'Registrar pagamento' }).click()
+  dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByText(/Cartão Alfa · ciclo/)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(dialog).toBeHidden()
+})
+
+test('pagamento integral pelo resumo do cartão atualiza o diálogo e os dois resumos', async ({
+  page,
+}) => {
+  const db = seedDb()
+  await installMockApi(page, db)
+  await page.goto('/cards/acc-card')
+  await page.waitForLoadState('networkidle')
+
+  await page.getByRole('main').getByRole('button', { name: 'Registrar pagamento' }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Conta de pagamento').selectOption('acc-bank')
+  await dialog.getByLabel('Valor (R$)').fill('220,00')
+  // Clique duplo não pode confirmar duas vezes nem criar duas baixas.
+  await dialog.getByRole('button', { name: 'Registrar pagamento' }).dblclick()
+
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('status').filter({ hasText: 'Pagamento registrado' })).toContainText(
+    'Restante: R$ 0,00',
+  )
+  const invoice = db.invoices.find((item) => item.id === 'inv-open')
+  expect(invoice?.payments?.length).toBe(1)
+  expect(invoice?.paymentsTotal).toBe('220.00')
+  expect(invoice?.outstanding).toBe('0.00')
+
+  await page.goto('/invoices/inv-open')
+  await page.waitForLoadState('networkidle')
+  await expect(page.getByText('Pago', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Restante', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('R$ 220,00').first()).toBeVisible()
+  await expect(page.getByText('R$ 0,00').first()).toBeVisible()
+
+  await page.goto('/cards/acc-card')
+  await page.waitForLoadState('networkidle')
+  const strip = page.getByRole('link', { name: /Fatura atual/ }).first()
+  await expect(strip).toContainText('R$ 220,00')
+  await expect(strip).toContainText('R$ 0,00')
 })
 
 test('metas preservam alvo, progresso e alocações planejadas', async ({ page }) => {
@@ -83,7 +200,4 @@ test('metas preservam alvo, progresso e alocações planejadas', async ({ page }
   await expect(page.getByText('R$ 20.000,00').first()).toBeVisible()
   await expect(page.getByText('R$ 10.000,00').first()).toBeVisible()
   await expect(page.getByText('50%').first()).toBeVisible()
-  await expect(
-    page.getByText(/Objetivos e progresso por alocação ou patrimônio líquido/),
-  ).toBeVisible()
 })

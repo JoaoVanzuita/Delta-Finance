@@ -20,14 +20,18 @@ public class CardProfile extends BaseEntity {
   @Column(name = "account_id", nullable = false)
   private UUID accountId;
 
-  @Column(name = "closing_day", nullable = false)
-  private int closingDay;
+  @Column(name = "closing_day")
+  private Integer closingDay;
 
-  @Column(name = "due_day", nullable = false)
-  private int dueDay;
+  @Column(name = "due_day")
+  private Integer dueDay;
 
   @Column(name = "credit_limit_enc", columnDefinition = "bytea")
   private byte[] creditLimitEnc;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "credit_limit_source", length = 16)
+  private CardProfileSource creditLimitSource;
 
   @Column(name = "credit_balance_enc", columnDefinition = "bytea")
   private byte[] creditBalanceEnc;
@@ -53,11 +57,11 @@ public class CardProfile extends BaseEntity {
   }
 
   public CardProfile(
-      UUID userId, UUID accountId, int closingDay, int dueDay, CardProfileSource source) {
+      UUID userId, UUID accountId, Integer closingDay, Integer dueDay, CardProfileSource source) {
     this.userId = Objects.requireNonNull(userId, "userId");
     this.accountId = Objects.requireNonNull(accountId, "accountId");
-    this.closingDay = validDay(closingDay);
-    this.dueDay = validDay(dueDay);
+    this.closingDay = optionalDay(closingDay);
+    this.dueDay = optionalDay(dueDay);
     this.source = Objects.requireNonNull(source, "source");
   }
 
@@ -69,16 +73,25 @@ public class CardProfile extends BaseEntity {
     return accountId;
   }
 
-  public int getClosingDay() {
+  public Integer getClosingDay() {
     return closingDay;
   }
 
-  public int getDueDay() {
+  public Integer getDueDay() {
     return dueDay;
+  }
+
+  /** Sem os dois dias, o cartão pode ter limites e bandeira, mas não possui ciclo nem faturas. */
+  public boolean hasCycle() {
+    return closingDay != null && dueDay != null;
   }
 
   public byte[] getCreditLimitEnc() {
     return creditLimitEnc;
+  }
+
+  public CardProfileSource getCreditLimitSource() {
+    return creditLimitSource;
   }
 
   public byte[] getCreditBalanceEnc() {
@@ -118,8 +131,10 @@ public class CardProfile extends BaseEntity {
     this.source = CardProfileSource.USER;
   }
 
-  public void updateCreditLimit(byte[] creditLimitEnc) {
+  /** Atualiza o limite registrando a proveniência; nulo mantém a origem desconhecida. */
+  public void updateCreditLimit(byte[] creditLimitEnc, CardProfileSource creditLimitSource) {
     this.creditLimitEnc = creditLimitEnc;
+    this.creditLimitSource = creditLimitSource;
   }
 
   public void updateCreditBalance(byte[] creditBalanceEnc) {
@@ -148,5 +163,9 @@ public class CardProfile extends BaseEntity {
       throw new IllegalArgumentException("Dia do cartão deve estar entre 1 e 31");
     }
     return day;
+  }
+
+  private static Integer optionalDay(Integer day) {
+    return day == null ? null : validDay(day);
   }
 }

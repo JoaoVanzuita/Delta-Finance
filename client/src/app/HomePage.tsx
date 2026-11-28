@@ -31,7 +31,7 @@ const MODULES = [
   {
     icon: Target,
     title: 'Metas e reconciliação',
-    description: 'Planejamento explícito e conferência entre o local e o provedor.',
+    description: 'Planejamento explícito e conciliação com a instituição.',
   },
 ] as const
 
@@ -67,9 +67,6 @@ export function HomePage() {
           <h2 id="modules-heading" className="text-section-title font-semibold text-ink">
             O que você encontra
           </h2>
-          <p className="max-w-prose text-body-sm text-ink-muted">
-            A base de identidade, sessão e isolamento por usuário protege todos os fluxos abaixo.
-          </p>
         </div>
 
         <ul className="grid gap-3 sm:grid-cols-2">

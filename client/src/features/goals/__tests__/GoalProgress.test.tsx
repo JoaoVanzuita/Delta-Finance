@@ -261,8 +261,8 @@ describe('metas financeiras', () => {
     await user.click(within(card).getByRole('button', { name: 'Ver detalhes' }))
     const drawer = await screen.findByRole('dialog', { name: 'Reserva de emergência' })
     expect(within(drawer).getByText('Guardar para a viagem de 2027.')).toBeInTheDocument()
-    expect(within(drawer).getByText(/Conta Alfa/)).toBeInTheDocument()
-    expect(within(drawer).getByText(/Capacidade da fonte excedida/)).toBeInTheDocument()
+    expect(within(drawer).getAllByText(/Conta Alfa/)[0]).toBeInTheDocument()
+    expect(within(drawer).getByText(/Capacidade da fonte .* excedida/)).toBeInTheDocument()
   })
 
   it('distingue todos os estados e mostra excesso sobre a meta', async () => {

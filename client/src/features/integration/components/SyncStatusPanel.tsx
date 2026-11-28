@@ -10,6 +10,7 @@ import { Card } from '@/components/ui/card'
 import { Drawer } from '@/components/ui/drawer'
 import { SectionHeader } from '@/components/ui/page-header'
 import { ApiError } from '@/lib/api/problem'
+import { plural } from '@/lib/format'
 
 import { syncApi, type Connection, type SyncRun } from '@/lib/api/finance'
 import { queryKeys } from '@/lib/query-keys'
@@ -38,9 +39,10 @@ function toneVariant(tone: 'positive' | 'attention' | 'neutral') {
 
 function runSummary(run: SyncRun): string {
   const parts: string[] = []
-  if (run.readCount !== undefined) parts.push(`${run.readCount} lida(s)`)
-  if (run.createdCount !== undefined) parts.push(`${run.createdCount} nova(s)`)
-  if (run.updatedCount !== undefined) parts.push(`${run.updatedCount} atualizada(s)`)
+  if (run.readCount !== undefined) parts.push(plural(run.readCount, 'lida', 'lidas'))
+  if (run.createdCount !== undefined) parts.push(plural(run.createdCount, 'nova', 'novas'))
+  if (run.updatedCount !== undefined)
+    parts.push(plural(run.updatedCount, 'atualizada', 'atualizadas'))
   if (run.failedCount) parts.push(`${run.failedCount} com falha`)
   return parts.length > 0 ? parts.join(' · ') : 'Sem contadores informados'
 }
@@ -89,8 +91,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
     <section aria-labelledby="sync-heading" className="space-y-4">
       <Card className="p-5 sm:p-6">
         <SectionHeader
-          title="Sincronização"
-          description="A sincronização lê os dados do provedor; consultar agora não atualiza a instituição de origem."
+          title="Última importação"
           actions={
             <Button
               variant="secondary"
@@ -107,7 +108,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
         />
 
         <div id="sync-heading" className="sr-only">
-          Sincronização
+          Última importação
         </div>
 
         {statusQuery.isLoading ? (
@@ -142,23 +143,19 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
               <Badge variant={toneVariant(overall.tone)}>{overall.label}</Badge>
             </div>
 
-            <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <dl className="mt-4 grid gap-3 sm:grid-cols-3">
               <div className="rounded-card border border-line bg-surface p-3">
                 <dt className="text-caption font-medium text-ink-muted">Conexões cadastradas</dt>
                 <dd className="numeric mt-1 text-body-sm text-ink">{statusConnections.length}</dd>
               </div>
               <div className="rounded-card border border-line bg-surface p-3">
-                <dt className="text-caption font-medium text-ink-muted">Última tentativa local</dt>
-                <dd className="mt-1 text-body-sm text-ink">
-                  {formatDateTime(integration?.lastSyncAttemptAt)}
-                </dd>
-              </div>
-              <div className="rounded-card border border-line bg-surface p-3">
                 <dt className="text-caption font-medium text-ink-muted">
-                  Última sincronização local bem-sucedida
+                  Última atualização local
                 </dt>
                 <dd className="mt-1 text-body-sm text-ink">
-                  {formatDateTime(integration?.lastSuccessfulSyncAt)}
+                  {formatDateTime(
+                    integration?.lastSuccessfulSyncAt ?? integration?.lastSyncAttemptAt,
+                  )}
                 </dd>
               </div>
               <div className="rounded-card border border-line bg-surface p-3">
@@ -170,7 +167,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
             {overallQuality ? (
               <dl className="mt-3 grid gap-2 text-body-sm sm:grid-cols-2 lg:grid-cols-4">
                 {[
-                  ['Provedor atualizado', overallQuality.updatedCount],
+                  ['Dados atualizados', overallQuality.updatedCount],
                   ['Possivelmente desatualizado', overallQuality.possiblyOutdatedCount],
                   ['Desconhecido', overallQuality.unknownCount],
                   ['Importação pendente', overallQuality.importPendingCount],
@@ -216,7 +213,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
         {transient && !actionConnections.length ? (
           <Alert
             variant="warning"
-            title="Falha temporária do provedor"
+            title="Falha temporária na atualização"
             className="mt-4"
             role="status"
           >
@@ -243,7 +240,6 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
       <Card className="p-5 sm:p-6">
         <SectionHeader
           title="Histórico de sincronizações"
-          description="Códigos técnicos aparecem apenas nos detalhes."
           actions={
             runs.length > 0 ? (
               <Button
@@ -313,7 +309,8 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
                   ) : null}
                 </div>
                 <p className="text-caption text-ink-muted">
-                  Concluída em {formatDateTime(run.finishedAt)}
+                  {run.status === 'FAILED' ? 'Término' : 'Concluída em'}{' '}
+                  {formatDateTime(run.finishedAt)}
                 </p>
               </li>
             ))}
@@ -358,7 +355,9 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
                       </dd>
                     </div>
                     <div>
-                      <dt className="inline font-medium text-ink">Concluída em: </dt>
+                      <dt className="inline font-medium text-ink">
+                        {run.status === 'FAILED' ? 'Término: ' : 'Concluída em: '}
+                      </dt>
                       <dd className="inline">{formatDateTime(run.finishedAt)}</dd>
                     </div>
                     <div>

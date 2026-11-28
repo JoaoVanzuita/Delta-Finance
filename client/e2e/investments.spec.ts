@@ -461,8 +461,6 @@ test('mostra resumo, filtros e proventos sem recomendação', async ({ page }) =
   await expect(page.getByRole('heading', { level: 1, name: 'Investimentos' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Cobertura da importação' })).toBeVisible()
   await expect(page.getByText('R$ 1.500,00').first()).toBeVisible()
-  await page.getByText('Limites deste módulo').click()
-  await expect(page.getByText(/não há recomendação de compra, venda ou alocação/i)).toBeVisible()
 
   await page.getByRole('tab', { name: 'Posições' }).click()
   await expect(page).toHaveURL(/tab=positions/)
@@ -541,7 +539,7 @@ test('explica ausência de proventos sem inventar dados', async ({ page }) => {
 
   await expect(page.getByText('Cobertura de investimentos não informada')).toBeVisible()
   await page.getByRole('tab', { name: 'Proventos' }).click()
-  await expect(page.getByText(/nenhum provento informado pelo provedor/i)).toBeVisible()
+  await expect(page.getByText('Nenhum provento no período')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Posições manuais' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /importar/i })).toHaveCount(0)
 })

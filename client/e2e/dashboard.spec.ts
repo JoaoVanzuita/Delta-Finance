@@ -320,7 +320,6 @@ test('primeira dobra tem saldo-âncora, até quatro blocos e um único gráfico 
   await expect(page.getByRole('heading', { level: 2, name: 'Saldo em contas' })).toBeVisible()
   await expect(page.getByRole('heading', { level: 3, name: 'Resultado do período' })).toBeVisible()
   await expect(page.getByText(/R\$\s*1\.100,00/).first()).toBeVisible()
-  await expect(page.getByText(/Não é fluxo de caixa/)).toBeVisible()
   await expect(page.getByText('Aportes no período')).toHaveCount(0)
   await expect(page.getByRole('img', { name: /Evolução de receitas/i })).toHaveAttribute(
     'viewBox',
@@ -399,7 +398,7 @@ test('atenção mostra fatura próxima e ação única, sem “sem categoria”'
 
   const attention = page.getByRole('region', { name: 'Precisa de atenção' })
   await expect(attention.getByText('Fatura de Cartão Alfa')).toBeVisible()
-  await expect(attention.getByText('Vence em 2 dia(s).', { exact: false })).toBeVisible()
+  await expect(attention.getByText('Vence em 2 dias.', { exact: false })).toBeVisible()
   await expect(attention.getByRole('link', { name: 'Revisar fatura' })).toHaveAttribute(
     'href',
     '/invoices/inv-1',
@@ -459,7 +458,6 @@ test('ocultar valores mascara texto, acessibilidade e persiste por usuário sem 
       ],
     )
   expect(await scan()).toEqual([])
-  await expect(page.getByText('Dados manuais')).toBeVisible()
 
   // Tooltip da série aberto por teclado.
   await page

@@ -46,12 +46,12 @@ export function WealthHistorySection() {
   const capture = useMutation({
     mutationFn: () => wealthApi.createWealthSnapshot({}),
     onSuccess: async () => {
-      setMessage('Snapshot registrado.')
+      setMessage('Registro criado.')
       await invalidateWealthViews(queryClient)
     },
     onError: (caught) => {
       setMessage(
-        caught instanceof ApiError ? caught.message : 'Não foi possível registrar o snapshot.',
+        caught instanceof ApiError ? caught.message : 'Não foi possível registrar a posição.',
       )
     },
   })
@@ -65,7 +65,9 @@ export function WealthHistorySection() {
           <h2 id="wealth-history-heading" className="text-section-title font-semibold text-ink">
             Evolução patrimonial
           </h2>
-          <p className="text-caption text-ink-muted">Histórico começa no primeiro snapshot.</p>
+          <p className="text-caption text-ink-muted">
+            O histórico começa no primeiro registro mensal.
+          </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <div className="flex flex-wrap gap-1" aria-label="Período do histórico">
@@ -91,7 +93,7 @@ export function WealthHistorySection() {
             leadingIcon={<Camera aria-hidden="true" className="size-4" />}
             onClick={() => capture.mutate()}
           >
-            Registrar snapshot
+            Registrar posição
           </Button>
         </div>
       </div>
@@ -116,8 +118,8 @@ export function WealthHistorySection() {
       ) : null}
       {historyQuery.isSuccess && points.length === 0 ? (
         <p className="rounded-card border border-dashed border-line-strong bg-surface p-4 text-body-sm text-ink-muted">
-          Ainda não há snapshots. O primeiro será criado no próximo fechamento mensal ou em
-          “Registrar snapshot”.
+          Ainda não há histórico. O primeiro registro é criado no próximo fechamento mensal ou em
+          “Registrar posição”.
         </p>
       ) : null}
 

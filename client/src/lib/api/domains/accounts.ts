@@ -4,6 +4,7 @@ import { api } from '../client'
 
 export type Account = components['schemas']['Account']
 export type AccountList = components['schemas']['AccountList']
+export type AccountCashSummary = components['schemas']['AccountCashSummary']
 export type ReservedBalance = components['schemas']['ReservedBalance']
 export type ReservedBalanceAmount = components['schemas']['ReservedBalanceAmount']
 export type ReservedBalanceList = components['schemas']['ReservedBalanceList']
@@ -16,6 +17,10 @@ export type AccountUpdateInput = components['schemas']['AccountUpdateRequest']
 export const accountsApi = {
   accounts: () => api.get<AccountList>('/accounts'),
   account: (id: string) => api.get<Account>(`/accounts/${id}`),
+  cashSummary: (id: string, from: string, to: string) =>
+    api.get<AccountCashSummary>(
+      `/accounts/${id}/cash-summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    ),
   createAccount: (input: ManualAccountInput) => api.post<Account>('/accounts', input),
   updateAccount: (id: string, input: AccountUpdateInput) =>
     api.patch<Account>(`/accounts/${id}`, input),

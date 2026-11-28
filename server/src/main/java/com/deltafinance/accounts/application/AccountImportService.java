@@ -62,6 +62,7 @@ public class AccountImportService {
   private final CryptoService cryptoService;
   private final IndexHmacService hmacService;
   private final SyncCancellationRegistry cancellationRegistry;
+  private final CardBillImportQualityPort cardBillQualityPort;
   private final Clock clock;
 
   public AccountImportService(
@@ -74,6 +75,7 @@ public class AccountImportService {
       CryptoService cryptoService,
       IndexHmacService hmacService,
       SyncCancellationRegistry cancellationRegistry,
+      CardBillImportQualityPort cardBillQualityPort,
       Clock clock) {
     this.accountRepository = accountRepository;
     this.cardProfileRepository = cardProfileRepository;
@@ -84,10 +86,12 @@ public class AccountImportService {
     this.cryptoService = cryptoService;
     this.hmacService = hmacService;
     this.cancellationRegistry = cancellationRegistry;
+    this.cardBillQualityPort = cardBillQualityPort;
     this.clock = clock;
   }
 
-  public int importAccounts(PluggyIntegration integration, UUID connectionId, String itemId) {
+  public AccountImportResult importAccounts(
+      PluggyIntegration integration, UUID connectionId, String itemId) {
     cancellationRegistry.checkpoint();
     String apiKey = authClient.getApiKey(integration);
     PluggyModels.PluggyItem item;
@@ -103,25 +107,27 @@ public class AccountImportService {
 
     Instant now = clock.now();
     List<byte[]> seenHashes = new ArrayList<>();
+    boolean billsReadFailed = false;
     for (PluggyModels.PluggyAccount imported : page.items()) {
       cancellationRegistry.checkpoint();
       seenHashes.add(hmacService.externalIdHash("pluggy", imported.externalId()));
-      upsert(
-          integration.getUserId(),
-          connectionId,
-          imported,
-          item.institutionName(),
-          now,
-          apiKey,
-          page.complete(),
-          item.openFinance());
+      billsReadFailed |=
+          upsert(
+              integration.getUserId(),
+              connectionId,
+              imported,
+              item.institutionName(),
+              now,
+              apiKey,
+              page.complete(),
+              item.openFinance());
     }
     // Lista vazia é inconclusiva: não marque ausências a partir dela. Só uma leitura completa
     // com ao menos uma conta prova que as demais deixaram de existir.
     if (page.complete() && !page.items().isEmpty()) {
       markMissingUnavailable(connectionId, seenHashes);
     }
-    return page.items().size();
+    return new AccountImportResult(page.items().size(), billsReadFailed);
   }
 
   private void markMissingUnavailable(UUID connectionId, List<byte[]> seenHashes) {
@@ -142,7 +148,7 @@ public class AccountImportService {
     }
   }
 
-  private void upsert(
+  private boolean upsert(
       UUID userId,
       UUID connectionId,
       PluggyModels.PluggyAccount imported,
@@ -201,12 +207,17 @@ public class AccountImportService {
         userId, connectionId, account, imported, now, complete, openFinance, apiKey);
 
     if (account.getType() == AccountType.CREDIT) {
-      List<PluggyModels.PluggyBill> bills = loadBills(apiKey, imported.externalId());
-      upsertCardProfile(userId, account.getId(), imported, bills);
-      if (!bills.isEmpty()) {
-        eventPublisher.publishEvent(new CardBillsFetchedEvent(userId, account.getId(), bills));
+      BillRead read = loadBills(apiKey, imported.externalId());
+      upsertCardProfile(userId, account.getId(), imported, read.bills());
+      // O resultado é gravado por cartão: outro cartão da mesma conexão pode ter lido com sucesso.
+      cardBillQualityPort.record(userId, connectionId, account.getId(), read.failed());
+      if (!read.bills().isEmpty()) {
+        eventPublisher.publishEvent(
+            new CardBillsFetchedEvent(userId, account.getId(), read.bills()));
       }
+      return read.failed();
     }
+    return false;
   }
 
   private void upsertReservedBalances(
@@ -341,16 +352,35 @@ public class AccountImportService {
       }
     }
 
-    // Sem ciclo utilizável, não invente 1/1: o cartão fica sem perfil até o usuário configurar.
-    // Se já existe perfil (do usuário ou de um provedor anterior), preserve-o.
-    if (existing == null && (providerClosing == null || providerDue == null)) {
+    BigDecimal limit = decimal(creditData, "creditLimit");
+    BigDecimal availableLimit = decimal(creditData, "availableCreditLimit");
+    String last4 = lastFour(imported.number());
+    boolean hasDeclaredMetadata =
+        creditData != null
+            && !creditData.isMissingNode()
+            && !creditData.isNull()
+            && (limit != null
+                || availableLimit != null
+                || text(creditData, "brand") != null
+                || text(creditData, "level") != null
+                || last4 != null);
+
+    // Sem ciclo e sem metadados não há o que representar. Com limites e bandeira, o perfil existe
+    // apenas como metadado: o cartão continua sem ciclo e não gera faturas.
+    if (existing == null
+        && (providerClosing == null || providerDue == null)
+        && !hasDeclaredMetadata) {
       return;
     }
 
     CardProfile profile =
         existing == null
             ? new CardProfile(
-                userId, accountId, providerClosing, providerDue, CardProfileSource.PROVIDER)
+                userId,
+                accountId,
+                providerClosing != null && providerDue != null ? providerClosing : null,
+                providerClosing != null && providerDue != null ? providerDue : null,
+                CardProfileSource.PROVIDER)
             : existing;
     if (profile.getSource() != CardProfileSource.USER
         && providerClosing != null
@@ -358,15 +388,15 @@ public class AccountImportService {
       profile.applyProviderCycle(providerClosing, providerDue);
     }
 
-    BigDecimal limit = decimal(creditData, "creditLimit");
-    if (limit != null) {
+    // Limite informado pelo titular é uma correção local e prevalece sobre a sincronização
+    // posterior; o ciclo já segue a mesma precedência acima.
+    if (limit != null && profile.getCreditLimitSource() != CardProfileSource.USER) {
       profile.updateCreditLimit(
           cryptoService.encrypt(
               limit.toPlainString(),
-              new CryptoContext(userId, CARD_TABLE, "credit_limit", profile.getId())));
+              new CryptoContext(userId, CARD_TABLE, "credit_limit", profile.getId())),
+          CardProfileSource.PROVIDER);
     }
-    BigDecimal availableLimit = decimal(creditData, "availableCreditLimit");
-    String last4 = lastFour(imported.number());
     profile.updateProviderMetadata(
         text(creditData, "brand"),
         text(creditData, "level"),
@@ -411,22 +441,23 @@ public class AccountImportService {
   }
 
   /**
-   * Infere o ciclo a partir do histórico de Bills do cartão.
+   * Lê as Bills do cartão e informa se a leitura falhou.
    *
-   * <p>O vencimento pode variar por fim de semana/feriado; por isso o dia é escolhido pela
-   * ocorrência mais frequente entre as últimas faturas, com desempate pela mais recente. Falhas são
-   * opcionais: a sincronização continua e o cartão permanece sem ciclo até configuração manual.
+   * <p>A falha não interrompe a importação de contas; o produto de cartões registra a leitura
+   * parcial e a última Bill persistida continua sendo a evidência conhecida.
    */
-  private List<PluggyModels.PluggyBill> loadBills(String apiKey, String externalAccountId) {
+  private BillRead loadBills(String apiKey, String externalAccountId) {
     try {
-      return dataClient.listBills(apiKey, externalAccountId);
+      return new BillRead(dataClient.listBills(apiKey, externalAccountId), false);
     } catch (RuntimeException exception) {
       LOG.warn(
           "Não foi possível ler as faturas do cartão a partir do provedor: {}",
           exception.getClass().getSimpleName());
-      return List.of();
+      return new BillRead(List.of(), true);
     }
   }
+
+  private record BillRead(List<PluggyModels.PluggyBill> bills, boolean failed) {}
 
   /**
    * Infere o ciclo pela ocorrência mais frequente entre as últimas Bills.

@@ -47,6 +47,7 @@ const IDEMPOTENT_OPERATIONS: ReadonlyArray<{
   { method: 'PATCH', path: /^\/invoice-items\/[^/]+$/ },
   { method: 'DELETE', path: /^\/invoice-items\/[^/]+$/ },
   { method: 'POST', path: /^\/invoices\/[^/]+\/payments$/ },
+  { method: 'POST', path: /^\/invoices\/[^/]+\/payment-pairs\/decision$/ },
   { method: 'POST', path: /^\/transactions\/category-batches\/preview$/ },
   { method: 'POST', path: /^\/transactions\/category-batches\/[^/]+\/apply$/ },
   { method: 'POST', path: /^\/transactions\/category-batches\/[^/]+\/undo$/ },
@@ -75,6 +76,8 @@ interface RequestOptions {
   readonly body?: unknown
   readonly headers?: HeadersInit
   readonly signal?: AbortSignal
+  /** Reutiliza a chave de uma intenção já enviada, inclusive após resposta perdida. */
+  readonly idempotencyKey?: string
 }
 
 let csrfBootstrap: Promise<void> | null = null
@@ -259,9 +262,12 @@ async function download(path: string): Promise<Blob> {
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET'
   const unsafe = method !== 'GET'
-  // Uma chave por operação crítica; o mesmo valor é reutilizado no retry de CSRF.
-  // Demais mutações não enviam o cabeçalho. A chave nunca vai para storage.
-  const idempotencyKey = usesIdempotency(method, path) ? newIdempotencyKey() : undefined
+  // Uma chave por operação crítica; o mesmo valor é reutilizado no retry de CSRF e pode ser
+  // fornecido pelo chamador para retomar a mesma intenção após resposta perdida. A chave nunca vai
+  // para storage.
+  const idempotencyKey = usesIdempotency(method, path)
+    ? (options.idempotencyKey ?? newIdempotencyKey())
+    : undefined
 
   if (unsafe) {
     await ensureCsrfToken()
@@ -288,7 +294,8 @@ function newIdempotencyKey(): string {
 
 export const api = {
   get: <T>(path: string, signal?: AbortSignal) => apiRequest<T>(path, { method: 'GET', signal }),
-  post: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'POST', body }),
+  post: <T>(path: string, body?: unknown, idempotencyKey?: string) =>
+    apiRequest<T>(path, { method: 'POST', body, idempotencyKey }),
   put: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'PUT', body }),
   patch: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'PATCH', body }),
   delete: <T>(path: string) => apiRequest<T>(path, { method: 'DELETE' }),

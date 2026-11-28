@@ -144,7 +144,7 @@ describe('reconciliação', () => {
     document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
   })
 
-  it('mostra a frase financeira, diferença de dias e confirma explicitamente', async () => {
+  it('usa o tipo da sugestão como título e mostra cada lado uma vez', async () => {
     const fetchMock = stubApi()
     const user = userEvent.setup()
     renderWithProviders(<ReconciliationPage />, { route: '/reconciliation' })
@@ -152,21 +152,32 @@ describe('reconciliação', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Reconciliação' }),
     ).toBeInTheDocument()
-    expect(await screen.findByText(/Saída de R\$\s*1\.500,00 na Conta Casa/)).toBeInTheDocument()
-    expect(screen.getByText(/entrada de R\$\s*1\.500,00 na Poupança/)).toBeInTheDocument()
-    expect(screen.getByText(/Diferença: R\$\s*0,00 · 1 dia/)).toBeInTheDocument()
-    expect(screen.getByText(/Motivo:/)).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Transferência entre contas' }),
+    ).toBeInTheDocument()
 
+    // Conta, data, valor e descrição aparecem uma única vez por lado.
+    expect(screen.getAllByText('Saída')).toHaveLength(1)
+    expect(screen.getAllByText('Entrada')).toHaveLength(1)
+    expect(screen.getAllByText('Conta Casa')).toHaveLength(1)
+    expect(screen.getAllByText('Poupança')).toHaveLength(1)
+    expect(screen.getAllByText('Transferência enviada')).toHaveLength(1)
+    expect(screen.getAllByText('Transferência recebida')).toHaveLength(1)
+    expect(screen.getAllByText(/R\$\s*1\.500,00/)).toHaveLength(2)
+
+    // O título não repete os nomes e valores que já estão logo abaixo.
+    expect(screen.queryByText(/Saída de R\$\s*1\.500,00 na Conta Casa/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Diferença: R\$\s*0,00 · 1 dia/)).toBeInTheDocument()
+
+    // O motivo financeiro fica sob demanda.
     const summary = screen.getByText('Por que sugerimos?')
     const disclosure = summary.closest('details') as HTMLDetailsElement
     expect(disclosure.open).toBe(false)
-    const score = within(disclosure).getByText('96 de 100')
-    expect(score.closest('details')).toBe(disclosure)
-    expect(within(disclosure).getByText('v2')).toBeInTheDocument()
-
     await user.click(summary)
     expect(disclosure.open).toBe(true)
-    expect(within(disclosure).getByText(/Tolerância e janela/)).toBeInTheDocument()
+    expect(within(disclosure).getByText(/Valor dentro da tolerância/)).toBeInTheDocument()
+    expect(within(disclosure).queryByText(/Score/)).not.toBeInTheDocument()
+    expect(within(disclosure).queryByText(/Versão dos critérios/)).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Confirmar correspondência' }))
     expect(
@@ -185,7 +196,7 @@ describe('reconciliação', () => {
     const user = userEvent.setup()
     renderWithProviders(<ReconciliationPage />, { route: '/reconciliation' })
 
-    await screen.findByText(/Saída de R\$/)
+    await screen.findByRole('heading', { name: 'Transferência entre contas' })
     await user.click(screen.getByRole('button', { name: 'Rejeitar' }))
 
     expect(
@@ -194,7 +205,7 @@ describe('reconciliação', () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/match-1/reject'))).toBe(true)
   })
 
-  it('bloqueia confirmação quando uma perna não está disponível', async () => {
+  it('bloqueia confirmação e mostra uma única explicação quando falta uma perna', async () => {
     stubApi({
       match: {
         ...MATCH,
@@ -205,8 +216,11 @@ describe('reconciliação', () => {
     })
     renderWithProviders(<ReconciliationPage />, { route: '/reconciliation' })
 
-    expect(await screen.findByText(/entrada indisponível/)).toBeInTheDocument()
-    expect(screen.getByText('Perna indisponível')).toBeInTheDocument()
+    expect(await screen.findByText('Perna de entrada indisponível')).toBeInTheDocument()
+    expect(screen.getByText('Entrada')).toBeInTheDocument()
+    expect(screen.getAllByText(/não está mais disponível/)).toHaveLength(1)
+    expect(screen.queryByText('Transação não disponível.')).not.toBeInTheDocument()
+    expect(screen.getByText('Diferença indisponível')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Confirmar correspondência' })).toBeDisabled()
     expect(
       screen.queryByRole('button', { name: /Abrir transação: Transferência recebida/ }),
@@ -228,25 +242,63 @@ describe('reconciliação', () => {
     expect(screen.getByRole('button', { name: 'Confirmar correspondência' })).toBeDisabled()
   })
 
-  it('abre o detalhe da perna por GET /transactions/{id}', async () => {
+  it('mantém textos longos sem espaços legíveis e sem duplicação', async () => {
+    const longAccount = 'C'.repeat(176)
+    const longDescription = 'D'.repeat(390)
+    const longReason = 'R'.repeat(420)
+    stubApi({
+      match: {
+        ...MATCH,
+        debit: {
+          ...DEBIT_LEG,
+          accountName: longAccount,
+          description: longDescription,
+        },
+        reason: longReason,
+      },
+    })
+    renderWithProviders(<ReconciliationPage />, { route: '/reconciliation' })
+
+    expect(await screen.findByText(longDescription)).toBeInTheDocument()
+    expect(screen.getByText(longAccount)).toBeInTheDocument()
+    expect(screen.getAllByText(longDescription)).toHaveLength(1)
+    expect(screen.getAllByText(longAccount)).toHaveLength(1)
+
+    const summary = screen.getByText('Por que sugerimos?')
+    await userEvent.setup().click(summary)
+    expect(screen.getByText(longReason)).toBeInTheDocument()
+  })
+
+  it('abre o detalhe integral por GET /transactions/{id} e devolve o foco', async () => {
     const fetchMock = stubApi()
     const user = userEvent.setup()
     renderWithProviders(<ReconciliationPage />, { route: '/reconciliation' })
 
-    await screen.findByText(/Saída de R\$/)
-    await user.click(screen.getByRole('button', { name: /Abrir transação: Transferência enviada/ }))
+    await screen.findByRole('heading', { name: 'Transferência entre contas' })
+    const trigger = screen.getByRole('button', {
+      name: /Abrir transação: Transferência enviada/,
+    })
+    await user.click(trigger)
 
     expect(
       await screen.findByRole('heading', { name: 'Detalhes da transação' }),
     ).toBeInTheDocument()
     expect(await screen.findByText('Aguardando confirmação')).toBeInTheDocument()
-    expect(screen.getByText('Conta Casa')).toBeInTheDocument()
+    const drawer = screen.getByRole('dialog')
+    expect(within(drawer).getByText('Conta Casa')).toBeInTheDocument()
     expect(
       fetchMock.mock.calls.some(([url]) => String(url).includes('/transactions/tx-debit')),
     ).toBe(true)
 
+    const reason = within(drawer).getByText('Por que esta sugestão?')
+    await user.click(reason)
+    expect(within(drawer).getByText(/Valor dentro da tolerância/)).toBeInTheDocument()
+    expect(within(drawer).getByText(/Diferença entre os lançamentos/)).toBeInTheDocument()
+    expect(within(drawer).getByText(/1 dia entre os movimentos/)).toBeInTheDocument()
+
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('heading', { name: 'Detalhes da transação' })).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
   })
 
   it('permite abrir a justificativa e confirmar pelo teclado', async () => {
@@ -254,7 +306,7 @@ describe('reconciliação', () => {
     const user = userEvent.setup()
     renderWithProviders(<ReconciliationPage />, { route: '/reconciliation' })
 
-    await screen.findByText(/Saída de R\$/)
+    await screen.findByRole('heading', { name: 'Transferência entre contas' })
     const summary = screen.getByText('Por que sugerimos?')
     summary.focus()
     expect(summary).toHaveFocus()
@@ -283,7 +335,7 @@ describe('reconciliação', () => {
     const user = userEvent.setup()
     renderWithProviders(<ReconciliationPage />, { route: '/reconciliation' })
 
-    await screen.findByText(/Saída de R\$/)
+    await screen.findByRole('heading', { name: 'Transferência entre contas' })
     await user.click(screen.getByRole('button', { name: /Abrir transação: Transferência enviada/ }))
 
     expect(await screen.findByText('Não foi possível carregar a transação')).toBeInTheDocument()
@@ -298,7 +350,7 @@ describe('reconciliação', () => {
   it('não tem violações WCAG 2.1 A/AA', async () => {
     stubApi()
     renderWithProviders(<ReconciliationPage />, { route: '/reconciliation' })
-    await screen.findByText(/Saída de R\$/)
+    await screen.findByRole('heading', { name: 'Transferência entre contas' })
     await expectNoA11yViolations()
   })
 })

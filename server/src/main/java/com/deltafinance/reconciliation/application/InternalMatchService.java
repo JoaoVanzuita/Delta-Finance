@@ -53,8 +53,6 @@ public class InternalMatchService {
   /** Versão explícita dos critérios usados nas sugestões. */
   public static final String CRITERIA_VERSION = "v2";
 
-  private static final int TRANSFER_WINDOW_DAYS = 3;
-  private static final int CARD_PAYMENT_WINDOW_DAYS = 7;
   private static final BigDecimal MIN_TOLERANCE = new BigDecimal("0.01");
   private static final BigDecimal TOLERANCE_RATE = new BigDecimal("0.005");
   private static final BigDecimal THRESHOLD = new BigDecimal("80");
@@ -546,8 +544,7 @@ public class InternalMatchService {
     if (kind == null || debitAmount.signum() >= 0 || creditAmount.signum() <= 0) {
       return null;
     }
-    int window =
-        kind == InternalMatchKind.CARD_PAYMENT ? CARD_PAYMENT_WINDOW_DAYS : TRANSFER_WINDOW_DAYS;
+    int window = kind.windowDays();
     long dayDiff =
         Math.abs(
             Duration.between(
@@ -608,8 +605,7 @@ public class InternalMatchService {
     if (debitAmount.signum() >= 0 || creditAmount.signum() <= 0) {
       return "SIGN_MISMATCH";
     }
-    int window =
-        kind == InternalMatchKind.CARD_PAYMENT ? CARD_PAYMENT_WINDOW_DAYS : TRANSFER_WINDOW_DAYS;
+    int window = kind.windowDays();
     long dayDiff =
         Math.abs(
             Duration.between(

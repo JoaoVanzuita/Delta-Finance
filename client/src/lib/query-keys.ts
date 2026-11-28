@@ -9,6 +9,8 @@ export const queryKeys = {
   accounts: ['accounts'] as const,
   account: (id: string) => ['account', id] as const,
   accountReservedBalances: (id: string) => ['account', id, 'reserved-balances'] as const,
+  accountCashSummary: (id: string, from: string, to: string) =>
+    ['account', id, 'cash-summary', from, to] as const,
   reservedBalanceHistory: (id: string) => ['wealth', 'reserved-balance', id, 'history'] as const,
   accountPrefix: ['account'] as const,
 
@@ -37,6 +39,7 @@ export const queryKeys = {
 
   cards: ['cards'] as const,
   cardOverview: ['cards', 'overview'] as const,
+  cardInstallments: (invoiceIds: string) => ['cards', 'installments', invoiceIds] as const,
 
   invoices: ['invoices'] as const,
   invoicesByCard: (accountId: string) => ['invoices', accountId] as const,

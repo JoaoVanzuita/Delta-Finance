@@ -8,7 +8,7 @@ import type { DashboardSummary } from '@/features/dashboard/api'
 import { MoneyText } from '@/features/dashboard/visibility'
 import type { Connection, SyncStatus } from '@/lib/api/finance'
 import { cn } from '@/lib/cn'
-import { formatDate, formatDateTime } from '@/lib/format'
+import { formatDate, formatDateTime, plural } from '@/lib/format'
 
 interface DashboardAttentionProps {
   readonly summary: DashboardSummary
@@ -37,7 +37,7 @@ const TEMPORARY_CODES = new Set([
 
 const ACTION_MESSAGES: Record<string, string> = {
   USER_AUTHORIZATION_EXPIRED: 'Renove a autorização anual no Meu Pluggy.',
-  CONSENT_EXPIRED: 'O consentimento bancário expirou; renove a autorização no Meu Pluggy.',
+  CONSENT_EXPIRED: 'A autorização bancária expirou; renove no Meu Pluggy.',
   CREDENTIAL_FAILURE: 'Revise o Client ID e o Client Secret da integração.',
   LOGIN_ERROR: 'A instituição recusou o acesso; reabra a conexão no Meu Pluggy.',
   CONNECTION_UNAVAILABLE: 'A conexão não está disponível; reconecte a instituição.',
@@ -79,12 +79,12 @@ function latestTimestamp(values: ReadonlyArray<string | null | undefined>): stri
 
 function invoiceDueLabel(daysUntilDue: number): string {
   if (daysUntilDue < 0) {
-    return `Vencida há ${Math.abs(daysUntilDue)} dia(s).`
+    return `Vencida há ${plural(Math.abs(daysUntilDue), 'dia', 'dias')}.`
   }
   if (daysUntilDue === 0) {
     return 'Vence hoje.'
   }
-  return `Vence em ${daysUntilDue} dia(s).`
+  return `Vence em ${plural(daysUntilDue, 'dia', 'dias')}.`
 }
 
 /**
@@ -195,9 +195,9 @@ export function DashboardAttention({
     items.push({
       key: 'temporary-failure',
       tone: 'info',
-      title: 'Falha temporária do provedor',
+      title: 'Falha temporária na atualização',
       description:
-        'O provedor não respondeu na última tentativa. Os dados já importados continuam disponíveis e uma nova sincronização será tentada.',
+        'A instituição não respondeu na última tentativa. Os dados já importados continuam disponíveis e uma nova sincronização será tentada.',
       actionLabel: 'Ver conexões',
       actionTo: '/settings/integration',
     })
@@ -246,9 +246,6 @@ export function DashboardAttention({
         <h2 id="attention-heading" className="text-section-title font-semibold text-ink">
           Precisa de atenção
         </h2>
-        <p className="text-caption text-ink-muted">
-          Pendências não entram nos totais até serem efetivadas.
-        </p>
       </div>
 
       <ul className="grid gap-2 lg:grid-cols-2">

@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { CategoryIcon } from '@/features/categories/CategoryIcon'
 import type { ReportEntry } from '@/features/dashboard/api'
 import { MoneyText } from '@/features/dashboard/visibility'
-import { formatDate, formatPercent } from '@/lib/format'
+import { formatDate, formatPercent, plural } from '@/lib/format'
 
 import { entryHref } from '../entry-link'
 
@@ -37,7 +37,7 @@ export function drillDescriptionNode(
   if (drill.kind === 'category') {
     return (
       <>
-        <MoneyText value={drill.amount} /> em {drill.count} lançamento(s) ·{' '}
+        <MoneyText value={drill.amount} /> em {plural(drill.count, 'lançamento', 'lançamentos')} ·{' '}
         {formatPercent(drill.share, { maximumFractionDigits: 1 })} das {drill.noun}
       </>
     )
@@ -101,7 +101,7 @@ export function DashboardDrillDownDrawer({
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p role="status" className="text-caption text-ink-muted">
-            {entries.length} entrada(s) carregada(s)
+            {plural(entries.length, 'entrada carregada', 'entradas carregadas')}
           </p>
           {hasMore ? (
             <Button
@@ -137,9 +137,7 @@ export function DashboardDrillDownDrawer({
       {isError ? (
         <div role="alert" className="rounded-card border border-expense/30 bg-expense-soft p-4">
           <p className="text-body-sm font-semibold text-ink">Não foi possível carregar o detalhe</p>
-          <p className="mt-1 text-caption text-ink-muted">
-            O total permanece disponível. Tente novamente sem fechar o detalhamento.
-          </p>
+          <p className="mt-1 text-caption text-ink-muted">Tente novamente.</p>
           <Button
             type="button"
             variant="secondary"

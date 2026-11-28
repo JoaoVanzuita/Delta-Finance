@@ -84,7 +84,7 @@ export function InvestmentClassDrawer({
 
       {!loading && !error && sorted.length === 0 ? (
         <p className="rounded-card border border-dashed border-line-strong p-4 text-body-sm text-ink-muted">
-          O provedor informou esta classe na alocação, mas não devolveu os detalhes das posições
+          A instituição informou esta classe na alocação, mas não devolveu os detalhes das posições
           nesta leitura.
         </p>
       ) : null}

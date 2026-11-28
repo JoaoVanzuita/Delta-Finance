@@ -12,6 +12,9 @@ export type ProviderBill = components['schemas']['ProviderBill']
 export type ProviderBillPayment = components['schemas']['ProviderBillPayment']
 export type InvoicePayment = components['schemas']['InvoicePayment']
 export type InvoicePaymentInput = components['schemas']['InvoicePaymentRequest']
+export type InvoicePaymentPair = components['schemas']['InvoicePaymentPair']
+export type InvoicePaymentPairDecisionInput =
+  components['schemas']['InvoicePaymentPairDecisionRequest']
 export type InvoiceReconciliationInput = components['schemas']['InvoiceReconciliationRequest']
 export type CardProfileInput = components['schemas']['CardProfileRequest']
 export type CardProfile = components['schemas']['CardProfile']
@@ -22,7 +25,10 @@ export const cardsApi = {
   updateCardProfile: (accountId: string, input: CardProfileInput) =>
     api.put<CardProfile>(`/cards/${accountId}/profile`, input),
   cardOverview: () => api.get<CardOverview>('/cards/overview'),
-  invoices: (accountId: string) => api.get<InvoicePage>(`/cards/${accountId}/invoices`),
+  invoices: (accountId: string, cursor?: string) => {
+    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
+    return api.get<InvoicePage>(`/cards/${accountId}/invoices${query}`)
+  },
   invoice: (id: string) => api.get<InvoiceDetail>(`/invoices/${id}`),
   addInvoiceItem: (invoiceId: string, input: InvoiceItemInput) =>
     api.post<InvoiceItem>(`/invoices/${invoiceId}/items`, input),
@@ -31,8 +37,10 @@ export const cardsApi = {
   deleteInvoiceItem: (itemId: string) => api.delete<void>(`/invoice-items/${itemId}`),
   invoiceItemCorrections: (itemId: string) =>
     api.get<InvoiceItemCorrection[]>(`/invoice-items/${itemId}/corrections`),
-  addInvoicePayment: (invoiceId: string, input: InvoicePaymentInput) =>
-    api.post<InvoicePayment>(`/invoices/${invoiceId}/payments`, input),
+  addInvoicePayment: (invoiceId: string, input: InvoicePaymentInput, idempotencyKey?: string) =>
+    api.post<InvoicePayment>(`/invoices/${invoiceId}/payments`, input, idempotencyKey),
+  decidePaymentPair: (invoiceId: string, input: InvoicePaymentPairDecisionInput) =>
+    api.post<InvoiceDetail>(`/invoices/${invoiceId}/payment-pairs/decision`, input),
   reconcileInvoiceProvider: (invoiceId: string, input: InvoiceReconciliationInput) =>
     api.post<InvoiceDetail>(`/invoices/${invoiceId}/reconcile-provider`, input),
 }

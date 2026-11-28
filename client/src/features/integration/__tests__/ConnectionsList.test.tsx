@@ -206,16 +206,16 @@ describe('remoção de conexão', () => {
     stubApi()
     renderWithProviders(<ConnectionsList connections={[CONNECTION]} configured />)
 
-    expect(screen.getByText('Sincronização no provedor')).toBeInTheDocument()
-    expect(screen.getByText('Consulta do Delta')).toBeInTheDocument()
-    expect(screen.getByText('Importação local concluída')).toBeInTheDocument()
-    expect(screen.getByText('Provedor atualizado')).toBeInTheDocument()
+    expect(screen.getByText('Instituição atualizou')).toBeInTheDocument()
+    expect(screen.getByText('Delta consultou')).toBeInTheDocument()
+    expect(screen.getByText('Importação concluída')).toBeInTheDocument()
+    expect(screen.getByText('Dados atualizados')).toBeInTheDocument()
     expect(screen.getByText(/Cobertura parcial/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Verificar dados disponíveis' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sincronizar agora' })).not.toBeInTheDocument()
     expect(
       screen.getByText(
-        /Consulta e importa o que o provedor já disponibilizou. Não solicita atualização imediata à instituição./,
+        /Consulta e importa o que a instituição já disponibilizou. Não solicita atualização imediata à instituição./,
       ),
     ).toBeInTheDocument()
   })
@@ -295,7 +295,7 @@ describe('remoção de conexão', () => {
     }
     renderWithProviders(<ConnectionsList connections={[partial]} configured />)
 
-    expect(screen.getByText(/Os dados anteriores foram preservados/)).toBeInTheDocument()
+    expect(screen.getByText(/A última cobertura conhecida continua disponível/)).toBeInTheDocument()
   })
 
   it('não tem violações de acessibilidade na CTA e no resumo', async () => {

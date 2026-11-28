@@ -17,6 +17,10 @@ import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -1338,6 +1342,171 @@ class InvoiceIT extends PostgresTestBase {
     assertThat(cardCreditBalance()).isEqualTo("20.00");
   }
 
+  @Test
+  void moedaDiferenteNaoCompoeOCicloNemLiquidaAFatura() throws Exception {
+    createCardTransaction("DEBIT", "-30.00", "2026-11-20");
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-usd-purchase",
+            "acc-card",
+            "Compra exterior",
+            "50.00",
+            "2026-11-21",
+            "POSTED",
+            null,
+            "USD",
+            null));
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-usd-payment",
+            "acc-card",
+            "Pagamento recebido",
+            "-100.00",
+            "2026-11-22",
+            "POSTED",
+            "Credit card payment",
+            "USD",
+            null));
+    sync();
+
+    String invoiceId = invoiceForCycle("2026-11-06").path("id").asString();
+    JsonNode withoutConversion = invoiceDetail(invoiceId);
+    assertThat(withoutConversion.path("total").asString()).isEqualTo("30.00");
+    assertThat(withoutConversion.path("items")).hasSize(1);
+    assertThat(withoutConversion.path("payments")).isEmpty();
+    assertThat(withoutConversion.path("outstanding").asString()).isEqualTo("30.00");
+    JsonNode usdPurchase = findTransactionByDescription(transactions(), "Compra exterior");
+    assertThat(usdPurchase.path("currency").asString()).isEqualTo("USD");
+
+    // Conversão explícita para a moeda do cartão: o valor convertido entra uma única vez.
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-usd-converted",
+            "acc-card",
+            "Compra convertida",
+            "5.00",
+            "2026-11-21",
+            "POSTED",
+            null,
+            "USD",
+            "27.00"));
+    sync();
+
+    JsonNode convertedTransaction =
+        findTransactionByDescription(transactions(), "Compra convertida");
+    assertThat(convertedTransaction.path("currency").asString()).isEqualTo("BRL");
+    assertThat(convertedTransaction.path("invoiceId").asString()).isEqualTo(invoiceId);
+    JsonNode withConversion = invoiceDetail(invoiceId);
+    assertThat(withConversion.path("items")).hasSize(2);
+    assertThat(withConversion.path("items").get(0).path("amount").asString()).isEqualTo("30.00");
+    assertThat(withConversion.path("items").get(1).path("amount").asString()).isEqualTo("27.00");
+    assertThat(withConversion.path("total").asString()).isEqualTo("57.00");
+    assertThat(withConversion.path("items")).hasSize(2);
+    assertThat(withConversion.path("payments")).isEmpty();
+    assertThat(withConversion.path("outstanding").asString()).isEqualTo("57.00");
+  }
+
+  @Test
+  void pernaBancariaEmDiaSeguinteNaoDuplicaODebito() throws Exception {
+    String manual = createManualAccount("Conta perna seguinte", "500.00");
+    createCardTransaction("DEBIT", "-300.00", "2026-10-03");
+    String invoiceId = invoiceForCycle("2026-09-06").path("id").asString();
+
+    // A perna bancária efetiva cai no dia seguinte ao registro manual/importado.
+    String bankLeg =
+        json(alice
+                .post(
+                    "/api/v1/transactions",
+                    Map.of(
+                        "accountId",
+                        manual,
+                        "type",
+                        "DEBIT",
+                        "postedOn",
+                        "2026-10-21",
+                        "amount",
+                        "-100.00",
+                        "description",
+                        "Pagamento fatura cartão"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    alice
+        .post(
+            "/api/v1/invoices/" + invoiceId + "/payments",
+            Map.of("paymentAccountId", manual, "amount", "100.00", "paidOn", "2026-10-20"))
+        .andExpect(status().isCreated());
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-bank-leg-next-day",
+            "acc-card",
+            "Pagamento recebido",
+            "-100.00",
+            "2026-10-20",
+            "POSTED",
+            "Credit card payment"));
+    PLUGGY.setCreditCardMetadata("tx-bank-leg-next-day", Map.of("billForecastDate", "2026-11"));
+    sync();
+
+    JsonNode matches =
+        json(
+            alice
+                .get("/api/v1/internal-matches?status=PENDING")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    JsonNode paymentMatch = null;
+    for (JsonNode candidate : matches.path("items")) {
+      if ("CARD_PAYMENT".equals(candidate.path("kind").asString())) {
+        paymentMatch = candidate;
+      }
+    }
+    assertThat(paymentMatch).isNotNull();
+    assertThat(paymentMatch.path("debit").path("id").asString()).isEqualTo(bankLeg);
+    alice
+        .post("/api/v1/internal-matches/" + paymentMatch.path("id").asString() + "/confirm", null)
+        .andExpect(status().isOk());
+
+    JsonNode pair = invoiceDetail(invoiceId).path("paymentPairs").get(0);
+    Map<String, Object> same = new LinkedHashMap<>();
+    same.put("manualPaymentId", pair.path("manualPaymentId").asString());
+    same.put("importedPaymentId", pair.path("importedPaymentId").asString());
+    same.put("decision", "SAME_PAYMENT");
+    alice
+        .post("/api/v1/invoices/" + invoiceId + "/payment-pairs/decision", same)
+        .andExpect(status().isOk());
+
+    JsonNode account =
+        json(
+            alice
+                .get("/api/v1/accounts/" + manual)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(account.path("currentBalance").asString()).isEqualTo("400.00");
+    JsonNode cash =
+        json(
+            alice
+                .get("/api/v1/accounts/" + manual + "/cash-summary?from=2026-10-01&to=2026-10-31")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(cash.path("outflows").asString()).isEqualTo("100.00");
+    JsonNode decided = invoiceDetail(invoiceId);
+    assertThat(decided.path("paymentsTotal").asString()).isEqualTo("100.00");
+    assertThat(decided.path("outstanding").asString()).isEqualTo("200.00");
+  }
+
   private JsonNode invoiceForCycle(String cycleStart) throws Exception {
     for (JsonNode invoice : invoices().path("items")) {
       if (cycleStart.equals(invoice.path("cycleStart").asString())) {
@@ -1412,6 +1581,1061 @@ class InvoiceIT extends PostgresTestBase {
       }
     }
     assertThat(invoicesWithItem).isEqualTo(3);
+  }
+
+  @Test
+  void cashSummaryDaContaManualSomaTransferenciaEPagamentoSemDuplaContagem() throws Exception {
+    createCardTransaction("DEBIT", "-300.00", "2026-10-03");
+    JsonNode invoice = invoiceForCycle("2026-09-06");
+    String invoiceId = invoice.path("id").asString();
+    String manual = createManualAccount("Carteira caixa", "500.00");
+    String destination = createManualAccount("Reserva destino", "0.00");
+
+    Map<String, Object> transfer = new LinkedHashMap<>();
+    transfer.put("accountId", manual);
+    transfer.put("type", "TRANSFER");
+    transfer.put("postedOn", "2026-10-20");
+    transfer.put("amount", "80.00");
+    transfer.put("description", "Transferência interna");
+    transfer.put("transferAccountId", destination);
+    alice.post("/api/v1/transactions", transfer).andExpect(status().isCreated());
+
+    JsonNode beforePayment = summary("from=2026-10-01&to=2026-10-31");
+    alice
+        .post(
+            "/api/v1/invoices/" + invoiceId + "/payments",
+            Map.of("paymentAccountId", manual, "amount", "20.00", "paidOn", "2026-10-20"))
+        .andExpect(status().isCreated());
+
+    JsonNode account =
+        json(
+            alice
+                .get("/api/v1/accounts/" + manual)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(account.path("currentBalance").asString()).isEqualTo("400.00");
+    assertThat(account.path("referenceBalance").asString()).isEqualTo("500.00");
+
+    JsonNode cash =
+        json(
+            alice
+                .get("/api/v1/accounts/" + manual + "/cash-summary?from=2026-10-01&to=2026-10-31")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(cash.path("currency").asString()).isEqualTo("BRL");
+    assertThat(cash.path("inflows").asString()).isEqualTo("0.00");
+    assertThat(cash.path("outflows").asString()).isEqualTo("100.00");
+    assertThat(cash.path("net").asString()).isEqualTo("-100.00");
+    assertThat(cash.path("coverage").asString()).isEqualTo("COMPLETE");
+
+    JsonNode afterPayment = summary("from=2026-10-01&to=2026-10-31");
+    assertThat(afterPayment.path("expenses").asString())
+        .isEqualTo(beforePayment.path("expenses").asString());
+    assertThat(afterPayment.path("periodResult").asString())
+        .isEqualTo(beforePayment.path("periodResult").asString());
+  }
+
+  @Test
+  void decisaoDeParManualImportadoPreservaEvidenciasEAlteraReconhecimento() throws Exception {
+    createCardTransaction("DEBIT", "-300.00", "2026-10-03");
+    JsonNode invoice = invoiceForCycle("2026-09-06");
+    String invoiceId = invoice.path("id").asString();
+    alice
+        .post(
+            "/api/v1/invoices/" + invoiceId + "/payments",
+            Map.of("paymentAccountId", bankId, "amount", "100.00", "paidOn", "2026-10-20"))
+        .andExpect(status().isCreated());
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-pair-imported",
+            "acc-card",
+            "Pagamento recebido",
+            "-100.00",
+            "2026-10-20",
+            "POSTED",
+            "Credit card payment"));
+    PLUGGY.setCreditCardMetadata("tx-pair-imported", Map.of("billForecastDate", "2026-11"));
+    sync();
+
+    JsonNode initial = invoiceDetail(invoiceId);
+    assertThat(initial.path("paymentsTotal").asString()).isEqualTo("200.00");
+    assertThat(initial.path("outstanding").asString()).isEqualTo("100.00");
+    assertThat(initial.path("payments")).hasSize(2);
+    assertThat(initial.path("paymentPairs")).hasSize(1);
+    JsonNode pair = initial.path("paymentPairs").get(0);
+    assertThat(pair.path("status").asString()).isEqualTo("POSSIBLE");
+    String manualPaymentId = pair.path("manualPaymentId").asString();
+    String importedPaymentId = pair.path("importedPaymentId").asString();
+
+    Map<String, Object> same = new LinkedHashMap<>();
+    same.put("manualPaymentId", manualPaymentId);
+    same.put("importedPaymentId", importedPaymentId);
+    same.put("decision", "SAME_PAYMENT");
+    same.put("reason", "Mesma liquidação confirmada pelo titular");
+    JsonNode reconsidered =
+        json(
+            alice
+                .post("/api/v1/invoices/" + invoiceId + "/payment-pairs/decision", same)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(reconsidered.path("paymentsTotal").asString()).isEqualTo("100.00");
+    assertThat(reconsidered.path("outstanding").asString()).isEqualTo("200.00");
+    assertThat(reconsidered.path("payments")).hasSize(2);
+    assertThat(reconsidered.path("paymentPairs").get(0).path("status").asString())
+        .isEqualTo("SAME_PAYMENT");
+
+    // Reenvio da mesma decisão é idempotente e não cria crédito adicional.
+    JsonNode replay =
+        json(
+            alice
+                .post("/api/v1/invoices/" + invoiceId + "/payment-pairs/decision", same)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(replay.path("paymentsTotal").asString()).isEqualTo("100.00");
+    assertThat(replay.path("paymentPairs").size()).isEqualTo(1);
+
+    // Uma decisão diferente no mesmo par é conflito e não altera valores.
+    Map<String, Object> distinct = new LinkedHashMap<>(same);
+    distinct.put("decision", "DISTINCT_PAYMENTS");
+    alice
+        .post("/api/v1/invoices/" + invoiceId + "/payment-pairs/decision", distinct)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("PAYMENT_PAIR_ALREADY_DECIDED"));
+    assertThat(invoiceDetail(invoiceId).path("paymentsTotal").asString()).isEqualTo("100.00");
+
+    // Reimportação com valor diferente invalida a decisão sem apagar o histórico.
+    PLUGGY.setTransactions(
+        "acc-card",
+        List.of(
+            new TransactionFixture(
+                "tx-pair-imported",
+                "acc-card",
+                "Pagamento recebido",
+                "-90.00",
+                "2026-10-20",
+                "POSTED",
+                "Credit card payment")));
+    PLUGGY.setCreditCardMetadata("tx-pair-imported", Map.of("billForecastDate", "2026-11"));
+    sync();
+    JsonNode invalidated = invoiceDetail(invoiceId);
+    assertThat(invalidated.path("paymentsTotal").asString()).isEqualTo("190.00");
+    assertThat(invalidated.path("paymentPairs")).hasSize(1);
+    assertThat(invalidated.path("paymentPairs").get(0).path("status").asString())
+        .isEqualTo("SAME_PAYMENT");
+    assertThat(invalidated.path("paymentPairs").get(0).path("invalidatedAt").isNull()).isFalse();
+
+    // Outro titular não lê a fatura nem tenta decidir o par por ID.
+    AuthTestClient bob = new AuthTestClient(mockMvc, jsonMapper).csrf();
+    bob.register("bob.faturas", "janela azul montanha serena")
+        .login("bob.faturas", "janela azul montanha serena");
+    bob.get("/api/v1/invoices/" + invoiceId).andExpect(status().isNotFound());
+    bob.post(
+            "/api/v1/invoices/" + invoiceId + "/payment-pairs/decision",
+            Map.of(
+                "manualPaymentId", manualPaymentId,
+                "importedPaymentId", importedPaymentId,
+                "decision", "DISTINCT_PAYMENTS"))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void confirmarMesmoPagamentoEmFaturaPagaSemCoberturaEhRejeitado() throws Exception {
+    createCardTransaction("DEBIT", "-200.00", "2026-10-03");
+    JsonNode invoice = invoiceForCycle("2026-09-06");
+    String invoiceId = invoice.path("id").asString();
+    alice
+        .post(
+            "/api/v1/invoices/" + invoiceId + "/payments",
+            Map.of("paymentAccountId", bankId, "amount", "100.00", "paidOn", "2026-10-20"))
+        .andExpect(status().isCreated());
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-pair-paid-imported",
+            "acc-card",
+            "Pagamento recebido",
+            "-100.00",
+            "2026-10-20",
+            "POSTED",
+            "Credit card payment"));
+    PLUGGY.setCreditCardMetadata("tx-pair-paid-imported", Map.of("billForecastDate", "2026-11"));
+    sync();
+    JsonNode paid = invoiceDetail(invoiceId);
+    assertThat(paid.path("status").asString()).isEqualTo("PAID");
+    assertThat(paid.path("paymentsTotal").asString()).isEqualTo("200.00");
+    JsonNode pair = paid.path("paymentPairs").get(0);
+
+    alice
+        .post(
+            "/api/v1/invoices/" + invoiceId + "/payment-pairs/decision",
+            Map.of(
+                "manualPaymentId",
+                pair.path("manualPaymentId").asString(),
+                "importedPaymentId",
+                pair.path("importedPaymentId").asString(),
+                "decision",
+                "SAME_PAYMENT"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("PAYMENT_PAIR_COVERAGE_INSUFFICIENT"));
+
+    JsonNode preserved = invoiceDetail(invoiceId);
+    assertThat(preserved.path("status").asString()).isEqualTo("PAID");
+    assertThat(preserved.path("paymentsTotal").asString()).isEqualTo("200.00");
+    assertThat(preserved.path("outstanding").asString()).isEqualTo("0.00");
+    assertThat(preserved.path("paymentPairs").get(0).path("status").asString())
+        .isEqualTo("POSSIBLE");
+  }
+
+  @Test
+  void fechamentoVinteDeNovembroAlocaComprasNoCicloCorretoEVencimentoRelativo() throws Exception {
+    updateProfile(20, 5, "5000.00");
+    createCardTransaction("DEBIT", "-10.00", "2026-11-20");
+    createCardTransaction("DEBIT", "-20.00", "2026-11-21");
+
+    JsonNode invoices = invoices();
+    JsonNode closingNovember = null;
+    JsonNode closingDecember = null;
+    for (JsonNode invoice : invoices.path("items")) {
+      if ("2026-11-20".equals(invoice.path("closingDate").asString())) {
+        closingNovember = invoice;
+      }
+      if ("2026-12-20".equals(invoice.path("closingDate").asString())) {
+        closingDecember = invoice;
+      }
+    }
+    assertThat(closingNovember).isNotNull();
+    assertThat(closingNovember.path("cycleStart").asString()).isEqualTo("2026-10-21");
+    assertThat(closingNovember.path("cycleEnd").asString()).isEqualTo("2026-11-20");
+    assertThat(closingNovember.path("dueDate").asString()).isEqualTo("2026-12-05");
+    assertThat(closingNovember.path("total").asString()).isEqualTo("10.00");
+
+    assertThat(closingDecember).isNotNull();
+    assertThat(closingDecember.path("cycleStart").asString()).isEqualTo("2026-11-21");
+    assertThat(closingDecember.path("cycleEnd").asString()).isEqualTo("2026-12-20");
+    assertThat(closingDecember.path("dueDate").asString()).isEqualTo("2027-01-05");
+    assertThat(closingDecember.path("total").asString()).isEqualTo("20.00");
+
+    // Vencimento no mesmo dia do fechamento permanece no mês; anterior cai no seguinte. O perfil
+    // novo só se aplica a ciclos futuros, preservando as faturas já existentes.
+    updateProfile(20, 20, "5000.00");
+    createCardTransaction("DEBIT", "-40.00", "2026-12-21");
+    JsonNode sameDayInvoice = invoiceForCycle("2026-12-21");
+    assertThat(sameDayInvoice.path("closingDate").asString()).isEqualTo("2027-01-20");
+    assertThat(sameDayInvoice.path("dueDate").asString()).isEqualTo("2027-01-20");
+
+    updateProfile(20, 5, "5000.00");
+    createCardTransaction("DEBIT", "-50.00", "2027-01-21");
+    JsonNode beforeClosing = invoiceForCycle("2027-01-21");
+    assertThat(beforeClosing.path("closingDate").asString()).isEqualTo("2027-02-20");
+    assertThat(beforeClosing.path("dueDate").asString()).isEqualTo("2027-03-05");
+
+    // Dia 31 ajusta para o último dia válido de fevereiro sem criar data inexistente.
+    updateProfile(31, 31, "5000.00");
+    createCardTransaction("DEBIT", "-30.00", "2027-02-28");
+    JsonNode february = invoiceForCycle("2027-02-01");
+    assertThat(february.path("closingDate").asString()).isEqualTo("2027-02-28");
+    assertThat(february.path("dueDate").asString()).isEqualTo("2027-02-28");
+  }
+
+  @Test
+  void pernaBancariaEfetivadaNaoDuplicaODebitoDoPagamentoImportado() throws Exception {
+    String manual = createManualAccount("Conta perna bancária", "500.00");
+    createCardTransaction("DEBIT", "-300.00", "2026-10-03");
+    JsonNode invoice = invoiceForCycle("2026-09-06");
+    String invoiceId = invoice.path("id").asString();
+
+    // Três registros distintos da mesma jornada: o débito efetivado na conta, o pagamento manual
+    // na mesma conta e o registro importado no cartão. O vínculo comprovado entre a perna bancária
+    // e a liquidação é a correspondência interna confirmada com o crédito do cartão, combinada à
+    // decisão SAME do par manual/importado.
+    String bankLeg =
+        json(alice
+                .post(
+                    "/api/v1/transactions",
+                    Map.of(
+                        "accountId",
+                        manual,
+                        "type",
+                        "DEBIT",
+                        "postedOn",
+                        "2026-10-20",
+                        "amount",
+                        "-100.00",
+                        "description",
+                        "Pagamento fatura cartão"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    alice
+        .post(
+            "/api/v1/invoices/" + invoiceId + "/payments",
+            Map.of("paymentAccountId", manual, "amount", "100.00", "paidOn", "2026-10-20"))
+        .andExpect(status().isCreated());
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-bank-leg-payment",
+            "acc-card",
+            "Pagamento recebido",
+            "-100.00",
+            "2026-10-20",
+            "POSTED",
+            "Credit card payment"));
+    PLUGGY.setCreditCardMetadata("tx-bank-leg-payment", Map.of("billForecastDate", "2026-11"));
+    sync();
+
+    JsonNode matches =
+        json(
+            alice
+                .get("/api/v1/internal-matches?status=PENDING")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    JsonNode paymentMatch = null;
+    for (JsonNode candidate : matches.path("items")) {
+      if ("CARD_PAYMENT".equals(candidate.path("kind").asString())) {
+        paymentMatch = candidate;
+      }
+    }
+    assertThat(paymentMatch).isNotNull();
+    assertThat(paymentMatch.path("debit").path("id").asString()).isEqualTo(bankLeg);
+    alice
+        .post("/api/v1/internal-matches/" + paymentMatch.path("id").asString() + "/confirm", null)
+        .andExpect(status().isOk());
+
+    JsonNode paired = invoiceDetail(invoiceId);
+    assertThat(paired.path("payments")).hasSize(2);
+    assertThat(paired.path("paymentsTotal").asString()).isEqualTo("200.00");
+    assertThat(paired.path("outstanding").asString()).isEqualTo("100.00");
+    assertThat(summary("from=2026-10-01&to=2026-10-31").path("expenses").asString())
+        .isEqualTo("300.00");
+    JsonNode pair = paired.path("paymentPairs").get(0);
+    assertThat(pair.path("status").asString()).isEqualTo("POSSIBLE");
+
+    Map<String, Object> same = new LinkedHashMap<>();
+    same.put("manualPaymentId", pair.path("manualPaymentId").asString());
+    same.put("importedPaymentId", pair.path("importedPaymentId").asString());
+    same.put("decision", "SAME_PAYMENT");
+    alice
+        .post("/api/v1/invoices/" + invoiceId + "/payment-pairs/decision", same)
+        .andExpect(status().isOk());
+
+    JsonNode account =
+        json(
+            alice
+                .get("/api/v1/accounts/" + manual)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(account.path("referenceBalance").asString()).isEqualTo("500.00");
+    assertThat(account.path("currentBalance").asString()).isEqualTo("400.00");
+    JsonNode cash =
+        json(
+            alice
+                .get("/api/v1/accounts/" + manual + "/cash-summary?from=2026-10-01&to=2026-10-31")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(cash.path("outflows").asString()).isEqualTo("100.00");
+    assertThat(cash.path("net").asString()).isEqualTo("-100.00");
+
+    JsonNode decided = invoiceDetail(invoiceId);
+    assertThat(decided.path("paymentsTotal").asString()).isEqualTo("100.00");
+    assertThat(decided.path("outstanding").asString()).isEqualTo("200.00");
+    assertThat(decided.path("paymentPairs").get(0).path("status").asString())
+        .isEqualTo("SAME_PAYMENT");
+    assertThat(summary("from=2026-10-01&to=2026-10-31").path("expenses").asString())
+        .isEqualTo("300.00");
+
+    // Replay da decisão e da janela importada não cria débito, baixa ou despesa adicional.
+    alice
+        .post("/api/v1/invoices/" + invoiceId + "/payment-pairs/decision", same)
+        .andExpect(status().isOk());
+    sync();
+    JsonNode replay = invoiceDetail(invoiceId);
+    assertThat(replay.path("payments")).hasSize(2);
+    assertThat(replay.path("paymentsTotal").asString()).isEqualTo("100.00");
+    assertThat(replay.path("outstanding").asString()).isEqualTo("200.00");
+    assertThat(summary("from=2026-10-01&to=2026-10-31").path("expenses").asString())
+        .isEqualTo("300.00");
+    assertThat(
+            json(alice
+                    .get("/api/v1/accounts/" + manual)
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+                .path("currentBalance")
+                .asString())
+        .isEqualTo("400.00");
+
+    // Controle: um débito independente de mesmo valor e data não é o vínculo comprovado e deve
+    // continuar contando uma única vez na conta e no caixa.
+    alice
+        .post(
+            "/api/v1/transactions",
+            Map.of(
+                "accountId",
+                manual,
+                "type",
+                "DEBIT",
+                "postedOn",
+                "2026-10-20",
+                "amount",
+                "-100.00",
+                "description",
+                "Débito independente"))
+        .andExpect(status().isCreated());
+    JsonNode withControl =
+        json(
+            alice
+                .get("/api/v1/accounts/" + manual)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(withControl.path("referenceBalance").asString()).isEqualTo("500.00");
+    assertThat(withControl.path("currentBalance").asString()).isEqualTo("300.00");
+    JsonNode controlCash =
+        json(
+            alice
+                .get("/api/v1/accounts/" + manual + "/cash-summary?from=2026-10-01&to=2026-10-31")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(controlCash.path("outflows").asString()).isEqualTo("200.00");
+    assertThat(controlCash.path("net").asString()).isEqualTo("-200.00");
+  }
+
+  @Test
+  void duasLiquidacoesDistintasPreservamOsDoisDebitosReconhecidos() throws Exception {
+    String manual = createManualAccount("Conta duas liquidações", "500.00");
+    createCardTransaction("DEBIT", "-300.00", "2026-10-03");
+    JsonNode invoice = invoiceForCycle("2026-09-06");
+    String invoiceId = invoice.path("id").asString();
+
+    alice
+        .post(
+            "/api/v1/invoices/" + invoiceId + "/payments",
+            Map.of("paymentAccountId", manual, "amount", "100.00", "paidOn", "2026-10-20"))
+        .andExpect(status().isCreated());
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-distinct-payment",
+            "acc-card",
+            "Pagamento recebido",
+            "-100.00",
+            "2026-10-20",
+            "POSTED",
+            "Credit card payment"));
+    PLUGGY.setCreditCardMetadata("tx-distinct-payment", Map.of("billForecastDate", "2026-11"));
+    sync();
+    JsonNode pair = invoiceDetail(invoiceId).path("paymentPairs").get(0);
+
+    Map<String, Object> distinct = new LinkedHashMap<>();
+    distinct.put("manualPaymentId", pair.path("manualPaymentId").asString());
+    distinct.put("importedPaymentId", pair.path("importedPaymentId").asString());
+    distinct.put("decision", "DISTINCT_PAYMENTS");
+    JsonNode decided =
+        json(
+            alice
+                .post("/api/v1/invoices/" + invoiceId + "/payment-pairs/decision", distinct)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(decided.path("paymentsTotal").asString()).isEqualTo("200.00");
+    assertThat(decided.path("outstanding").asString()).isEqualTo("100.00");
+    assertThat(cardCreditBalance()).isEqualTo("0.00");
+    assertThat(
+            json(alice
+                    .get("/api/v1/accounts/" + manual)
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+                .path("currentBalance")
+                .asString())
+        .isEqualTo("400.00");
+    assertThat(summary("from=2026-10-01&to=2026-10-31").path("expenses").asString())
+        .isEqualTo("300.00");
+  }
+
+  @Test
+  void duasConfirmacoesConcorrentesDoMesmoParProduzemUmaDecisao() throws Exception {
+    createCardTransaction("DEBIT", "-300.00", "2026-10-03");
+    JsonNode invoice = invoiceForCycle("2026-09-06");
+    String invoiceId = invoice.path("id").asString();
+    alice
+        .post(
+            "/api/v1/invoices/" + invoiceId + "/payments",
+            Map.of("paymentAccountId", bankId, "amount", "100.00", "paidOn", "2026-10-20"))
+        .andExpect(status().isCreated());
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-pair-concurrent",
+            "acc-card",
+            "Pagamento recebido",
+            "-100.00",
+            "2026-10-20",
+            "POSTED",
+            "Credit card payment"));
+    PLUGGY.setCreditCardMetadata("tx-pair-concurrent", Map.of("billForecastDate", "2026-11"));
+    sync();
+    JsonNode pair = invoiceDetail(invoiceId).path("paymentPairs").get(0);
+    Map<String, Object> body =
+        Map.of(
+            "manualPaymentId", pair.path("manualPaymentId").asString(),
+            "importedPaymentId", pair.path("importedPaymentId").asString(),
+            "decision", "DISTINCT_PAYMENTS");
+    AuthTestClient concurrent =
+        new AuthTestClient(mockMvc, jsonMapper).csrf().login(ALICE, PASSWORD);
+    CountDownLatch start = new CountDownLatch(1);
+    ExecutorService executor = Executors.newFixedThreadPool(2);
+    try {
+      Future<Integer> first =
+          executor.submit(
+              () -> {
+                start.await();
+                return alice
+                    .postWithHeader(
+                        "/api/v1/invoices/" + invoiceId + "/payment-pairs/decision",
+                        body,
+                        "Idempotency-Key",
+                        "pair-concurrent-a")
+                    .andReturn()
+                    .getResponse()
+                    .getStatus();
+              });
+      Future<Integer> second =
+          executor.submit(
+              () -> {
+                start.await();
+                return concurrent
+                    .postWithHeader(
+                        "/api/v1/invoices/" + invoiceId + "/payment-pairs/decision",
+                        body,
+                        "Idempotency-Key",
+                        "pair-concurrent-b")
+                    .andReturn()
+                    .getResponse()
+                    .getStatus();
+              });
+      start.countDown();
+      List<Integer> statuses = List.of(first.get(), second.get());
+      assertThat(statuses).allMatch(status -> status == 200 || status == 409);
+      assertThat(statuses).contains(200);
+    } finally {
+      executor.shutdownNow();
+    }
+    JsonNode decided = invoiceDetail(invoiceId);
+    assertThat(decided.path("paymentsTotal").asString()).isEqualTo("200.00");
+    assertThat(decided.path("paymentPairs")).hasSize(1);
+  }
+
+  @Test
+  void parSobrepostoNaoReutilizaOPagamentoJaDecidido() throws Exception {
+    createCardTransaction("DEBIT", "-400.00", "2026-10-03");
+    JsonNode invoice = invoiceForCycle("2026-09-06");
+    String invoiceId = invoice.path("id").asString();
+    for (String amount : List.of("100.00", "100.00")) {
+      alice
+          .post(
+              "/api/v1/invoices/" + invoiceId + "/payments",
+              Map.of("paymentAccountId", bankId, "amount", amount, "paidOn", "2026-10-20"))
+          .andExpect(status().isCreated());
+    }
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-pair-overlap",
+            "acc-card",
+            "Pagamento recebido",
+            "-100.00",
+            "2026-10-20",
+            "POSTED",
+            "Credit card payment"));
+    PLUGGY.setCreditCardMetadata("tx-pair-overlap", Map.of("billForecastDate", "2026-11"));
+    sync();
+
+    JsonNode pairs = invoiceDetail(invoiceId).path("paymentPairs");
+    assertThat(pairs.size()).isGreaterThanOrEqualTo(2);
+    JsonNode first = pairs.get(0);
+    JsonNode second = pairs.get(1);
+    alice
+        .post(
+            "/api/v1/invoices/" + invoiceId + "/payment-pairs/decision",
+            Map.of(
+                "manualPaymentId", first.path("manualPaymentId").asString(),
+                "importedPaymentId", second.path("manualPaymentId").asString(),
+                "decision", "DISTINCT_PAYMENTS"))
+        .andExpect(status().isUnprocessableEntity());
+    alice
+        .post(
+            "/api/v1/invoices/" + invoiceId + "/payment-pairs/decision",
+            Map.of(
+                "manualPaymentId", first.path("manualPaymentId").asString(),
+                "importedPaymentId", first.path("importedPaymentId").asString(),
+                "decision", "DISTINCT_PAYMENTS"))
+        .andExpect(status().isOk());
+
+    alice
+        .post(
+            "/api/v1/invoices/" + invoiceId + "/payment-pairs/decision",
+            Map.of(
+                "manualPaymentId", second.path("manualPaymentId").asString(),
+                "importedPaymentId", second.path("importedPaymentId").asString(),
+                "decision", "DISTINCT_PAYMENTS"))
+        .andExpect(status().isConflict());
+
+    JsonNode after = invoiceDetail(invoiceId);
+    assertThat(after.path("paymentsTotal").asString()).isEqualTo("300.00");
+    assertThat(after.path("outstanding").asString()).isEqualTo("100.00");
+  }
+
+  @Test
+  void reavaliacaoDaOrigemInvalidaDecisaoDoParERestauraPaRevisao() throws Exception {
+    createCardTransaction("DEBIT", "-300.00", "2026-10-03");
+    JsonNode invoice = invoiceForCycle("2026-09-06");
+    String invoiceId = invoice.path("id").asString();
+    alice
+        .post(
+            "/api/v1/invoices/" + invoiceId + "/payments",
+            Map.of("paymentAccountId", bankId, "amount", "100.00", "paidOn", "2026-10-20"))
+        .andExpect(status().isCreated());
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-pair-lifecycle",
+            "acc-card",
+            "Pagamento recebido",
+            "-100.00",
+            "2026-10-20",
+            "POSTED",
+            "Credit card payment"));
+    PLUGGY.setCreditCardMetadata("tx-pair-lifecycle", Map.of("billForecastDate", "2026-11"));
+    sync();
+
+    JsonNode pair = invoiceDetail(invoiceId).path("paymentPairs").get(0);
+    alice
+        .post(
+            "/api/v1/invoices/" + invoiceId + "/payment-pairs/decision",
+            Map.of(
+                "manualPaymentId", pair.path("manualPaymentId").asString(),
+                "importedPaymentId", pair.path("importedPaymentId").asString(),
+                "decision", "SAME_PAYMENT"))
+        .andExpect(status().isOk());
+    assertThat(invoiceDetail(invoiceId).path("paymentsTotal").asString()).isEqualTo("100.00");
+
+    // Origem deixa de valer: pagamento é revertido e a decisão vira histórico invalidado.
+    PLUGGY.setTransactions(
+        "acc-card",
+        List.of(
+            new TransactionFixture(
+                "tx-pair-lifecycle",
+                "acc-card",
+                "Pagamento recebido",
+                "-100.00",
+                "2026-10-20",
+                "PENDING",
+                "Credit card payment")));
+    PLUGGY.setCreditCardMetadata("tx-pair-lifecycle", Map.of("billForecastDate", "2026-11"));
+    sync();
+    JsonNode suspended = invoiceDetail(invoiceId);
+    assertThat(suspended.path("paymentsTotal").asString()).isEqualTo("100.00");
+    assertThat(suspended.path("paymentPairs")).hasSize(1);
+    assertThat(suspended.path("paymentPairs").get(0).path("invalidatedAt").isNull()).isFalse();
+
+    // Restauração confirma a evidência, mas não reativa a decisão: o par volta a POSSIBLE.
+    PLUGGY.setTransactions(
+        "acc-card",
+        List.of(
+            new TransactionFixture(
+                "tx-pair-lifecycle",
+                "acc-card",
+                "Pagamento recebido",
+                "-100.00",
+                "2026-10-20",
+                "POSTED",
+                "Credit card payment")));
+    PLUGGY.setCreditCardMetadata("tx-pair-lifecycle", Map.of("billForecastDate", "2026-11"));
+    sync();
+    JsonNode restored = invoiceDetail(invoiceId);
+    assertThat(restored.path("paymentsTotal").asString()).isEqualTo("200.00");
+    assertThat(restored.path("paymentPairs")).hasSize(2);
+    boolean hasInvalidatedDecision = false;
+    boolean hasPossibleAgain = false;
+    for (JsonNode candidate : restored.path("paymentPairs")) {
+      if ("SAME_PAYMENT".equals(candidate.path("status").asString())
+          && !candidate.path("invalidatedAt").isNull()) {
+        hasInvalidatedDecision = true;
+      }
+      if ("POSSIBLE".equals(candidate.path("status").asString())) {
+        hasPossibleAgain = true;
+      }
+    }
+    assertThat(hasInvalidatedDecision).isTrue();
+    assertThat(hasPossibleAgain).isTrue();
+  }
+
+  @Test
+  void coberturaDeFaturaPagaConsomeCreditoPorVencimentoEAceitaBillParcial() throws Exception {
+    String manual = createManualAccount("Conta cobertura", "1000.00");
+    createCardTransaction("DEBIT", "-100.00", "2026-07-10");
+    createCardTransaction("DEBIT", "-100.00", "2026-08-10");
+    createCardTransaction("DEBIT", "-200.00", "2026-09-10");
+    String first = invoiceForCycle("2026-07-06").path("id").asString();
+    String second = invoiceForCycle("2026-08-06").path("id").asString();
+    String third = invoiceForCycle("2026-09-06").path("id").asString();
+
+    // 250 quita 100 e gera 150 de crédito; o ciclo seguinte consome 100 e deixa 50.
+    alice
+        .post(
+            "/api/v1/invoices/" + first + "/payments",
+            Map.of("paymentAccountId", manual, "amount", "250.00", "paidOn", "2026-10-01"))
+        .andExpect(status().isCreated());
+    assertThat(invoiceDetail(second).path("status").asString()).isEqualTo("PAID");
+    assertThat(invoiceDetail(second).path("appliedCredit").asString()).isEqualTo("100.00");
+
+    alice
+        .post(
+            "/api/v1/invoices/" + third + "/payments",
+            Map.of("paymentAccountId", bankId, "amount", "100.00", "paidOn", "2026-10-20"))
+        .andExpect(status().isCreated());
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-coverage-imported",
+            "acc-card",
+            "Pagamento recebido",
+            "-100.00",
+            "2026-10-20",
+            "POSTED",
+            "Credit card payment"));
+    PLUGGY.setCreditCardMetadata("tx-coverage-imported", Map.of("billForecastDate", "2026-10"));
+    sync();
+
+    JsonNode paid = invoiceDetail(third);
+    assertThat(paid.path("status").asString()).isEqualTo("PAID");
+    assertThat(paid.path("paymentsTotal").asString()).isEqualTo("200.00");
+    JsonNode pair = paid.path("paymentPairs").get(0);
+    Map<String, Object> same = new LinkedHashMap<>();
+    same.put("manualPaymentId", pair.path("manualPaymentId").asString());
+    same.put("importedPaymentId", pair.path("importedPaymentId").asString());
+    same.put("decision", "SAME_PAYMENT");
+
+    // Crédito remanescente de 50 não cobre os 200: a decisão é rejeitada sem efeitos.
+    alice
+        .post("/api/v1/invoices/" + third + "/payment-pairs/decision", same)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("PAYMENT_PAIR_COVERAGE_INSUFFICIENT"));
+    JsonNode preserved = invoiceDetail(third);
+    assertThat(preserved.path("status").asString()).isEqualTo("PAID");
+    assertThat(preserved.path("paymentsTotal").asString()).isEqualTo("200.00");
+    assertThat(preserved.path("paymentPairs").get(0).path("status").asString())
+        .isEqualTo("POSSIBLE");
+
+    // Bill parcial de 150 + crédito de 50 completam a cobertura sem reabrir a fatura.
+    PLUGGY.addBill(
+        "acc-card",
+        new BillFixture("bill-coverage-c", "2026-10-05", "2026-10-15", "200.00", "20.00"));
+    PLUGGY.addBill(
+        "acc-card",
+        new BillFixture("bill-coverage-next", "2026-11-05", "2026-11-15", "0.00", "0.00"));
+    PLUGGY.addBillPayment(
+        "acc-card",
+        "bill-coverage-next",
+        new BillPaymentFixture(
+            "bill-coverage-payment", "2026-10-20", "150.00", "PIX", "PARTIAL_PAYMENT"));
+    sync();
+
+    JsonNode covered = invoiceDetail(third);
+    assertThat(covered.path("providerBill").path("paymentsTotal").asString())
+        .withFailMessage(covered.path("providerBill").toString())
+        .isEqualTo("150.00");
+    JsonNode decided =
+        json(
+            alice
+                .post("/api/v1/invoices/" + third + "/payment-pairs/decision", same)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(decided.path("status").asString()).isEqualTo("PAID");
+    assertThat(decided.path("paymentsTotal").asString()).isEqualTo("150.00");
+    assertThat(decided.path("appliedCredit").asString()).isEqualTo("50.00");
+    assertThat(decided.path("outstanding").asString()).isEqualTo("0.00");
+    assertThat(decided.path("paymentPairs").get(0).path("status").asString())
+        .isEqualTo("SAME_PAYMENT");
+  }
+
+  @Test
+  void tresIntencoesSucessivasQuitamFaturaSemDuplicarContaOuConsumo() throws Exception {
+    String manual = createManualAccount("Conta pagamentos", "1000.00");
+    createCardTransaction("DEBIT", "-300.00", "2026-10-03");
+    JsonNode invoice = invoiceForCycle("2026-09-06");
+    String invoiceId = invoice.path("id").asString();
+
+    for (String amount : List.of("100.00", "60.00", "140.00")) {
+      alice
+          .post(
+              "/api/v1/invoices/" + invoiceId + "/payments",
+              Map.of("paymentAccountId", manual, "amount", amount, "paidOn", "2026-10-20"))
+          .andExpect(status().isCreated());
+    }
+
+    JsonNode detail = invoiceDetail(invoiceId);
+    assertThat(detail.path("status").asString()).isEqualTo("PAID");
+    assertThat(detail.path("total").asString()).isEqualTo("300.00");
+    assertThat(detail.path("paymentsTotal").asString()).isEqualTo("300.00");
+    assertThat(detail.path("outstanding").asString()).isEqualTo("0.00");
+    assertThat(detail.path("payments")).hasSize(3);
+
+    JsonNode account =
+        json(
+            alice
+                .get("/api/v1/accounts/" + manual)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(account.path("currentBalance").asString()).isEqualTo("700.00");
+
+    JsonNode summary = summary("from=2026-10-01&to=2026-10-31");
+    assertThat(summary.path("expenses").asString()).isEqualTo("300.00");
+
+    // Reimportar a janela não cria nova intenção nem altera conta, fatura ou consumo.
+    sync();
+    JsonNode replay = invoiceDetail(invoiceId);
+    assertThat(replay.path("payments")).hasSize(3);
+    assertThat(replay.path("paymentsTotal").asString()).isEqualTo("300.00");
+    assertThat(summary("from=2026-10-01&to=2026-10-31").path("expenses").asString())
+        .isEqualTo("300.00");
+    assertThat(
+            json(alice
+                    .get("/api/v1/accounts/" + manual)
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+                .path("currentBalance")
+                .asString())
+        .isEqualTo("700.00");
+  }
+
+  @Test
+  void tresIntencoesComCompraParceladaMantemConsumoEDetalhamentoIguais() throws Exception {
+    String manual = createManualAccount("Conta parcelada", "1000.00");
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-900-imported",
+            "acc-card",
+            "Compra parcelada 900",
+            "900.00",
+            "2026-10-03",
+            "POSTED",
+            null));
+    PLUGGY.setCreditCardMetadata("tx-900-imported", Map.of("billForecastDate", "2026-09"));
+    sync();
+    JsonNode imported = findTransactionByDescription(transactions(), "Compra parcelada 900");
+    String transactionId = imported.path("id").asString();
+    String firstInvoiceId = imported.path("invoiceId").asString();
+    createInstallmentPlan(
+        firstInvoiceId, transactionId, "Compra parcelada 900", "300.00", "2026-10-03");
+
+    JsonNode first = invoiceForCycle("2026-08-06");
+    JsonNode second = invoiceForCycle("2026-09-06");
+    JsonNode third = invoiceForCycle("2026-10-06");
+    assertThat(first.path("total").asString()).isEqualTo("300.00");
+    assertThat(second.path("total").asString()).isEqualTo("300.00");
+    assertThat(third.path("total").asString()).isEqualTo("300.00");
+    Map<String, String> installmentIds = new LinkedHashMap<>();
+    int expectedNumber = 1;
+    for (JsonNode invoice : List.of(first, second, third)) {
+      JsonNode item = invoiceDetail(invoice.path("id").asString()).path("items").get(0);
+      assertThat(item.path("transactionId").asString()).isEqualTo(transactionId);
+      assertThat(item.path("amount").asString()).isEqualTo("300.00");
+      assertThat(item.path("installmentNumber").asInt()).isEqualTo(expectedNumber++);
+      assertThat(item.path("totalInstallments").asInt()).isEqualTo(3);
+      installmentIds.put(invoice.path("cycleStart").asString(), item.path("id").asString());
+    }
+
+    String firstId = first.path("id").asString();
+    for (String amount : List.of("100.00", "60.00", "140.00")) {
+      alice
+          .post(
+              "/api/v1/invoices/" + firstId + "/payments",
+              Map.of("paymentAccountId", manual, "amount", amount, "paidOn", "2026-10-20"))
+          .andExpect(status().isCreated());
+    }
+
+    JsonNode paid = invoiceDetail(firstId);
+    assertThat(paid.path("status").asString()).isEqualTo("PAID");
+    assertThat(paid.path("total").asString()).isEqualTo("300.00");
+    assertThat(paid.path("paymentsTotal").asString()).isEqualTo("300.00");
+    assertThat(paid.path("outstanding").asString()).isEqualTo("0.00");
+    assertThat(paid.path("payments")).hasSize(3);
+
+    JsonNode account =
+        json(
+            alice
+                .get("/api/v1/accounts/" + manual)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(account.path("currentBalance").asString()).isEqualTo("700.00");
+
+    BigDecimal consumption = BigDecimal.ZERO;
+    for (JsonNode invoice : invoices().path("items")) {
+      for (JsonNode item : invoiceDetail(invoice.path("id").asString()).path("items")) {
+        if (transactionId.equals(item.path("transactionId").asString())) {
+          consumption = consumption.add(new BigDecimal(item.path("amount").asString()));
+        }
+      }
+    }
+    assertThat(consumption).isEqualByComparingTo("900.00");
+    assertThat(summary("from=2026-08-01&to=2026-11-30").path("expenses").asString())
+        .isEqualTo("900.00");
+
+    // Reprocessar a mesma janela importada preserva identidades, parcelas e consumo.
+    sync();
+    for (JsonNode invoice : invoices().path("items")) {
+      String cycle = invoice.path("cycleStart").asString();
+      if (!installmentIds.containsKey(cycle)) {
+        continue;
+      }
+      JsonNode item = invoiceDetail(invoice.path("id").asString()).path("items").get(0);
+      assertThat(item.path("id").asString()).isEqualTo(installmentIds.get(cycle));
+      assertThat(item.path("amount").asString()).isEqualTo("300.00");
+      assertThat(item.path("transactionId").asString()).isEqualTo(transactionId);
+    }
+    assertThat(invoiceDetail(firstId).path("payments")).hasSize(3);
+    assertThat(invoiceDetail(firstId).path("outstanding").asString()).isEqualTo("0.00");
+    assertThat(summary("from=2026-08-01&to=2026-11-30").path("expenses").asString())
+        .isEqualTo("900.00");
+  }
+
+  @Test
+  void pagamentoDeCentavoAcimaDoTotalViraCreditoSemReabrirFatura() throws Exception {
+    createCardTransaction("DEBIT", "-100.00", "2026-10-03");
+    JsonNode invoice = invoiceForCycle("2026-09-06");
+    alice
+        .post(
+            "/api/v1/invoices/" + invoice.path("id").asString() + "/payments",
+            Map.of("paymentAccountId", bankId, "amount", "100.01", "paidOn", "2026-10-20"))
+        .andExpect(status().isCreated());
+
+    JsonNode detail = invoiceDetail(invoice.path("id").asString());
+    assertThat(detail.path("status").asString()).isEqualTo("PAID");
+    assertThat(detail.path("paymentsTotal").asString()).isEqualTo("100.01");
+    assertThat(detail.path("outstanding").asString()).isEqualTo("0.00");
+    assertThat(cardCreditBalance()).isEqualTo("0.01");
+  }
+
+  @Test
+  void faturaPagaAceitaMesmoPagamentoQuandoABillComprovaACobertura() throws Exception {
+    createCardTransaction("DEBIT", "-200.00", "2026-10-03");
+    JsonNode invoice = invoiceForCycle("2026-09-06");
+    String invoiceId = invoice.path("id").asString();
+    alice
+        .post(
+            "/api/v1/invoices/" + invoiceId + "/payments",
+            Map.of("paymentAccountId", bankId, "amount", "100.00", "paidOn", "2026-10-20"))
+        .andExpect(status().isCreated());
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-pair-bill-imported",
+            "acc-card",
+            "Pagamento recebido",
+            "-100.00",
+            "2026-10-20",
+            "POSTED",
+            "Credit card payment"));
+    PLUGGY.setCreditCardMetadata("tx-pair-bill-imported", Map.of("billForecastDate", "2026-11"));
+    sync();
+    assertThat(invoiceDetail(invoiceId).path("payments")).hasSize(2);
+
+    // A Bill posterior comprova os R$ 200 pagos no ciclo, sem criar uma terceira liquidação local.
+    PLUGGY.addBill(
+        "acc-card",
+        new BillFixture("bill-paid-oct", "2026-10-05", "2026-10-15", "200.00", "20.00"));
+    PLUGGY.addBill(
+        "acc-card", new BillFixture("bill-paid-nov", "2026-11-05", "2026-11-15", "0.00", "0.00"));
+    PLUGGY.addBillPayment(
+        "acc-card",
+        "bill-paid-nov",
+        new BillPaymentFixture(
+            "bill-paid-coverage", "2026-10-20", "200.00", "PIX", "FULL_PAYMENT"));
+    sync();
+
+    JsonNode paid = invoiceDetail(invoiceId);
+    assertThat(paid.path("status").asString()).isEqualTo("PAID");
+    assertThat(paid.path("paymentsTotal").asString()).isEqualTo("200.00");
+    assertThat(paid.path("providerBill").path("localPayments").asString()).isEqualTo("200.00");
+    assertThat(paid.path("providerBill").path("paymentsTotal").asString()).isEqualTo("200.00");
+    JsonNode pair = paid.path("paymentPairs").get(0);
+
+    JsonNode decided =
+        json(
+            alice
+                .post(
+                    "/api/v1/invoices/" + invoiceId + "/payment-pairs/decision",
+                    Map.of(
+                        "manualPaymentId",
+                        pair.path("manualPaymentId").asString(),
+                        "importedPaymentId",
+                        pair.path("importedPaymentId").asString(),
+                        "decision",
+                        "SAME_PAYMENT"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(decided.path("status").asString()).isEqualTo("PAID");
+    assertThat(decided.path("paymentsTotal").asString()).isEqualTo("200.00");
+    assertThat(decided.path("outstanding").asString()).isEqualTo("0.00");
+    assertThat(decided.path("providerBill").path("localPayments").asString()).isEqualTo("100.00");
+    assertThat(decided.path("paymentPairs").get(0).path("status").asString())
+        .isEqualTo("SAME_PAYMENT");
+  }
+
+  private String createManualAccount(String alias, String referenceBalance) throws Exception {
+    return json(alice
+            .post(
+                "/api/v1/accounts",
+                Map.of(
+                    "type", "CASH",
+                    "alias", alias,
+                    "referenceBalance", referenceBalance,
+                    "referenceDate", "2026-10-01T12:00:00Z",
+                    "currency", "BRL"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString())
+        .path("id")
+        .asString();
   }
 
   private void sync() throws Exception {

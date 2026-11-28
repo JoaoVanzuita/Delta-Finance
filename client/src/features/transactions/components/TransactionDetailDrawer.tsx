@@ -95,7 +95,6 @@ export function TransactionDetailDrawer({
       open={open}
       onClose={onClose}
       title="Detalhes da transação"
-      description="Origem, proveniência e correções."
       width="md"
       footer={
         <div className="flex flex-wrap justify-between gap-2">
@@ -204,7 +203,7 @@ export function TransactionDetailDrawer({
           <dl className="grid gap-x-4 gap-y-2 rounded-card border border-line bg-surface-muted p-4 text-body-sm sm:grid-cols-[160px_1fr]">
             <dt className="text-ink-muted">Conta</dt>
             <dd className="text-ink">{accountName ?? 'Conta não identificada'}</dd>
-            <dt className="text-ink-muted">Categoria efetiva</dt>
+            <dt className="text-ink-muted">Categoria aplicada</dt>
             <dd className="text-ink">{display.categoryName ?? categoryName ?? 'Sem categoria'}</dd>
             <dt className="text-ink-muted">Origem da categoria</dt>
             <dd className="text-ink">
@@ -247,7 +246,7 @@ export function TransactionDetailDrawer({
                 ) : null}
               </>
             ) : null}
-            <dt className="text-ink-muted">Categoria do provedor</dt>
+            <dt className="text-ink-muted">Categoria da instituição</dt>
             <dd className="text-ink">{display.providerCategory ?? 'Não informada'}</dd>
             <dt className="text-ink-muted">Descrição original</dt>
             <dd className="text-ink">{display.descriptionSource ?? 'Igual à efetiva'}</dd>
@@ -259,7 +258,7 @@ export function TransactionDetailDrawer({
             </dd>
             <dt className="text-ink-muted">ID externo</dt>
             <dd className="text-ink">{display.externalIdMasked ?? 'Não informado'}</dd>
-            <dt className="text-ink-muted">Origem</dt>
+            <dt className="text-ink-muted">Origem do lançamento</dt>
             <dd className="text-ink">{display.source === 'IMPORTED' ? 'Importada' : 'Manual'}</dd>
             <dt className="text-ink-muted">Moeda</dt>
             <dd className="text-ink">{display.currency}</dd>
@@ -287,13 +286,10 @@ export function TransactionDetailDrawer({
 
           {display.suggestedCategoryId || display.suggestionReason ? (
             <section className="rounded-card border border-line p-4">
-              <h4 className="text-body-sm font-semibold text-ink">Sugestão de categoria</h4>
+              <h4 className="text-body-sm font-semibold text-ink">Categoria sugerida</h4>
               <p className="mt-1 text-body-sm text-ink-muted">
                 {display.suggestedCategoryName ?? display.suggestedCategoryId}
                 {display.suggestionReason ? ` · ${display.suggestionReason}` : ''}
-              </p>
-              <p className="mt-1 text-caption text-ink-muted">
-                Somente leitura: a sugestão não é aplicada automaticamente.
               </p>
             </section>
           ) : null}

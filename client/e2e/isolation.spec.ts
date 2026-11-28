@@ -214,7 +214,7 @@ test.describe('isolamento entre dois usuários', () => {
     await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible()
 
     await page.goto('/rota-que-nao-existe')
-    await expect(page.getByRole('heading', { name: 'Não encontramos este endereço' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Página não encontrada' })).toBeVisible()
   })
 
   test('login inválido mantém mensagem genérica', async ({ page }) => {

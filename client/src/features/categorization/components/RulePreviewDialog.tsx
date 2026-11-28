@@ -7,7 +7,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { ApiError } from '@/lib/api/problem'
-import { formatMoney } from '@/lib/format'
+import { formatMoney, plural } from '@/lib/format'
 import { CATEGORY_BATCH_PROTECTION_LABELS, CATEGORY_SOURCE_LABELS } from '@/lib/labels'
 import { invalidateTransactionViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
@@ -64,7 +64,6 @@ export function RulePreviewDialog({
       open
       onClose={onClose}
       title="Testar regra em transações"
-      description="Nada é alterado até você confirmar o lote."
       size="md"
       busy={apply.isPending || revert.isPending}
     >
@@ -145,9 +144,14 @@ export function RulePreviewDialog({
                       : ''}{' '}
                     ·{' '}
                     {(conflict.winnerCount ?? 0) > 0
-                      ? `venceu em ${conflict.winnerCount} candidato(s)${conflict.winnerReason ? ` (${conflict.winnerReason})` : ''}`
+                      ? `venceu em ${plural(conflict.winnerCount ?? 0, 'candidato', 'candidatos')}${conflict.winnerReason ? ` (${conflict.winnerReason})` : ''}`
                       : 'não venceu nenhum candidato'}{' '}
-                    · {conflict.matchedCount} candidato(s) correspondido(s)
+                    ·{' '}
+                    {plural(
+                      conflict.matchedCount,
+                      'candidato correspondido',
+                      'candidatos correspondidos',
+                    )}
                   </li>
                 ))}
               </ul>
@@ -155,7 +159,9 @@ export function RulePreviewDialog({
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-caption text-ink-muted">
-              {showAll ? `${fullItems.length} item(ns) carregado(s)` : 'Amostra do conjunto'}
+              {showAll
+                ? plural(fullItems.length, 'item carregado', 'itens carregados')
+                : 'Amostra do conjunto'}
             </p>
             <Button
               type="button"
@@ -215,7 +221,7 @@ export function RulePreviewDialog({
               disabled={Boolean(applied) || batch.status !== 'PREVIEW'}
               onClick={() => apply.mutate(batch.id)}
             >
-              Aplicar a {batch.affectedCount} transação(ões)
+              Aplicar a {plural(batch.affectedCount, 'transação', 'transações')}
             </Button>
             {applied && (applied.failedCount ?? 0) > 0 ? (
               <Button
@@ -224,19 +230,20 @@ export function RulePreviewDialog({
                 loadingLabel="Repetindo…"
                 onClick={() => apply.mutate(applied.id)}
               >
-                Repetir {applied.failedCount} falha(s)
+                Repetir {plural(applied.failedCount, 'falha', 'falhas')}
               </Button>
             ) : null}
           </div>
           {applied ? (
             <p role="status" className="text-caption text-ink-muted">
-              {applied.appliedCount ?? 0} aplicada(s), {applied.failedCount ?? 0} falha(s),{' '}
-              {applied.protectedCount ?? 0} protegida(s).
+              {plural(applied.appliedCount ?? 0, 'aplicada', 'aplicadas')},{' '}
+              {plural(applied.failedCount ?? 0, 'falha', 'falhas')},{' '}
+              {plural(applied.protectedCount ?? 0, 'protegida', 'protegidas')}.
             </p>
           ) : null}
           {revert.data ? (
             <p role="status" className="text-caption text-ink-muted">
-              {revert.data.reverted ?? 0} transação(ões) revertida(s).
+              {plural(revert.data.reverted ?? 0, 'transação revertida', 'transações revertidas')}.
             </p>
           ) : null}
         </div>

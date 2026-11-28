@@ -6,9 +6,6 @@ import com.deltafinance.invoices.domain.Invoice;
 import com.deltafinance.invoices.domain.InvoiceItem;
 import com.deltafinance.invoices.domain.InvoiceItemKind;
 import com.deltafinance.invoices.domain.InvoiceItemRepository;
-import com.deltafinance.invoices.domain.InvoicePayment;
-import com.deltafinance.invoices.domain.InvoicePaymentRepository;
-import com.deltafinance.invoices.domain.InvoicePaymentStatus;
 import com.deltafinance.invoices.domain.InvoiceRepository;
 import com.deltafinance.invoices.domain.InvoiceStatus;
 import com.deltafinance.invoices.domain.ReportingEffect;
@@ -45,7 +42,7 @@ public class InvoiceBalanceService {
 
   private final InvoiceRepository invoiceRepository;
   private final InvoiceItemRepository itemRepository;
-  private final InvoicePaymentRepository paymentRepository;
+  private final InvoicePaymentRecognitionService paymentRecognitionService;
   private final CardProfileRepository cardProfileRepository;
   private final ProviderBillService providerBillService;
   private final CryptoService cryptoService;
@@ -55,7 +52,7 @@ public class InvoiceBalanceService {
   public InvoiceBalanceService(
       InvoiceRepository invoiceRepository,
       InvoiceItemRepository itemRepository,
-      InvoicePaymentRepository paymentRepository,
+      InvoicePaymentRecognitionService paymentRecognitionService,
       CardProfileRepository cardProfileRepository,
       ProviderBillService providerBillService,
       CryptoService cryptoService,
@@ -63,7 +60,7 @@ public class InvoiceBalanceService {
       Clock clock) {
     this.invoiceRepository = invoiceRepository;
     this.itemRepository = itemRepository;
-    this.paymentRepository = paymentRepository;
+    this.paymentRecognitionService = paymentRecognitionService;
     this.cardProfileRepository = cardProfileRepository;
     this.providerBillService = providerBillService;
     this.cryptoService = cryptoService;
@@ -106,7 +103,6 @@ public class InvoiceBalanceService {
       // Pagamentos locais e evidência oficial podem descrever o mesmo evento; usa-se a maior
       // evidência em vez de somar as duas e duplicar o valor.
       BigDecimal payments = localPayments.max(officialApplied);
-      BigDecimal applied = decryptInvoice(invoice, "applied_credit");
       BigDecimal providerTotal = settlement == null ? null : settlement.providerTotal();
       // O provedor pode confirmar um total maior que o local (compras ausentes). O excedente de
       // pagamento só vira crédito sobre a maior obrigação conhecida, nunca sobre dados parciais.
@@ -114,22 +110,17 @@ public class InvoiceBalanceService {
           providerTotal == null ? totals.total() : totals.total().max(providerTotal);
       InvoiceStatus status;
 
+      CreditStep credit = applyCredit(invoice, totals, payments, effectiveTotal, creditPool);
+      creditPool = credit.creditPool();
+      BigDecimal applied = credit.applied();
       if (invoice.getStatus() == InvoiceStatus.PAID) {
         // Fatura paga não é reaberta, mas o crédito aplicado é normalizado para manter
         // total = pagamentos + crédito aplicado. Isso corrige históricos em que o crédito
         // ficou menor que o total e o saldo devedor era forçado a zero.
         status = InvoiceStatus.PAID;
-        applied = totals.total().subtract(payments).max(ZERO).min(totals.total());
-        creditPool = creditPool.subtract(applied.min(creditPool));
-        creditPool = creditPool.add(totals.overflow());
-        creditPool = creditPool.add(excessPayment(effectiveTotal, applied, payments));
       } else {
-        applied = creditPool.min(totals.total()).max(ZERO);
-        creditPool = creditPool.subtract(applied);
         BigDecimal outstanding = totals.total().subtract(applied).subtract(payments).max(ZERO);
         status = statusFor(invoice, totals.total(), payments, outstanding, today);
-        creditPool = creditPool.add(totals.overflow());
-        creditPool = creditPool.add(excessPayment(effectiveTotal, applied, payments));
       }
       BigDecimal outstanding =
           status == InvoiceStatus.PAID
@@ -149,6 +140,70 @@ public class InvoiceBalanceService {
             Money.plain(creditPool),
             new CryptoContext(userId, CARD_TABLE, "credit_balance", profile.getId())));
     cardProfileRepository.save(profile);
+  }
+
+  /**
+   * Crédito disponível imediatamente antes da fatura alvo, seguindo a mesma ordem de vencimento e o
+   * mesmo consumo de crédito do recálculo. Usado para autorizar uma decisão de identidade em fatura
+   * paga sem persistir o vínculo antes de conhecer a cobertura real.
+   */
+  public BigDecimal availableCreditBefore(UUID userId, UUID cardAccountId, UUID targetInvoiceId) {
+    List<Invoice> invoices =
+        invoiceRepository.findByUserIdAndCardAccountIdOrderByCycleStartDesc(userId, cardAccountId);
+    invoices.sort(
+        java.util.Comparator.comparing(Invoice::getDueDate)
+            .thenComparing(Invoice::getCycleStart)
+            .thenComparing(Invoice::getId));
+    Map<UUID, ProviderBillService.InvoiceSettlement> settlements =
+        providerBillService.settlementsByInvoice(userId, cardAccountId, invoices);
+    BigDecimal creditPool = ZERO;
+
+    for (Invoice invoice : invoices) {
+      if (invoice.getId().equals(targetInvoiceId)) {
+        return creditPool.max(ZERO);
+      }
+      List<InvoiceItem> items =
+          itemRepository.findByUserIdAndInvoiceIdAndRemovedAtIsNullOrderByOccurredOnAscCreatedAtAsc(
+              userId, invoice.getId());
+      Totals totals = totals(items);
+      BigDecimal localPayments = paymentRecognitionService.recognizedTotal(userId, invoice.getId());
+      ProviderBillService.InvoiceSettlement settlement = settlements.get(invoice.getId());
+      BigDecimal officialApplied =
+          settlement == null ? ZERO : settlement.appliedToInvoice().min(totals.total()).max(ZERO);
+      BigDecimal payments = localPayments.max(officialApplied);
+      BigDecimal providerTotal = settlement == null ? null : settlement.providerTotal();
+      BigDecimal effectiveTotal =
+          providerTotal == null ? totals.total() : totals.total().max(providerTotal);
+      // Mesmo passo do recálculo: o crédito consumido por esta fatura sai do pool antes de chegar
+      // à fatura alvo, sem confiar no valor de crédito aplicado persistido.
+      creditPool = applyCredit(invoice, totals, payments, effectiveTotal, creditPool).creditPool();
+    }
+    return creditPool.max(ZERO);
+  }
+
+  /**
+   * Passo único de apuração de crédito por ciclo, compartilhado pelo recálculo e pela leitura de
+   * crédito disponível. Fatura paga normaliza o crédito aplicado por total menos pagamentos; fatura
+   * aberta consome o pool até o total. O excedente de redução e de pagamento volta ao pool.
+   */
+  private CreditStep applyCredit(
+      Invoice invoice,
+      Totals totals,
+      BigDecimal payments,
+      BigDecimal effectiveTotal,
+      BigDecimal creditPool) {
+    BigDecimal applied;
+    BigDecimal nextPool;
+    if (invoice.getStatus() == InvoiceStatus.PAID) {
+      applied = totals.total().subtract(payments).max(ZERO).min(totals.total());
+      nextPool = creditPool.subtract(applied.min(creditPool));
+    } else {
+      applied = creditPool.min(totals.total()).max(ZERO);
+      nextPool = creditPool.subtract(applied);
+    }
+    nextPool = nextPool.add(totals.overflow());
+    nextPool = nextPool.add(excessPayment(effectiveTotal, applied, payments));
+    return new CreditStep(applied, nextPool);
   }
 
   @Transactional
@@ -205,12 +260,9 @@ public class InvoiceBalanceService {
   }
 
   private BigDecimal paymentsTotal(UUID userId, UUID invoiceId) {
-    return paymentRepository
-        .findByUserIdAndInvoiceIdOrderByPaidOnAscCreatedAtAsc(userId, invoiceId)
-        .stream()
-        .filter(payment -> payment.getStatus() == InvoicePaymentStatus.CONFIRMED)
-        .map(payment -> decryptPayment(payment))
-        .reduce(ZERO, BigDecimal::add);
+    // A decisão de identidade do par manual/importado entra aqui: as duas evidências permanecem,
+    // mas apenas uma liquidação é reconhecida quando o titular confirma que são o mesmo pagamento.
+    return paymentRecognitionService.recognizedTotal(userId, invoiceId);
   }
 
   private InvoiceStatus statusFor(
@@ -261,10 +313,7 @@ public class InvoiceBalanceService {
         item.getUserId(), "invoice_item", "amount", item.getId(), item.getAmountEnc());
   }
 
-  private BigDecimal decryptPayment(InvoicePayment payment) {
-    return encryptedValueReader.readMoney(
-        payment.getUserId(), "invoice_payment", "amount", payment.getId(), payment.getAmountEnc());
-  }
-
   private record Totals(BigDecimal total, BigDecimal overflow) {}
+
+  private record CreditStep(BigDecimal applied, BigDecimal creditPool) {}
 }

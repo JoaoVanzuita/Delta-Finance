@@ -310,6 +310,26 @@ export interface paths {
         patch: operations["patchAccountsId"];
         trace?: never;
     };
+    "/accounts/{id}/cash-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resume entradas, saídas e variação de caixa da conta no período
+         * @description Soma movimentos efetivados na moeda da conta e pagamentos de fatura confirmados sem transação de origem, sem dupla contagem. Pendências não entram. Conta importada indica cobertura DERIVED; manual indica COMPLETE.
+         */
+        get: operations["getAccountsIdCashSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/display-name": {
         parameters: {
             query?: never;
@@ -750,6 +770,26 @@ export interface paths {
         get: operations["getInvoicesId"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{id}/payment-pairs/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirma a identidade ou a independência de um pagamento manual e um importado
+         * @description Persiste uma decisão auditável sobre dois pagamentos confirmados com mesmo valor e data. SAME_PAYMENT reconhece uma única liquidação mantendo as duas evidências; DISTINCT_PAYMENTS preserva as duas. Em fatura paga, SAME_PAYMENT exige cobertura pelos pagamentos reconhecidos, crédito comprovado ou Bill oficial aplicável; sem cobertura a decisão é rejeitada por inteiro.
+         */
+        post: operations["postInvoicesIdPaymentPairsDecision"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1677,6 +1717,25 @@ export interface components {
              * @enum {string|null}
              */
             connectionStatus?: "INCOMPLETE" | "ACTIVE" | "SYNCING" | "SYNCED" | "CREDENTIAL_FAILURE" | "ACTION_REQUIRED" | "AUTHORIZATION_EXPIRED" | "ITEM_UNAVAILABLE" | null;
+            /**
+             * @description Cobertura do saldo no escopo da conexão da própria conta; NOT_APPLICABLE em conta manual.
+             * @enum {string}
+             */
+            balanceCoverageState?: "COMPLETE" | "PARTIAL" | "UNKNOWN" | "ERROR" | "NOT_APPLICABLE";
+            /**
+             * @description Frescor da evidência temporal da conta, independente da cobertura. Nulo em conta manual, cuja data de referência é própria.
+             * @enum {string|null}
+             */
+            balanceFreshnessState?: "CURRENT" | "POSSIBLY_OUTDATED" | "UNKNOWN" | null;
+            /** @description Código estável do motivo de frescor; nulo quando atual. */
+            balanceFreshnessReason?: string | null;
+            /**
+             * @description Última importação do produto de cartões. PARTIAL ou FAILED indica que a leitura oficial das Bills falhou, mesmo com a conexão saudável; nulo em conta manual ou sem conexão.
+             * @enum {string|null}
+             */
+            cardBillImportStatus?: "IMPORTED" | "PENDING" | "PARTIAL" | "FAILED" | "EMPTY" | "NOT_STARTED" | "UNKNOWN" | null;
+            /** @description Código estável da falha da última importação de cartões; BILL_READ_FAILED quando a leitura oficial das Bills falhou. */
+            cardBillImportError?: string | null;
         };
         ManualAccountRequest: {
             /** @enum {string} */
@@ -1765,11 +1824,31 @@ export interface components {
         AccountList: {
             items: components["schemas"]["Account"][];
         };
+        AccountCashSummary: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            currency: string;
+            /** @description Soma das entradas efetivadas no período, na moeda da conta. */
+            inflows: string;
+            /** @description Soma das saídas efetivadas e pagamentos confirmados sem transação de origem. */
+            outflows: string;
+            /** @description inflows menos outflows; variação de caixa, não resultado de competência. */
+            net: string;
+            /**
+             * @description COMPLETE para conta manual; DERIVED quando os movimentos locais de uma conta importada podem ser parciais.
+             * @enum {string}
+             */
+            coverage: "COMPLETE" | "DERIVED";
+        };
         CardProfile: {
             /** Format: uuid */
             accountId: string;
-            closingDay: number;
-            dueDay: number;
+            /** @description Nulo quando a origem informa metadados do cartão sem ciclo; nesse caso não há fatura. */
+            closingDay?: number | null;
+            /** @description Nulo quando a origem informa metadados do cartão sem ciclo; nesse caso não há fatura. */
+            dueDay?: number | null;
             creditLimit?: string;
             /** @description Crédito acumulado do cartão para faturas futuras, inclusive excedente de pagamento; não compõe income, expenses nem currentBalance. */
             creditBalance: string;
@@ -1781,6 +1860,16 @@ export interface components {
             last4?: string;
             /** @description Limite disponível oficial informado pelo provedor. */
             availableCreditLimit?: string;
+            /**
+             * @description Proveniência comprovada do limite total; nulo quando não há evidência gravada.
+             * @enum {string|null}
+             */
+            creditLimitSource?: "PROVIDER" | "USER" | null;
+            /**
+             * @description Proveniência da configuração de fechamento e vencimento.
+             * @enum {string|null}
+             */
+            cycleSource?: "PROVIDER" | "USER" | null;
         };
         CardOverview: {
             /** @description Soma do saldo devedor dos cartões em BRL. */
@@ -1807,10 +1896,22 @@ export interface components {
             creditLimit: string | null;
             creditBalance: string | null;
             availableCreditLimit?: string | null;
+            /** @enum {string|null} */
+            creditLimitSource?: "PROVIDER" | "USER" | null;
+            /** @enum {string|null} */
+            cycleSource?: "PROVIDER" | "USER" | null;
             brand?: string | null;
             level?: string | null;
             last4?: string | null;
+            /** @description Uso do limite. Com total positivo e disponível oficial, é a diferença; sem essa combinação, é a estimativa apurada a partir da dívida. */
             usedAmount: string;
+            /** @description Verdadeiro quando o utilizado foi estimado pela dívida por faltar total positivo e disponível oficial. */
+            usedAmountEstimated?: boolean;
+            /**
+             * Format: date-time
+             * @description Sincronização local que referencia a posição do cartão.
+             */
+            lastSyncAt?: string;
             /** @description Dívida total do cartão, somando faturas não pagas e a diferença do saldo do provedor em relação à fatura corrente. */
             outstanding: string;
             /** @description Parte da dívida já faturada (faturas não pagas). */
@@ -1822,6 +1923,8 @@ export interface components {
             /** Format: date */
             nextDueDate: string | null;
             currentInvoice: components["schemas"]["Invoice"] | null;
+            /** @description Fatura mais recente por ciclo, paga ou não; usada como última fatura quando não há OPEN. */
+            latestInvoice: components["schemas"]["Invoice"] | null;
             nextDueInvoice: components["schemas"]["Invoice"] | null;
             /** @description Total de transações PENDING do cartão, sem o limite da listagem. */
             pendingCount: number;
@@ -2216,7 +2319,7 @@ export interface components {
             appliedCredit: string;
             minimumPayment?: string;
             /** @enum {string} */
-            source: "LOCAL";
+            source: "LOCAL" | "PROVIDER_BILL";
             /** @description Indica ajuste manual em fatura fechada/paga; não substitui o status de pagamento. */
             hasAdjustments: boolean;
             /** @description Quantidade de ajustes manuais. */
@@ -2225,42 +2328,61 @@ export interface components {
             providerBill?: components["schemas"]["ProviderBill"];
             /** @description Verdadeiro quando há pagamento confirmado sem compras locais no ciclo; indica lacuna no histórico do conector. */
             missingPurchases: boolean;
+            /** @description Fatura lida apenas de uma Bill oficial, sem registro local. Não cria compras nem habilita pagamento; o detalhamento local é incompleto. */
+            officialOnly: boolean;
         };
         ProviderBill: {
             /** Format: date */
             closingDate?: string;
             /** Format: date */
             dueDate: string;
+            /** @description Moeda declarada pela Bill; nunca presumida como BRL. */
+            currency: string;
+            /** @description Verdadeiro quando a moeda da Bill coincide com a do cartão. Falso mantém a evidência sem comparação nem ajuste. */
+            comparable: boolean;
             total: string;
             minimumPayment?: string;
-            /** @description Pagamentos da Bill seguinte aplicados a esta fatura, limitados ao total oficial. */
+            /** @description Liquidações confirmadas nos registros locais, após decisões de identidade do par manual/importado. É o lado Delta da comparação de Pago. */
+            localPayments: string;
+            /** @description Liquidações atribuídas a esta Bill pela regra de mesmo ciclo ou ciclo seguinte, limitadas ao total oficial. É o lado Instituição da comparação de Pago. */
             paymentsTotal: string;
-            /** @description Encargos financeiros da Bill seguinte usados na verificação de quitação. */
+            /** @description Encargos financeiros efetivamente cobrados no ciclo seguinte, usados apenas na interpretação de ciclo seguinte. */
             financeCharges: string;
-            /** @description Verdadeiro quando os pagamentos da Bill seguinte cobrem o total desta Bill e os encargos do ciclo. */
+            /** @description Verdadeiro quando a interpretação aceita cobre o total desta Bill e os encargos aplicáveis. */
             settled: boolean;
-            /** @description total local menos total oficial. */
-            totalDifference: string;
-            /** @description pagamentos locais menos pagamentos oficiais aplicados. */
-            paymentsDifference: string;
+            /**
+             * @description Resultado da atribuição dos pagamentos oficiais. AMBIGUOUS exige revisão e não quita automaticamente.
+             * @enum {string}
+             */
+            attributionState: "SAME_CYCLE" | "NEXT_CYCLE" | "AMBIGUOUS" | "NONE";
+            /** @description Falso quando a Bill não tem fatura local correspondente; há total oficial e detalhamento local incompleto. */
+            localDetailComplete: boolean;
+            /** @description total local menos total oficial; nulo quando as moedas não são comparáveis. */
+            totalDifference?: string | null;
+            /** @description pagamentos locais menos pagamentos oficiais aplicados; nulo quando as moedas não são comparáveis. */
+            paymentsDifference?: string | null;
             /** @description Verdadeiro quando total e pagamentos oficiais aplicados coincidem com os locais. */
             reconciled: boolean;
-            /** @description Pagamentos da Bill seguinte descartados por estarem fora da janela do ciclo (dados antigos do conector). */
+            /** @description Pagamentos da Bill seguinte descartados por estarem fora da janela do ciclo (dados antigos do conector) ou em moeda diferente da Bill. */
             ignoredPayments: number;
             /** Format: date */
             syncedOn: string;
+            /** @description Pagamentos usados como evidência da atribuição; em AMBIGUOUS, as duas interpretações. */
             payments: components["schemas"]["ProviderBillPayment"][];
         };
         ProviderBillPayment: {
             /** Format: date */
             paidOn: string;
             amount: string;
+            /** @description Moeda do pagamento oficial; nula apenas em evidência legada. Pagamento em moeda diferente da Bill não é somado nem quita o ciclo. */
+            currency?: string | null;
             paymentMode?: string;
             valueType?: string;
         };
         InvoiceDetail: components["schemas"]["Invoice"] & {
             items?: components["schemas"]["InvoiceItem"][];
             payments?: components["schemas"]["InvoicePayment"][];
+            paymentPairs?: components["schemas"]["InvoicePaymentPair"][];
         };
         InvoicePage: {
             items: components["schemas"]["Invoice"][];
@@ -2340,6 +2462,41 @@ export interface components {
             status: "PENDING" | "CONFIRMED" | "REVERSED";
             /** @enum {string} */
             source: "MANUAL" | "IMPORTED";
+        };
+        InvoicePaymentPair: {
+            /**
+             * Format: uuid
+             * @description Identificador da decisão; ausente na coincidência ainda não decidida.
+             */
+            id?: string;
+            /** Format: uuid */
+            manualPaymentId: string;
+            /** Format: uuid */
+            importedPaymentId: string;
+            amount: string;
+            /** Format: date */
+            paidOn: string;
+            /**
+             * @description POSSIBLE sinaliza coincidência sem decisão. SAME_PAYMENT reconhece uma liquidação; DISTINCT_PAYMENTS mantém as duas.
+             * @enum {string}
+             */
+            status: "POSSIBLE" | "SAME_PAYMENT" | "DISTINCT_PAYMENTS";
+            /** Format: date-time */
+            decidedAt?: string;
+            /**
+             * Format: date-time
+             * @description Preenchido quando uma reimportação alterou valor, data ou fatura e a decisão precisa ser revista.
+             */
+            invalidatedAt?: string;
+        };
+        InvoicePaymentPairDecisionRequest: {
+            /** Format: uuid */
+            manualPaymentId: string;
+            /** Format: uuid */
+            importedPaymentId: string;
+            /** @enum {string} */
+            decision: "SAME_PAYMENT" | "DISTINCT_PAYMENTS";
+            reason?: string;
         };
         InvoiceReconciliationRequest: {
             /** @description Motivo do ajuste, preservado na descrição do item e na auditoria. */
@@ -3774,6 +3931,33 @@ export interface operations {
             422: components["responses"]["UnprocessableEntity"];
         };
     };
+    getAccountsIdCashSummary: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Caixa efetivo da conta no período. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountCashSummary"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
     putAccountsIdDisplayName: {
         parameters: {
             query?: never;
@@ -4728,6 +4912,38 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    postInvoicesIdPaymentPairsDecision: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoicePaymentPairDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Decisão registrada e fatura relida. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDetail"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
         };
     };
     postInvoicesIdReconcileProvider: {

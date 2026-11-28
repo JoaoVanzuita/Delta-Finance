@@ -3,12 +3,14 @@ package com.deltafinance.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.deltafinance.connections.application.SyncJobService;
 import com.deltafinance.integrations.infrastructure.PluggyRateLimiter;
 import com.deltafinance.support.AuthTestClient;
 import com.deltafinance.support.PluggyStub;
 import com.deltafinance.support.PluggyStub.AccountFixture;
 import com.deltafinance.support.PluggyStub.TransactionFixture;
 import com.deltafinance.support.PostgresTestBase;
+import com.deltafinance.transactions.application.InternalTransferCategoryBackfillService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,6 +57,8 @@ class TransferCategoryIT extends PostgresTestBase {
   @Autowired private MockMvc mockMvc;
   @Autowired private JsonMapper jsonMapper;
   @Autowired private PluggyRateLimiter rateLimiter;
+  @Autowired private SyncJobService syncJobService;
+  @Autowired private InternalTransferCategoryBackfillService internalTransferBackfill;
 
   private AuthTestClient alice;
 
@@ -214,6 +218,53 @@ class TransferCategoryIT extends PostgresTestBase {
   }
 
   @Test
+  void descricaoDeContaDeInvestimentoMantemTransferenciaForaDasReceitas() throws Exception {
+    PLUGGY.addTransaction(
+        "acc-a",
+        new TransactionFixture(
+            "tx-own-investment-in",
+            "acc-a",
+            "Transferência recebida da conta investimento",
+            "4321.00",
+            "2026-10-15",
+            "POSTED",
+            "Transfers"));
+    alice
+        .post("/api/v1/connections/" + connectionId() + "/sync", null)
+        .andExpect(status().isAccepted());
+    syncJobService.processNext("worker", "own-investment-transfer");
+
+    JsonNode transaction = transactionByDescription("Transferência recebida da conta investimento");
+    assertThat(transaction.path("categoryName").asString()).isEqualTo("Transferências");
+    assertThat(transaction.path("providerCategory").asString()).isEqualTo("Transfers");
+    assertThat(summary().path("income").asString()).isEqualTo("3205.00");
+    assertThat(entries().path("items")).hasSize(5);
+
+    // Base legada: a categoria pode ter ficado como externa antes da correção. A descrição
+    // continua sendo evidência suficiente para o relatório não contar o crédito como receita.
+    UUID externalTransferId = categoryId(categories(), "Transferências externas");
+    UUID transactionId = UUID.fromString(transaction.path("id").asString());
+    jdbcTemplate.update(
+        "update transaction set category_id = ? where id = ?", externalTransferId, transactionId);
+
+    assertThat(summary().path("income").asString()).isEqualTo("3205.00");
+    assertThat(entries().path("items")).hasSize(5);
+
+    UUID userId =
+        jdbcTemplate.queryForObject(
+            "select id from app_user where username_normalized = ?", UUID.class, ALICE);
+    InternalTransferCategoryBackfillService.Report report =
+        internalTransferBackfill.backfillUser(userId, false);
+    assertThat(report.reclassified()).isEqualTo(1);
+    assertThat(report.amount()).isEqualByComparingTo("4321.00");
+    assertThat(
+            transactionByDescription("Transferência recebida da conta investimento")
+                .path("categoryName")
+                .asString())
+        .isEqualTo("Transferências");
+  }
+
+  @Test
   void receitaManualEmCategoriaDeDespesaApareceEmOutros() throws Exception {
     JsonNode categories = categories();
     UUID accountId = accountId("Conta A");
@@ -323,6 +374,35 @@ class TransferCategoryIT extends PostgresTestBase {
       }
     }
     throw new AssertionError("Conta não encontrada: " + name);
+  }
+
+  private String connectionId() throws Exception {
+    JsonNode page =
+        json(
+            alice
+                .get("/api/v1/connections")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    return page.path("items").get(0).path("id").asString();
+  }
+
+  private JsonNode transactionByDescription(String description) throws Exception {
+    JsonNode page =
+        json(
+            alice
+                .get("/api/v1/transactions?from=2026-10-15&to=2026-10-15")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    for (JsonNode item : page.path("items")) {
+      if (description.equals(item.path("description").asString())) {
+        return item;
+      }
+    }
+    throw new AssertionError("Transação não encontrada: " + description);
   }
 
   private JsonNode incomeCategories() throws Exception {

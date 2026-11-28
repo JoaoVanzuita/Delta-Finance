@@ -92,6 +92,10 @@ const OVERVIEW = {
       level: 'PLATINUM',
       last4: '1234',
       usedAmount: '180.00',
+      usedAmountEstimated: false,
+      creditLimitSource: 'PROVIDER',
+      cycleSource: 'PROVIDER',
+      lastSyncAt: '2026-10-23T12:00:00Z',
       outstanding: '50.00',
       invoicedOutstanding: '50.00',
       providerDifference: '0.00',
@@ -135,6 +139,28 @@ describe('detalhe do cartão', () => {
           return jsonResponse(currentAccount)
         }
         if (url.includes('/accounts/card-1')) return jsonResponse(currentAccount)
+        if (url.includes('/invoices/invoice-open')) {
+          return jsonResponse({
+            ...OPEN_INVOICE,
+            items: [
+              {
+                id: 'item-installment',
+                invoiceId: 'invoice-open',
+                kind: 'INSTALLMENT',
+                reportingEffect: 'EXPENSE_INCREASE',
+                source: 'IMPORTED',
+                description: 'Notebook',
+                amount: '33.33',
+                occurredOn: '2026-10-20',
+                installmentNumber: 2,
+                totalInstallments: 3,
+              },
+            ],
+          })
+        }
+        if (url.includes('/invoices/invoice-closed')) {
+          return jsonResponse({ ...CLOSED_INVOICE, items: [] })
+        }
         if (url.includes('/cards/overview')) return jsonResponse(OVERVIEW)
         if (url.includes('/cards/card-1/invoices')) {
           return jsonResponse({ items: [OPEN_INVOICE, CLOSED_INVOICE], hasMore: false })
@@ -178,6 +204,10 @@ describe('detalhe do cartão', () => {
     expect(screen.getByText('R$ 4.820,00')).toBeInTheDocument()
     expect(screen.getAllByText('R$ 50,00').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Fatura atual').length).toBeGreaterThan(0)
+    expect(screen.getByText(/utilizado pela posição da instituição/)).toBeInTheDocument()
+    expect(screen.getAllByText(/limite informado pela instituição/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/ciclo informado pela instituição/)).toBeInTheDocument()
+    expect(screen.getByText('Parcelas futuras')).toBeInTheDocument()
 
     const user = userEvent.setup()
     await user.click(screen.getByRole('tab', { name: 'Transações' }))
@@ -190,6 +220,73 @@ describe('detalhe do cartão', () => {
       'href',
       '/invoices/invoice-closed',
     )
+  })
+
+  it('identifica o utilizado derivado quando o limite é local', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.includes('/accounts/card-1')) return jsonResponse(currentAccount)
+        if (url.includes('/cards/overview')) {
+          return jsonResponse({
+            ...OVERVIEW,
+            items: [
+              {
+                ...OVERVIEW.items[0],
+                creditLimitSource: 'USER',
+                usedAmountEstimated: false,
+                usedAmount: '1200.00',
+              },
+            ],
+          })
+        }
+        if (url.includes('/cards/card-1/invoices')) {
+          return jsonResponse({ items: [OPEN_INVOICE, CLOSED_INVOICE], hasMore: false })
+        }
+        if (url.includes('/transactions')) return jsonResponse({ items: [], hasMore: false })
+        return jsonResponse({}, 404)
+      }),
+    )
+    renderPage()
+
+    await screen.findByRole('heading', { level: 1, name: 'Cartão Alfa' })
+    expect(
+      screen.getByText(/utilizado derivado do limite local e do disponível da instituição/),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Derivado do limite local e do disponível da instituição/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/utilizado pela posição da instituição/)).not.toBeInTheDocument()
+  })
+
+  it('permite tentar novamente quando o cartão falha ao carregar', async () => {
+    let fail = true
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.includes('/accounts/card-1')) {
+          return fail ? jsonResponse({}, 500) : jsonResponse(currentAccount)
+        }
+        if (url.includes('/cards/overview')) {
+          return fail ? jsonResponse({}, 500) : jsonResponse(OVERVIEW)
+        }
+        if (url.includes('/cards/card-1/invoices')) {
+          return jsonResponse({ items: [OPEN_INVOICE, CLOSED_INVOICE], hasMore: false })
+        }
+        if (url.includes('/transactions')) return jsonResponse({ items: [], hasMore: false })
+        return jsonResponse({}, 404)
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+
+    expect(await screen.findByText('Não foi possível carregar o cartão')).toBeInTheDocument()
+    fail = false
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Cartão Alfa' }),
+    ).toBeInTheDocument()
   })
 
   it('não chama de fatura atual uma fatura fechada ou paga', async () => {
@@ -218,6 +315,99 @@ describe('detalhe do cartão', () => {
     await user.click(screen.getByRole('tab', { name: 'Faturas' }))
     expect(await screen.findByText(/Nenhuma fatura aberta no ciclo atual/)).toBeInTheDocument()
     expect(screen.getByText('Histórico')).toBeInTheDocument()
+  })
+
+  it('carrega parcelas futuras só na expansão', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.includes('/invoices/invoice-open')) {
+          return jsonResponse({
+            ...OPEN_INVOICE,
+            items: [
+              {
+                id: 'item-installment',
+                invoiceId: 'invoice-open',
+                kind: 'INSTALLMENT',
+                reportingEffect: 'EXPENSE_INCREASE',
+                source: 'IMPORTED',
+                description: 'Notebook',
+                amount: '33.33',
+                occurredOn: '2026-10-20',
+                installmentNumber: 2,
+                totalInstallments: 3,
+              },
+            ],
+          })
+        }
+        if (url.includes('/invoices/invoice-closed')) {
+          return jsonResponse({ ...CLOSED_INVOICE, items: [] })
+        }
+        if (url.includes('/accounts/card-1')) return jsonResponse(currentAccount)
+        if (url.includes('/cards/overview')) return jsonResponse(OVERVIEW)
+        if (url.includes('/cards/card-1/invoices')) {
+          return jsonResponse({ items: [OPEN_INVOICE, CLOSED_INVOICE], hasMore: false })
+        }
+        if (url.includes('/transactions')) return jsonResponse({ items: [], hasMore: false })
+        return jsonResponse({}, 404)
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+
+    await screen.findByRole('heading', { level: 1, name: 'Cartão Alfa' })
+    await user.click(screen.getByText('Parcelas futuras'))
+    expect(await screen.findByText('Notebook')).toBeInTheDocument()
+    expect(screen.getByText(/parcela 2\/3/)).toBeInTheDocument()
+    expect(screen.getByText(/R\$\s*33,33/)).toBeInTheDocument()
+  })
+
+  it('mostra falha parcial de parcelas com nova tentativa', async () => {
+    let failInstallments = true
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.includes('/invoices/invoice-open')) {
+          if (failInstallments) return jsonResponse({}, 500)
+          return jsonResponse({
+            ...OPEN_INVOICE,
+            items: [
+              {
+                id: 'item-installment',
+                invoiceId: 'invoice-open',
+                kind: 'INSTALLMENT',
+                reportingEffect: 'EXPENSE_INCREASE',
+                source: 'IMPORTED',
+                description: 'Notebook',
+                amount: '33.33',
+                occurredOn: '2026-10-20',
+                installmentNumber: 2,
+                totalInstallments: 3,
+              },
+            ],
+          })
+        }
+        if (url.includes('/invoices/invoice-closed')) {
+          return jsonResponse({ ...CLOSED_INVOICE, items: [] })
+        }
+        if (url.includes('/accounts/card-1')) return jsonResponse(currentAccount)
+        if (url.includes('/cards/overview')) return jsonResponse(OVERVIEW)
+        if (url.includes('/cards/card-1/invoices')) {
+          return jsonResponse({ items: [OPEN_INVOICE, CLOSED_INVOICE], hasMore: false })
+        }
+        if (url.includes('/transactions')) return jsonResponse({ items: [], hasMore: false })
+        return jsonResponse({}, 404)
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+
+    await screen.findByRole('heading', { level: 1, name: 'Cartão Alfa' })
+    await user.click(screen.getByText('Parcelas futuras'))
+    expect(await screen.findByText('Parcelas parcialmente indisponíveis')).toBeInTheDocument()
+    failInstallments = false
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    expect(await screen.findByText('Notebook')).toBeInTheDocument()
   })
 
   it('permite renomear o cartão sem alterar o nome original', async () => {

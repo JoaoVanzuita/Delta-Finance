@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/card'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ApiError } from '@/lib/api/problem'
+import { plural } from '@/lib/format'
 
 import { FormErrorSummary, type FormIssue } from '../components/FormErrorSummary'
 import { useLogin } from '../hooks/useSession'
@@ -88,7 +89,6 @@ export function LoginPage() {
   return (
     <div className="mx-auto w-full max-w-[var(--form-max)]">
       <header className="mb-6 space-y-2">
-        <p className="overline text-ink-muted">Conta pessoal</p>
         <h1 className="text-page-title font-bold tracking-tight text-ink">Entrar</h1>
       </header>
 
@@ -153,7 +153,7 @@ function mensagemDeLogin(error: ApiError): string {
   if (error.status === 429) {
     const seconds = error.retryAfterSeconds ?? 900
     const minutes = Math.max(1, Math.ceil(seconds / 60))
-    return `Muitas tentativas de login. Tente novamente em ${minutes} minuto(s).`
+    return `Muitas tentativas de login. Tente novamente em ${plural(minutes, 'minuto', 'minutos')}.`
   }
   return error.message
 }

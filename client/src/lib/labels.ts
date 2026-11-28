@@ -53,8 +53,8 @@ export const TRANSACTION_ORIGIN_LABELS: Record<string, string> = {
 }
 
 export const CATEGORY_SOURCE_LABELS: Record<string, string> = {
-  PROVIDER: 'Provedor',
-  DEFAULT_TAXONOMY: 'Taxonomia Delta',
+  PROVIDER: 'Instituição',
+  DEFAULT_TAXONOMY: 'Categorias padrão',
   USER_RULE: 'Regra local',
   USER_OVERRIDE: 'Correção manual',
 }
@@ -71,7 +71,7 @@ export const CATEGORY_CORRECTION_ORIGIN_LABELS: Record<string, string> = {
   BATCH: 'Lote confirmado',
   BATCH_UNDO: 'Desfazer lote',
   RULE_REVERT: 'Reversão de regra',
-  SYSTEM_BACKFILL: 'Backfill do sistema',
+  SYSTEM_BACKFILL: 'Ajuste automático do sistema',
 }
 
 export const CATEGORY_BATCH_PROTECTION_LABELS: Record<string, string> = {

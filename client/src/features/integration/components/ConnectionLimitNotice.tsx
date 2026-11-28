@@ -39,15 +39,11 @@ export function ConnectionLimitNotice({
       <p className="font-semibold text-ink">
         {value} de {limit} conexões da modalidade Meu Pluggy
       </p>
-      <p className="mt-1">
-        {compact
-          ? `Verificado em ${date}. O limite é do conector e não se confunde com a quantidade de contas ou cartões.`
-          : `Limite da modalidade Meu Pluggy verificado em ${date}. O limite é por conta pessoal e não se confunde com a quantidade de contas ou cartões retornados por uma conexão.`}
-      </p>
+      {!compact ? <p className="mt-1">Verificado em {date}.</p> : null}
       {reached ? (
         <div className="mt-2 space-y-2">
           <p className="font-medium text-ink">
-            Limite atingido. Remova ou desative uma conexão para adicionar outra.
+            Limite atingido: remova ou desative uma conexão para conectar outra instituição.
           </p>
           {action}
         </div>

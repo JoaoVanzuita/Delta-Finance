@@ -34,10 +34,11 @@ export function ProviderReconciliationDialog({
   onClose,
 }: ProviderReconciliationDialogProps) {
   const queryClient = useQueryClient()
-  const [reason, setReason] = useState('Divergência entre a fatura local e o total do provedor')
+  const [reason, setReason] = useState('Divergência entre a fatura local e o total da instituição')
   const [error, setError] = useState<string | null>(null)
   const reasonRef = useRef<HTMLTextAreaElement>(null)
-  const numeric = Number(adjustment)
+  const negative = adjustment.startsWith('-')
+  const absolute = negative ? adjustment.slice(1) : adjustment
 
   const save = useMutation({
     mutationFn: () => cardsApi.reconcileInvoiceProvider(invoiceId, { reason: reason.trim() }),
@@ -63,11 +64,11 @@ export function ProviderReconciliationDialog({
     <Dialog
       open
       onClose={onClose}
-      title="Conciliar com o total do provedor"
+      title="Conciliar com o total da instituição"
       description={
-        numeric >= 0
-          ? `O total desta fatura será aumentado em ${formatMoney(adjustment, currency)}. O ajuste é um item manual auditado.`
-          : `O total desta fatura será reduzido em ${formatMoney(adjustment.replace('-', ''), currency)}. O ajuste é um item manual auditado.`
+        negative
+          ? `O total desta fatura será reduzido em ${formatMoney(absolute, currency)}.`
+          : `O total desta fatura será aumentado em ${formatMoney(adjustment, currency)}.`
       }
       size="sm"
       busy={save.isPending}

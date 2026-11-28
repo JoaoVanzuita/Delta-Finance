@@ -40,7 +40,7 @@ export function ReservedBalanceHistory({
         ) : null}
         {!historyQuery.isLoading && !historyQuery.isError && points.length === 0 ? (
           <p className="text-caption leading-relaxed text-ink-muted">
-            O histórico mensal começa no primeiro snapshot patrimonial que incluir esta reserva.
+            O histórico mensal começa no primeiro registro patrimonial que incluir esta reserva.
           </p>
         ) : null}
         {points.length > 0 ? (

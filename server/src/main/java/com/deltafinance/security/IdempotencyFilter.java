@@ -40,10 +40,11 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Idempotência HTTP para as escritas financeiras críticas.
  *
- * <p>O filtro atua apenas em transações, itens de fatura e pagamentos de fatura. Quando o cliente
- * envia {@code Idempotency-Key} nessas operações, a primeira execução é persistida com hash do
- * método/caminho/corpo e a resposta cifrada. Repetições com o mesmo corpo recebem a mesma resposta;
- * o mesmo par usuário/chave com corpo diferente retorna {@code 409}. O TTL é de 24 h.
+ * <p>O filtro atua apenas em transações, itens de fatura, pagamentos e decisão de par de
+ * pagamentos. Quando o cliente envia {@code Idempotency-Key} nessas operações, a primeira execução
+ * é persistida com hash do método/caminho/corpo e a resposta cifrada. Repetições com o mesmo corpo
+ * recebem a mesma resposta; o mesmo par usuário/chave com corpo diferente retorna {@code 409}. O
+ * TTL é de 24 h.
  *
  * <p>Demais mutações ignoram o cabeçalho. Login, registro e CSRF ficam fora: autenticação tem rate
  * limit/CSRF próprios.
@@ -66,6 +67,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
           new ProtectedOperation("PATCH", "^/api/v1/invoice-items/[^/]+$"),
           new ProtectedOperation("DELETE", "^/api/v1/invoice-items/[^/]+$"),
           new ProtectedOperation("POST", "^/api/v1/invoices/[^/]+/payments$"),
+          new ProtectedOperation("POST", "^/api/v1/invoices/[^/]+/payment-pairs/decision$"),
           new ProtectedOperation("POST", "^/api/v1/transactions/category-batches/preview$"),
           new ProtectedOperation("POST", "^/api/v1/transactions/category-batches/[^/]+/apply$"),
           new ProtectedOperation("POST", "^/api/v1/transactions/category-batches/[^/]+/undo$"),

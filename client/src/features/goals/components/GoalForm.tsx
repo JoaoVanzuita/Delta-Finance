@@ -10,7 +10,7 @@ import { useId, useState, type FormEvent } from 'react'
 
 import { useQuery } from '@tanstack/react-query'
 
-import { normalizeMoneyInput, parseMoneyInput } from '@/lib/format'
+import { normalizeMoneyInput, parseMoneyInput, plural } from '@/lib/format'
 import { queryKeys } from '@/lib/query-keys'
 
 type GoalType = Goal['type']
@@ -276,21 +276,23 @@ export function GoalForm({ initial, pending, submitLabel, onSubmit, onCancel }: 
         </div>
       </details>
 
-      <p className="overline text-ink-muted">Regra e alocações</p>
-
       {progressRule !== 'NET_WORTH' ? (
         <fieldset className="space-y-3">
           <legend className="text-sm font-medium text-ink">Alocações explícitas</legend>
-          <p className="text-xs leading-relaxed text-ink-muted">
-            Percentuais usam o valor-alvo, com arredondamento para baixo e resíduo na última
-            alocação. Percentuais abaixo de 100% deixam saldo não alocado visível.
-          </p>
-          {hasNonBrlAccounts ? (
-            <p className="text-xs leading-relaxed text-ink-muted">
-              Contas em moeda diferente de BRL não são oferecidas como fonte e ficam fora do cálculo
-              do progresso.
+          <details className="text-xs text-ink-muted">
+            <summary className="cursor-pointer font-medium text-ink">
+              Como calculamos as alocações
+            </summary>
+            <p className="mt-1 leading-relaxed">
+              Percentuais usam o valor-alvo, com arredondamento para baixo e resíduo na última
+              alocação. Percentuais abaixo de 100% deixam saldo não alocado visível.
             </p>
-          ) : null}
+            {hasNonBrlAccounts ? (
+              <p className="mt-1 leading-relaxed">
+                Contas em moeda diferente de BRL não entram no cálculo do progresso.
+              </p>
+            ) : null}
+          </details>
           {allocations.length === 0 ? (
             <p className="text-sm text-ink-muted">Nenhuma alocação adicionada.</p>
           ) : (
@@ -424,7 +426,7 @@ export function GoalForm({ initial, pending, submitLabel, onSubmit, onCancel }: 
           Alvo: {targetAmount.trim() || 'não informado'} · Regra:{' '}
           {progressRule === 'ALLOCATIONS' ? 'alocações explícitas' : 'patrimônio líquido'} ·{' '}
           {progressRule === 'ALLOCATIONS'
-            ? `${allocations.length} alocação(ões) planejada(s)`
+            ? plural(allocations.length, 'alocação planejada', 'alocações planejadas')
             : 'sem alocações explícitas'}
           .
         </p>

@@ -5,6 +5,8 @@ import com.deltafinance.invoices.domain.InvoiceItem;
 import com.deltafinance.invoices.domain.InvoiceItemKind;
 import com.deltafinance.invoices.domain.InvoiceItemRepository;
 import com.deltafinance.invoices.domain.InvoicePayment;
+import com.deltafinance.invoices.domain.InvoicePaymentPairDecisionEntity;
+import com.deltafinance.invoices.domain.InvoicePaymentPairDecisionRepository;
 import com.deltafinance.invoices.domain.InvoicePaymentRepository;
 import com.deltafinance.invoices.domain.InvoicePaymentStatus;
 import com.deltafinance.invoices.domain.InvoiceRepository;
@@ -50,6 +52,7 @@ public class InvoiceMirrorListener {
 
   private final InvoiceItemRepository itemRepository;
   private final InvoicePaymentRepository paymentRepository;
+  private final InvoicePaymentPairDecisionRepository pairDecisionRepository;
   private final InvoiceRepository invoiceRepository;
   private final TransactionRepository transactionRepository;
   private final InvoiceGenerationService generationService;
@@ -62,6 +65,7 @@ public class InvoiceMirrorListener {
   public InvoiceMirrorListener(
       InvoiceItemRepository itemRepository,
       InvoicePaymentRepository paymentRepository,
+      InvoicePaymentPairDecisionRepository pairDecisionRepository,
       InvoiceRepository invoiceRepository,
       TransactionRepository transactionRepository,
       InvoiceGenerationService generationService,
@@ -72,6 +76,7 @@ public class InvoiceMirrorListener {
       Clock clock) {
     this.itemRepository = itemRepository;
     this.paymentRepository = paymentRepository;
+    this.pairDecisionRepository = pairDecisionRepository;
     this.invoiceRepository = invoiceRepository;
     this.transactionRepository = transactionRepository;
     this.generationService = generationService;
@@ -143,13 +148,27 @@ public class InvoiceMirrorListener {
       return;
     }
     if (paymentReconciler.reassignPaymentSource(userId, transaction, payment)) {
-      // Outra transação equivalente continua efetiva e assume o pagamento.
+      // Outra transação equivalente continua efetiva e assume o pagamento. A associação mudou,
+      // então uma decisão de identidade anterior precisa ser revista.
+      invalidatePairDecisions(userId, payment.getId());
       return;
     }
     if (payment.getStatus() != InvoicePaymentStatus.REVERSED) {
+      invalidatePairDecisions(userId, payment.getId());
       payment.reverse();
       paymentRepository.save(payment);
       recalculatePaymentCard(userId, payment);
+    }
+  }
+
+  /**
+   * A origem deixou de valer ou mudou de associação: preserva a decisão como histórico inválido.
+   */
+  private void invalidatePairDecisions(UUID userId, UUID paymentId) {
+    for (InvoicePaymentPairDecisionEntity decision :
+        pairDecisionRepository.findActiveByPayment(userId, paymentId)) {
+      decision.invalidate(clock.now());
+      pairDecisionRepository.save(decision);
     }
   }
 
@@ -187,6 +206,7 @@ public class InvoiceMirrorListener {
       if (transaction == null
           || !paymentReconciler.reassignPaymentSource(event.userId(), transaction, payment)) {
         if (payment.getStatus() != InvoicePaymentStatus.REVERSED) {
+          invalidatePairDecisions(event.userId(), payment.getId());
           payment.reverse();
           paymentRepository.save(payment);
           recalculatePaymentCard(event.userId(), payment);

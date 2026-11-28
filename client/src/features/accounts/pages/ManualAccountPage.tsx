@@ -72,7 +72,7 @@ export function ManualAccountPage() {
     return (
       <Alert variant="warning" title="Conta importada não pode ser editada manualmente">
         Use “Renomear” na tela de detalhes para alterar apenas o nome de exibição. Os dados
-        bancários continuam vindo do provedor.
+        bancários continuam vindo da instituição.
       </Alert>
     )
   }

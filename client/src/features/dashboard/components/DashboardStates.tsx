@@ -14,7 +14,7 @@ export function DashboardLoading() {
       <span className="sr-only">Carregando dashboard…</span>
       <section
         data-testid="dashboard-skeleton-hero"
-        className="rounded-panel border border-line bg-surface p-5 min-h-[630px] sm:p-7 lg:min-h-[374px]"
+        className="rounded-panel border border-line bg-surface p-5 min-h-[491px] sm:p-7 lg:min-h-[292px]"
       >
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <div>
@@ -36,7 +36,7 @@ export function DashboardLoading() {
       </section>
       <div
         data-testid="dashboard-skeleton-attention"
-        className="space-y-3 min-h-[525px] lg:min-h-[315px]"
+        className="space-y-3 min-h-[507px] lg:min-h-[297px]"
       >
         <Skeleton className="h-6 w-40" />
         <div className="grid gap-2 lg:grid-cols-2">
@@ -46,16 +46,13 @@ export function DashboardLoading() {
       </div>
       <section
         data-testid="dashboard-skeleton-chart"
-        className="space-y-3 min-h-[561px] lg:min-h-[587px]"
+        className="space-y-3 min-h-[512px] lg:min-h-[560px]"
       >
         <Skeleton className="h-6 w-44" />
         <Skeleton className="h-10 w-64 max-w-full" />
         <Skeleton className="h-72 rounded-panel" />
       </section>
-      <section
-        data-testid="dashboard-skeleton-movements"
-        className="space-y-3 min-h-[368px] lg:min-h-[317px]"
-      >
+      <section data-testid="dashboard-skeleton-movements" className="space-y-3 min-h-[317px]">
         <Skeleton className="h-6 w-48" />
         <div className="space-y-1">
           {Array.from({ length: 4 }).map((_, index) => (
@@ -147,10 +144,8 @@ export function DashboardEmptyPeriod({
       title={filtered ? 'Nenhum resultado para estes filtros' : 'Nenhuma movimentação no período'}
       description={
         filtered
-          ? 'Os totais oficiais estão zerados porque nenhuma entrada corresponde aos filtros atuais. Remova os filtros ou amplie o período.'
-          : previousPeriodLabel
-            ? 'Não há receitas, despesas ou itens de fatura efetivados neste período. O mês atual pode ainda não ter lançamentos; abra o período anterior ou escolha outra data.'
-            : 'Não há receitas, despesas ou itens de fatura efetivados neste período. Escolha outra semana, mês ou ano para consultar.'
+          ? 'Nenhuma entrada corresponde aos filtros atuais.'
+          : 'Não há receitas, despesas ou itens de fatura efetivados neste período.'
       }
       action={action}
     />
@@ -179,27 +174,12 @@ function freshnessLabel(quality: DashboardBalanceQuality): string | null {
     case 'POSSIBLY_OUTDATED':
       return 'Desatualizado'
     default:
-      return 'Frescor não informado'
+      return 'Atualização do banco não confirmada'
   }
 }
 
 function coverageNeedsReview(quality: DashboardBalanceQuality): boolean {
   return ['PARTIAL', 'UNKNOWN', 'ERROR'].includes(quality.coverageState)
-}
-
-function confidenceExplanation(quality: DashboardBalanceQuality): string | null {
-  const coverageIssue = coverageNeedsReview(quality)
-  const freshnessIssue = quality.freshnessState !== 'CURRENT'
-  if (!coverageIssue && !freshnessIssue) {
-    return null
-  }
-  if (coverageIssue && freshnessIssue) {
-    return 'Cobertura e frescor são estados independentes: o valor conhecido continua válido para as contas exibidas, mas parte dos dados pode estar ausente e a referência não está atualizada.'
-  }
-  if (coverageIssue) {
-    return 'O valor conhecido continua válido para as contas exibidas; parte dos saldos pode estar ausente ou não informada. Cobertura parcial não significa zero.'
-  }
-  return 'O total conhecido permanece válido e não é parcial; apenas a referência não está atualizada.'
 }
 
 /**
@@ -231,36 +211,25 @@ export function BalanceStatus({
           </Badge>
         ) : null}
       </p>
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption">
-        <span
-          className={
-            quality.coverageState === 'COMPLETE'
-              ? 'font-medium text-income'
-              : 'font-medium text-ink'
-          }
-        >
-          {coverage}
-        </span>
-        {coverageNeedsReview(quality) ? (
+      {coverageNeedsReview(quality) ? (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption">
+          <span className="font-medium text-ink">{coverage}</span>
           <Link
             to="/settings/integration"
             className="font-semibold text-action underline underline-offset-4 hover:text-action-hover"
           >
             Revisar cobertura
           </Link>
-        ) : null}
-        {quality.freshnessState !== 'CURRENT' ? (
+        </p>
+      ) : null}
+      {quality.freshnessState !== 'CURRENT' ? (
+        <p className="text-caption">
           <Link
             to="/settings/integration"
             className="font-semibold text-action underline underline-offset-4 hover:text-action-hover"
           >
-            Verificar dados
+            Verificar dados na origem
           </Link>
-        ) : null}
-      </p>
-      {confidenceExplanation(quality) ? (
-        <p className="text-caption leading-relaxed text-ink-muted">
-          {confidenceExplanation(quality)}
         </p>
       ) : null}
     </div>

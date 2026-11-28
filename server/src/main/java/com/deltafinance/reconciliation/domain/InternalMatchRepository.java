@@ -32,4 +32,16 @@ public interface InternalMatchRepository extends JpaRepository<InternalMatch, UU
       @Param("userId") UUID userId,
       @Param("status") InternalMatchStatus status,
       @Param("transactionIds") List<UUID> transactionIds);
+
+  /** Pares confirmados que usam qualquer uma das pernas informadas, para leitura em lote. */
+  @Query(
+      """
+      select m from InternalMatch m
+       where m.userId = :userId and m.status = :status
+         and (m.debitTransactionId in :transactionIds or m.creditTransactionId in :transactionIds)
+      """)
+  List<InternalMatch> findByUserIdAndStatusAndLegIn(
+      @Param("userId") UUID userId,
+      @Param("status") InternalMatchStatus status,
+      @Param("transactionIds") List<UUID> transactionIds);
 }

@@ -26,4 +26,9 @@ public record AccountView(
     Instant lastSyncAt,
     String notes,
     CardProfileView cardProfile,
-    String connectionStatus) {}
+    String connectionStatus,
+    String balanceCoverageState,
+    String balanceFreshnessState,
+    String balanceFreshnessReason,
+    String cardBillImportStatus,
+    String cardBillImportError) {}

@@ -66,16 +66,6 @@ export function InvestmentAllocation({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-caption text-ink-muted">Valor atual das posições importadas</p>
-          <p className="numeric text-metric-md font-semibold text-ink">
-            {formatMoney(totalValue, 'BRL')}
-          </p>
-        </div>
-        <p className="text-caption text-ink-muted">Clique para ver as posições.</p>
-      </div>
-
       <div className="grid gap-5 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:items-center">
         <figure className="mx-auto w-full max-w-[15rem]">
           <div
@@ -86,9 +76,6 @@ export function InvestmentAllocation({
           >
             <div className="absolute inset-[22%] flex flex-col items-center justify-center rounded-full bg-surface text-center">
               <span className="text-caption text-ink-muted">Portfólio</span>
-              <span className="numeric text-body-sm font-semibold text-ink">
-                {formatMoney(totalValue, 'BRL')}
-              </span>
             </div>
           </div>
           <figcaption className="sr-only">

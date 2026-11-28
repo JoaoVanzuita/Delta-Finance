@@ -52,6 +52,7 @@ describe('api client', () => {
     await api.patch('/invoice-items/item-1', {})
     await api.delete('/invoice-items/item-1')
     await api.post('/invoices/inv-1/payments', {})
+    await api.post('/invoices/inv-1/payment-pairs/decision', {})
     await api.post('/transactions/category-batches/preview', {})
     await api.post('/transactions/category-batches/batch-1/apply', {})
     await api.post('/transactions/category-batches/batch-1/undo', {})
@@ -65,6 +66,20 @@ describe('api client', () => {
       expect(url).toMatch(/^\/api\/v1\//)
       expect(new Headers(init.headers).get('Idempotency-Key')).toBeTruthy()
     }
+  })
+
+  it('reutiliza a chave fornecida na retomada e cria outra para nova intenção', async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse({ ok: true })))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await api.post('/invoices/inv-1/payments', {}, 'intencao-123')
+    await api.post('/invoices/inv-1/payments', {}, 'intencao-123')
+    await api.post('/invoices/inv-1/payments', {}, 'outra-intencao')
+
+    const keys = (fetchMock.mock.calls as Array<[string, RequestInit]>).map(([, init]) =>
+      new Headers(init.headers).get('Idempotency-Key'),
+    )
+    expect(keys).toEqual(['intencao-123', 'intencao-123', 'outra-intencao'])
   })
 
   it('não envia Idempotency-Key nas demais mutações', async () => {

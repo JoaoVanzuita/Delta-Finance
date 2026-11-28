@@ -180,6 +180,7 @@ public abstract class PostgresTestBase {
     jdbcTemplate.execute("delete from sync_run");
     jdbcTemplate.execute("delete from sync_job");
     jdbcTemplate.execute("delete from invoice_item_correction");
+    jdbcTemplate.execute("delete from invoice_payment_pair_decision");
     jdbcTemplate.execute("delete from invoice_payment");
     jdbcTemplate.execute("delete from invoice_item");
     jdbcTemplate.execute("delete from invoice");

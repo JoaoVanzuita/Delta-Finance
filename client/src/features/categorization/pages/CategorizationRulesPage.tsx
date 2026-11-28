@@ -17,6 +17,14 @@ import { invalidateTransactionViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
 
 /** Página de regras locais, acessível a partir de Categorias. */
+function criterionLabel(kind: string | undefined, value: string | undefined): string {
+  if (!value) return 'Sem texto'
+  if (kind === 'MERCHANT') return `Estabelecimento contém “${value}”`
+  if (kind === 'TOKEN') return `Palavra exata “${value}”`
+  if (kind === 'PHRASE') return `Frase contígua “${value}”`
+  return `Texto “${value}”`
+}
+
 export function CategorizationRulesPage() {
   const queryClient = useQueryClient()
   const rulesQuery = useQuery({
@@ -60,9 +68,7 @@ export function CategorizationRulesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        overline="Organizar"
         title="Regras de categorização"
-        description="Classificação automática determinística, com preview e reversão."
         actions={
           <div className="flex flex-wrap gap-2">
             <Link
@@ -114,8 +120,7 @@ export function CategorizationRulesPage() {
         <div className="rounded-card border border-dashed border-line-strong bg-surface p-6">
           <h2 className="text-section-title font-semibold text-ink">Nenhuma regra ainda</h2>
           <p className="mt-1 text-body-sm text-ink-muted">
-            Crie uma regra a partir de uma correção ou use o botão acima. Toda aplicação retroativa
-            exige preview.
+            Crie uma regra para classificar novos lançamentos. A aplicação retroativa exige prévia.
           </p>
         </div>
       ) : null}
@@ -126,9 +131,8 @@ export function CategorizationRulesPage() {
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-ink">{rule.name}</p>
                 <p className="mt-0.5 text-caption text-ink-muted">
-                  {rule.categoryName ?? 'Categoria'} · {rule.matcherKind ?? 'Sem texto'}
-                  {rule.matcherValue ? ` “${rule.matcherValue}”` : ''} · prioridade {rule.priority}{' '}
-                  · versão {rule.definitionVersion}
+                  {rule.categoryName ?? 'Categoria'} ·{' '}
+                  {criterionLabel(rule.matcherKind, rule.matcherValue)} · prioridade {rule.priority}
                 </p>
               </div>
               <Badge variant={rule.active ? 'income' : 'neutral'}>

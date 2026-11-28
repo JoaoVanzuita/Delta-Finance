@@ -18,7 +18,13 @@ function scopeVariant(scope: InvestmentSource['scope']) {
  * Cobertura da importação por conexão. Ausência de posição não é saldo zero e
  * cada estado tem uma próxima ação explícita.
  */
-export function InvestmentCoverage({ sources }: { readonly sources: readonly InvestmentSource[] }) {
+export function InvestmentCoverage({
+  sources,
+  connectionNames,
+}: {
+  readonly sources: readonly InvestmentSource[]
+  readonly connectionNames?: ReadonlyMap<string, string>
+}) {
   return (
     <section aria-labelledby="investment-coverage-heading" className="space-y-3">
       <div>
@@ -26,8 +32,7 @@ export function InvestmentCoverage({ sources }: { readonly sources: readonly Inv
           Cobertura da importação
         </h2>
         <p className="text-caption text-ink-muted">
-          O que cada conexão compartilha com o provedor. Ausência de posição não significa saldo
-          zero.
+          O que cada instituição compartilha. Ausência de posição não significa saldo zero.
         </p>
       </div>
 
@@ -37,8 +42,7 @@ export function InvestmentCoverage({ sources }: { readonly sources: readonly Inv
             Cobertura de investimentos não informada
           </p>
           <p className="mt-1 text-caption text-ink-muted">
-            Nenhuma conexão retornou informação de recursos de investimento. Verifique a integração
-            antes de interpretar a ausência de posições como zero.
+            Verifique a conexão antes de assumir que não há investimentos.
           </p>
           <Link
             to="/settings/integration"
@@ -50,7 +54,11 @@ export function InvestmentCoverage({ sources }: { readonly sources: readonly Inv
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">
           {sources.map((source, index) => {
-            const hint = SCOPE_HINTS[source.scope] ?? 'Estado de cobertura não reconhecido.'
+            const hint = SCOPE_HINTS[source.scope]
+            const showCounts =
+              source.scope === 'AVAILABLE' || source.scope === 'PENDING_AUTHORIZATION'
+            const connectionName =
+              connectionNames?.get(source.connectionId) ?? `Conexão ${index + 1}`
             return (
               <li
                 key={source.connectionId}
@@ -58,40 +66,50 @@ export function InvestmentCoverage({ sources }: { readonly sources: readonly Inv
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="text-body-sm font-semibold text-ink">Conexão {index + 1}</p>
-                    <p className="mt-1 text-caption text-ink-muted">{hint}</p>
+                    <p className="text-body-sm font-semibold text-ink">{connectionName}</p>
+                    {hint ? <p className="mt-1 text-caption text-ink-muted">{hint}</p> : null}
                   </div>
                   <Badge variant={scopeVariant(source.scope)}>
                     {SCOPE_LABELS[source.scope] ?? 'Cobertura desconhecida'}
                   </Badge>
                 </div>
-                <dl className="mt-3 grid grid-cols-2 gap-2 text-caption sm:grid-cols-4">
-                  <div>
-                    <dt className="text-ink-muted">Recursos</dt>
-                    <dd className="numeric font-semibold text-ink">{source.resourceCount}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-ink-muted">Disponíveis</dt>
-                    <dd className="numeric font-semibold text-ink">
-                      {source.availableResourceCount}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-ink-muted">Pendentes</dt>
-                    <dd className="numeric font-semibold text-ink">
-                      {source.pendingResourceCount}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-ink-muted">Indisponíveis</dt>
-                    <dd className="numeric font-semibold text-ink">
-                      {source.unavailableResourceCount}
-                    </dd>
-                  </div>
-                </dl>
+                {showCounts ? (
+                  <dl className="mt-3 grid grid-cols-2 gap-2 text-caption sm:grid-cols-4">
+                    <div>
+                      <dt className="text-ink-muted">Recursos</dt>
+                      <dd className="numeric font-semibold text-ink">{source.resourceCount}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink-muted">Disponíveis</dt>
+                      <dd className="numeric font-semibold text-ink">
+                        {source.availableResourceCount}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink-muted">Pendentes</dt>
+                      <dd className="numeric font-semibold text-ink">
+                        {source.pendingResourceCount}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink-muted">Indisponíveis</dt>
+                      <dd className="numeric font-semibold text-ink">
+                        {source.unavailableResourceCount}
+                      </dd>
+                    </div>
+                  </dl>
+                ) : null}
                 <p className="mt-2 text-caption text-ink-muted">
                   Última leitura: {formatDateTime(source.lastSyncedAt)}
                 </p>
+                {source.scope !== 'AVAILABLE' ? (
+                  <Link
+                    to="/settings/integration"
+                    className="mt-2 inline-flex min-h-11 items-center text-body-sm font-semibold text-action underline underline-offset-4 hover:text-action-hover"
+                  >
+                    Revisar conexão
+                  </Link>
+                ) : null}
               </li>
             )
           })}

@@ -113,7 +113,7 @@ describe('detalhe da transação', () => {
     expect(screen.getByText('1234')).toBeInTheDocument()
     expect(screen.queryByText(/tx-1/)).not.toBeInTheDocument()
     expect(screen.getByText(/Feira/)).toBeInTheDocument()
-    expect(screen.getByText(/Somente leitura/)).toBeInTheDocument()
+    expect(screen.getByText('Categoria sugerida')).toBeInTheDocument()
     expect(await screen.findByText(/Sem categoria → Casa/)).toBeInTheDocument()
     expect(screen.getByText(/Lote confirmado/)).toBeInTheDocument()
     expect(screen.getByText(/Motivo: Correção em lote/)).toBeInTheDocument()

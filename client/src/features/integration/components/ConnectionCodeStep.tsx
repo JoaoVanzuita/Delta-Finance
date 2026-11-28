@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 
 import { useMutation } from '@tanstack/react-query'
-import { AlertTriangle, ArrowRight, Landmark } from 'lucide-react'
+import { ArrowRight, Landmark } from 'lucide-react'
 
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -99,8 +99,7 @@ export function ConnectionCodeStep({
           </li>
         </ol>
         <p className="mt-2 text-caption text-ink-muted">
-          O Delta apenas lê os dados autorizados e não executa pagamentos. A atualização acontece na
-          cadência suportada pelo provedor, atualmente diária; não há promessa de tempo real.
+          A atualização acontece na cadência do Meu Pluggy, atualmente diária.
         </p>
       </div>
 
@@ -178,24 +177,14 @@ export function ConnectionCodeStep({
           >
             Validar e conectar
           </Button>
-          <p className="text-caption text-ink-muted">
-            A importação inicial continua em segundo plano depois da validação.
-          </p>
         </div>
 
         {add.isPending ? (
           <p role="status" aria-live="polite" className="text-body-sm text-ink-muted">
-            Validando a conexão com o provedor. Você poderá navegar assim que ela for criada.
+            Validando a conexão…
           </p>
         ) : null}
       </form>
-
-      {error ? (
-        <p className="flex items-center gap-2 text-caption text-ink-muted">
-          <AlertTriangle aria-hidden="true" className="size-4 text-warning" />
-          Nenhuma conexão é criada enquanto o código não for validado.
-        </p>
-      ) : null}
     </div>
   )
 }

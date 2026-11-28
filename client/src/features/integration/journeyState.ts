@@ -107,7 +107,7 @@ const READY: JourneyState = {
   key: 'READY',
   label: 'Conexão pronta',
   detail:
-    'A conexão está utilizável e sem ação pendente. Frescor no provedor e importação local continuam dimensões separadas.',
+    'A conexão está utilizável e sem ação pendente. Atualização na instituição e importação local continuam dimensões separadas.',
   tone: 'positive',
   action: null,
 }
@@ -116,7 +116,7 @@ const TEMPORARY_ERROR: JourneyState = {
   key: 'TEMPORARY_ERROR',
   label: 'Erro temporário',
   detail:
-    'O provedor não respondeu ou limitou requisições. Os dados anteriores continuam disponíveis e a nova tentativa é automática.',
+    'A instituição não respondeu ou limitou requisições. Os dados anteriores continuam disponíveis e a nova tentativa é automática.',
   tone: 'attention',
   action: 'Aguardar nova tentativa',
 }
@@ -124,8 +124,7 @@ const TEMPORARY_ERROR: JourneyState = {
 const UNKNOWN: JourneyState = {
   key: 'UNKNOWN',
   label: 'Dados não informados',
-  detail:
-    'Ainda não há evidência suficiente de sincronização e cobertura. Isso não significa zero nem ausência de produtos.',
+  detail: 'Ainda não há informação suficiente sobre sincronização e cobertura.',
   tone: 'neutral',
   action: 'Consultar detalhes',
 }
@@ -134,7 +133,7 @@ const NO_DATA: JourneyState = {
   key: 'NO_DATA',
   label: 'Sem dados encontrados',
   detail:
-    'O provedor não retornou dados até agora. Isso não prova que a instituição não tenha produtos; verifique a cobertura.',
+    'A instituição não retornou dados até agora. Verifique a cobertura antes de concluir que não há produtos.',
   tone: 'neutral',
   action: 'Verificar cobertura',
 }

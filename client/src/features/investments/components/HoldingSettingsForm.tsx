@@ -81,7 +81,7 @@ export function HoldingSettingsForm({ holding, onChanged }: HoldingSettingsFormP
             onChange={(event) => setAssetClass(event.target.value)}
             className="min-h-11 rounded-card border border-line bg-surface px-3 text-sm text-ink"
           >
-            <option value="">Automática (provedor/código)</option>
+            <option value="">Automática (instituição/código)</option>
             {Object.entries(ASSET_CLASS_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -91,8 +91,8 @@ export function HoldingSettingsForm({ holding, onChanged }: HoldingSettingsFormP
         </label>
       </div>
       <p className="text-xs leading-relaxed text-ink-muted">
-        O custo informado não altera o valor do provedor. Deixe vazio para voltar ao custo original,
-        quando existir. A classificação vazia volta à regra automática.
+        O custo informado não altera o valor da instituição. Deixe vazio para voltar ao custo
+        original, quando existir. A classificação vazia volta à regra automática.
       </p>
       <div className="flex flex-wrap gap-2">
         <button

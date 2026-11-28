@@ -1,6 +1,6 @@
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
-import { addDecimals, formatMoney, formatPercent, toFiniteNumber } from '@/lib/format'
+import { addDecimals, formatMoney, formatPercent, plural, toFiniteNumber } from '@/lib/format'
 import type { WealthItem } from '@/lib/api/finance'
 
 import { ORIGIN_LABELS, SOURCE_LABELS, formatDate } from '../format'
@@ -57,6 +57,14 @@ export function WealthComposition({ items }: { readonly items: readonly WealthIt
         <p className="text-caption text-ink-muted">
           Ativos e passivos separados. Itens fora do cálculo aparecem com o motivo.
         </p>
+        {excluded.length > 0 ? (
+          <a
+            href="#wealth-excluded-heading"
+            className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-pill border border-warning/40 bg-warning-soft px-3 text-caption font-semibold text-ink"
+          >
+            Parcial · {plural(excluded.length, 'item', 'itens')} fora do cálculo
+          </a>
+        ) : null}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -111,7 +119,7 @@ export function WealthComposition({ items }: { readonly items: readonly WealthIt
       {excluded.length > 0 ? (
         <section aria-labelledby="wealth-excluded-heading" className="space-y-2">
           <h3 id="wealth-excluded-heading" className="text-body-sm font-semibold text-ink">
-            Fora do cálculo ({excluded.length})
+            Itens fora do cálculo ({excluded.length})
           </h3>
           <ul className="divide-y divide-line rounded-card border border-line bg-surface-muted">
             {excluded.map((item) => (

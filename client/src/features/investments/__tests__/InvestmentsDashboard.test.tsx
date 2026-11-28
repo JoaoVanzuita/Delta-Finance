@@ -53,6 +53,7 @@ describe('dashboard de investimentos', () => {
     renderPage()
 
     await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
+    expect(screen.queryByText('Planejar')).not.toBeInTheDocument()
     const allocation = await region('Alocação')
     expect(
       within(allocation).getByRole('img', { name: /Alocação por classe de investimento/i }),
@@ -158,7 +159,7 @@ describe('dashboard de investimentos', () => {
     await screen.findByRole('tab', { name: 'Proventos' })
     await user.click(screen.getByRole('tab', { name: 'Proventos' }))
     expect(
-      within(await region('Proventos')).getByText(/nenhum provento informado pelo provedor/i),
+      within(await region('Proventos')).getByText(/Nenhum provento no período/i),
     ).toBeInTheDocument()
   })
 
@@ -172,6 +173,10 @@ describe('dashboard de investimentos', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('Compartilha investimentos')).toBeInTheDocument()
     expect(screen.getByText('Não compartilha investimentos')).toBeInTheDocument()
+    expect(screen.queryByText(/nenhuma posição foi inventada/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/A instituição declarou recursos/i)).not.toBeInTheDocument()
+    const notShared = screen.getByText('Não compartilha investimentos').closest('li') as HTMLElement
+    expect(within(notShared).queryByText('Recursos')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Posições manuais' })).not.toBeInTheDocument()
   })
 })

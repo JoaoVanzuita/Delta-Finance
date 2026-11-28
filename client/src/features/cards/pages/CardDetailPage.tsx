@@ -1,17 +1,19 @@
 import { accountsApi, cardsApi, transactionsApi, type Invoice } from '@/lib/api/finance'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CreditCard, ReceiptText, Settings2, Wallet } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/tabs'
 import { DisplayNameEditor } from '@/components/DisplayNameEditor'
-import { formatDate, formatMoney } from '@/lib/format'
+import { formatDate, formatDateTime, formatMoney, isPositiveDecimal, plural } from '@/lib/format'
 import { invalidateCardViews } from '@/lib/invalidation'
 import { CARD_STATUS_LABELS, INVOICE_STATUS_LABELS } from '@/lib/labels'
 import { queryKeys } from '@/lib/query-keys'
@@ -19,6 +21,9 @@ import { cn } from '@/lib/cn'
 import { ApiError } from '@/lib/api/problem'
 
 import { CardCycleSettings } from '@/features/invoices/components/CardCycleSettings'
+import { InstallmentsSection } from '@/features/invoices/components/InstallmentsSection'
+import { InvoicePaymentDialog } from '@/features/invoices/components/InvoicePaymentDialog'
+import { creditLimitSourceLabel, cycleSourceLabel, usedAmountSourceLabel } from '../sourceLabels'
 
 type CardTab = 'summary' | 'invoices' | 'transactions' | 'settings'
 
@@ -41,6 +46,8 @@ export function CardDetailPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const queryClient = useQueryClient()
   const tab = parseTab(searchParams.get('tab'))
+  const [paymentInvoice, setPaymentInvoice] = useState<Invoice | null>(null)
+  const [paymentNotice, setPaymentNotice] = useState<string | null>(null)
 
   const accountQuery = useQuery({
     queryKey: queryKeys.account(accountId),
@@ -51,29 +58,42 @@ export function CardDetailPage() {
     queryKey: queryKeys.cardOverview,
     queryFn: cardsApi.cardOverview,
   })
-  const invoicesQuery = useQuery({
+  const invoicesQuery = useInfiniteQuery({
     queryKey: queryKeys.invoicesByCard(accountId),
-    queryFn: () => cardsApi.invoices(accountId),
+    queryFn: ({ pageParam }) => cardsApi.invoices(accountId, pageParam ?? undefined),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     enabled: Boolean(accountId),
   })
   const transactionsQuery = useQuery({
     queryKey: queryKeys.transactionFilters({ accountId, scope: 'card' }),
     queryFn: () => transactionsApi.transactions({ limit: 100, accountId }),
-    enabled: Boolean(accountId),
+    // Leitura secundária: só a aba de transações a consome.
+    enabled: Boolean(accountId) && tab === 'transactions',
   })
 
   const account = accountQuery.data
   const card = overviewQuery.data?.items.find((item) => item.accountId === accountId)
   const profile = account?.cardProfile
-  const invoices = invoicesQuery.data?.items ?? []
+  const invoices = invoicesQuery.data?.pages.flatMap((page) => page.items ?? []) ?? []
   const openInvoice =
     invoices.find((invoice) => isOpenInvoice(invoice)) ??
     (isOpenInvoice(card?.currentInvoice) ? card.currentInvoice : null)
   const latestInvoice =
     [...invoices].sort((left, right) => right.cycleStart.localeCompare(left.cycleStart))[0] ??
+    card?.latestInvoice ??
     card?.currentInvoice ??
     null
   const otherInvoices = invoices.filter((invoice) => invoice.id !== openInvoice?.id)
+  const highlightedInvoice = openInvoice ?? latestInvoice
+  const payableInvoice =
+    card?.nextDueInvoice && isPositiveDecimal(card.nextDueInvoice.outstanding)
+      ? card.nextDueInvoice
+      : openInvoice && isPositiveDecimal(openInvoice.outstanding)
+        ? openInvoice
+        : latestInvoice && isPositiveDecimal(latestInvoice.outstanding)
+          ? latestInvoice
+          : null
   const transactions = transactionsQuery.data?.items ?? []
   const queryError = accountQuery.error ?? overviewQuery.error ?? invoicesQuery.error
 
@@ -111,14 +131,36 @@ export function CardDetailPage() {
   }
 
   if (!account || !card) {
+    const hasTransient = [accountQuery, overviewQuery].some(
+      (query) => query.isError && !(query.error instanceof ApiError && query.error.status === 404),
+    )
     return (
-      <Alert variant="danger" title="Cartão não encontrado">
+      <Alert
+        variant="danger"
+        title={hasTransient ? 'Não foi possível carregar o cartão' : 'Cartão não encontrado'}
+      >
         {queryError instanceof ApiError
           ? queryError.message
           : 'Não foi possível carregar o cartão.'}{' '}
-        <Link to="/cards" className="font-semibold text-action underline underline-offset-4">
-          Voltar para cartões
-        </Link>
+        {hasTransient ? (
+          <button
+            type="button"
+            onClick={() => {
+              if (accountQuery.isError) void accountQuery.refetch()
+              if (overviewQuery.isError) void overviewQuery.refetch()
+            }}
+            className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+          >
+            Tentar novamente
+          </button>
+        ) : (
+          <Link
+            to="/cards"
+            className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+          >
+            Voltar para cartões
+          </Link>
+        )}
       </Alert>
     )
   }
@@ -187,11 +229,32 @@ export function CardDetailPage() {
         }
       />
 
+      {paymentNotice ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="rounded-card border border-income/30 bg-income/5 p-3 text-body-sm text-ink"
+        >
+          {paymentNotice}
+        </p>
+      ) : null}
+
       {queryError ? (
         <Alert variant="danger" title="Parte dos dados do cartão não carregou">
           {queryError instanceof ApiError
             ? queryError.message
-            : 'Os valores disponíveis continuam visíveis; tente novamente.'}
+            : 'Os valores disponíveis continuam visíveis; tente novamente.'}{' '}
+          <button
+            type="button"
+            onClick={() => {
+              if (accountQuery.isError) void accountQuery.refetch()
+              if (overviewQuery.isError) void overviewQuery.refetch()
+              if (invoicesQuery.isError) void invoicesQuery.refetch()
+            }}
+            className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+          >
+            Tentar novamente
+          </button>
         </Alert>
       ) : null}
 
@@ -211,50 +274,80 @@ export function CardDetailPage() {
                 {formatMoney(card.outstanding, currency)}
               </p>
               <p className="mt-1 text-body-sm text-ink-muted">
-                Soma das faturas não pagas. A diferença informada pelo provedor aparece separada e
-                não representa compras ainda não faturadas.
+                Soma das faturas não pagas. A diferença informada pela instituição aparece separada
+                e não representa compras ainda não faturadas.
               </p>
               <p className="mt-2 text-caption text-ink-muted">
                 {formatMoney(card.invoicedOutstanding, currency)} faturado ·{' '}
-                {formatMoney(card.providerDifference, currency)} de diferença do provedor
+                {formatMoney(card.providerDifference, currency)} de diferença da instituição
               </p>
             </Card>
 
             <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <Metric
                 label="Limite total"
-                value={formatMoney(profile?.creditLimit, currency)}
-                hint="Limite informado pelo provedor ou configurado manualmente."
+                value={
+                  card.creditLimit == null
+                    ? 'Não informado'
+                    : formatMoney(card.creditLimit, currency)
+                }
+                hint={creditLimitSourceLabel(card.creditLimitSource) ?? undefined}
+              />
+              <Metric
+                label={`Utilizado${card.usedAmountEstimated ? ' (estimativa)' : ''}`}
+                value={formatMoney(card.usedAmount, currency)}
+                hint={
+                  card.usedAmountEstimated
+                    ? 'Estimado pela dívida do cartão; faltam limite total e disponível oficiais.'
+                    : card.creditLimitSource === 'USER'
+                      ? 'Derivado do limite local e do disponível da instituição.'
+                      : 'Diferença entre limite total e disponível informado.'
+                }
               />
               <Metric
                 label="Limite disponível"
-                value={formatMoney(profile?.availableCreditLimit, currency)}
-              />
-              <Metric
-                label="Utilizado"
-                value={formatMoney(card.usedAmount, currency)}
-                hint="Pode incluir compras ainda pendentes."
+                value={
+                  card.availableCreditLimit == null
+                    ? 'Não informado'
+                    : formatMoney(card.availableCreditLimit, currency)
+                }
               />
               <Metric
                 label="Próximo vencimento"
                 value={card.nextDueDate ? formatDate(card.nextDueDate) : 'Sem pendência'}
+                hint={
+                  card.nextDueInvoice
+                    ? `Ciclo de ${formatDate(card.nextDueInvoice.cycleStart)} a ${formatDate(card.nextDueInvoice.cycleEnd)}.`
+                    : undefined
+                }
               />
               <Metric
                 label="Crédito acumulado"
                 value={formatMoney(profile?.creditBalance, currency)}
                 hint="Crédito para próximas faturas."
               />
-              <Metric
-                label="Compras não alocadas"
-                value={String(card.unallocatedCount ?? 0)}
-                hint="Compras efetivadas ainda sem fatura. Verifique o ciclo."
-              />
+              <Metric label="Compras não alocadas" value={String(card.unallocatedCount ?? 0)} />
             </dl>
+            <details className="text-caption text-ink-muted">
+              <summary className="cursor-pointer font-medium text-ink">
+                De onde vêm estes números
+              </summary>
+              <p className="mt-1">
+                {[
+                  usedAmountSourceLabel(card.usedAmountEstimated, card.creditLimitSource),
+                  creditLimitSourceLabel(card.creditLimitSource),
+                  cycleSourceLabel(card.cycleSource),
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || 'Origem não informada'}
+                {card.lastSyncAt ? ` · última leitura ${formatDateTime(card.lastSyncAt)}` : ''}.
+              </p>
+            </details>
 
             {openInvoice ? (
               <InvoiceStrip invoice={openInvoice} currency={currency} current />
             ) : latestInvoice ? (
-              <InvoiceStrip invoice={latestInvoice} currency={currency} />
+              <InvoiceStrip invoice={latestInvoice} currency={currency} latest />
             ) : (
               <Card className="p-5">
                 <h2 className="text-section-title font-semibold text-ink">Nenhuma fatura gerada</h2>
@@ -266,11 +359,39 @@ export function CardDetailPage() {
               </Card>
             )}
 
+            <div className="flex flex-wrap gap-2">
+              {payableInvoice ? (
+                <button
+                  type="button"
+                  onClick={() => setPaymentInvoice(payableInvoice)}
+                  className={cn(buttonVariants({ variant: 'primary' }))}
+                >
+                  Registrar pagamento
+                </button>
+              ) : null}
+              {highlightedInvoice ? (
+                <Link
+                  to={`/invoices/${highlightedInvoice.id}`}
+                  className={cn(buttonVariants({ variant: 'secondary' }))}
+                >
+                  {openInvoice ? 'Abrir fatura atual' : 'Abrir última fatura'}
+                </Link>
+              ) : null}
+            </div>
+
+            <InstallmentsSection
+              invoices={invoices}
+              currency={currency}
+              hasNextPage={invoicesQuery.hasNextPage}
+              isFetchingNextPage={invoicesQuery.isFetchingNextPage}
+              onLoadMore={() => void invoicesQuery.fetchNextPage()}
+            />
+
             {card.unallocatedCount > 0 ? (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-warning/40 bg-warning-soft p-4">
                 <p className="text-body-sm text-ink">
                   <strong className="font-semibold">
-                    {card.unallocatedCount} compra(s) sem fatura
+                    {plural(card.unallocatedCount, 'compra sem fatura', 'compras sem fatura')}
                   </strong>{' '}
                   — verifique o ciclo ou revise as compras não alocadas.
                 </p>
@@ -286,12 +407,12 @@ export function CardDetailPage() {
             {(card.pendingCount ?? 0) > 0 ? (
               <Alert
                 variant="warning"
-                title={`${card.pendingCount} transação(ões) pendente(s) no cartão`}
+                title={`${plural(card.pendingCount ?? 0, 'transação pendente', 'transações pendentes')} no cartão`}
               >
                 {openInvoice ? (
                   <Link
                     to={`/invoices/${openInvoice.id}`}
-                    className="font-semibold text-action underline underline-offset-4"
+                    className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
                   >
                     Abrir fatura atual
                   </Link>
@@ -325,7 +446,7 @@ export function CardDetailPage() {
               </section>
             ) : (
               <p className="rounded-card border border-line bg-surface p-4 text-body-sm text-ink-muted">
-                Nenhuma fatura aberta no ciclo atual. O histórico abaixo permanece disponível.
+                Nenhuma fatura aberta no ciclo atual.
               </p>
             )}
 
@@ -336,7 +457,7 @@ export function CardDetailPage() {
                 </div>
                 <Link
                   to={`/cards/${accountId}/invoices`}
-                  className="inline-flex min-h-11 items-center text-body-sm font-semibold text-action underline underline-offset-4 hover:text-action-hover"
+                  className="inline-flex min-h-11 items-center text-body-sm inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4 hover:text-action-hover"
                 >
                   Abrir faturas
                 </Link>
@@ -354,6 +475,15 @@ export function CardDetailPage() {
                   ))}
                 </ul>
               )}
+              {invoicesQuery.hasNextPage ? (
+                <Button
+                  variant="secondary"
+                  loading={invoicesQuery.isFetchingNextPage}
+                  onClick={() => void invoicesQuery.fetchNextPage()}
+                >
+                  Carregar mais faturas
+                </Button>
+              ) : null}
             </section>
           </div>
         </TabPanel>
@@ -369,7 +499,7 @@ export function CardDetailPage() {
               </div>
               <Link
                 to={`/transactions?accountId=${accountId}`}
-                className="inline-flex min-h-11 items-center text-body-sm font-semibold text-action underline underline-offset-4 hover:text-action-hover"
+                className="inline-flex min-h-11 items-center text-body-sm inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4 hover:text-action-hover"
               >
                 Ver todas
               </Link>
@@ -434,7 +564,7 @@ export function CardDetailPage() {
               {account.origin === 'IMPORTED' ? (
                 <div className="mt-3">
                   <p className="text-body-sm text-ink-muted">
-                    O nome de exibição é local. O nome original do provedor permanece preservado.
+                    O nome de exibição é local. O nome original da instituição permanece preservado.
                   </p>
                   <div className="mt-3">
                     <DisplayNameEditor
@@ -457,6 +587,27 @@ export function CardDetailPage() {
           </div>
         </TabPanel>
       </Tabs>
+
+      {paymentInvoice ? (
+        <InvoicePaymentDialog
+          invoiceId={paymentInvoice.id}
+          outstanding={paymentInvoice.outstanding}
+          currency={currency}
+          context={`${account.alias ?? 'Cartão'} · ciclo ${formatDate(paymentInvoice.cycleStart)} a ${formatDate(paymentInvoice.cycleEnd)}`}
+          onRecorded={(remaining, credit) =>
+            setPaymentNotice(
+              remaining
+                ? `Pagamento registrado. Restante: ${formatMoney(remaining, currency)}.${
+                    credit && isPositiveDecimal(credit)
+                      ? ` Crédito: ${formatMoney(credit, currency)}.`
+                      : ''
+                  }`
+                : 'Pagamento registrado. Consulte a fatura para o restante atualizado.',
+            )
+          }
+          onClose={() => setPaymentInvoice(null)}
+        />
+      ) : null}
     </div>
   )
 }
@@ -485,11 +636,13 @@ function InvoiceStrip({
   invoice,
   currency,
   current = false,
+  latest = false,
   detailed = false,
 }: {
   readonly invoice: Invoice
   readonly currency: string
   readonly current?: boolean
+  readonly latest?: boolean
   readonly detailed?: boolean
 }) {
   return (
@@ -500,8 +653,8 @@ function InvoiceStrip({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-body-sm font-semibold text-ink">
-            {current ? 'Fatura atual' : 'Fatura'} · {formatDate(invoice.cycleStart)} a{' '}
-            {formatDate(invoice.cycleEnd)}
+            {current ? 'Fatura atual' : latest ? 'Última fatura' : 'Fatura'} ·{' '}
+            {formatDate(invoice.cycleStart)} a {formatDate(invoice.cycleEnd)}
           </p>
           <p className="mt-1 text-caption text-ink-muted">
             Fecha {formatDate(invoice.closingDate)} · vence {formatDate(invoice.dueDate)}
@@ -548,8 +701,20 @@ function InvoiceStrip({
       <div className="mt-2 flex flex-wrap gap-1">
         {invoice.missingPurchases ? <Badge variant="warning">Histórico incompleto</Badge> : null}
         {invoice.providerBill ? (
-          <Badge variant={invoice.providerBill.reconciled ? 'income' : 'warning'}>
-            {invoice.providerBill.reconciled ? 'Conciliada' : 'Divergente'}
+          <Badge
+            variant={
+              invoice.providerBill.comparable === false
+                ? 'warning'
+                : invoice.providerBill.reconciled
+                  ? 'income'
+                  : 'warning'
+            }
+          >
+            {invoice.providerBill.comparable === false
+              ? `Bill em ${invoice.providerBill.currency ?? 'moeda não informada'}`
+              : invoice.providerBill.reconciled
+                ? 'Conciliada'
+                : 'Divergente'}
           </Badge>
         ) : null}
         {invoice.status === 'PARTIALLY_PAID' ? (

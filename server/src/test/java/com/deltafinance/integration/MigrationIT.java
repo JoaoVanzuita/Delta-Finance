@@ -267,6 +267,100 @@ class MigrationIT extends PostgresTestBase {
     assertThat(columnExists("transaction_search_index_state", "key_fingerprint")).isTrue();
   }
 
+  @Test
+  void v029PreservaPagamentosLegadosESoDecideAposMigrar() {
+    cleanDatabase();
+    migrateTo("028");
+
+    UUID userId = UUID.randomUUID();
+    UUID accountId = UUID.randomUUID();
+    UUID invoiceId = UUID.randomUUID();
+    UUID manualId = UUID.randomUUID();
+    UUID importedId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into app_user (id, username_normalized, username_display, password_hash, status,"
+            + " created_at, updated_at, version) values (?, ?, ?, ?, 'ACTIVE', now(), now(), 0)",
+        userId,
+        "migration.pair",
+        "migration.pair",
+        "hash");
+    jdbcTemplate.update(
+        "insert into financial_account (id, user_id, origin, type, currency, status, created_at,"
+            + " updated_at, version) values (?, ?, 'MANUAL', 'BANK', 'BRL', 'ACTIVE', now(), now(), 0)",
+        accountId,
+        userId);
+    jdbcTemplate.update(
+        "insert into invoice (id, user_id, card_account_id, cycle_start, cycle_end, closing_date,"
+            + " due_date, status, total_enc, payments_total_enc, outstanding_enc, applied_credit_enc,"
+            + " source, created_at, updated_at, version)"
+            + " values (?, ?, ?, '2026-09-06', '2026-10-05', '2026-10-05', '2026-10-15', 'PAID',"
+            + " ?, ?, ?, ?, 'LOCAL', now(), now(), 0)",
+        invoiceId,
+        userId,
+        accountId,
+        new byte[] {1},
+        new byte[] {1},
+        new byte[] {1},
+        new byte[] {1});
+    for (UUID paymentId : List.of(manualId, importedId)) {
+      jdbcTemplate.update(
+          "insert into invoice_payment (id, user_id, invoice_id, payment_account_id, amount_enc,"
+              + " paid_on, status, source, created_at, updated_at, version)"
+              + " values (?, ?, ?, ?, ?, '2026-10-20', 'CONFIRMED', ?, now(), now(), 0)",
+          paymentId,
+          userId,
+          invoiceId,
+          accountId,
+          new byte[] {7},
+          paymentId.equals(manualId) ? "MANUAL" : "IMPORTED");
+    }
+
+    migrate();
+
+    assertThat(currentVersion()).isEqualTo(ultimaVersao());
+    assertThat(tableExists("invoice_payment_pair_decision")).isTrue();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from invoice_payment where invoice_id = ?",
+                Integer.class,
+                invoiceId))
+        .isEqualTo(2);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from invoice_payment_pair_decision", Integer.class))
+        .isZero();
+
+    jdbcTemplate.update(
+        "insert into invoice_payment_pair_decision (id, user_id, invoice_id, manual_payment_id,"
+            + " imported_payment_id, decision, decided_at, created_at, updated_at, version)"
+            + " values (?, ?, ?, ?, ?, 'SAME_PAYMENT', now(), now(), now(), 0)",
+        UUID.randomUUID(),
+        userId,
+        invoiceId,
+        manualId,
+        importedId);
+
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select decision from invoice_payment_pair_decision where invoice_id = ?",
+                String.class,
+                invoiceId))
+        .isEqualTo("SAME_PAYMENT");
+    assertThatThrownBy(
+            () ->
+                jdbcTemplate.update(
+                    "insert into invoice_payment_pair_decision (id, user_id, invoice_id,"
+                        + " manual_payment_id, imported_payment_id, decision, decided_at, created_at,"
+                        + " updated_at, version)"
+                        + " values (?, ?, ?, ?, ?, 'DISTINCT_PAYMENTS', now(), now(), now(), 0)",
+                    UUID.randomUUID(),
+                    userId,
+                    invoiceId,
+                    manualId,
+                    importedId))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
   private void insertTransaction(
       UUID id, UUID userId, UUID accountId, UUID categoryId, String source, String editedFields) {
     jdbcTemplate.update(
@@ -330,6 +424,54 @@ class MigrationIT extends PostgresTestBase {
 
     assertThat(flyway().info().pending()).isEmpty();
     assertThat(currentVersion()).isEqualTo(ultimaVersao());
+  }
+
+  @Test
+  void v030PreservaCartaoLegadoComOrigemDoLimiteDesconhecida() {
+    cleanDatabase();
+    migrateTo("029");
+
+    UUID userId = UUID.randomUUID();
+    UUID accountId = UUID.randomUUID();
+    UUID profileId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into app_user (id, username_normalized, username_display, password_hash, status,"
+            + " created_at, updated_at, version) values (?, ?, ?, ?, 'ACTIVE', now(), now(), 0)",
+        userId,
+        "migration.limit",
+        "migration.limit",
+        "hash");
+    jdbcTemplate.update(
+        "insert into financial_account (id, user_id, origin, type, currency, status, created_at,"
+            + " updated_at, version) values (?, ?, 'MANUAL', 'BANK', 'BRL', 'ACTIVE', now(),"
+            + " now(), 0)",
+        accountId,
+        userId);
+    jdbcTemplate.update(
+        "insert into card_profile (id, user_id, account_id, closing_day, due_day, credit_limit_enc,"
+            + " credit_balance_enc, source, created_at, updated_at, version)"
+            + " values (?, ?, ?, 5, 15, ?, ?, 'PROVIDER', now(), now(), 0)",
+        profileId,
+        userId,
+        accountId,
+        new byte[] {9},
+        new byte[] {1});
+
+    migrate();
+
+    assertThat(columnExists("card_profile", "credit_limit_source")).isTrue();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from card_profile where id = ? and credit_limit_source is null",
+                Integer.class,
+                profileId))
+        .isEqualTo(1);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from card_profile where id = ? and credit_limit_enc is not null",
+                Integer.class,
+                profileId))
+        .isEqualTo(1);
   }
 
   @Test

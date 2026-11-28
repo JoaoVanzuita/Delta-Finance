@@ -473,7 +473,7 @@ test.describe('configuração da integração', () => {
 
     await page.goto('/accounts')
     await expect(page.getByRole('heading', { name: 'Contas', exact: true })).toBeVisible()
-    await expect(page.getByText('Conta Alfa')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 4, name: 'Conta Alfa' })).toBeVisible()
     await page.getByText('Outras contas').click()
     await expect(page.getByText('Conta Dólar')).toBeVisible()
     await expect(page.getByText(/Moeda USD/)).toBeVisible()
@@ -482,7 +482,7 @@ test.describe('configuração da integração', () => {
     await page.goto('/cards')
     await expect(page.getByRole('heading', { name: 'Cartões de crédito' })).toBeVisible()
     await expect(page.getByText('Cartão Alfa')).toBeVisible()
-    await expect(page.getByText('Limite total', { exact: true })).toBeVisible()
+    await expect(page.getByText('Limite total', { exact: true }).first()).toBeVisible()
     await expect(page.getByText('Fechada')).toBeVisible()
 
     await page.goto('/transactions')

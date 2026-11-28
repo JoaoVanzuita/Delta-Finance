@@ -130,7 +130,7 @@ describe('ConnectionOnboardingWizard', () => {
     const user = userEvent.setup()
     renderWizard()
 
-    expect(await screen.findByText('Entenda como conectar sua instituição')).toBeInTheDocument()
+    expect(await screen.findByText('Conecte sua instituição')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
 
     expect(await screen.findByText('Informe o código da conexão')).toBeInTheDocument()
@@ -252,7 +252,7 @@ describe('ConnectionOnboardingWizard', () => {
     await screen.findByLabelText(/Código da conexão/)
     await user.click(screen.getByRole('button', { name: 'Voltar' }))
 
-    expect(await screen.findByText('Entenda como conectar sua instituição')).toBeInTheDocument()
+    expect(await screen.findByText('Conecte sua instituição')).toBeInTheDocument()
   })
 
   it('mantém a etapa na URL e limpa campos sensíveis ao recarregar', async () => {

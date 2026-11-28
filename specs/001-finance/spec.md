@@ -721,7 +721,10 @@ ausência de movimentação financeira.
   `Transfers`) NÃO DEVEM ser tratadas como internas apenas pelo nome: entradas
   são receita e saídas são despesa até que o usuário confirme a correspondência
   interna. Apenas `Same person transfer`, `Transfer - Internal` e
-  `Credit card payment` são internas por definição do provedor. Movimentos de
+  `Credit card payment` são internas por definição do provedor. Descrições que
+  nomeiem explicitamente uma conta própria (por exemplo, “conta investimento”,
+  “mesma titularidade” ou “entre contas”) prevalecem sobre o rótulo genérico e
+  também são tratadas como internas. Movimentos de
   investimento do provedor DEVEM ser tratados como patrimoniais: débitos em
   `Aportes` e créditos em `Resgates`, sem compor receitas ou despesas.
 - **FR-056**: O sistema DEVE distinguir, com rótulos e cálculos próprios:

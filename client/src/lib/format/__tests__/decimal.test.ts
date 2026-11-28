@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  absoluteDecimal,
   addDecimals,
+  isPositiveDecimal,
+  isZeroDecimal,
+  negateDecimal,
   normalizeMoneyInput,
   parseMoneyInput,
   subtractDecimals,
@@ -58,5 +62,18 @@ describe('entrada monetária pt-BR', () => {
     expect(parseMoneyInput('1.234,56')).toBe(1234.56)
     expect(Number.isNaN(parseMoneyInput('abc'))).toBe(true)
     expect(normalizeMoneyInput('')).toBe('')
+  })
+})
+
+describe('comparações decimais de apresentação', () => {
+  it('reconhece zero, positivo e absoluto sem ponto flutuante', () => {
+    expect(isZeroDecimal('0.00')).toBe(true)
+    expect(isZeroDecimal('-0.00')).toBe(true)
+    expect(isZeroDecimal('0.01')).toBe(false)
+    expect(isPositiveDecimal('0.01')).toBe(true)
+    expect(isPositiveDecimal('-0.01')).toBe(false)
+    expect(absoluteDecimal('-0.01')).toBe('0.01')
+    expect(negateDecimal('0.01')).toBe('-0.01')
+    expect(negateDecimal('-0.01')).toBe('0.01')
   })
 })

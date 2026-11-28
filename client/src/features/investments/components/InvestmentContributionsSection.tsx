@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/badge'
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table'
-import { formatMoney, formatMonthKeyShort, formatPercent } from '@/lib/format'
+import { formatMoney, formatMonthKeyShort, formatPercent, plural } from '@/lib/format'
 import type { InvestmentContribution, InvestmentContributionFlow } from '@/lib/api/finance'
 
 import { formatReferenceDate } from '../format'
@@ -18,11 +18,11 @@ const FLOW_KIND_LABELS: Record<string, string> = {
 const FLOW_STATUS_LABELS: Record<string, string> = {
   CONFIRMED: 'Conciliado',
   SUGGESTED: 'Sugerido',
-  PROVIDER: 'Provedor',
+  PROVIDER: 'Instituição',
 }
 
 const FEE_SOURCE_LABELS: Record<string, string> = {
-  PROVIDER: 'informados pelo provedor',
+  PROVIDER: 'informados pela instituição',
   DERIVED: 'derivados da diferença entre débito e compras',
   UNAVAILABLE: 'não identificados',
 }
@@ -52,7 +52,7 @@ function signClass(flow: InvestmentContributionFlow): string {
   return Number(flow.amount) < 0 ? 'text-expense' : 'text-income'
 }
 
-/** Aportes, resgates e aplicações do perímetro de investimento. */
+/** Aportes, resgates e aplicações das contas de investimento. */
 export function InvestmentContributionsSection({
   contributions,
 }: {
@@ -78,8 +78,7 @@ export function InvestmentContributionsSection({
         </h2>
         <p className="mt-1 text-caption text-ink-muted">
           Período de {formatReferenceDate(contributions.from)} a{' '}
-          {formatReferenceDate(contributions.to)}. Aporte é a entrada de caixa; aplicação é a compra
-          do ativo. Um não substitui o outro.
+          {formatReferenceDate(contributions.to)}.
         </p>
       </div>
 
@@ -97,13 +96,13 @@ export function InvestmentContributionsSection({
         <Metric
           label="Aportes externos"
           value={formatMoney(contributions.contributions, 'BRL')}
-          hint={`${contributions.contributionCount} entrada(s) de caixa no período.`}
+          hint={`${plural(contributions.contributionCount, 'entrada de caixa', 'entradas de caixa')} no período.`}
           tone="income"
         />
         <Metric
           label="Resgates externos"
           value={formatMoney(contributions.withdrawals, 'BRL')}
-          hint={`${contributions.withdrawalCount} saída(s) para fora do perímetro.`}
+          hint={`${plural(contributions.withdrawalCount, 'saída', 'saídas')} para fora das contas de investimento.`}
           tone={Number(contributions.withdrawals) > 0 ? 'expense' : 'neutral'}
         />
         <Metric
@@ -115,7 +114,7 @@ export function InvestmentContributionsSection({
         <Metric
           label="Aplicado em ativos"
           value={formatMoney(contributions.applied, 'BRL')}
-          hint={`${contributions.applicationCount} compra(s) registradas pelo provedor.`}
+          hint={`${plural(contributions.applicationCount, 'compra registrada', 'compras registradas')} pela instituição.`}
         />
         <Metric
           label="Custos"
@@ -132,7 +131,7 @@ export function InvestmentContributionsSection({
         <Metric
           label="Posições"
           value={formatMoney(contributions.portfolioValue, 'BRL')}
-          hint={`${contributions.positionCount} posição(ões) ativa(s) no perímetro.`}
+          hint={`${plural(contributions.positionCount, 'posição ativa', 'posições ativas')} nas contas de investimento.`}
         />
         <Metric
           label="Resultado desde o início"
@@ -172,7 +171,7 @@ export function InvestmentContributionsSection({
         {Number(contributions.settlementDebits) === 0 ? (
           <p className="mt-2 text-body-sm text-ink-muted">
             Nenhum débito de corretagem identificado no período. O relatório usa apenas as
-            movimentações de caixa e as compras do provedor.
+            movimentações de caixa e as compras da instituição.
           </p>
         ) : (
           <dl className="mt-3 grid gap-2 text-body-sm sm:grid-cols-2">
@@ -204,8 +203,8 @@ export function InvestmentContributionsSection({
         ) : null}
         {contributions.trackingAvailable ? (
           <p className="mt-3 text-caption text-ink-muted">
-            Caixa atual no perímetro: {formatMoney(contributions.cashBalance, 'BRL')}. Saldo ocioso
-            do período: {formatMoney(contributions.idleCash, 'BRL')}.
+            Caixa atual nas contas de investimento: {formatMoney(contributions.cashBalance, 'BRL')}.
+            Saldo ocioso do período: {formatMoney(contributions.idleCash, 'BRL')}.
           </p>
         ) : (
           <p className="mt-3 text-caption text-ink-muted">
@@ -220,7 +219,7 @@ export function InvestmentContributionsSection({
             id="investment-contribution-sources-heading"
             className="text-body-sm font-semibold text-ink"
           >
-            Perímetro incluído
+            Contas incluídas
           </h3>
           <ul className="divide-y divide-line rounded-card border border-line bg-surface">
             {contributions.sources.map((source) => (
@@ -233,7 +232,8 @@ export function InvestmentContributionsSection({
                     {source.name ?? 'Conexão sem nome'}
                   </span>
                   <span className="text-caption text-ink-muted">
-                    {source.accountCount} conta(s) · {source.positionCount} posição(ões) ·{' '}
+                    {plural(source.accountCount, 'conta', 'contas')} ·{' '}
+                    {plural(source.positionCount, 'posição', 'posições')} ·{' '}
                     {PERIMETER_SOURCE_LABELS[source.perimeterSource] ?? source.perimeterSource}
                   </span>
                 </span>
@@ -242,7 +242,7 @@ export function InvestmentContributionsSection({
                     ? 'Conta marcada'
                     : source.perimeterSource === 'NOT_CONFIGURED'
                       ? 'Não configurado'
-                      : 'Fallback'}
+                      : 'Contas da conexão'}
                 </Badge>
               </li>
             ))}
@@ -357,20 +357,23 @@ export function InvestmentContributionsSection({
         </summary>
         <ul className="mt-2 space-y-1 text-body-sm text-ink-muted">
           <li>Aporte é o crédito que entra na conta marcada como investimento vindo de fora.</li>
-          <li>Resgate é o débito que sai dessa conta para fora do perímetro.</li>
+          <li>Resgate é o débito que sai dessa conta para fora das contas de investimento.</li>
           <li>
-            Aplicação é a compra (BUY) do provedor. Ela usa o caixa aportado e não é um novo aporte.
+            Aplicação é a compra de ativo informada pela instituição. Ela usa o caixa aportado e não
+            é um novo aporte.
           </li>
-          <li>Transferência entre contas do perímetro não entra nos totais.</li>
+          <li>Transferência entre contas de investimento não entra nos totais.</li>
           <li>
-            Custos vêm de <code>expenses</code> do provedor ou da diferença entre o débito de
+            Custos vêm dos encargos informados pela instituição ou da diferença entre o débito de
             corretagem e a soma das compras.
           </li>
           <li>
-            Proventos bancários não são somados aqui para não duplicar o INTEREST do provedor.
+            Proventos bancários não são somados aqui para não duplicar o provento informado pela
+            instituição.
           </li>
           <li>
-            O resultado usa posições + caixa do perímetro menos os aportes líquidos acumulados.
+            O resultado usa posições + caixa das contas de investimento menos os aportes líquidos
+            acumulados.
           </li>
         </ul>
       </details>

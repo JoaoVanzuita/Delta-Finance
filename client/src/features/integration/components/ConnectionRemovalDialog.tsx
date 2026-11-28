@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 
 import type { Connection } from '@/lib/api/finance'
+import { plural } from '@/lib/format'
 
 interface ConnectionRemovalDialogProps {
   readonly open: boolean
@@ -57,7 +58,7 @@ export function ConnectionRemovalDialog({
               {connection.displayName ?? connection.institutionName ?? 'Conexão'}
             </p>
             <p className="mt-1 text-caption text-ink-muted">
-              {connection.accountCount ?? 0} conta(s) e cartão(ões) importado(s) · código{' '}
+              {plural(connection.accountCount ?? 0, 'item importado', 'itens importados')} · código{' '}
               {connection.itemIdMasked ?? 'não informado'}
             </p>
           </div>
