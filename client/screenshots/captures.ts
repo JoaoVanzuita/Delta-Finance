@@ -879,6 +879,31 @@ export const CAPTURES: readonly Capture[] = [
     },
   },
   {
+    slug: '20-budgets',
+    name: 'Orçamento — resumo do mês e categoria longa excedida',
+    route: '/budgets?month=2026-10',
+    dark: true,
+  },
+  {
+    slug: '20-budgets-drawer',
+    name: 'Orçamento — composição aberta',
+    route: '/budgets?month=2026-10',
+    variantMode: 'state',
+    fullPage: false,
+    setup: async (page) => {
+      await page.getByRole('button', { name: 'Ver composição' }).first().click()
+      await page.getByRole('dialog').waitFor({ timeout: 5_000 })
+    },
+  },
+  {
+    slug: '20-budgets-error',
+    name: 'Orçamento — falha de leitura com retry',
+    route: '/budgets?month=2026-10',
+    variantMode: 'state',
+    fullPage: false,
+    failPaths: ['/budgets/months/2026-10'],
+  },
+  {
     slug: '09-dashboard-onboarding',
     name: 'Dashboard — comece conectando uma instituição',
     route: '/dashboard',

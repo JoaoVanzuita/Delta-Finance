@@ -105,6 +105,9 @@ public class AccountDeletionService {
     // A remoção das contas dispara o cascade de transações, faturas, itens, pagamentos,
     // correções, cartões, histórico de identidade externa e movimentos internos.
     deleted += jdbcTemplate.update("delete from financial_account where user_id = ?", userId);
+    deleted +=
+        jdbcTemplate.update("delete from monthly_budget_creation_intent where user_id = ?", userId);
+    deleted += jdbcTemplate.update("delete from monthly_budget_limit where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from category where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from sync_job where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from sync_run where user_id = ?", userId);

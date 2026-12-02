@@ -115,6 +115,11 @@ public class InvestmentContributionService {
     }
     Set<UUID> selectedConnections =
         connectionId == null ? investmentConnections : Set.of(connectionId);
+    if (investments.isEmpty()
+        && accounts.stream().noneMatch(AccountView::investmentAccount)
+        && selectedConnections.isEmpty()) {
+      return emptyView(period.from(), period.to());
+    }
 
     Map<UUID, UUID> perimeter = new LinkedHashMap<>();
     Map<UUID, String> perimeterSources = new HashMap<>();
@@ -666,6 +671,38 @@ public class InvestmentContributionService {
 
   private static BigDecimal decimal(InvestmentHoldingView holding) {
     return decimal(holding.balance());
+  }
+
+  private static InvestmentContributionView emptyView(LocalDate from, LocalDate to) {
+    return new InvestmentContributionView(
+        from,
+        to,
+        "BRL",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        null,
+        "0.00",
+        "0.00",
+        "UNAVAILABLE",
+        false,
+        null,
+        0,
+        0,
+        0,
+        0,
+        List.of(),
+        List.of(),
+        List.of());
   }
 
   private static String format(BigDecimal value) {

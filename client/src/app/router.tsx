@@ -10,6 +10,7 @@ import {
   AccountDetailPage,
   AccountSettingsPage,
   AccountsPage,
+  BudgetsPage,
   CardDetailPage,
   CardsPage,
   CategoriesPage,
@@ -60,6 +61,7 @@ export const routes: RouteObject[] = [
         element: <AuthenticatedLayout />,
         children: [
           { path: 'dashboard', element: <DashboardPage /> },
+          { path: 'budgets', element: <BudgetsPage /> },
           { path: 'accounts', element: <AccountsPage /> },
           { path: 'accounts/new', element: <ManualAccountPage /> },
           { path: 'accounts/:id', element: <AccountDetailPage /> },

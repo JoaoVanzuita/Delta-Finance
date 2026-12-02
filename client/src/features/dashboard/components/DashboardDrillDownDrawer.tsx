@@ -13,6 +13,21 @@ import { formatDate, formatPercent, plural } from '@/lib/format'
 
 import { entryHref } from '../entry-link'
 
+const REASON_LABELS: Record<string, string> = {
+  SOURCE_REMOVED: 'Removido na origem',
+  PENDING_PURCHASE: 'Compra pendente',
+  PENDING: 'Lançamento pendente',
+  INVOICE_PAYMENT: 'Pagamento de fatura',
+  OWN_TRANSFER: 'Transferência entre suas contas',
+  INVESTMENT_MOVEMENT: 'Movimento de investimento',
+  FOREIGN_CURRENCY: 'Sem conversão para reais',
+  UNLINKED_REFUND: 'Reembolso sem compra vinculada',
+  INCOME: 'Receita',
+  PURCHASE_CAP: 'Valor da compra já abatido',
+  PERIOD_CAP: 'Sem gasto disponível para abater',
+  NO_EXPENSE_EFFECT: 'Sem efeito no gasto',
+}
+
 /** Descrição estruturada para que a ocultação atualize o drawer aberto. */
 export type DrillDescription =
   | {
@@ -61,10 +76,12 @@ interface DashboardDrillDownDrawerProps {
   readonly categoryNames: ReadonlyMap<string, string>
   readonly isLoading: boolean
   readonly isError: boolean
+  readonly changed?: boolean
   readonly isFetchingNextPage: boolean
   readonly hasMore: boolean
   readonly onLoadMore: () => void
   readonly onRetry: () => void
+  readonly onReload?: () => void
 }
 
 /** Detalhamento contextual sem perder período, filtros ou posição do Dashboard. */
@@ -79,16 +96,18 @@ export function DashboardDrillDownDrawer({
   categoryNames,
   isLoading,
   isError,
+  changed = false,
   isFetchingNextPage,
   hasMore,
   onLoadMore,
   onRetry,
+  onReload,
 }: DashboardDrillDownDrawerProps) {
-  const defaultDescription = 'Entradas que compõem este total no período selecionado.'
   const renderedDescription =
     typeof description === 'string'
       ? drillDescriptionNode(drill, description)
-      : (description ?? drillDescriptionNode(drill, defaultDescription))
+      : (description ?? drillDescriptionNode(drill, ''))
+  const visibleEntries = changed ? [] : entries
 
   return (
     <Drawer
@@ -101,9 +120,9 @@ export function DashboardDrillDownDrawer({
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p role="status" className="text-caption text-ink-muted">
-            {plural(entries.length, 'entrada carregada', 'entradas carregadas')}
+            {plural(visibleEntries.length, 'entrada carregada', 'entradas carregadas')}
           </p>
-          {hasMore ? (
+          {!changed && hasMore ? (
             <Button
               type="button"
               variant="secondary"
@@ -134,7 +153,27 @@ export function DashboardDrillDownDrawer({
         </div>
       ) : null}
 
-      {isError ? (
+      {changed ? (
+        <div role="alert" className="rounded-card border border-warning/40 bg-warning/5 p-4">
+          <p className="text-body-sm font-semibold text-ink">
+            Os lançamentos mudaram. Abra a composição atualizada.
+          </p>
+          {onReload ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="mt-3"
+              onClick={onReload}
+              leadingIcon={<RefreshCw aria-hidden="true" className="size-4" />}
+            >
+              Abrir composição atualizada
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {isError && !changed ? (
         <div role="alert" className="rounded-card border border-expense/30 bg-expense-soft p-4">
           <p className="text-body-sm font-semibold text-ink">Não foi possível carregar o detalhe</p>
           <p className="mt-1 text-caption text-ink-muted">Tente novamente.</p>
@@ -151,27 +190,33 @@ export function DashboardDrillDownDrawer({
         </div>
       ) : null}
 
-      {!isLoading && !isError && entries.length === 0 ? (
+      {!isLoading && !isError && !changed && visibleEntries.length === 0 ? (
         <p className="rounded-card border border-dashed border-line-strong p-5 text-body-sm text-ink-muted">
           Nenhuma entrada compõe este total com os filtros atuais.
         </p>
       ) : null}
 
-      {!isLoading && !isError && entries.length > 0 ? (
+      {!isLoading && visibleEntries.length > 0 ? (
         <ul className="divide-y divide-line rounded-card border border-line">
-          {entries.map((entry) => {
+          {visibleEntries.map((entry) => {
             const categoryName = entry.categoryId
               ? (categoryNames.get(entry.categoryId) ?? 'Sem categoria')
               : 'Sem categoria'
             const accountName = entry.accountId
               ? (accountNames.get(entry.accountId) ?? 'Conta')
               : undefined
-            const amount = Number(entry.amount)
+            const contribution = entry.contribution
+            const hasAdjustment =
+              entry.received != null ||
+              entry.appliedToMonth != null ||
+              entry.unappliedAmount != null ||
+              entry.purchaseId != null ||
+              entry.originalAmount != null
             return (
               <li key={`${entry.source}-${entry.id}`} className="flex items-stretch">
                 <Link
                   to={entryHref(entry)}
-                  className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+                  className="flex min-w-0 flex-1 items-start gap-3 px-3 py-3 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
                 >
                   <CategoryIcon
                     id={entry.categoryId ?? '00000000-0000-0000-0000-000000000000'}
@@ -193,17 +238,94 @@ export function DashboardDrillDownDrawer({
                       {entry.source === 'INVOICE_ITEM' ? (
                         <Badge variant="info">Item de fatura</Badge>
                       ) : null}
+                      {entry.reasonCode ? (
+                        <Badge variant="neutral">
+                          {REASON_LABELS[entry.reasonCode] ?? entry.reasonCode}
+                        </Badge>
+                      ) : null}
                     </div>
+                    {hasAdjustment ? (
+                      <details className="mt-2 text-caption text-ink-muted">
+                        <summary className="cursor-pointer text-action">Detalhes</summary>
+                        <dl className="mt-1 grid gap-1 sm:grid-cols-2">
+                          {entry.originalAmount != null ? (
+                            <div>
+                              <dt>Valor original</dt>
+                              <dd className="numeric text-ink">
+                                <MoneyText
+                                  value={entry.originalAmount}
+                                  currency={entry.originalCurrency || 'BRL'}
+                                />
+                              </dd>
+                            </div>
+                          ) : null}
+                          {entry.received != null ? (
+                            <div>
+                              <dt>Valor recebido</dt>
+                              <dd className="numeric text-ink">
+                                <MoneyText
+                                  value={entry.received}
+                                  currency={entry.originalCurrency || 'BRL'}
+                                />
+                              </dd>
+                            </div>
+                          ) : null}
+                          {entry.acceptedAgainstPurchase != null ? (
+                            <div>
+                              <dt>Abatido na compra</dt>
+                              <dd className="numeric text-ink">
+                                <MoneyText value={entry.acceptedAgainstPurchase} />
+                              </dd>
+                            </div>
+                          ) : null}
+                          {entry.appliedToMonth != null ? (
+                            <div>
+                              <dt>Aplicado ao gasto</dt>
+                              <dd className="numeric text-ink">
+                                <MoneyText value={entry.appliedToMonth} />
+                              </dd>
+                            </div>
+                          ) : null}
+                          {entry.unappliedAmount != null ? (
+                            <div>
+                              <dt>Excedente</dt>
+                              <dd className="numeric text-ink">
+                                <MoneyText value={entry.unappliedAmount} />
+                              </dd>
+                            </div>
+                          ) : null}
+                          {entry.purchaseId ? (
+                            <div>
+                              <dt>Compra vinculada</dt>
+                              <dd className="text-ink">{entry.purchaseId}</dd>
+                            </div>
+                          ) : null}
+                        </dl>
+                      </details>
+                    ) : null}
                   </div>
                   <span
                     className={[
                       'numeric shrink-0 text-right text-body-sm font-semibold',
-                      amount < 0 ? 'text-expense' : 'text-income',
+                      contribution != null
+                        ? contribution.startsWith('-')
+                          ? 'text-income'
+                          : 'text-expense'
+                        : Number(entry.amount) < 0
+                          ? 'text-expense'
+                          : 'text-income',
                     ].join(' ')}
                   >
-                    <MoneyText value={entry.amount} />
+                    {contribution != null ? (
+                      <MoneyText value={contribution} signDisplay="always" />
+                    ) : (
+                      <MoneyText value={entry.amount} />
+                    )}
                   </span>
-                  <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
+                  <ArrowUpRight
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-ink-muted"
+                  />
                 </Link>
               </li>
             )

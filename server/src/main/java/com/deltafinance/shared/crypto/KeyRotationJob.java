@@ -42,6 +42,7 @@ public class KeyRotationJob {
           new Field("pluggy_connection", "institution_name"),
           new Field("pluggy_connection", "display_name"),
           new Field("category", "name"),
+          new Field("monthly_budget_limit", "limit_amount"),
           new Field("financial_account", "external_account_id"),
           new Field("financial_account", "institution_name"),
           new Field("financial_account", "alias"),
@@ -216,14 +217,26 @@ public class KeyRotationJob {
                   + column
                   + " = ?"
                   + (field.hasUpdatedAt() ? ", updated_at = ?" : "")
-                  + " where id = ? and user_id = ?";
+                  + " where id = ? and user_id = ? and "
+                  + column
+                  + " = ?";
+          int changed;
           if (field.hasUpdatedAt()) {
-            jdbcTemplate.update(
-                update, reencrypted, Timestamp.from(clock.now()), row.id(), row.userId());
+            changed =
+                jdbcTemplate.update(
+                    update,
+                    reencrypted,
+                    Timestamp.from(clock.now()),
+                    row.id(),
+                    row.userId(),
+                    row.payload());
           } else {
-            jdbcTemplate.update(update, reencrypted, row.id(), row.userId());
+            changed =
+                jdbcTemplate.update(update, reencrypted, row.id(), row.userId(), row.payload());
           }
-          rotated++;
+          if (changed == 1) {
+            rotated++;
+          }
         } catch (RuntimeException exception) {
           failed++;
           LOG.error(

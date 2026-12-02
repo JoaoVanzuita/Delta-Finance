@@ -3,6 +3,7 @@ package com.deltafinance.categories.application;
 import com.deltafinance.categories.domain.Category;
 import com.deltafinance.categories.domain.CategoryKind;
 import com.deltafinance.categories.domain.CategoryRepository;
+import com.deltafinance.security.OwnershipGuard;
 import com.deltafinance.shared.audit.AuditEventType;
 import com.deltafinance.shared.audit.AuditService;
 import com.deltafinance.shared.crypto.CryptoContext;
@@ -10,7 +11,6 @@ import com.deltafinance.shared.crypto.CryptoService;
 import com.deltafinance.shared.crypto.EncryptedValueReader;
 import com.deltafinance.shared.crypto.IndexHmacService;
 import com.deltafinance.shared.errors.ConflictException;
-import com.deltafinance.shared.errors.NotFoundException;
 import com.deltafinance.shared.errors.ValidationException;
 import java.text.Normalizer;
 import java.util.Comparator;
@@ -62,6 +62,7 @@ public class CategoryService {
   private final AuditService auditService;
   private final JdbcTemplate jdbcTemplate;
   private final CategoryMovementGuard movementGuard;
+  private final OwnershipGuard ownershipGuard;
 
   public CategoryService(
       CategoryRepository categoryRepository,
@@ -70,7 +71,8 @@ public class CategoryService {
       IndexHmacService hmacService,
       AuditService auditService,
       JdbcTemplate jdbcTemplate,
-      CategoryMovementGuard movementGuard) {
+      CategoryMovementGuard movementGuard,
+      OwnershipGuard ownershipGuard) {
     this.categoryRepository = categoryRepository;
     this.cryptoService = cryptoService;
     this.encryptedValueReader = encryptedValueReader;
@@ -78,6 +80,7 @@ public class CategoryService {
     this.auditService = auditService;
     this.jdbcTemplate = jdbcTemplate;
     this.movementGuard = movementGuard;
+    this.ownershipGuard = ownershipGuard;
   }
 
   public List<CategoryView> list(UUID userId) {
@@ -215,6 +218,62 @@ public class CategoryService {
     return category;
   }
 
+  /**
+   * Valida uma categoria de despesa ativa para criar/editar limite, bloqueando a linha até a
+   * gravação do orçamento. Códigos estáveis distinguem inatividade de natureza incompatível.
+   */
+  @Transactional
+  public CategoryView requireExpenseCategoryForBudget(UUID userId, UUID categoryId) {
+    Category category =
+        ownershipGuard.require(
+            userId,
+            "category",
+            categoryId,
+            () -> categoryRepository.findByIdAndUserIdForUpdate(categoryId, userId));
+    if (!category.isActive()) {
+      throw new com.deltafinance.shared.errors.ApiException(
+          org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY,
+          com.deltafinance.shared.errors.ErrorCode.CATEGORY_INACTIVE,
+          "A categoria está inativa.");
+    }
+    if (category.getKind() != CategoryKind.EXPENSE) {
+      throw new com.deltafinance.shared.errors.ApiException(
+          org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY,
+          com.deltafinance.shared.errors.ErrorCode.CATEGORY_NATURE_CONFLICT,
+          "Escolha uma categoria de despesa ativa.");
+    }
+    return toView(category);
+  }
+
+  /**
+   * Confirma apenas a titularidade da categoria para remover um limite histórico. A categoria pode
+   * estar inativa ou ter mudado de natureza; o limite continua removível.
+   */
+  /**
+   * Leitura escopada para compor o orçamento; usa a mesma guarda de titularidade das demais
+   * leituras por ID e registra a negação sanitizada.
+   */
+  public CategoryView requireOwnedCategoryForBudgetRead(UUID userId, UUID categoryId) {
+    Category category =
+        ownershipGuard.require(
+            userId,
+            "category",
+            categoryId,
+            () -> categoryRepository.findByIdAndUserId(categoryId, userId));
+    return toView(category);
+  }
+
+  @Transactional
+  public CategoryView requireOwnedCategoryForBudget(UUID userId, UUID categoryId) {
+    Category category =
+        ownershipGuard.require(
+            userId,
+            "category",
+            categoryId,
+            () -> categoryRepository.findByIdAndUserIdForUpdate(categoryId, userId));
+    return toView(category);
+  }
+
   /** Variante usada pela categorização com código estável {@code CATEGORY_INACTIVE}. */
   public Category requireActiveForCategorization(UUID userId, UUID categoryId) {
     Category category = requireCategory(userId, categoryId);
@@ -246,9 +305,11 @@ public class CategoryService {
   }
 
   private Category requireCategory(UUID userId, UUID categoryId) {
-    return categoryRepository
-        .findByIdAndUserId(categoryId, userId)
-        .orElseThrow(NotFoundException::new);
+    return ownershipGuard.require(
+        userId,
+        "category",
+        categoryId,
+        () -> categoryRepository.findByIdAndUserId(categoryId, userId));
   }
 
   /**

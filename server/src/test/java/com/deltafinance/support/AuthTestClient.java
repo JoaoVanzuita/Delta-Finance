@@ -109,6 +109,12 @@ public final class AuthTestClient {
     return mockMvc.perform(withBody(withCookies(request(HttpMethod.PUT, path)), body));
   }
 
+  public ResultActions putWithHeader(String path, Object body, String name, String value)
+      throws Exception {
+    return mockMvc.perform(
+        withBody(withCookies(request(HttpMethod.PUT, path)).header(name, value), body));
+  }
+
   public ResultActions patch(String path, Object body) throws Exception {
     return mockMvc.perform(withBody(withCookies(request(HttpMethod.PATCH, path)), body));
   }

@@ -175,7 +175,11 @@ async function toApiError(response: Response): Promise<ApiError> {
   )
 }
 
-async function send<T>(path: string, options: RequestOptions, idempotencyKey?: string): Promise<T> {
+async function sendWithMeta<T>(
+  path: string,
+  options: RequestOptions,
+  idempotencyKey?: string,
+): Promise<ApiResponse<T>> {
   const method = options.method ?? 'GET'
   const unsafe = method !== 'GET'
   const headers = new Headers(options.headers)
@@ -221,14 +225,14 @@ async function send<T>(path: string, options: RequestOptions, idempotencyKey?: s
   }
 
   if (response.status === 204) {
-    return undefined as T
+    return { data: undefined as T, headers: response.headers }
   }
 
   const contentType = response.headers.get('content-type') ?? ''
   if (!contentType.includes('json')) {
-    return (await response.text()) as unknown as T
+    return { data: (await response.text()) as unknown as T, headers: response.headers }
   }
-  return (await response.json()) as T
+  return { data: (await response.json()) as T, headers: response.headers }
 }
 
 /** Baixa um recurso binário (ex.: ZIP de exportação) com tratamento de erro da API. */
@@ -259,7 +263,15 @@ async function download(path: string): Promise<Blob> {
   return response.blob()
 }
 
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export interface ApiResponse<T> {
+  readonly data: T
+  readonly headers: Headers
+}
+
+export async function apiRequestWithMeta<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<ApiResponse<T>> {
   const method = options.method ?? 'GET'
   const unsafe = method !== 'GET'
   // Uma chave por operação crítica; o mesmo valor é reutilizado no retry de CSRF e pode ser
@@ -274,15 +286,19 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   try {
-    return await send<T>(path, options, idempotencyKey)
+    return await sendWithMeta<T>(path, options, idempotencyKey)
   } catch (error) {
     // Token CSRF expirado/rotacionado: renova uma vez e repete a mutação com a mesma chave.
     if (unsafe && error instanceof ApiError && error.code === 'CSRF_INVALID') {
       await refreshCsrfToken()
-      return send<T>(path, options, idempotencyKey)
+      return sendWithMeta<T>(path, options, idempotencyKey)
     }
     throw error
   }
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return (await apiRequestWithMeta<T>(path, options)).data
 }
 
 function newIdempotencyKey(): string {
@@ -294,11 +310,15 @@ function newIdempotencyKey(): string {
 
 export const api = {
   get: <T>(path: string, signal?: AbortSignal) => apiRequest<T>(path, { method: 'GET', signal }),
+  getWithMeta: <T>(path: string, signal?: AbortSignal) =>
+    apiRequestWithMeta<T>(path, { method: 'GET', signal }),
   post: <T>(path: string, body?: unknown, idempotencyKey?: string) =>
     apiRequest<T>(path, { method: 'POST', body, idempotencyKey }),
-  put: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'PUT', body }),
+  put: <T>(path: string, body?: unknown, headers?: HeadersInit) =>
+    apiRequest<T>(path, { method: 'PUT', body, headers }),
   patch: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'PATCH', body }),
-  delete: <T>(path: string) => apiRequest<T>(path, { method: 'DELETE' }),
+  delete: <T>(path: string, headers?: HeadersInit) =>
+    apiRequest<T>(path, { method: 'DELETE', headers }),
   download: (path: string) => download(path),
 }
 

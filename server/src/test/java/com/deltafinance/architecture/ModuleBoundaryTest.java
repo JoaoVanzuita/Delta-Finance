@@ -37,6 +37,7 @@ class ModuleBoundaryTest {
     "com.deltafinance.reconciliation..",
     "com.deltafinance.categories..",
     "com.deltafinance.reporting..",
+    "com.deltafinance.budgets..",
     "com.deltafinance.privacy..",
     "com.deltafinance.investments..",
     "com.deltafinance.wealth..",
@@ -52,6 +53,7 @@ class ModuleBoundaryTest {
     "com.deltafinance.reconciliation..",
     "com.deltafinance.categories..",
     "com.deltafinance.reporting..",
+    "com.deltafinance.budgets..",
     "com.deltafinance.privacy..",
     "com.deltafinance.investments..",
     "com.deltafinance.wealth..",
@@ -159,6 +161,32 @@ class ModuleBoundaryTest {
           .haveNameMatching("(find|get|list|search|count|delete|exists).*")
           .should(exigirParametroDeUsuario())
           .because("nenhuma consulta financeira pode atravessar o limite do usuário");
+
+  @ArchTest
+  static final ArchRule leiturasFinanceirasPorIdPassamPeloOwnershipGuard =
+      ArchRuleDefinition.noClasses()
+          .that()
+          .resideInAnyPackage(
+              "com.deltafinance.accounts.application..",
+              "com.deltafinance.transactions.application..",
+              "com.deltafinance.invoices.application..",
+              "com.deltafinance.categories.application..",
+              "com.deltafinance.reporting.application..",
+              "com.deltafinance.budgets.application..",
+              "com.deltafinance.investments.application..",
+              "com.deltafinance.wealth.application..",
+              "com.deltafinance.goals.application..",
+              "com.deltafinance.privacy.application..",
+              "com.deltafinance.reconciliation.application..")
+          .should()
+          .callMethodWhere(
+              com.tngtech.archunit.base.DescribedPredicate.describe(
+                  "findById de repositório financeiro",
+                  call ->
+                      "findById".equals(call.getTarget().getName())
+                          && call.getTarget().getOwner().isAssignableTo(Repository.class)))
+          .because(
+              "leitura por ID de recurso financeiro deve passar pelo OwnershipGuard e falhar com 404");
 
   private static ArchCondition<JavaClass> naoDeclararBuscaPorIdSemUsuario() {
     return new ArchCondition<>("não declarar findById/getById/deleteById/existsById") {

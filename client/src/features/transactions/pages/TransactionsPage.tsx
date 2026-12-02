@@ -287,7 +287,31 @@ export function TransactionsPage() {
     setCorrecting(transaction)
   }
 
-  const detail = loaded.find((transaction) => transaction.id === detailId) ?? null
+  function closeDetail() {
+    setDetailId(null)
+    if (searchParams.get('transactionId')) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('transactionId')
+      setSearchParams(next, { replace: true })
+    }
+  }
+
+  const directTransactionId = searchParams.get('transactionId')
+  const returnToParam = searchParams.get('returnTo')
+  const returnTo = returnToParam?.startsWith('/budgets') ? returnToParam : undefined
+  const directDetailQuery = useQuery({
+    queryKey: queryKeys.transactionDetail(directTransactionId ?? ''),
+    queryFn: () => transactionsApi.transaction(directTransactionId as string),
+    enabled:
+      Boolean(directTransactionId) &&
+      !loaded.some((transaction) => transaction.id === directTransactionId),
+    retry: false,
+  })
+  const activeDetailId = detailId ?? directTransactionId
+  const detail =
+    loaded.find((transaction) => transaction.id === activeDetailId) ??
+    directDetailQuery.data ??
+    null
   const resultLabel =
     total == null
       ? transactionsQuery.isFetching
@@ -728,10 +752,22 @@ export function TransactionsPage() {
         />
       ) : null}
 
+      {directTransactionId && directDetailQuery.isError ? (
+        <Alert variant="warning" title="Lançamento indisponível">
+          <p>O lançamento não está disponível para este usuário.</p>
+          <Link
+            to={returnTo ?? '/transactions'}
+            className="mt-2 inline-block text-action underline underline-offset-4"
+          >
+            {returnTo ? 'Voltar à composição' : 'Voltar para transações'}
+          </Link>
+        </Alert>
+      ) : null}
+
       <TransactionDetailDrawer
         open={Boolean(detail)}
         transaction={detail}
-        onClose={() => setDetailId(null)}
+        onClose={closeDetail}
         accountName={detail ? (accountNames.get(detail.accountId) ?? 'Conta') : undefined}
         categoryName={
           detail?.categoryName ??

@@ -10,9 +10,9 @@ import {
   type ProviderBill,
   type Transaction,
 } from '@/lib/api/finance'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -277,6 +277,11 @@ const PAYMENT_STATUS_LABELS: Record<string, string> = {
 
 export function InvoiceDetailPage() {
   const { id = '' } = useParams<{ id: string }>()
+  const [searchParams] = useSearchParams()
+  const highlightItemId = searchParams.get('itemId')
+  const highlightPaymentId = searchParams.get('paymentId')
+  const returnToParam = searchParams.get('returnTo')
+  const returnTo = returnToParam?.startsWith('/budgets') ? returnToParam : undefined
   const queryClient = useQueryClient()
   const [itemDialog, setItemDialog] = useState<'new' | InvoiceItem | null>(null)
   const [paymentDialog, setPaymentDialog] = useState(false)
@@ -301,6 +306,18 @@ export function InvoiceDetailPage() {
     queryFn: cardsApi.cardOverview,
     enabled: Boolean(cardAccountId),
   })
+
+  useEffect(() => {
+    const targetId = highlightItemId
+      ? `invoice-item-${highlightItemId}`
+      : highlightPaymentId
+        ? `payment-row-${highlightPaymentId}`
+        : null
+    if (!targetId) return
+    const target = document.getElementById(targetId)
+    target?.scrollIntoView?.({ block: 'center' })
+    target?.focus()
+  }, [highlightItemId, highlightPaymentId, invoiceQuery.data])
 
   const remove = useMutation({
     mutationFn: (itemId: string) => cardsApi.deleteInvoiceItem(itemId),
@@ -453,6 +470,9 @@ export function InvoiceDetailPage() {
       ? { count: cardOverview.pendingPurchaseCount, total: cardOverview.pendingPurchaseTotal }
       : null
   const transactionsPartial = Boolean(transactionsQuery.data?.hasMore)
+  const highlightMissing =
+    (highlightItemId != null && !items.some((item) => item.id === highlightItemId)) ||
+    (highlightPaymentId != null && !payments.some((payment) => payment.id === highlightPaymentId))
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6">
@@ -475,6 +495,20 @@ export function InvoiceDetailPage() {
           ) : null
         }
       />
+
+      {highlightMissing ? (
+        <Alert variant="warning" title="Lançamento indisponível">
+          <p>O item ou pagamento não pertence a esta fatura.</p>
+          {returnTo ? (
+            <Link
+              to={returnTo}
+              className="mt-2 inline-block text-action underline underline-offset-4"
+            >
+              Voltar à composição
+            </Link>
+          ) : null}
+        </Alert>
+      ) : null}
 
       {invoiceQuery.isError || accountsQuery.isError ? (
         <Alert variant="danger" title="Não foi possível atualizar">
@@ -686,7 +720,18 @@ export function InvoiceDetailPage() {
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
             {items.map((item) => (
-              <li key={item.id} className="space-y-2 p-4">
+              <li
+                key={item.id}
+                id={`invoice-item-${item.id}`}
+                tabIndex={-1}
+                aria-current={highlightItemId === item.id ? true : undefined}
+                className={[
+                  'space-y-2 p-4 outline-none',
+                  highlightItemId === item.id
+                    ? 'bg-surface-muted ring-2 ring-inset ring-focus'
+                    : '',
+                ].join(' ')}
+              >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-ink">
@@ -781,7 +826,14 @@ export function InvoiceDetailPage() {
               <li
                 key={payment.id}
                 id={`payment-row-${payment.id}`}
-                className="flex items-start justify-between gap-2 p-4 text-sm"
+                tabIndex={-1}
+                aria-current={highlightPaymentId === payment.id ? true : undefined}
+                className={[
+                  'flex items-start justify-between gap-2 p-4 text-sm outline-none',
+                  highlightPaymentId === payment.id
+                    ? 'bg-surface-muted ring-2 ring-inset ring-focus'
+                    : '',
+                ].join(' ')}
               >
                 <span className="min-w-0 text-ink">
                   <span className="block">

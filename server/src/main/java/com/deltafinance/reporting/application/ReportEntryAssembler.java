@@ -3,7 +3,9 @@ package com.deltafinance.reporting.application;
 import com.deltafinance.accounts.application.AccountView;
 import com.deltafinance.categories.application.CategoryTaxonomy;
 import com.deltafinance.categories.domain.CategoryKind;
+import com.deltafinance.investments.application.InvestmentContributionService;
 import com.deltafinance.invoices.application.InvoiceReportingService;
+import com.deltafinance.invoices.application.InvoiceReportingService.InvoicePaymentReport;
 import com.deltafinance.invoices.application.InvoiceReportingService.InvoiceReportItem;
 import com.deltafinance.reporting.application.ReportEntry.Direction;
 import com.deltafinance.shared.errors.NotFoundException;
@@ -34,12 +36,15 @@ class ReportEntryAssembler {
 
   private final TransactionQueryService transactionQueryService;
   private final InvoiceReportingService invoiceReportingService;
+  private final InvestmentContributionService investmentContributionService;
 
   ReportEntryAssembler(
       TransactionQueryService transactionQueryService,
-      InvoiceReportingService invoiceReportingService) {
+      InvoiceReportingService invoiceReportingService,
+      InvestmentContributionService investmentContributionService) {
     this.transactionQueryService = transactionQueryService;
     this.invoiceReportingService = invoiceReportingService;
+    this.investmentContributionService = investmentContributionService;
   }
 
   private BigDecimal remainingReduction(UUID userId, UUID originalId, LocalDate from) {
@@ -63,6 +68,7 @@ class ReportEntryAssembler {
     List<ReportEntry> entries = new ArrayList<>();
     List<InvoiceReportItem> decreases = new ArrayList<>();
     Map<UUID, BigDecimal> remainingReductions = new HashMap<>();
+    Map<UUID, TransactionView> originals = new HashMap<>();
     Set<UUID> creditCardAccounts = new HashSet<>();
     for (AccountView account : resolved.accounts()) {
       if ("CREDIT".equals(account.type())) {
@@ -70,6 +76,15 @@ class ReportEntryAssembler {
       }
     }
     Set<UUID> installmentTransactionIds = invoiceReportingService.installmentTransactionIds(userId);
+    Set<UUID> investmentFlowTransactions = investmentFlowTransactions(userId, resolved);
+    Set<UUID> paymentSourceTransactions = new HashSet<>();
+    for (InvoicePaymentReport payment :
+        invoiceReportingService.paymentsForReporting(
+            userId, resolved.from(), resolved.toExclusive(), singleAccountId(resolved))) {
+      if ("CONFIRMED".equals(payment.status()) && payment.sourceTransactionId() != null) {
+        paymentSourceTransactions.add(payment.sourceTransactionId());
+      }
+    }
 
     UUID effectiveCategoryId =
         ReportQueryResolver.UNCATEGORIZED_ID.equals(resolved.categoryId())
@@ -93,18 +108,37 @@ class ReportEntryAssembler {
         // Compra parcelada: cada parcela é contabilizada no seu próprio ciclo.
         continue;
       }
+      if (paymentSourceTransactions.contains(transaction.id())
+          || investmentFlowTransactions.contains(transaction.id())) {
+        // Pagamento de fatura e movimentos de investimento não são despesa nem receita.
+        continue;
+      }
       BigDecimal amount = MoneyAggregator.parse(transaction.amount());
       if (amount.signum() == 0) {
         continue;
       }
       Direction direction;
       BigDecimal reportAmount;
+      BigDecimal purchaseExcess = null;
+      UUID effectiveCategory = transaction.categoryId();
       if ("REFUND".equals(transaction.type()) || "CHARGEBACK".equals(transaction.type())) {
         UUID relatedId = transaction.relatedTransactionId();
         if (relatedId == null) {
           // ADR-0001: reembolso sem vínculo não reduz despesa nem vira receita.
           continue;
         }
+        TransactionView original = originals.get(relatedId);
+        if (original == null) {
+          try {
+            original = transactionQueryService.get(userId, relatedId);
+            originals.put(relatedId, original);
+          } catch (NotFoundException exception) {
+            original = null;
+          }
+        }
+        // A categoria acompanha a compra efetiva após qualquer reclassificação, sem regravar o
+        // crédito e sem herdar a categoria antiga gravada no estorno.
+        effectiveCategory = original == null ? null : original.categoryId();
         direction = Direction.EXPENSE_REDUCTION;
         reportAmount = amount.abs();
         BigDecimal remaining = remainingReductions.get(relatedId);
@@ -116,12 +150,16 @@ class ReportEntryAssembler {
         }
         if (remaining != null) {
           if (remaining.signum() <= 0) {
-            // Excedente ao valor efetivo do original não reduz despesas novamente (FR-057).
-            continue;
+            // Excedente ao valor efetivo do original não reduz despesas novamente; a linha com
+            // contribuição zero preserva a explicação na composição (FR-006/FR-009).
+            purchaseExcess = Money.scaled(reportAmount);
+            reportAmount = MoneyAggregator.zero();
+          } else {
+            BigDecimal applied = Money.scaled(reportAmount.min(remaining));
+            remainingReductions.put(relatedId, Money.scaled(remaining.subtract(applied)));
+            purchaseExcess = Money.scaled(reportAmount.subtract(applied));
+            reportAmount = applied;
           }
-          BigDecimal applied = Money.scaled(reportAmount.min(remaining));
-          remainingReductions.put(relatedId, remaining.subtract(applied));
-          reportAmount = applied;
         }
       } else if (amount.signum() > 0) {
         // Entrada em cartão é crédito/estorno: reduz despesa e nunca vira receita.
@@ -143,12 +181,15 @@ class ReportEntryAssembler {
               transaction.postedOn(),
               reportAmount,
               transaction.description() == null ? "" : transaction.description(),
-              transaction.categoryId(),
+              effectiveCategory,
               transaction.accountId(),
               transaction.invoiceId(),
               transaction.id(),
+              transaction.relatedTransactionId(),
               transaction.type(),
-              direction));
+              direction,
+              purchaseExcess,
+              null));
     }
 
     entries.addAll(
@@ -238,6 +279,174 @@ class ReportEntryAssembler {
     return entries;
   }
 
+  List<SpendingExclusion> exclusions(UUID userId, ResolvedReportQuery resolved) {
+    List<SpendingExclusion> exclusions = new ArrayList<>();
+    Set<UUID> investmentFlowTransactions = investmentFlowTransactions(userId, resolved);
+    List<InvoicePaymentReport> payments =
+        invoiceReportingService.paymentsForReporting(
+            userId, resolved.from(), resolved.toExclusive(), singleAccountId(resolved));
+    Map<UUID, InvoicePaymentReport> paymentsByTransaction = new HashMap<>();
+    List<TransactionView> periodTransactions =
+        transactionQueryService.listForReporting(
+            userId,
+            resolved.from(),
+            resolved.toExclusive(),
+            singleAccountId(resolved),
+            null,
+            null,
+            null,
+            List.of(
+                TransactionStatus.PENDING,
+                TransactionStatus.POSTED,
+                TransactionStatus.SOURCE_REMOVED,
+                TransactionStatus.RECONCILED));
+    Set<UUID> periodTransactionIds = new HashSet<>();
+    for (TransactionView transaction : periodTransactions) {
+      periodTransactionIds.add(transaction.id());
+    }
+    for (InvoicePaymentReport payment : payments) {
+      if (!"CONFIRMED".equals(payment.status())) {
+        continue;
+      }
+      if (payment.sourceTransactionId() != null
+          && periodTransactionIds.contains(payment.sourceTransactionId())) {
+        paymentsByTransaction.put(payment.sourceTransactionId(), payment);
+      }
+    }
+
+    for (TransactionView transaction : periodTransactions) {
+      if (!accountIncluded(resolved, transaction.accountId())) {
+        continue;
+      }
+      if (!MoneyAggregator.withinRange(
+          MoneyAggregator.parse(transaction.amount()),
+          resolved.minAmount(),
+          resolved.maxAmount())) {
+        continue;
+      }
+      if (resolved.origin() != null && !resolved.origin().name().equals(transaction.source())) {
+        continue;
+      }
+      if (resolved.type() != null && !resolved.type().name().equals(transaction.type())) {
+        continue;
+      }
+      String reason =
+          exclusionReason(transaction, resolved, investmentFlowTransactions, paymentsByTransaction);
+      if (reason == null) {
+        continue;
+      }
+      BigDecimal amount = MoneyAggregator.parse(transaction.amount());
+      UUID category =
+          transaction.categoryId() == null
+              ? ReportQueryResolver.UNCATEGORIZED_ID
+              : transaction.categoryId();
+      exclusions.add(
+          new SpendingExclusion(
+              UUID.nameUUIDFromBytes(
+                      ("TRANSACTION|" + transaction.id() + "|" + category + "|" + reason)
+                          .getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                  .toString(),
+              "TRANSACTION",
+              transaction.id(),
+              transaction.id(),
+              transaction.invoiceId(),
+              null,
+              paymentsByTransaction.containsKey(transaction.id())
+                  ? paymentsByTransaction.get(transaction.id()).paymentId()
+                  : null,
+              transaction.postedOn(),
+              transaction.description() == null ? "" : transaction.description(),
+              transaction.source(),
+              category,
+              category,
+              com.deltafinance.shared.money.Money.scaled(amount),
+              transaction.currency(),
+              reason));
+    }
+
+    for (InvoicePaymentReport payment : payments) {
+      if (payment.sourceTransactionId() != null) {
+        continue;
+      }
+      if (!"CONFIRMED".equals(payment.status())) {
+        continue;
+      }
+      if (!accountIncluded(resolved, payment.paymentAccountId())) {
+        continue;
+      }
+      BigDecimal amount = payment.amount() == null ? MoneyAggregator.zero() : payment.amount();
+      if (!MoneyAggregator.withinRange(amount, resolved.minAmount(), resolved.maxAmount())) {
+        continue;
+      }
+      exclusions.add(
+          new SpendingExclusion(
+              UUID.nameUUIDFromBytes(
+                      ("INVOICE_PAYMENT|" + payment.paymentId() + "|INVOICE_PAYMENT")
+                          .getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                  .toString(),
+              "INVOICE_PAYMENT",
+              payment.paymentId(),
+              null,
+              payment.invoiceId(),
+              null,
+              payment.paymentId(),
+              payment.paidOn(),
+              "Pagamento de fatura",
+              "MANUAL",
+              ReportQueryResolver.UNCATEGORIZED_ID,
+              ReportQueryResolver.UNCATEGORIZED_ID,
+              com.deltafinance.shared.money.Money.scaled(amount),
+              payment.currency(),
+              "INVOICE_PAYMENT"));
+    }
+    exclusions.sort(
+        Comparator.comparing(SpendingExclusion::occurredOn)
+            .thenComparing(SpendingExclusion::lineId));
+    return exclusions;
+  }
+
+  private String exclusionReason(
+      TransactionView transaction,
+      ResolvedReportQuery resolved,
+      Set<UUID> investmentFlowTransactions,
+      Map<UUID, InvoicePaymentReport> paymentsByTransaction) {
+    if (transaction.status().equals(TransactionStatus.SOURCE_REMOVED.name())) {
+      return "SOURCE_REMOVED";
+    }
+    if (transaction.status().equals(TransactionStatus.PENDING.name())) {
+      return "PENDING_PURCHASE";
+    }
+    if (paymentsByTransaction.containsKey(transaction.id())) {
+      return "INVOICE_PAYMENT";
+    }
+    if ("TRANSFER".equals(transaction.type())
+        || (transaction.categoryId() != null
+            && resolved.transferCategoryIds().contains(transaction.categoryId()))
+        || "MATCHED".equals(transaction.reconciliationState())) {
+      return "OWN_TRANSFER";
+    }
+    if (investmentFlowTransactions.contains(transaction.id())) {
+      return "INVESTMENT_MOVEMENT";
+    }
+    if (!"BRL".equalsIgnoreCase(transaction.currency())) {
+      return "FOREIGN_CURRENCY";
+    }
+    if (("REFUND".equals(transaction.type()) || "CHARGEBACK".equals(transaction.type()))
+        && transaction.relatedTransactionId() == null) {
+      return "UNLINKED_REFUND";
+    }
+    if (MoneyAggregator.parse(transaction.amount()).signum() == 0) {
+      return "NO_EXPENSE_EFFECT";
+    }
+    if (MoneyAggregator.parse(transaction.amount()).signum() > 0
+        && !isCreditAccount(resolved, transaction.accountId())
+        && !"REFUND".equals(transaction.type())
+        && !"CHARGEBACK".equals(transaction.type())) {
+      return "INCOME";
+    }
+    return null;
+  }
+
   /**
    * Impede que reduções de despesa superem as despesas do período.
    *
@@ -266,7 +475,11 @@ class ReportEntryAssembler {
         indexes.add(index);
       }
     }
-    indexes.sort(Comparator.comparing((Integer index) -> entries.get(index).amount()).reversed());
+    indexes.sort(
+        Comparator.comparing((Integer index) -> entries.get(index).amount())
+            .reversed()
+            .thenComparing(index -> entries.get(index).occurredOn())
+            .thenComparing(index -> entries.get(index).id()));
     for (Integer index : indexes) {
       if (excess.signum() <= 0) {
         break;
@@ -275,6 +488,7 @@ class ReportEntryAssembler {
       BigDecimal applied = excess.min(entry.amount().abs());
       BigDecimal remaining = entry.amount().abs().subtract(applied);
       excess = excess.subtract(applied);
+      BigDecimal periodExcess = entry.periodExcessOrZero().add(applied);
       entries.set(
           index,
           new ReportEntry(
@@ -289,11 +503,18 @@ class ReportEntryAssembler {
               entry.accountId(),
               entry.invoiceId(),
               entry.transactionId(),
+              entry.relatedTransactionId(),
               entry.type(),
-              entry.direction()));
+              entry.direction(),
+              entry.purchaseExcess(),
+              periodExcess));
     }
     entries.removeIf(
-        entry -> entry.direction() == Direction.EXPENSE_REDUCTION && entry.amount().signum() == 0);
+        entry ->
+            entry.direction() == Direction.EXPENSE_REDUCTION
+                && entry.amount().signum() == 0
+                && entry.purchaseExcessOrZero().signum() == 0
+                && entry.periodExcessOrZero().signum() == 0);
   }
 
   private Map<UUID, BigDecimal> grossCardExpenses(
@@ -440,6 +661,7 @@ class ReportEntryAssembler {
               item.cardAccountId(),
               item.invoiceId(),
               parent.id(),
+              parent.id(),
               parent.type(),
               direction));
     }
@@ -460,8 +682,27 @@ class ReportEntryAssembler {
         item.cardAccountId(),
         item.invoiceId(),
         null,
+        item.transactionId(),
         item.kind(),
         direction);
+  }
+
+  /** Só consulta o perímetro de investimento quando há conta marcada; evita varredura inútil. */
+  private Set<UUID> investmentFlowTransactions(UUID userId, ResolvedReportQuery resolved) {
+    if (resolved.accounts().stream().noneMatch(AccountView::investmentAccount)) {
+      return Set.of();
+    }
+    Set<UUID> transactions = new HashSet<>();
+    investmentContributionService
+        .contributions(userId, resolved.from(), resolved.to(), null)
+        .flows()
+        .forEach(
+            flow -> {
+              if (flow.transactionId() != null) {
+                transactions.add(flow.transactionId());
+              }
+            });
+    return transactions;
   }
 
   boolean isTransactionIncluded(TransactionView transaction, ResolvedReportQuery resolved) {

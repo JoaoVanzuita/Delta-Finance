@@ -50,6 +50,17 @@ function queryString(filters: DashboardFilters, extra: Record<string, string> = 
 export const dashboardApi = {
   summary: (filters: DashboardFilters) =>
     api.get<DashboardSummary>(`/dashboard/summary${queryString(filters)}`),
+  summaryWithRevision: async (
+    filters: DashboardFilters,
+  ): Promise<{ summary: DashboardSummary; revision: string | null }> => {
+    const response = await api.getWithMeta<DashboardSummary>(
+      `/dashboard/summary${queryString(filters)}`,
+    )
+    return {
+      summary: response.data,
+      revision: response.headers.get('Spending-Revision'),
+    }
+  },
   categories: (filters: DashboardFilters, direction: 'EXPENSE' | 'INCOME' = 'EXPENSE') =>
     api.get<DashboardCategory[]>(`/dashboard/categories${queryString(filters, { direction })}`),
   timeseries: (filters: DashboardFilters) =>
@@ -57,6 +68,20 @@ export const dashboardApi = {
   entries: (filters: DashboardFilters, cursor?: string, limit = 25) =>
     api.get<ReportEntryPage>(
       `/reports/entries${queryString(filters, {
+        cursor: cursor ?? '',
+        limit: String(limit),
+      })}`,
+    ),
+  contributions: (
+    filters: DashboardFilters,
+    expectedRevision: string,
+    cursor?: string,
+    limit = 25,
+  ) =>
+    api.get<ReportEntryPage>(
+      `/reports/entries${queryString(filters, {
+        view: 'CONTRIBUTIONS',
+        expectedRevision: cursor ? '' : expectedRevision,
         cursor: cursor ?? '',
         limit: String(limit),
       })}`,

@@ -60,6 +60,18 @@ export const queryKeys = {
   dashboardEntriesFor: (kind: string, filters: unknown) =>
     ['dashboard-entries', kind, filters] as const,
 
+  budgets: ['budgets'] as const,
+  budgetMonth: (month: string) => ['budgets', 'month', month] as const,
+  budgetLimits: (month: string) => ['budgets', 'limits', month] as const,
+  budgetEntries: (
+    month: string,
+    scope: string,
+    categoryId: string,
+    view: string,
+    revision: string,
+  ) => ['budgets', 'entries', month, scope, categoryId, view, revision] as const,
+  budgetEntriesPrefix: ['budgets', 'entries'] as const,
+
   internalMatches: ['internalMatches'] as const,
   syncStatus: ['syncStatus'] as const,
   syncRuns: ['syncRuns'] as const,

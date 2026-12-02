@@ -165,6 +165,7 @@ async function installStub(page: Page, options: StubOptions = {}): Promise<StubS
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
+        headers: { 'Spending-Revision': 'rev-dashboard-e2e' },
         body: JSON.stringify({
           periodStart: '2026-10-01',
           periodEnd: '2026-10-31',

@@ -9,7 +9,7 @@ info:
 
     monetários trafegam como strings decimais para evitar ponto flutuante. O
 
-    contrato cobre 75 caminhos e 102 operações no total, incluindo busca global,
+    contrato cobre 80 caminhos e 109 operações no total, incluindo busca global,
     categorização, regras locais, lotes e reconciliação da F04.
 
     "
@@ -37,6 +37,8 @@ tags:
     description: Sugestões de transferência e pagamento de fatura.
   - name: Dashboard
     description: Resumo, categorias, série temporal e drill-down.
+  - name: Budgets
+    description: Orçamento mensal por categoria e limite geral do mês.
   - name: Sync
     description: Estado e histórico de sincronizações.
   - name: Privacy
@@ -1888,15 +1890,35 @@ paths:
             enum:
               - EXPENSE
               - INCOME
+        - name: view
+          in: query
+          required: false
+          description: Modo explícito de composição de despesas. Ausente mantém o drill-down legado.
+          schema:
+            type: string
+            enum:
+              - CONTRIBUTIONS
+        - name: expectedRevision
+          in: query
+          required: false
+          description: Revisão do indicador que abriu o drawer; exigida na primeira página de CONTRIBUTIONS.
+          schema:
+            type: string
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
         "200":
-          description: Entradas do detalhamento.
+          description: Entradas do detalhamento. Em CONTRIBUTIONS, o cabeçalho Spending-Revision identifica a projeção usada.
+          headers:
+            Spending-Revision:
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReportEntryPage"
+        "409":
+          $ref: "#/components/responses/Conflict"
         4XX:
           description: Erro do cliente.
           content:
@@ -2744,6 +2766,254 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
       operationId: getGoalsIdProgress
+  /budgets/months/{month}:
+    get:
+      tags:
+        - Budgets
+      summary: Resumo mensal de orçamento
+      description: Uma leitura agregada por mês civil, com gasto conhecido, limites e qualidade.
+        O cabeçalho Spending-Revision identifica a projeção usada pelos detalhes.
+      operationId: getBudgetMonth
+      parameters:
+        - name: month
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+      responses:
+        "200":
+          description: Resumo mensal.
+          headers:
+            Spending-Revision:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetMonth"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /budgets/months/{month}/limits:
+    get:
+      tags:
+        - Budgets
+      summary: Lista os limites do mês
+      description: Leitura independente do cálculo de consumo; lista vazia é sucesso.
+      operationId: listBudgetLimits
+      parameters:
+        - name: month
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+      responses:
+        "200":
+          description: Limites configurados.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetLimitList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /budgets/months/{month}/limits/general:
+    put:
+      tags:
+        - Budgets
+      summary: Define ou edita o limite do mês inteiro
+      operationId: putGeneralBudgetLimit
+      parameters:
+        - name: month
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        - $ref: "#/components/parameters/BudgetPrecondition"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BudgetLimitRequest"
+      responses:
+        "200":
+          description: Limite confirmado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetLimit"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+    delete:
+      tags:
+        - Budgets
+      summary: Remove o limite do mês inteiro
+      operationId: deleteGeneralBudgetLimit
+      parameters:
+        - name: month
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        - $ref: "#/components/parameters/BudgetPrecondition"
+      responses:
+        "204":
+          description: Limite removido ou alvo já vazio.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /budgets/months/{month}/limits/categories/{categoryId}:
+    put:
+      tags:
+        - Budgets
+      summary: Define ou edita o limite de uma categoria
+      operationId: putCategoryBudgetLimit
+      parameters:
+        - name: month
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        - name: categoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/BudgetPrecondition"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BudgetLimitRequest"
+      responses:
+        "200":
+          description: Limite confirmado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetLimit"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+    delete:
+      tags:
+        - Budgets
+      summary: Remove o limite de uma categoria própria
+      description: Aceita categoria própria inativa ou com natureza alterada. Categoria
+        alheia ou inexistente retorna o mesmo 404.
+      operationId: deleteCategoryBudgetLimit
+      parameters:
+        - name: month
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        - name: categoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/BudgetPrecondition"
+      responses:
+        "204":
+          description: Limite removido ou alvo já vazio.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /budgets/months/{month}/entries:
+    get:
+      tags:
+        - Budgets
+      summary: Composição e exclusões do orçamento
+      description: Exige exatamente um entre expectedRevision e cursor. A revisão antiga
+        retorna 409 SPENDING_VIEW_CHANGED sem linhas.
+      operationId: getBudgetEntries
+      parameters:
+        - name: month
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        - name: scope
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - GENERAL
+              - CATEGORY
+              - UNCATEGORIZED
+        - name: categoryId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: view
+          in: query
+          schema:
+            type: string
+            enum:
+              - CONTRIBUTIONS
+              - EXCLUSIONS
+            default: CONTRIBUTIONS
+        - name: expectedRevision
+          in: query
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Página de composição.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetEntryPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
 components:
   securitySchemes:
     sessionCookie:
@@ -2867,6 +3137,15 @@ components:
           - MONTH
           - YEAR
         default: MONTH
+    BudgetPrecondition:
+      name: Budget-Precondition
+      in: header
+      required: true
+      description: "`create/<uuid>` na criação ou o token opaco da configuração
+        observada na edição/remoção. Formato inválido retorna 422; token de outra
+        configuração retorna 409 BUDGET_VERSION_CONFLICT."
+      schema:
+        type: string
   responses:
     Unauthorized:
       description: Não autenticado.
@@ -4728,6 +5007,9 @@ components:
           type: string
           format: uuid
           description: Despesa original de um reembolso/chargeback na mesma conta.
+        clearRelatedTransactionId:
+          type: boolean
+          description: Remove o vínculo de um reembolso/chargeback; exclusivo com relatedTransactionId.
     Category:
       type: object
       required:
@@ -5442,6 +5724,8 @@ components:
             importados e o indicador pode ser exibido.
         balanceQuality:
           $ref: "#/components/schemas/DashboardBalanceQuality"
+        expenseQuality:
+          $ref: "#/components/schemas/DashboardExpenseQuality"
         nextInvoice:
           description:
             Próxima fatura não paga com saldo em aberto e vencimento em
@@ -5452,6 +5736,24 @@ components:
       description:
         Resumo do dashboard em períodos calendário America/Sao_Paulo. currentBalance soma apenas
         contas BANK, CASH e WALLET; cartões são exibidos separadamente em cardOutstandingBalance.
+    DashboardExpenseQuality:
+      type: object
+      required:
+        - coverage
+        - freshness
+        - sourceCount
+      properties:
+        coverage:
+          type: string
+          enum: [COMPLETE, PARTIAL, UNKNOWN]
+        freshness:
+          type: string
+          enum: [CURRENT, POSSIBLY_OUTDATED, UNKNOWN, NOT_APPLICABLE]
+        reason:
+          type: [string, "null"]
+        sourceCount:
+          type: integer
+          minimum: 0
     DashboardBalanceQuality:
       type: object
       required:
@@ -5659,6 +5961,46 @@ components:
           format: uuid
         type:
           type: string
+        lineId:
+          type: string
+        sourceType:
+          type: string
+          enum:
+            - TRANSACTION
+            - INVOICE_ITEM
+            - INVOICE_PAYMENT
+        contribution:
+          type: [string, "null"]
+          description: Valor assinado na perspectiva do gasto; positivo na compra e negativo no abatimento.
+        originalAmount:
+          type: [string, "null"]
+        originalCurrency:
+          type: [string, "null"]
+        sourceCategoryId:
+          type: [string, "null"]
+          format: uuid
+        allocatedCategoryId:
+          type: [string, "null"]
+          format: uuid
+        itemId:
+          type: [string, "null"]
+          format: uuid
+        paymentId:
+          type: [string, "null"]
+          format: uuid
+        purchaseId:
+          type: [string, "null"]
+          format: uuid
+        received:
+          type: [string, "null"]
+        acceptedAgainstPurchase:
+          type: [string, "null"]
+        appliedToMonth:
+          type: [string, "null"]
+        unappliedAmount:
+          type: [string, "null"]
+        reasonCode:
+          type: [string, "null"]
     ReportEntryPage:
       type: object
       required:
@@ -7023,3 +7365,256 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Goal"
+    BudgetMonth:
+      type: object
+      required:
+        - month
+        - periodStart
+        - periodEnd
+        - timeZone
+        - currency
+        - general
+        - categories
+        - quality
+      properties:
+        month:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        timeZone:
+          type: string
+        currency:
+          type: string
+        general:
+          $ref: "#/components/schemas/BudgetGroup"
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/BudgetGroup"
+        quality:
+          $ref: "#/components/schemas/BudgetQuality"
+    BudgetGroup:
+      type: object
+      required:
+        - scope
+        - categoryName
+        - canSetLimit
+      properties:
+        scope:
+          type: string
+          enum:
+            - GENERAL
+            - CATEGORY
+            - UNCATEGORIZED
+        categoryId:
+          type: [string, "null"]
+          format: uuid
+        categoryName:
+          type: string
+        canSetLimit:
+          type: boolean
+        limitVersion:
+          type: [integer, "null"]
+          format: int64
+        limitWriteToken:
+          type: [string, "null"]
+        spent:
+          type: [string, "null"]
+        limit:
+          type: [string, "null"]
+        remaining:
+          type: [string, "null"]
+        percentage:
+          type: [string, "null"]
+        band:
+          type: [string, "null"]
+          enum: [NORMAL, NEAR, REACHED, EXCEEDED, null]
+        excludedCount:
+          type: [integer, "null"]
+    BudgetQuality:
+      type: object
+      required:
+        - coverage
+        - freshness
+        - sources
+      properties:
+        coverage:
+          type: string
+          enum: [COMPLETE, PARTIAL, UNKNOWN]
+        freshness:
+          type: string
+          enum: [CURRENT, POSSIBLY_OUTDATED, UNKNOWN, NOT_APPLICABLE]
+        reason:
+          type: [string, "null"]
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/BudgetQualitySource"
+    BudgetQualitySource:
+      type: object
+      required:
+        - label
+        - productType
+      properties:
+        label:
+          type: string
+        productType:
+          type: string
+        importStatus:
+          type: [string, "null"]
+        coverage:
+          type: [string, "null"]
+        periodStart:
+          type: [string, "null"]
+          format: date-time
+        periodEnd:
+          type: [string, "null"]
+          format: date-time
+        lastImportCompletedAt:
+          type: [string, "null"]
+          format: date-time
+        lastAttemptAt:
+          type: [string, "null"]
+          format: date-time
+        providerUpdatedAt:
+          type: [string, "null"]
+          format: date-time
+    BudgetLimit:
+      type: object
+      required:
+        - scope
+        - month
+        - currency
+        - limit
+        - version
+        - writeToken
+      properties:
+        scope:
+          type: string
+          enum: [GENERAL, CATEGORY]
+        categoryId:
+          type: [string, "null"]
+          format: uuid
+        month:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        currency:
+          type: string
+        limit:
+          type: string
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        writeToken:
+          type: string
+    BudgetLimitList:
+      type: object
+      required:
+        - month
+        - currency
+        - items
+      properties:
+        month:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        currency:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BudgetLimit"
+    BudgetLimitRequest:
+      type: object
+      required:
+        - limit
+        - currency
+      properties:
+        limit:
+          type: string
+          description: Decimal finito positivo, sem expoente ou sinal, com até duas casas.
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]{1,2})?$
+        currency:
+          type: string
+          enum: [BRL]
+    BudgetEntryPage:
+      type: object
+      required:
+        - items
+        - hasMore
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BudgetEntry"
+        nextCursor:
+          type: [string, "null"]
+        hasMore:
+          type: boolean
+    BudgetEntry:
+      type: object
+      required:
+        - lineId
+        - sourceType
+        - sourceId
+        - occurredOn
+        - originalAmount
+        - originalCurrency
+      properties:
+        lineId:
+          type: string
+        sourceType:
+          type: string
+          enum: [TRANSACTION, INVOICE_ITEM, INVOICE_PAYMENT]
+        sourceId:
+          type: string
+          format: uuid
+        transactionId:
+          type: [string, "null"]
+          format: uuid
+        invoiceId:
+          type: [string, "null"]
+          format: uuid
+        itemId:
+          type: [string, "null"]
+          format: uuid
+        paymentId:
+          type: [string, "null"]
+          format: uuid
+        occurredOn:
+          type: string
+          format: date
+        description:
+          type: [string, "null"]
+        origin:
+          type: [string, "null"]
+        sourceCategoryId:
+          type: [string, "null"]
+          format: uuid
+        allocatedCategoryId:
+          type: [string, "null"]
+          format: uuid
+        originalAmount:
+          type: string
+        originalCurrency:
+          type: string
+        contribution:
+          type: [string, "null"]
+        purchaseId:
+          type: [string, "null"]
+          format: uuid
+        received:
+          type: [string, "null"]
+        acceptedAgainstPurchase:
+          type: [string, "null"]
+        appliedToMonth:
+          type: [string, "null"]
+        unappliedAmount:
+          type: [string, "null"]
+        reasonCode:
+          type: [string, "null"]

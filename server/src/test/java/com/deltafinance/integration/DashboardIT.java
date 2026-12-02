@@ -531,6 +531,96 @@ class DashboardIT extends PostgresTestBase {
   }
 
   @Test
+  void qualidadeDaDespesaDistingueManualParcialEUnknownSemCertificarSaldo() throws Exception {
+    String base = "from=2026-10-01&to=2026-10-31";
+    AuthTestClient manual = new AuthTestClient(mockMvc, jsonMapper).csrf();
+    manual.register("manual.expense.quality", PASSWORD).login("manual.expense.quality", PASSWORD);
+    manual
+        .post(
+            "/api/v1/accounts",
+            Map.of(
+                "type", "CASH",
+                "alias", "Carteira manual",
+                "referenceBalance", "50.00",
+                "referenceDate", "2026-10-01T12:00:00Z"))
+        .andExpect(status().isCreated());
+    JsonNode manualSummary = summary(manual, base);
+    assertThat(manualSummary.path("expenseQuality").path("coverage").asString())
+        .isEqualTo("COMPLETE");
+    assertThat(manualSummary.path("expenseQuality").path("freshness").asString())
+        .isEqualTo("NOT_APPLICABLE");
+    assertThat(manualSummary.path("expenseQuality").path("sourceCount").asInt()).isEqualTo(1);
+
+    jdbcTemplate.update(
+        "update connection_product_status set import_status = 'PARTIAL' where product = 'TRANSACTIONS'");
+    JsonNode partial = summary(alice, base);
+    assertThat(partial.path("expenseQuality").path("coverage").asString()).isEqualTo("PARTIAL");
+    assertThat(partial.path("expenseQuality").path("reason").asString())
+        .isEqualTo("COVERAGE_PARTIAL");
+    assertThat(partial.path("expenseQuality").path("sourceCount").asInt())
+        .isGreaterThanOrEqualTo(1);
+    assertThat(partial.path("balanceQuality").path("coverageState").asString())
+        .isIn("COMPLETE", "PARTIAL", "UNKNOWN", "ERROR");
+
+    jdbcTemplate.update(
+        "update connection_product_status set import_status = 'FAILED',"
+            + " origin_availability = 'ERROR' where product = 'TRANSACTIONS'");
+    JsonNode partialWithFacts = summary(alice, base);
+    assertThat(partialWithFacts.path("expenseQuality").path("coverage").asString())
+        .isEqualTo("PARTIAL");
+    assertThat(partialWithFacts.path("expenseQuality").path("reason").asString())
+        .isEqualTo("COVERAGE_PARTIAL");
+    assertThat(partialWithFacts.path("expenses").asString()).isEqualTo("610.00");
+
+    // Sem fatos no período, a ausência de cobertura comprovada continua UNKNOWN.
+    JsonNode unknownWithoutFacts = summary(alice, "from=2025-01-01&to=2025-01-31");
+    assertThat(unknownWithoutFacts.path("expenseQuality").path("coverage").asString())
+        .isEqualTo("UNKNOWN");
+    assertThat(unknownWithoutFacts.path("expenseQuality").path("reason").asString())
+        .isEqualTo("NO_PROVEN_COVERAGE");
+
+    // O orçamento do mesmo mês usa a mesma classificação e o mesmo montante apurado.
+    JsonNode budget =
+        json(
+            alice
+                .get("/api/v1/budgets/months/2026-10")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(budget.path("quality").path("coverage").asString()).isEqualTo("PARTIAL");
+    assertThat(budget.path("general").path("spent").asString()).isEqualTo("610.00");
+
+    // Um mês sem fatos e sem cobertura comprovada preserva o limite, mas não publica métricas.
+    alice
+        .putWithHeader(
+            "/api/v1/budgets/months/2025-01/limits/general",
+            Map.of("limit", "150.00", "currency", "BRL"),
+            "Budget-Precondition",
+            "create/" + UUID.randomUUID())
+        .andExpect(status().isOk());
+    JsonNode budgetUnknown =
+        json(
+            alice
+                .get("/api/v1/budgets/months/2025-01")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(budgetUnknown.path("quality").path("coverage").asString()).isEqualTo("UNKNOWN");
+    assertThat(budgetUnknown.path("general").path("limit").asString()).isEqualTo("150.00");
+    assertThat(budgetUnknown.path("general").path("spent").isNull()).isTrue();
+    assertThat(budgetUnknown.path("general").path("remaining").isNull()).isTrue();
+    assertThat(budgetUnknown.path("general").path("percentage").isNull()).isTrue();
+    assertThat(budgetUnknown.path("general").path("band").isNull()).isTrue();
+
+    jdbcTemplate.update(
+        "update financial_account set balance_reference_at = now(), last_sync_at = now()");
+    assertThat(summary(alice, base).path("expenseQuality").path("coverage").asString())
+        .isEqualTo("PARTIAL");
+  }
+
+  @Test
   void qualidadeDoSaldoSoMudaComFiltroDeConta() throws Exception {
     String base = "from=2026-10-01&to=2026-10-31";
     JsonNode reference = summary(alice, base).path("balanceQuality");

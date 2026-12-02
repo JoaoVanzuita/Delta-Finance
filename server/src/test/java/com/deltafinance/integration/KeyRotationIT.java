@@ -47,6 +47,8 @@ class KeyRotationIT extends PostgresTestBase {
   private UUID providerTransactionId;
   private UUID providerSyncId;
   private UUID investmentIncomeId;
+  private UUID budgetLimitId;
+  private UUID budgetIntentId;
 
   @BeforeEach
   void setUp() {
@@ -167,10 +169,34 @@ class KeyRotationIT extends PostgresTestBase {
     providerTransactionId = UUID.randomUUID();
     providerSyncId = UUID.randomUUID();
     investmentIncomeId = UUID.randomUUID();
+    budgetLimitId = UUID.randomUUID();
+    budgetIntentId = UUID.randomUUID();
     insertPostMvpRows(now);
   }
 
   private void insertPostMvpRows(Timestamp now) {
+    jdbcTemplate.update(
+        """
+        insert into monthly_budget_limit
+          (id, user_id, month_start, category_id, currency, limit_amount_enc, version,
+           created_at, updated_at)
+        values (?, ?, '2026-10-01', ?, 'BRL', ?, 0, ?, ?)
+        """,
+        budgetLimitId,
+        user.id(),
+        categoryId,
+        encrypt(budgetLimitId, "monthly_budget_limit", "limit_amount", "250.00"),
+        now,
+        now);
+    jdbcTemplate.update(
+        """
+        insert into monthly_budget_creation_intent (user_id, intent_id, limit_id, created_at)
+        values (?, ?, ?, ?)
+        """,
+        user.id(),
+        budgetIntentId,
+        budgetLimitId,
+        now);
     jdbcTemplate.update(
         """
         insert into manual_asset_liability
@@ -471,6 +497,16 @@ class KeyRotationIT extends PostgresTestBase {
         "last_twelve_months_rate",
         "manual_cost_basis");
     assertRotated(investmentIncomeId, "investment_income", "amount", "description");
+    assertRotated(budgetLimitId, "monthly_budget_limit", "limit_amount");
+    assertThat(
+            rotatedCrypto.decryptString(
+                jdbcTemplate.queryForObject(
+                    "select limit_amount_enc from monthly_budget_limit where id = ?",
+                    byte[].class,
+                    budgetLimitId),
+                new CryptoContext(
+                    user.id(), "monthly_budget_limit", "limit_amount", budgetLimitId)))
+        .isEqualTo("250.00");
     assertRotated(
         providerTransactionId,
         "provider_investment_transaction",
@@ -486,6 +522,43 @@ class KeyRotationIT extends PostgresTestBase {
     KeyRotationJob.RotationResult second = job.rotate();
     assertThat(second.rotated()).isZero();
     assertThat(second.failed()).isZero();
+  }
+
+  @Test
+  void cifraInvalidaFalhaDeFormaSanitizadaSemInterromperOsDemaisCampos() throws Exception {
+    UUID invalidId = UUID.randomUUID();
+    Timestamp now = Timestamp.from(Instant.now());
+    jdbcTemplate.update(
+        """
+        insert into monthly_budget_limit
+          (id, user_id, month_start, category_id, currency, limit_amount_enc, version,
+           created_at, updated_at)
+        values (?, ?, '2026-11-01', null, 'BRL', ?, 0, ?, ?)
+        """,
+        invalidId,
+        user.id(),
+        new byte[] {1, 1, 3, 4},
+        now,
+        now);
+    KeyRing configured = KeyRing.load(Path.of(testResourcePath("crypto-keys-test.json")), 1, 1);
+    KeyRing rotatedRing =
+        new KeyRing(
+            Map.of(1, configured.dataKey(1), 2, randomKey()),
+            2,
+            Map.of(1, configured.indexKey(1), 2, randomKey()),
+            2);
+    KeyRotationJob job = new KeyRotationJob(jdbcTemplate, new CryptoService(rotatedRing), clock);
+
+    KeyRotationJob.RotationResult result = job.rotate();
+
+    assertThat(result.failed()).isGreaterThanOrEqualTo(1);
+    assertThat(result.rotated()).isGreaterThan(0);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select limit_amount_enc from monthly_budget_limit where id = ?",
+                byte[].class,
+                invalidId))
+        .containsExactly(1, 1, 3, 4);
   }
 
   private void assertRotated(UUID id, String table, String... columns) {

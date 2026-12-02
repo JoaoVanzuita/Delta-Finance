@@ -1467,6 +1467,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/budgets/months/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumo mensal de orçamento
+         * @description Uma leitura agregada por mês civil, com gasto conhecido, limites e qualidade. O cabeçalho Spending-Revision identifica a projeção usada pelos detalhes.
+         */
+        get: operations["getBudgetMonth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/budgets/months/{month}/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista os limites do mês
+         * @description Leitura independente do cálculo de consumo; lista vazia é sucesso.
+         */
+        get: operations["listBudgetLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/budgets/months/{month}/limits/general": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Define ou edita o limite do mês inteiro */
+        put: operations["putGeneralBudgetLimit"];
+        post?: never;
+        /** Remove o limite do mês inteiro */
+        delete: operations["deleteGeneralBudgetLimit"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/budgets/months/{month}/limits/categories/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Define ou edita o limite de uma categoria */
+        put: operations["putCategoryBudgetLimit"];
+        post?: never;
+        /**
+         * Remove o limite de uma categoria própria
+         * @description Aceita categoria própria inativa ou com natureza alterada. Categoria alheia ou inexistente retorna o mesmo 404.
+         */
+        delete: operations["deleteCategoryBudgetLimit"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/budgets/months/{month}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Composição e exclusões do orçamento
+         * @description Exige exatamente um entre expectedRevision e cursor. A revisão antiga retorna 409 SPENDING_VIEW_CHANGED sem linhas.
+         */
+        get: operations["getBudgetEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2278,6 +2377,8 @@ export interface components {
              * @description Despesa original de um reembolso/chargeback na mesma conta.
              */
             relatedTransactionId?: string;
+            /** @description Remove o vínculo de um reembolso/chargeback; exclusivo com relatedTransactionId. */
+            clearRelatedTransactionId?: boolean;
         };
         Category: {
             /** Format: uuid */
@@ -2596,8 +2697,17 @@ export interface components {
             /** @description true quando existe ao menos uma conexão com investimentos importados e o indicador pode ser exibido. */
             investmentTrackingAvailable?: boolean;
             balanceQuality: components["schemas"]["DashboardBalanceQuality"];
+            expenseQuality?: components["schemas"]["DashboardExpenseQuality"];
             /** @description Próxima fatura não paga com saldo em aberto e vencimento em até 7 dias corridos ou já vencida; nula quando não aplicável. */
             nextInvoice: components["schemas"]["DashboardInvoiceAttention"] | null;
+        };
+        DashboardExpenseQuality: {
+            /** @enum {string} */
+            coverage: "COMPLETE" | "PARTIAL" | "UNKNOWN";
+            /** @enum {string} */
+            freshness: "CURRENT" | "POSSIBLY_OUTDATED" | "UNKNOWN" | "NOT_APPLICABLE";
+            reason?: string | null;
+            sourceCount: number;
         };
         /** @description Cobertura e frescor do saldo em contas incluído no filtro atual. Cobertura parcial/desconhecida não transforma o saldo em zero nem em total completo; frescor vencido não transforma o total conhecido em parcial. */
         DashboardBalanceQuality: {
@@ -2697,6 +2807,28 @@ export interface components {
             /** Format: uuid */
             transactionId?: string;
             type?: string;
+            lineId?: string;
+            /** @enum {string} */
+            sourceType?: "TRANSACTION" | "INVOICE_ITEM" | "INVOICE_PAYMENT";
+            /** @description Valor assinado na perspectiva do gasto; positivo na compra e negativo no abatimento. */
+            contribution?: string | null;
+            originalAmount?: string | null;
+            originalCurrency?: string | null;
+            /** Format: uuid */
+            sourceCategoryId?: string | null;
+            /** Format: uuid */
+            allocatedCategoryId?: string | null;
+            /** Format: uuid */
+            itemId?: string | null;
+            /** Format: uuid */
+            paymentId?: string | null;
+            /** Format: uuid */
+            purchaseId?: string | null;
+            received?: string | null;
+            acceptedAgainstPurchase?: string | null;
+            appliedToMonth?: string | null;
+            unappliedAmount?: string | null;
+            reasonCode?: string | null;
         };
         ReportEntryPage: {
             items: components["schemas"]["ReportEntry"][];
@@ -3253,6 +3385,121 @@ export interface components {
         GoalList: {
             items: components["schemas"]["Goal"][];
         };
+        BudgetMonth: {
+            month: string;
+            /** Format: date */
+            periodStart: string;
+            /** Format: date */
+            periodEnd: string;
+            timeZone: string;
+            currency: string;
+            general: components["schemas"]["BudgetGroup"];
+            categories: components["schemas"]["BudgetGroup"][];
+            quality: components["schemas"]["BudgetQuality"];
+        };
+        BudgetGroup: {
+            /** @enum {string} */
+            scope: "GENERAL" | "CATEGORY" | "UNCATEGORIZED";
+            /** Format: uuid */
+            categoryId?: string | null;
+            categoryName: string;
+            canSetLimit: boolean;
+            /** Format: int64 */
+            limitVersion?: number | null;
+            limitWriteToken?: string | null;
+            spent?: string | null;
+            limit?: string | null;
+            remaining?: string | null;
+            percentage?: string | null;
+            /** @enum {string|null} */
+            band?: "NORMAL" | "NEAR" | "REACHED" | "EXCEEDED" | null;
+            excludedCount?: number | null;
+        };
+        BudgetQuality: {
+            /** @enum {string} */
+            coverage: "COMPLETE" | "PARTIAL" | "UNKNOWN";
+            /** @enum {string} */
+            freshness: "CURRENT" | "POSSIBLY_OUTDATED" | "UNKNOWN" | "NOT_APPLICABLE";
+            reason?: string | null;
+            sources: components["schemas"]["BudgetQualitySource"][];
+        };
+        BudgetQualitySource: {
+            label: string;
+            productType: string;
+            importStatus?: string | null;
+            coverage?: string | null;
+            /** Format: date-time */
+            periodStart?: string | null;
+            /** Format: date-time */
+            periodEnd?: string | null;
+            /** Format: date-time */
+            lastImportCompletedAt?: string | null;
+            /** Format: date-time */
+            lastAttemptAt?: string | null;
+            /** Format: date-time */
+            providerUpdatedAt?: string | null;
+        };
+        BudgetLimit: {
+            /** @enum {string} */
+            scope: "GENERAL" | "CATEGORY";
+            /** Format: uuid */
+            categoryId?: string | null;
+            month: string;
+            currency: string;
+            limit: string;
+            /** Format: int64 */
+            version: number;
+            writeToken: string;
+        };
+        BudgetLimitList: {
+            month: string;
+            currency: string;
+            items: components["schemas"]["BudgetLimit"][];
+        };
+        BudgetLimitRequest: {
+            /** @description Decimal finito positivo, sem expoente ou sinal, com até duas casas. */
+            limit: string;
+            /** @enum {string} */
+            currency: "BRL";
+        };
+        BudgetEntryPage: {
+            items: components["schemas"]["BudgetEntry"][];
+            nextCursor?: string | null;
+            hasMore: boolean;
+        };
+        BudgetEntry: {
+            lineId: string;
+            /** @enum {string} */
+            sourceType: "TRANSACTION" | "INVOICE_ITEM" | "INVOICE_PAYMENT";
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: uuid */
+            transactionId?: string | null;
+            /** Format: uuid */
+            invoiceId?: string | null;
+            /** Format: uuid */
+            itemId?: string | null;
+            /** Format: uuid */
+            paymentId?: string | null;
+            /** Format: date */
+            occurredOn: string;
+            description?: string | null;
+            origin?: string | null;
+            /** Format: uuid */
+            sourceCategoryId?: string | null;
+            /** Format: uuid */
+            allocatedCategoryId?: string | null;
+            originalAmount: string;
+            originalCurrency: string;
+            contribution?: string | null;
+            /** Format: uuid */
+            purchaseId?: string | null;
+            received?: string | null;
+            acceptedAgainstPurchase?: string | null;
+            appliedToMonth?: string | null;
+            unappliedAmount?: string | null;
+            reasonCode?: string | null;
+        };
     };
     responses: {
         /** @description Não autenticado. */
@@ -3328,6 +3575,8 @@ export interface components {
         MinAmount: string;
         MaxAmount: string;
         Period: "WEEK" | "MONTH" | "YEAR";
+        /** @description `create/<uuid>` na criação ou o token opaco da configuração observada na edição/remoção. Formato inválido retorna 422; token de outra configuração retorna 409 BUDGET_VERSION_CONFLICT. */
+        BudgetPrecondition: string;
     };
     requestBodies: never;
     headers: never;
@@ -5359,6 +5608,10 @@ export interface operations {
                 maxAmount?: components["parameters"]["MaxAmount"];
                 /** @description Filtra entradas de receita ou despesa. Ausente inclui as duas direções. */
                 direction?: "EXPENSE" | "INCOME";
+                /** @description Modo explícito de composição de despesas. Ausente mantém o drill-down legado. */
+                view?: "CONTRIBUTIONS";
+                /** @description Revisão do indicador que abriu o drawer; exigida na primeira página de CONTRIBUTIONS. */
+                expectedRevision?: string;
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
             };
@@ -5368,15 +5621,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Entradas do detalhamento. */
+            /** @description Entradas do detalhamento. Em CONTRIBUTIONS, o cabeçalho Spending-Revision identifica a projeção usada. */
             200: {
                 headers: {
+                    "Spending-Revision"?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ReportEntryPage"];
                 };
             };
+            409: components["responses"]["Conflict"];
             /** @description Erro do cliente. */
             "4XX": {
                 headers: {
@@ -6401,6 +6656,207 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    getBudgetMonth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumo mensal. */
+            200: {
+                headers: {
+                    "Spending-Revision"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetMonth"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listBudgetLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Limites configurados. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetLimitList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putGeneralBudgetLimit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description `create/<uuid>` na criação ou o token opaco da configuração observada na edição/remoção. Formato inválido retorna 422; token de outra configuração retorna 409 BUDGET_VERSION_CONFLICT. */
+                "Budget-Precondition": components["parameters"]["BudgetPrecondition"];
+            };
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetLimitRequest"];
+            };
+        };
+        responses: {
+            /** @description Limite confirmado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetLimit"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    deleteGeneralBudgetLimit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description `create/<uuid>` na criação ou o token opaco da configuração observada na edição/remoção. Formato inválido retorna 422; token de outra configuração retorna 409 BUDGET_VERSION_CONFLICT. */
+                "Budget-Precondition": components["parameters"]["BudgetPrecondition"];
+            };
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Limite removido ou alvo já vazio. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    putCategoryBudgetLimit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description `create/<uuid>` na criação ou o token opaco da configuração observada na edição/remoção. Formato inválido retorna 422; token de outra configuração retorna 409 BUDGET_VERSION_CONFLICT. */
+                "Budget-Precondition": components["parameters"]["BudgetPrecondition"];
+            };
+            path: {
+                month: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetLimitRequest"];
+            };
+        };
+        responses: {
+            /** @description Limite confirmado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetLimit"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    deleteCategoryBudgetLimit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description `create/<uuid>` na criação ou o token opaco da configuração observada na edição/remoção. Formato inválido retorna 422; token de outra configuração retorna 409 BUDGET_VERSION_CONFLICT. */
+                "Budget-Precondition": components["parameters"]["BudgetPrecondition"];
+            };
+            path: {
+                month: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Limite removido ou alvo já vazio. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getBudgetEntries: {
+        parameters: {
+            query: {
+                scope: "GENERAL" | "CATEGORY" | "UNCATEGORIZED";
+                categoryId?: string;
+                view?: "CONTRIBUTIONS" | "EXCLUSIONS";
+                expectedRevision?: string;
+                cursor?: string;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de composição. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetEntryPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
         };
     };
 }

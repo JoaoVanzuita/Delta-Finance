@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   invalidateAccountViews,
+  invalidateBudgetViews,
   invalidateCardViews,
   invalidateCategoryViews,
   invalidateDashboard,
@@ -62,13 +63,15 @@ describe('invalidação compartilhada', () => {
     expect(keys).toContain(JSON.stringify(queryKeys.dashboardSummary))
   })
 
-  it('atualiza investimentos, patrimônio e metas nas dependências corretas', async () => {
+  it('atualiza investimentos, patrimônio, metas e orçamento nas dependências corretas', async () => {
     const { client, spy } = spyClient()
     await invalidateInvestmentViews(client)
     const keys = invalidatedPrefixes(spy)
     expect(keys).toContain(JSON.stringify(queryKeys.investments))
     expect(keys).toContain(JSON.stringify(queryKeys.wealth))
     expect(keys).toContain(JSON.stringify(queryKeys.goals))
+    expect(keys).toContain(JSON.stringify(queryKeys.budgets))
+    expect(keys).toContain(JSON.stringify(queryKeys.dashboardSummary))
 
     const wealth = spyClient()
     await invalidateWealthViews(wealth.client)
@@ -111,6 +114,36 @@ describe('invalidação compartilhada', () => {
     ]) {
       expect(keys).toContain(JSON.stringify(expected))
     }
+  })
+
+  it('atualiza resumo, composição e dashboard ao gravar o limite', async () => {
+    const { client, spy } = spyClient()
+    await invalidateBudgetViews(client)
+    const keys = invalidatedPrefixes(spy)
+    for (const expected of [
+      queryKeys.budgets,
+      queryKeys.budgetEntriesPrefix,
+      queryKeys.dashboardSummary,
+      queryKeys.dashboardCategories,
+      queryKeys.dashboardTimeseries,
+      queryKeys.dashboardEntries,
+    ]) {
+      expect(keys).toContain(JSON.stringify(expected))
+    }
+  })
+
+  it('altera fatura, categoria, conta, conciliação e importação invalidam orçamento', async () => {
+    const { client, spy } = spyClient()
+    await invalidateInvoiceViews(client, 'invoice-1')
+    await invalidateCategoryViews(client)
+    await invalidateAccountViews(client)
+    await invalidateReconciliationViews(client)
+    await invalidateIntegrationViews(client)
+    const keys = invalidatedPrefixes(spy)
+    expect(keys.filter((key) => key === JSON.stringify(queryKeys.budgets)).length).toBeGreaterThan(
+      3,
+    )
+    expect(keys).toContain(JSON.stringify(queryKeys.budgetEntriesPrefix))
   })
 
   it('mantém o contador de Reconciliação atualizado após mutações do dashboard', async () => {

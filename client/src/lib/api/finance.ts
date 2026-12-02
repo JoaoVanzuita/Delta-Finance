@@ -5,6 +5,7 @@
  * mais um objeto `financeApi` global pertencente à feature de integração.
  */
 export * from './domains/accounts'
+export * from './domains/budgets'
 export * from './domains/cards'
 export * from './domains/categories'
 export * from './domains/categorization'

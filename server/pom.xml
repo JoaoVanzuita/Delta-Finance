@@ -263,6 +263,7 @@
                   <includes>
                     <include>com/deltafinance/shared/money/Money</include>
                     <include>com/deltafinance/security/AuthenticatedUser</include>
+                    <include>com/deltafinance/security/OwnershipGuard</include>
                   </includes>
                   <limits>
                     <limit>

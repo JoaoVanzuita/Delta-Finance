@@ -63,6 +63,7 @@ class ExportIT extends PostgresTestBase {
           "goal_allocations",
           "goal_progress_snapshots",
           "categories",
+          "monthly_budgets",
           "transactions",
           "invoices",
           "invoice_items",
@@ -162,10 +163,12 @@ class ExportIT extends PostgresTestBase {
     createManualTransaction(alice, "Salário Alice", "2026-10-02");
     createManualWealthItem(alice, "Apartamento Alice");
     createGoal(alice, "Meta Alice");
+    createBudget(alice, "125.00");
     createManualAccount(bob, "Carteira Bob", "50.00");
     createManualTransaction(bob, "Salário Bob", "2026-10-02");
     createManualWealthItem(bob, "Apartamento Bob");
     createGoal(bob, "Meta Bob");
+    createBudget(bob, "225.00");
   }
 
   @Test
@@ -235,6 +238,34 @@ class ExportIT extends PostgresTestBase {
         .doesNotContain("fingerprint")
         .doesNotContain(transactionId.toString());
     assertThat(files.get("connection_deletion_metadata.csv")).isNotBlank();
+  }
+
+  @Test
+  void encerramentoRemoveLimitesEVinculosDoTitularSemTocarEmB() throws Exception {
+    UUID aliceId =
+        jdbcTemplate.queryForObject(
+            "select id from app_user where username_normalized = ?", UUID.class, ALICE);
+    UUID bobId =
+        jdbcTemplate.queryForObject(
+            "select id from app_user where username_normalized = ?", UUID.class, BOB);
+    assertThat(count("monthly_budget_limit", aliceId)).isEqualTo(1);
+    assertThat(count("monthly_budget_creation_intent", aliceId)).isEqualTo(1);
+
+    alice
+        .post("/api/v1/me/delete", Map.of("password", PASSWORD, "confirmation", "EXCLUIR"))
+        .andExpect(status().isAccepted());
+
+    assertThat(count("monthly_budget_limit", aliceId)).isZero();
+    assertThat(count("monthly_budget_creation_intent", aliceId)).isZero();
+    assertThat(count("monthly_budget_limit", bobId)).isEqualTo(1);
+    assertThat(count("monthly_budget_creation_intent", bobId)).isEqualTo(1);
+  }
+
+  private int count(String table, UUID userId) {
+    Integer value =
+        jdbcTemplate.queryForObject(
+            "select count(*) from " + table + " where user_id = ?", Integer.class, userId);
+    return value == null ? 0 : value;
   }
 
   @Test
@@ -319,6 +350,8 @@ class ExportIT extends PostgresTestBase {
     assertThat(files.get("transactions.csv"))
         .contains("Salário Alice")
         .doesNotContain("Salário Bob");
+    assertThat(files.get("monthly_budgets.jsonl")).contains("125.00").doesNotContain("225.00");
+    assertThat(files.get("monthly_budgets.csv")).contains("125.00").doesNotContain("225.00");
 
     assertThat(files.get("integrations.jsonl")).contains("MEU_PLUGGY");
     String all = String.join("\n", files.values());
@@ -341,6 +374,16 @@ class ExportIT extends PostgresTestBase {
                 "select count(*) from audit_event where event_type = 'EXPORT_REQUESTED'",
                 Integer.class))
         .isEqualTo(1);
+  }
+
+  private void createBudget(AuthTestClient client, String amount) throws Exception {
+    client
+        .putWithHeader(
+            "/api/v1/budgets/months/2026-10/limits/general",
+            Map.of("limit", amount, "currency", "BRL"),
+            "Budget-Precondition",
+            "create/" + UUID.randomUUID())
+        .andExpect(status().isOk());
   }
 
   private void createManualWealthItem(AuthTestClient client, String description) throws Exception {

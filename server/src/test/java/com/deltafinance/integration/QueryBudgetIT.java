@@ -51,6 +51,7 @@ class QueryBudgetIT extends PostgresTestBase {
 
   private AuthTestClient alice;
   private String cardId;
+  private String bankId;
   private String invoiceId;
 
   @BeforeEach
@@ -79,6 +80,8 @@ class QueryBudgetIT extends PostgresTestBase {
     for (JsonNode account : accounts().path("items")) {
       if ("CREDIT".equals(account.path("type").asString())) {
         cardId = account.path("id").asString();
+      } else {
+        bankId = account.path("id").asString();
       }
     }
     assertThat(cardId).isNotBlank();
@@ -178,6 +181,71 @@ class QueryBudgetIT extends PostgresTestBase {
                 alice.get("/api/v1/transactions/" + transactionId + "/category-history?limit=50"));
     assertThat(queries).as("queries do histórico de categoria: %s", queries).isLessThan(10);
   }
+
+  @Test
+  void orcamentoMensalComUmaECinquentaCategoriasFicaNoOrcamentoDeConsultas() throws Exception {
+    java.time.YearMonth month = java.time.YearMonth.now(java.time.ZoneId.of("America/Sao_Paulo"));
+    String path = "/api/v1/budgets/months/" + month;
+
+    Measurement baseline = measure(() -> alice.get(path));
+    assertThat(baseline.queries())
+        .as("queries do orçamento com 1 categoria: %s", baseline.queries())
+        .isLessThan(80);
+
+    for (int index = 0; index < 50; index++) {
+      String category = createCategory("Categoria orçamento " + index);
+      Map<String, Object> request = new LinkedHashMap<>();
+      request.put("accountId", bankId);
+      request.put("type", "DEBIT");
+      request.put("postedOn", month.atDay(index % 27 + 1).toString());
+      request.put("amount", "10.00");
+      request.put("description", "Compra orçamento " + index);
+      request.put("categoryId", category);
+      alice.post("/api/v1/transactions", request).andExpect(status().isCreated());
+      alice
+          .putWithHeader(
+              path + "/limits/categories/" + category,
+              Map.of("limit", "100.00", "currency", "BRL"),
+              "Budget-Precondition",
+              "create/" + java.util.UUID.randomUUID())
+          .andExpect(status().isOk());
+    }
+
+    Measurement loaded = measure(() -> alice.get(path));
+    Measurement dashboard = measure(() -> alice.get("/api/v1/dashboard/summary?period=MONTH"));
+    assertThat(loaded.queries())
+        .as("queries do orçamento com 50 categorias: %s", loaded.queries())
+        .isLessThan(80);
+    assertThat(dashboard.queries())
+        .as("queries do dashboard com 50 categorias: %s", dashboard.queries())
+        .isLessThan(80);
+    System.out.printf(
+        "KP-BUDGET queries1=%d queries50=%d duration50us=%d cpu50us=%d dashboardQueries=%d%n",
+        baseline.queries(),
+        loaded.queries(),
+        loaded.durationNanos() / 1_000,
+        loaded.cpuNanos() / 1_000,
+        dashboard.queries());
+  }
+
+  private Measurement measure(CheckedRequest request) throws Exception {
+    QueryCountHolder.clear();
+    long start = System.nanoTime();
+    long cpuStart =
+        ((java.lang.management.ThreadMXBean)
+                java.lang.management.ManagementFactory.getThreadMXBean())
+            .getCurrentThreadCpuTime();
+    request.perform().andExpect(status().isOk());
+    long cpuEnd =
+        ((java.lang.management.ThreadMXBean)
+                java.lang.management.ManagementFactory.getThreadMXBean())
+            .getCurrentThreadCpuTime();
+    long duration = System.nanoTime() - start;
+    long queries = QueryCountHolder.getGrandTotal().getTotal();
+    return new Measurement(queries, duration, Math.max(0, cpuEnd - cpuStart));
+  }
+
+  private record Measurement(long queries, long durationNanos, long cpuNanos) {}
 
   private String createCategory(String name) throws Exception {
     return json(alice

@@ -24,8 +24,60 @@ public record ReportEntry(
     UUID accountId,
     UUID invoiceId,
     UUID transactionId,
+    UUID relatedTransactionId,
     String type,
-    Direction direction) {
+    Direction direction,
+    BigDecimal purchaseExcess,
+    BigDecimal periodExcess) {
+
+  /**
+   * Compatibilidade para entradas que não carregam excedente de teto.
+   *
+   * <p>O excedente do teto da compra e o corte do teto do período precisam chegar à composição para
+   * que a parcela truncada seja explicada, mas não podem circular para outras categorias nem
+   * alterar o total do gasto.
+   */
+  public ReportEntry(
+      UUID id,
+      String source,
+      UUID sourceId,
+      String origin,
+      LocalDate occurredOn,
+      BigDecimal amount,
+      String description,
+      UUID categoryId,
+      UUID accountId,
+      UUID invoiceId,
+      UUID transactionId,
+      UUID relatedTransactionId,
+      String type,
+      Direction direction) {
+    this(
+        id,
+        source,
+        sourceId,
+        origin,
+        occurredOn,
+        amount,
+        description,
+        categoryId,
+        accountId,
+        invoiceId,
+        transactionId,
+        relatedTransactionId,
+        type,
+        direction,
+        null,
+        null);
+  }
+
+  public BigDecimal purchaseExcessOrZero() {
+    return purchaseExcess == null ? BigDecimal.ZERO : purchaseExcess;
+  }
+
+  public BigDecimal periodExcessOrZero() {
+    return periodExcess == null ? BigDecimal.ZERO : periodExcess;
+  }
 
   /** Direção contábil da entrada, independente do sinal bruto da transação. */
   public enum Direction {

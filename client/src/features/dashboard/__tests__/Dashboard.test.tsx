@@ -162,10 +162,10 @@ const SYNC_STATUS: SyncStatus = {
   pendingInternalMatches: 0,
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...headers },
   })
 }
 
@@ -178,6 +178,9 @@ function stubApi(
   options: {
     summaryStatus?: number
     summaryDetail?: string
+    summaryRevision?: string
+    summaryRevisions?: readonly string[]
+    contributionsConflict?: boolean
     categoriesStatus?: number
     timeseriesStatus?: number
     entriesStatus?: number
@@ -190,8 +193,13 @@ function stubApi(
     connections?: readonly Connection[]
   } = {},
 ) {
+  let summaryCount = 0
   const mock = vi.fn((url: string) => {
     if (url.includes('/dashboard/summary')) {
+      const revision =
+        options.summaryRevisions?.[Math.min(summaryCount++, options.summaryRevisions.length - 1)] ??
+        options.summaryRevision ??
+        'rev-test'
       if (options.summaryStatus && options.summaryStatus >= 400) {
         return jsonResponse(
           {
@@ -204,7 +212,9 @@ function stubApi(
           options.summaryStatus,
         )
       }
-      return jsonResponse(options.summary ?? SUMMARY)
+      return jsonResponse(options.summary ?? SUMMARY, 200, {
+        'Spending-Revision': revision,
+      })
     }
     if (url.includes('/dashboard/categories')) {
       if (options.categoriesStatus && options.categoriesStatus >= 400) {
@@ -222,6 +232,22 @@ function stubApi(
       return jsonResponse(options.timeseries ?? TIMESERIES)
     }
     if (url.includes('/reports/entries')) {
+      if (
+        options.contributionsConflict &&
+        url.includes('view=CONTRIBUTIONS') &&
+        !url.includes('expectedRevision=rev-2')
+      ) {
+        return jsonResponse(
+          {
+            type: 'urn:delta-finance:error:spending_view_changed',
+            title: 'Conflict',
+            status: 409,
+            code: 'SPENDING_VIEW_CHANGED',
+            detail: 'Os lançamentos mudaram. Abra a composição atualizada.',
+          },
+          409,
+        )
+      }
       if (options.entriesStatus && options.entriesStatus >= 400) {
         return jsonResponse({ code: 'INTERNAL_ERROR' }, options.entriesStatus)
       }
@@ -459,6 +485,119 @@ describe('dashboard', () => {
       true,
     )
     expect(summaryCalls(fetchMock)).toBe(callsBefore)
+  })
+
+  it('drawer de despesa mostra +50/−30, origem e detalhes sem repetir total', async () => {
+    stubApi({
+      entries: {
+        items: [
+          {
+            id: 'line-1',
+            lineId: 'line-1',
+            source: 'TRANSACTION',
+            sourceType: 'TRANSACTION',
+            sourceId: 'tx-1',
+            transactionId: 'tx-1',
+            origin: 'MANUAL',
+            occurredOn: '2026-10-03',
+            amount: '-50.00',
+            contribution: '50.00',
+            originalAmount: '-50.00',
+            originalCurrency: 'BRL',
+            description: 'Compra 50',
+            categoryId: 'cat-1',
+            allocatedCategoryId: 'cat-1',
+            sourceCategoryId: 'cat-1',
+          },
+          {
+            id: 'line-2',
+            lineId: 'line-2',
+            source: 'TRANSACTION',
+            sourceType: 'TRANSACTION',
+            sourceId: 'tx-2',
+            transactionId: 'tx-2',
+            origin: 'MANUAL',
+            occurredOn: '2026-10-04',
+            amount: '30.00',
+            contribution: '-30.00',
+            originalAmount: '30.00',
+            originalCurrency: 'BRL',
+            description: 'Estorno 30',
+            categoryId: 'cat-1',
+            allocatedCategoryId: 'cat-1',
+            sourceCategoryId: 'cat-1',
+            purchaseId: 'tx-1',
+            received: '50.00',
+            acceptedAgainstPurchase: '30.00',
+            appliedToMonth: '30.00',
+            unappliedAmount: '20.00',
+          },
+        ],
+        hasMore: false,
+      },
+    })
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('tab', { name: 'Despesas' }))
+    await user.click(await screen.findByRole('button', { name: /Feira/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Categoria: Feira' })
+
+    expect(within(dialog).getByText('Compra 50')).toBeVisible()
+    expect(within(dialog).getByText('Estorno 30')).toBeVisible()
+    expect(within(dialog).getByText(/\+R\$\s*50,00/)).toBeVisible()
+    expect(within(dialog).getByText(/[−-]R\$\s*30,00/)).toBeVisible()
+    const details = within(dialog).getAllByText('Detalhes')
+    expect(details.length).toBeGreaterThanOrEqual(1)
+    await user.click(details[details.length - 1] as HTMLElement)
+    expect(within(dialog).getByText('Valor recebido')).toBeInTheDocument()
+    expect(within(dialog).getByText('Excedente')).toBeInTheDocument()
+    expect(within(dialog).queryByText(/total/i)).not.toBeInTheDocument()
+  })
+
+  it('recarrega indicador e primeira página após 409 na composição', async () => {
+    const fetchMock = stubApi({
+      contributionsConflict: true,
+      summaryRevisions: ['rev-1', 'rev-2'],
+      entries: {
+        items: [
+          {
+            id: 'line-1',
+            lineId: 'line-1',
+            source: 'TRANSACTION',
+            sourceType: 'TRANSACTION',
+            sourceId: 'tx-1',
+            transactionId: 'tx-1',
+            origin: 'MANUAL',
+            occurredOn: '2026-10-03',
+            amount: '-50.00',
+            contribution: '50.00',
+            originalAmount: '-50.00',
+            originalCurrency: 'BRL',
+            description: 'Compra 50',
+            categoryId: 'cat-1',
+            allocatedCategoryId: 'cat-1',
+            sourceCategoryId: 'cat-1',
+          },
+        ],
+        hasMore: false,
+      },
+    })
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('tab', { name: 'Despesas' }))
+    await user.click(await screen.findByRole('button', { name: /Feira/ }))
+    expect(
+      await screen.findByText('Os lançamentos mudaram. Abra a composição atualizada.'),
+    ).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Abrir composição atualizada' }))
+
+    await waitFor(() => expect(summaryCalls(fetchMock)).toBeGreaterThanOrEqual(2))
+    expect(await within(screen.getByRole('dialog')).findByText('Compra 50')).toBeVisible()
+    expect(
+      screen.queryByText('Os lançamentos mudaram. Abra a composição atualizada.'),
+    ).not.toBeInTheDocument()
   })
 
   it('mantém filtros na URL, aplica período e permite remover chips', async () => {
@@ -887,6 +1026,58 @@ describe('dashboard', () => {
     expect(
       screen.queryByRole('heading', { level: 2, name: /Saldo em contas/ }),
     ).not.toBeInTheDocument()
+  })
+
+  it('UNKNOWN de despesas omite despesas e resultado e orienta a cobertura', async () => {
+    stubApi({
+      summary: {
+        ...SUMMARY,
+        income: '1000.00',
+        expenses: '50.00',
+        periodResult: '950.00',
+        expenseQuality: {
+          coverage: 'UNKNOWN',
+          freshness: 'UNKNOWN',
+          reason: 'NO_PROVEN_COVERAGE',
+          sourceCount: 0,
+        },
+      },
+    })
+    renderPage()
+
+    const hero = (
+      await screen.findByRole('heading', { level: 2, name: 'Saldo em contas' })
+    ).closest('section') as HTMLElement
+    expect(within(hero).getByText('Receitas')).toBeVisible()
+    expect(within(hero).queryByText('Despesas')).not.toBeInTheDocument()
+    expect(within(hero).queryByText('Resultado líquido')).not.toBeInTheDocument()
+    expect(within(hero).getByText(/Despesas e resultado dependem da cobertura/)).toBeVisible()
+    expect(within(hero).getByRole('link', { name: 'Abrir conexões' })).toBeVisible()
+    expect(screen.queryByText('Sem movimentações no período.')).not.toBeInTheDocument()
+  })
+
+  it('PARTIAL de despesas qualifica os valores uma única vez', async () => {
+    stubApi({
+      summary: {
+        ...SUMMARY,
+        income: '1000.00',
+        expenses: '610.00',
+        periodResult: '390.00',
+        expenseQuality: {
+          coverage: 'PARTIAL',
+          freshness: 'CURRENT',
+          reason: 'COVERAGE_PARTIAL',
+          sourceCount: 1,
+        },
+      },
+    })
+    renderPage()
+
+    const hero = (
+      await screen.findByRole('heading', { level: 2, name: 'Saldo em contas' })
+    ).closest('section') as HTMLElement
+    expect(within(hero).getByText('Despesas')).toBeVisible()
+    expect(within(hero).getAllByText('Dados parciais')).toHaveLength(1)
   })
 
   it('não mostra o onboarding quando há contas carregadas', async () => {

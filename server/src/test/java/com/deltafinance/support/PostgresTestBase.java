@@ -193,6 +193,8 @@ public abstract class PostgresTestBase {
     jdbcTemplate.execute("delete from categorization_rule");
     jdbcTemplate.execute("delete from card_profile");
     jdbcTemplate.execute("delete from financial_account");
+    jdbcTemplate.execute("delete from monthly_budget_creation_intent");
+    jdbcTemplate.execute("delete from monthly_budget_limit");
     jdbcTemplate.execute("delete from category");
     jdbcTemplate.execute("delete from pluggy_connection");
     jdbcTemplate.execute("delete from pluggy_integration");

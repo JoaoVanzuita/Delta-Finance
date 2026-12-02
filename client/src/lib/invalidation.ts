@@ -19,8 +19,21 @@ export async function invalidateDashboard(queryClient: QueryClient): Promise<voi
     invalidate(queryClient, queryKeys.dashboardCategories),
     invalidate(queryClient, queryKeys.dashboardTimeseries),
     invalidate(queryClient, queryKeys.dashboardEntries),
+    invalidate(queryClient, queryKeys.budgets),
+    invalidate(queryClient, queryKeys.budgetEntriesPrefix),
     // Mantém o contador de Reconciliação da navegação coerente após mutações.
     invalidate(queryClient, queryKeys.syncStatus),
+  ])
+}
+
+export async function invalidateBudgetViews(queryClient: QueryClient): Promise<void> {
+  await Promise.all([
+    invalidate(queryClient, queryKeys.budgets),
+    invalidate(queryClient, queryKeys.budgetEntriesPrefix),
+    invalidate(queryClient, queryKeys.dashboardSummary),
+    invalidate(queryClient, queryKeys.dashboardCategories),
+    invalidate(queryClient, queryKeys.dashboardTimeseries),
+    invalidate(queryClient, queryKeys.dashboardEntries),
   ])
 }
 
@@ -88,6 +101,8 @@ export async function invalidateInvestmentViews(queryClient: QueryClient): Promi
     invalidate(queryClient, queryKeys.investments),
     invalidate(queryClient, queryKeys.wealth),
     invalidate(queryClient, queryKeys.goals),
+    // A classificação patrimonial alimenta as exclusões de consumo do Dashboard e do orçamento.
+    invalidateDashboard(queryClient),
   ])
 }
 

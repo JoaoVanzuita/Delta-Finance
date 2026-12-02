@@ -636,4 +636,18 @@ describe('exclusão de lançamento manual', () => {
     })
     expect(screen.getByText('Estado: Pendente')).toBeInTheDocument()
   })
+
+  it('abre o detalhe por transactionId fora da lista e limpa a origem ao fechar', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderTransactions('/transactions?transactionId=manual-fora-da-lista')
+
+    const dialog = await screen.findByRole('dialog', { name: 'Detalhes da transação' })
+    expect(dialog).toBeVisible()
+    expect(screen.getByTestId('location')).toHaveTextContent('transactionId=manual-fora-da-lista')
+    await user.click(within(dialog).getAllByRole('button', { name: 'Fechar' })[0] as HTMLElement)
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).not.toHaveTextContent('transactionId'),
+    )
+  })
 })

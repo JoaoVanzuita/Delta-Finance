@@ -24,4 +24,8 @@ public interface InvoicePaymentRepository extends JpaRepository<InvoicePayment, 
   List<InvoicePayment>
       findByUserIdAndPaymentAccountIdAndStatusAndSourceTransactionIdIsNullOrderByPaidOnAscIdAsc(
           UUID userId, UUID accountId, InvoicePaymentStatus status);
+
+  /** Pagamentos do titular no intervalo, inclusive os representados por transação. */
+  List<InvoicePayment> findByUserIdAndPaidOnGreaterThanEqualAndPaidOnLessThanOrderByPaidOnAscIdAsc(
+      UUID userId, java.time.LocalDate from, java.time.LocalDate toExclusive);
 }

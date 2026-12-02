@@ -470,6 +470,36 @@ export function formatDate(
   }).format(date)
 }
 
+/** Mês civil atual (AAAA-MM) no fuso padrão do produto. */
+export function currentCivilMonth(timeZone = TIME_ZONE): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+  }).format(new Date())
+  return parts.slice(0, 7)
+}
+
+/** Rótulo longo de um mês civil AAAA-MM, sem deslocar o dia por fuso. */
+export function formatCivilMonth(value: string): string {
+  const date = parseDateInput(`${value}-01`)
+  if (!date) {
+    return value
+  }
+  return new Intl.DateTimeFormat(LOCALE, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date)
+}
+
+/** Soma meses civis a AAAA-MM sem depender do fuso do navegador. */
+export function shiftCivilMonth(value: string, delta: number): string {
+  const [year, month] = value.split('-').map(Number)
+  const date = new Date(Date.UTC(year ?? 2000, (month ?? 1) - 1 + delta, 1))
+  return date.toISOString().slice(0, 7)
+}
+
 export function formatDateTime(
   value: string | null | undefined,
   options: DateFormatOptions = {},

@@ -165,12 +165,12 @@ function stubApi(invoice: Record<string, unknown> = INVOICE) {
   return mock
 }
 
-function renderPage() {
+function renderPage(route = '/invoices/invoice-1') {
   return renderWithProviders(
     <Routes>
       <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
     </Routes>,
-    { route: '/invoices/invoice-1' },
+    { route },
   )
 }
 
@@ -801,6 +801,28 @@ describe('detalhe da fatura', () => {
         amount: '40.00',
       })
     })
+  })
+
+  it('destaca e foca o item exato vindo da composição', async () => {
+    renderPage('/invoices/invoice-1?itemId=item-2')
+    await screen.findByText('Juros')
+    const target = document.getElementById('invoice-item-item-2')
+    expect(target).not.toBeNull()
+    expect(target).toHaveFocus()
+    expect(target).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('destaca e foca o pagamento exato e trata par incompatível', async () => {
+    const { unmount } = renderPage('/invoices/invoice-1?paymentId=payment-1')
+    await screen.findByText('Pagamentos')
+    const target = document.getElementById('payment-row-payment-1')
+    expect(target).not.toBeNull()
+    expect(target).toHaveFocus()
+    unmount()
+
+    renderPage('/invoices/invoice-1?itemId=item-externo')
+    await screen.findByText('Pagamentos')
+    expect(screen.getByText('Lançamento indisponível')).toBeInTheDocument()
   })
 })
 

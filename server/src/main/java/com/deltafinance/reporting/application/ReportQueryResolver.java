@@ -30,9 +30,8 @@ import org.springframework.stereotype.Component;
 @Component
 class ReportQueryResolver {
 
-  public static final UUID UNCATEGORIZED_ID =
-      UUID.fromString("00000000-0000-0000-0000-000000000000");
-  public static final String UNCATEGORIZED_NAME = "Sem categoria";
+  public static final UUID UNCATEGORIZED_ID = SpendingCategories.UNCATEGORIZED_ID;
+  public static final String UNCATEGORIZED_NAME = SpendingCategories.UNCATEGORIZED_NAME;
 
   private static final int MAX_RANGE_DAYS = 366;
   private static final DateTimeFormatter DAY_LABEL =

@@ -198,6 +198,152 @@ class FinalDashboardIT extends PostgresTestBase {
     assertThat(singleDay.path("expenses").asString()).isEqualTo("100.00");
   }
 
+  @Test
+  void reembolsoVinculadoEReclassificacaoFechamResumoCategoriasSerieEDrilldown() throws Exception {
+    String account =
+        json(alice
+                .post(
+                    "/api/v1/accounts",
+                    Map.of(
+                        "type", "BANK",
+                        "alias", "Conta março",
+                        "referenceBalance", "0.00",
+                        "referenceDate", "2027-03-01T12:00:00Z"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    String food =
+        json(alice
+                .post("/api/v1/categories", Map.of("name", "Alimentação março", "kind", "EXPENSE"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    String transport =
+        json(alice
+                .post("/api/v1/categories", Map.of("name", "Transporte março", "kind", "EXPENSE"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    String purchase = createManualTransaction(account, food, "50.00", "Compra março", "2027-03-02");
+    createManualTransaction(account, transport, "50.00", "Outra compra março", "2027-03-05");
+    Map<String, Object> refund = new LinkedHashMap<>();
+    refund.put("accountId", account);
+    refund.put("type", "REFUND");
+    refund.put("amount", "30.00");
+    refund.put("description", "Estorno março");
+    refund.put("postedOn", "2027-03-04");
+    refund.put("categoryId", food);
+    refund.put("relatedTransactionId", purchase);
+    alice.post("/api/v1/transactions", refund).andExpect(status().isCreated());
+
+    JsonNode summary = summary("from=2027-03-01&to=2027-03-31");
+    assertThat(summary.path("expenses").asString()).isEqualTo("70.00");
+    assertThat(summary.path("periodResult").asString()).isEqualTo("-70.00");
+
+    JsonNode categories = categories("from=2027-03-01&to=2027-03-31");
+    BigDecimal categoryTotal = BigDecimal.ZERO;
+    String foodAmount = null;
+    String transportAmount = null;
+    for (JsonNode category : categories) {
+      BigDecimal amount = new BigDecimal(category.path("amount").asString());
+      categoryTotal = categoryTotal.add(amount);
+      if (food.equals(category.path("categoryId").asString())) {
+        foodAmount = category.path("amount").asString();
+      }
+      if (transport.equals(category.path("categoryId").asString())) {
+        transportAmount = category.path("amount").asString();
+      }
+    }
+    assertThat(categoryTotal).isEqualByComparingTo("70.00");
+    assertThat(foodAmount).isEqualTo("20.00");
+    assertThat(transportAmount).isEqualTo("50.00");
+
+    BigDecimal series = BigDecimal.ZERO;
+    for (JsonNode bucket :
+        json(
+            alice
+                .get("/api/v1/dashboard/timeseries?from=2027-03-01&to=2027-03-31")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())) {
+      series = series.add(new BigDecimal(bucket.path("expenses").asString()));
+    }
+    assertThat(series).isEqualByComparingTo("70.00");
+
+    BigDecimal entrySum = BigDecimal.ZERO;
+    String cursor = null;
+    do {
+      JsonNode page =
+          json(
+              alice
+                  .get(
+                      "/api/v1/reports/entries?from=2027-03-01&to=2027-03-31&limit=1"
+                          + (cursor == null ? "" : "&cursor=" + cursor))
+                  .andExpect(status().isOk())
+                  .andReturn()
+                  .getResponse()
+                  .getContentAsString());
+      for (JsonNode entry : page.path("items")) {
+        entrySum = entrySum.add(new BigDecimal(entry.path("amount").asString()));
+      }
+      cursor = page.path("nextCursor").isNull() ? null : page.path("nextCursor").asString();
+    } while (cursor != null);
+    assertThat(entrySum).isEqualByComparingTo("-70.00");
+
+    alice
+        .patch("/api/v1/transactions/" + purchase, Map.of("categoryId", transport))
+        .andExpect(status().isOk());
+    JsonNode recategorized = categories("from=2027-03-01&to=2027-03-31");
+    for (JsonNode category : recategorized) {
+      if (transport.equals(category.path("categoryId").asString())) {
+        assertThat(category.path("amount").asString()).isEqualTo("70.00");
+      }
+      if (food.equals(category.path("categoryId").asString())) {
+        assertThat(category.path("amount").asString()).isEqualTo("0.00");
+      }
+    }
+    JsonNode refundEntry =
+        json(alice
+                .get("/api/v1/reports/entries?from=2027-03-01&to=2027-03-31&limit=10")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("items")
+            .get(0);
+    assertThat(refundEntry.path("description").asString()).isNotBlank();
+  }
+
+  private String createManualTransaction(
+      String accountId, String categoryId, String amount, String description, String postedOn)
+      throws Exception {
+    Map<String, Object> request = new LinkedHashMap<>();
+    request.put("accountId", accountId);
+    request.put("type", "DEBIT");
+    request.put("amount", amount);
+    request.put("description", description);
+    request.put("postedOn", postedOn);
+    request.put("categoryId", categoryId);
+    return json(alice
+            .post("/api/v1/transactions", request)
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString())
+        .path("id")
+        .asString();
+  }
+
   private void createTransaction(
       String type,
       String accountId,

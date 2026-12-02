@@ -539,6 +539,42 @@ class ExportDatasetCatalog {
               return row;
             }),
         new ExportDataset(
+            "monthly_budgets",
+            List.of(
+                "id",
+                "month",
+                "categoryId",
+                "currency",
+                "limit",
+                "version",
+                "createdAt",
+                "updatedAt"),
+            "select id, user_id, month_start, category_id, currency, limit_amount_enc, version,"
+                + " created_at, updated_at from monthly_budget_limit"
+                + " where user_id = ? order by month_start, category_id nulls first, id",
+            rs -> {
+              UUID id = uuid(rs, "id");
+              UUID userId = rs.getObject("user_id", UUID.class);
+              Map<String, Object> row = new LinkedHashMap<>();
+              row.put("id", id);
+              row.put(
+                  "month", rs.getDate("month_start").toLocalDate().withDayOfMonth(1).toString());
+              row.put("categoryId", uuid(rs, "category_id"));
+              row.put("currency", rs.getString("currency"));
+              row.put(
+                  "limit",
+                  decrypt(
+                      userId,
+                      "monthly_budget_limit",
+                      "limit_amount",
+                      id,
+                      rs.getBytes("limit_amount_enc")));
+              row.put("version", rs.getLong("version") + 1);
+              row.put("createdAt", instant(rs, "created_at"));
+              row.put("updatedAt", instant(rs, "updated_at"));
+              return row;
+            }),
+        new ExportDataset(
             "categories",
             List.of("id", "name", "kind", "predefinedKey", "active", "createdAt", "updatedAt"),
             "select id, user_id, name_enc, kind, predefined_key, active, created_at, updated_at"

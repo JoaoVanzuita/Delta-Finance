@@ -4,6 +4,8 @@ import com.deltafinance.invoices.domain.Invoice;
 import com.deltafinance.invoices.domain.InvoiceItem;
 import com.deltafinance.invoices.domain.InvoiceItemKind;
 import com.deltafinance.invoices.domain.InvoiceItemRepository;
+import com.deltafinance.invoices.domain.InvoicePayment;
+import com.deltafinance.invoices.domain.InvoicePaymentRepository;
 import com.deltafinance.invoices.domain.InvoiceRepository;
 import com.deltafinance.invoices.domain.InvoiceStatus;
 import com.deltafinance.invoices.domain.ReportingEffect;
@@ -33,17 +35,21 @@ public class InvoiceReportingService {
 
   private static final String ITEM_TABLE = "invoice_item";
   private static final String INVOICE_TABLE = "invoice";
+  private static final String PAYMENT_TABLE = "invoice_payment";
 
   private final InvoiceItemRepository itemRepository;
   private final InvoiceRepository invoiceRepository;
+  private final InvoicePaymentRepository paymentRepository;
   private final EncryptedValueReader encryptedValueReader;
 
   public InvoiceReportingService(
       InvoiceItemRepository itemRepository,
       InvoiceRepository invoiceRepository,
+      InvoicePaymentRepository paymentRepository,
       EncryptedValueReader encryptedValueReader) {
     this.itemRepository = itemRepository;
     this.invoiceRepository = invoiceRepository;
+    this.paymentRepository = paymentRepository;
     this.encryptedValueReader = encryptedValueReader;
   }
 
@@ -64,6 +70,38 @@ public class InvoiceReportingService {
       BigDecimal amount,
       LocalDate occurredOn,
       BigDecimal invoiceTotalBeforeItem) {}
+
+  /** Pagamento de fatura no período, com transação de origem quando existir. */
+  public record InvoicePaymentReport(
+      UUID paymentId,
+      UUID invoiceId,
+      UUID paymentAccountId,
+      UUID sourceTransactionId,
+      LocalDate paidOn,
+      BigDecimal amount,
+      String currency,
+      String status) {}
+
+  public List<InvoicePaymentReport> paymentsForReporting(
+      UUID userId, LocalDate from, LocalDate toExclusive, UUID accountId) {
+    return paymentRepository
+        .findByUserIdAndPaidOnGreaterThanEqualAndPaidOnLessThanOrderByPaidOnAscIdAsc(
+            userId, from, toExclusive)
+        .stream()
+        .filter(payment -> accountId == null || accountId.equals(payment.getPaymentAccountId()))
+        .map(
+            payment ->
+                new InvoicePaymentReport(
+                    payment.getId(),
+                    payment.getInvoiceId(),
+                    payment.getPaymentAccountId(),
+                    payment.getSourceTransactionId(),
+                    payment.getPaidOn(),
+                    decryptPaymentAmount(payment),
+                    "BRL",
+                    payment.getStatus().name()))
+        .toList();
+  }
 
   /** Itens sem transação no intervalo {@code [from, toExclusive)}, opcionalmente de um cartão. */
   public List<InvoiceReportItem> unlinkedItems(
@@ -271,6 +309,11 @@ public class InvoiceReportingService {
   private BigDecimal decryptAmount(InvoiceItem item) {
     return encryptedValueReader.readMoney(
         item.getUserId(), ITEM_TABLE, "amount", item.getId(), item.getAmountEnc());
+  }
+
+  private BigDecimal decryptPaymentAmount(InvoicePayment payment) {
+    return encryptedValueReader.readMoney(
+        payment.getUserId(), PAYMENT_TABLE, "amount", payment.getId(), payment.getAmountEnc());
   }
 
   private String decryptDescription(InvoiceItem item) {

@@ -165,6 +165,7 @@ function DashboardContent() {
 
   const [chartView, setChartView] = useState<ChartView>('evolution')
   const [drillDown, setDrillDown] = useState<DrillDown | null>(null)
+  const [drillRevision, setDrillRevision] = useState<string | null>(null)
   const [categoryDrawerOpen, setCategoryDrawerOpen] = useState(false)
   const [categoryDrawerDirection, setCategoryDrawerDirection] =
     useState<CategoryDirection>('EXPENSE')
@@ -172,7 +173,7 @@ function DashboardContent() {
 
   const summaryQuery = useQuery({
     queryKey: queryKeys.dashboardSummaryFor(filters),
-    queryFn: () => dashboardApi.summary(filters),
+    queryFn: () => dashboardApi.summaryWithRevision(filters),
   })
   const categoriesQuery = useQuery({
     queryKey: queryKeys.dashboardCategoriesFor(filters, 'EXPENSE'),
@@ -206,12 +207,22 @@ function DashboardContent() {
   })
 
   const drillFilters = drillDown?.filters
+  const drillContributions =
+    drillDown?.kind === 'category' &&
+    drillDown.drill.kind === 'category' &&
+    drillDown.drill.noun === 'despesas'
   const drillQuery = useInfiniteQuery({
-    queryKey: queryKeys.dashboardEntriesFor('drill', drillFilters),
-    queryFn: ({ pageParam }) => dashboardApi.entries(drillFilters ?? {}, pageParam, 25),
+    queryKey: queryKeys.dashboardEntriesFor(
+      drillContributions ? `drill:${drillRevision ?? ''}` : 'drill',
+      drillFilters,
+    ),
+    queryFn: ({ pageParam }) =>
+      drillContributions && drillRevision
+        ? dashboardApi.contributions(drillFilters ?? {}, drillRevision, pageParam, 25)
+        : dashboardApi.entries(drillFilters ?? {}, pageParam, 25),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => (last.hasMore ? (last.nextCursor ?? undefined) : undefined),
-    enabled: drillDown !== null,
+    enabled: drillDown !== null && (!drillContributions || Boolean(drillRevision)),
   })
 
   const accountNames = useMemo(
@@ -232,7 +243,10 @@ function DashboardContent() {
     [categoryListQuery.data],
   )
 
-  const summary = summaryQuery.data
+  const summary = summaryQuery.data?.summary
+  const summaryRevision = summaryQuery.data?.revision ?? null
+  const expenseUnknown = summary?.expenseQuality?.coverage === 'UNKNOWN'
+  const expensePartial = summary?.expenseQuality?.coverage === 'PARTIAL'
   const categories = categoriesQuery.data ?? []
   const incomeCategories = incomeCategoriesQuery.data ?? []
   const buckets = timeseriesQuery.data ?? []
@@ -241,6 +255,7 @@ function DashboardContent() {
   // Derivado do resumo e das entradas recentes; não depende de uma query lazy de categorias.
   const emptyPeriod =
     summary !== undefined &&
+    !expenseUnknown &&
     Number(summary.income) === 0 &&
     Number(summary.expenses) === 0 &&
     (summary.pendingCount ?? 0) === 0 &&
@@ -277,7 +292,9 @@ function DashboardContent() {
         ? 'Dashboard pronto. Conecte uma instituição ou crie uma conta manual para começar.'
         : hidden
           ? 'Dashboard atualizado. Valores ocultos.'
-          : `Dashboard atualizado. Receitas ${formatMoney(summary.income, 'BRL')}, despesas ${formatMoney(summary.expenses, 'BRL')}, resultado ${formatMoney(summary.periodResult, 'BRL')}.`
+          : expenseUnknown
+            ? `Dashboard atualizado. Receitas ${formatMoney(summary.income, 'BRL')}. Despesas e resultado indisponíveis por cobertura.`
+            : `Dashboard atualizado. Receitas ${formatMoney(summary.income, 'BRL')}, despesas ${formatMoney(summary.expenses, 'BRL')}, resultado ${formatMoney(summary.periodResult, 'BRL')}.`
       : 'Carregando dashboard…'
 
   function applyFilters(next: DashboardFiltersValue) {
@@ -305,6 +322,7 @@ function DashboardContent() {
     const share = total > 0 ? (toFiniteNumber(category.amount) / total) * 100 : 0
     const noun = direction === 'INCOME' ? 'receitas' : 'despesas'
     setCategoryDrawerOpen(false)
+    setDrillRevision(direction === 'EXPENSE' ? summaryRevision : null)
     setDrillDown({
       kind: 'category',
       title: `Categoria: ${categoryDisplayName(category.categoryName, direction)}`,
@@ -320,6 +338,7 @@ function DashboardContent() {
   }
 
   function drillBucket(bucket: DashboardBucket) {
+    setDrillRevision(null)
     setDrillDown({
       kind: 'period',
       title: `Período: ${bucket.label}`,
@@ -332,6 +351,20 @@ function DashboardContent() {
       },
     })
   }
+
+  async function reloadDrill() {
+    const refreshed = await summaryQuery.refetch()
+    const nextRevision = refreshed.data?.revision ?? null
+    if (!nextRevision) return
+    if (nextRevision === drillRevision) {
+      await drillQuery.refetch()
+      return
+    }
+    setDrillRevision(nextRevision)
+  }
+
+  const drillChanged =
+    drillQuery.error instanceof ApiError && drillQuery.error.code === 'SPENDING_VIEW_CHANGED'
 
   const header = (
     <PageHeader
@@ -438,6 +471,8 @@ function DashboardContent() {
         emptyPeriod={emptyPeriod}
         filtered={filtered}
         noEligibleBalanceAccounts={noEligibleBalanceAccounts}
+        expenseUnknown={expenseUnknown}
+        expensePartial={expensePartial}
       />
 
       <DashboardAttention
@@ -530,10 +565,12 @@ function DashboardContent() {
         categoryNames={categoryNames}
         isLoading={drillQuery.isLoading}
         isError={drillQuery.isError}
+        changed={drillChanged}
         isFetchingNextPage={drillQuery.isFetchingNextPage}
         hasMore={Boolean(drillQuery.hasNextPage)}
         onLoadMore={() => void drillQuery.fetchNextPage()}
         onRetry={() => void drillQuery.refetch()}
+        onReload={() => void reloadDrill()}
       />
 
       <DashboardDrillDownDrawer

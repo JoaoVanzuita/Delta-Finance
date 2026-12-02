@@ -1,5 +1,6 @@
 package com.deltafinance.transactions.application;
 
+import com.deltafinance.security.OwnershipGuard;
 import com.deltafinance.shared.crypto.EncryptedValueReader;
 import com.deltafinance.shared.errors.ValidationException;
 import com.deltafinance.shared.pagination.CursorPage;
@@ -37,14 +38,17 @@ public class TransactionQueryService {
   private final TransactionRepository transactionRepository;
   private final TransactionViewAssembler viewAssembler;
   private final EncryptedValueReader encryptedValueReader;
+  private final OwnershipGuard ownershipGuard;
 
   public TransactionQueryService(
       TransactionRepository transactionRepository,
       TransactionViewAssembler viewAssembler,
-      EncryptedValueReader encryptedValueReader) {
+      EncryptedValueReader encryptedValueReader,
+      OwnershipGuard ownershipGuard) {
     this.transactionRepository = transactionRepository;
     this.viewAssembler = viewAssembler;
     this.encryptedValueReader = encryptedValueReader;
+    this.ownershipGuard = ownershipGuard;
   }
 
   public CursorPage<TransactionView> list(
@@ -284,10 +288,14 @@ public class TransactionQueryService {
 
   /** Retorna uma transação do usuário ou lança 404. */
   public TransactionView get(UUID userId, UUID transactionId) {
-    return transactionRepository
-        .findByIdAndUserId(transactionId, userId)
-        .map(viewAssembler::assembleOne)
-        .orElseThrow(com.deltafinance.shared.errors.NotFoundException::new);
+    return ownershipGuard.require(
+        userId,
+        "transaction",
+        transactionId,
+        () ->
+            transactionRepository
+                .findByIdAndUserId(transactionId, userId)
+                .map(viewAssembler::assembleOne));
   }
 
   /** Detalhe público de uma transação (inclui proveniência e sugestão somente leitura). */
@@ -313,11 +321,10 @@ public class TransactionQueryService {
     if (statuses == null || statuses.isEmpty()) {
       return List.of();
     }
-    return transactionRepository
-        .findForReporting(userId, from, toExclusive, accountId, categoryId, type, source, statuses)
-        .stream()
-        .map(viewAssembler::assembleOne)
-        .toList();
+    return viewAssembler.assemble(
+        userId,
+        transactionRepository.findForReporting(
+            userId, from, toExclusive, accountId, categoryId, type, source, statuses));
   }
 
   /** Estornos/chargebacks vinculados anteriores a {@code toExclusive}, já decifrados. */
@@ -329,11 +336,10 @@ public class TransactionQueryService {
     if (statuses == null || statuses.isEmpty()) {
       return List.of();
     }
-    return transactionRepository
-        .findLinkedReductionsBefore(userId, relatedTransactionId, toExclusive, statuses)
-        .stream()
-        .map(viewAssembler::assembleOne)
-        .toList();
+    return viewAssembler.assemble(
+        userId,
+        transactionRepository.findLinkedReductionsBefore(
+            userId, relatedTransactionId, toExclusive, statuses));
   }
 
   private static String encode(LocalDate postedOn, UUID id) {

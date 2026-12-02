@@ -12,6 +12,11 @@ export const DashboardPage = lazy(() =>
     default: module.DashboardPage,
   })),
 )
+export const BudgetsPage = lazy(() =>
+  import('@/features/budgets/pages/BudgetsPage').then((module) => ({
+    default: module.BudgetsPage,
+  })),
+)
 export const AccountsPage = lazy(() =>
   import('@/features/accounts/pages/AccountsPage').then((module) => ({
     default: module.AccountsPage,

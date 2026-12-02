@@ -1,6 +1,6 @@
-import { Suspense } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Navigate, Outlet } from 'react-router'
 
 import { AppShell } from '@/components/layout/AppShell'
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { SessionExpiredBanner } from '@/features/auth/components/SessionExpiredBanner'
 import { useSession } from '@/features/auth/hooks/useSession'
 import { syncApi } from '@/lib/api/finance'
+import { invalidateDashboard } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
 
 import { HomePage } from './HomePage'
@@ -93,12 +94,31 @@ export function AuthenticatedLayout() {
  * status resulta em contador zero, sem bloquear a navegação.
  */
 function AuthenticatedShell() {
+  const queryClient = useQueryClient()
   const syncStatusQuery = useQuery({
     queryKey: queryKeys.syncStatus,
     queryFn: syncApi.syncStatus,
     staleTime: 30_000,
+    refetchOnWindowFocus: true,
   })
   const pendingInternalMatches = syncStatusQuery.data?.pendingInternalMatches ?? 0
+  const syncSignature = (syncStatusQuery.data?.connections ?? [])
+    .map((connection) => `${connection.id}:${connection.lastSyncAt ?? ''}`)
+    .join('|')
+  const previousSyncSignature = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!syncStatusQuery.data) return
+    if (previousSyncSignature.current == null) {
+      previousSyncSignature.current = syncSignature
+      return
+    }
+    if (previousSyncSignature.current !== syncSignature) {
+      previousSyncSignature.current = syncSignature
+      // Um sync externo concluído muda os fatos do Dashboard e do orçamento.
+      void invalidateDashboard(queryClient)
+    }
+  }, [queryClient, syncSignature, syncStatusQuery.data])
 
   return (
     <AppShell actionCounts={{ '/reconciliation': pendingInternalMatches }}>

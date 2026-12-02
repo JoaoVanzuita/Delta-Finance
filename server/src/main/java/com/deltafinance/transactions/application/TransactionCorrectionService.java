@@ -219,6 +219,25 @@ public class TransactionCorrectionService {
               CategorySource.USER_OVERRIDE);
     }
 
+    boolean clearRelated = Boolean.TRUE.equals(request.clearRelatedTransactionId());
+    if (clearRelated && request.relatedTransactionId() != null) {
+      throw new ValidationException(
+          "relatedTransactionId", "Escolha uma compra original ou remova o vínculo, não ambos.");
+    }
+    if (clearRelated) {
+      if (transaction.getType() != TransactionType.REFUND
+          && transaction.getType() != TransactionType.CHARGEBACK) {
+        throw new ValidationException(
+            "clearRelatedTransactionId",
+            "Somente reembolsos e chargebacks podem ter vínculo removido.");
+      }
+      if (transaction.getRelatedTransactionId() != null) {
+        String previous = transaction.getRelatedTransactionId().toString();
+        transaction.linkRelatedTransaction(null);
+        transaction.markEdited("relatedTransactionId");
+        drafts.add(new CorrectionDraft("relatedTransactionId", previous, null));
+      }
+    }
     if (request.relatedTransactionId() != null) {
       if (transaction.getType() != TransactionType.REFUND
           && transaction.getType() != TransactionType.CHARGEBACK) {
@@ -268,11 +287,12 @@ public class TransactionCorrectionService {
     }
 
     if (drafts.isEmpty()) {
+      boolean relationshipNoOp = clearRelated && transaction.getRelatedTransactionId() == null;
       boolean categoryNoOp =
           (Boolean.TRUE.equals(request.clearCategory()) && transaction.getCategoryId() == null)
               || (request.categoryId() != null
                   && request.categoryId().equals(transaction.getCategoryId()));
-      if (categoryNoOp) {
+      if (categoryNoOp || relationshipNoOp) {
         // Repetir a mesma correção é idempotente: não cria histórico nem falha com 422.
         return queryService.get(userId, transactionId);
       }

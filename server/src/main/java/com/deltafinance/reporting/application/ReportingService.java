@@ -60,6 +60,7 @@ public class ReportingService {
   private final ReportQueryResolver queryResolver;
   private final ReportEntryAssembler entryAssembler;
   private final ReportCategoryAggregator categoryAggregator;
+  private final SpendingProjectionService spendingProjectionService;
   private final Clock clock;
 
   public ReportingService(
@@ -73,6 +74,7 @@ public class ReportingService {
       ReportQueryResolver queryResolver,
       ReportEntryAssembler entryAssembler,
       ReportCategoryAggregator categoryAggregator,
+      SpendingProjectionService spendingProjectionService,
       Clock clock) {
     this.transactionQueryService = transactionQueryService;
     this.cardDebtService = cardDebtService;
@@ -84,16 +86,24 @@ public class ReportingService {
     this.queryResolver = queryResolver;
     this.entryAssembler = entryAssembler;
     this.categoryAggregator = categoryAggregator;
+    this.spendingProjectionService = spendingProjectionService;
     this.clock = clock;
   }
 
   public DashboardSummaryView summary(UUID userId, ReportQuery query) {
+    return summaryWithRevision(userId, query).summary();
+  }
+
+  public SummaryResult summaryWithRevision(UUID userId, ReportQuery query) {
     ResolvedReportQuery resolved = queryResolver.resolve(userId, query);
     List<ReportEntry> entries = entryAssembler.entries(userId, resolved);
-    Map<UUID, CategoryAggregate> categories =
-        categoryAggregator.categoriesOf(entries, false, resolved);
+    SpendingProjection spending =
+        query.categoryId() == null
+            ? spendingProjectionService.allocate(
+                resolved, entries, entryAssembler.exclusions(userId, resolved))
+            : spendingProjectionService.projectionForDestination(userId, query, query.categoryId());
     BigDecimal income = categoryAggregator.incomeOf(entries);
-    BigDecimal expenses = categoryAggregator.expensesOf(categories);
+    BigDecimal expenses = spending.total();
     BigDecimal periodResult = income.subtract(expenses);
     Pending pending = pending(userId, resolved);
     Balance balance = currentBalance(resolved);
@@ -102,51 +112,91 @@ public class ReportingService {
         investmentContributionService.contributions(userId, resolved.from(), resolved.to(), null);
     DashboardBalanceQualityView balanceQuality =
         balanceQuality(userId, resolved, balance.referenceAt());
+    DashboardExpenseQualityView expenseQuality =
+        expenseQuality(userId, resolved, !spending.lines().isEmpty());
     DashboardInvoiceAttentionView nextInvoice = nextInvoice(userId, resolved);
 
-    return new DashboardSummaryView(
-        resolved.from(),
-        resolved.to(),
-        MoneyAggregator.format(periodResult),
-        MoneyAggregator.format(balance.amount()),
-        balance.referenceAt(),
-        MoneyAggregator.format(income),
-        MoneyAggregator.format(expenses),
-        pending.count(),
-        MoneyAggregator.format(pending.income()),
-        MoneyAggregator.format(pending.expenses()),
-        internalMatchService.countPending(userId),
-        lastSuccessfulSync(userId, resolved),
-        MoneyAggregator.format(cardOutstanding),
-        investments.contributions(),
-        investments.withdrawals(),
-        investments.netContributions(),
-        investments.trackingAvailable(),
-        balanceQuality,
-        nextInvoice);
+    return new SummaryResult(
+        new DashboardSummaryView(
+            resolved.from(),
+            resolved.to(),
+            MoneyAggregator.format(periodResult),
+            MoneyAggregator.format(balance.amount()),
+            balance.referenceAt(),
+            MoneyAggregator.format(income),
+            MoneyAggregator.format(expenses),
+            pending.count(),
+            MoneyAggregator.format(pending.income()),
+            MoneyAggregator.format(pending.expenses()),
+            internalMatchService.countPending(userId),
+            lastSuccessfulSync(userId, resolved),
+            MoneyAggregator.format(cardOutstanding),
+            investments.contributions(),
+            investments.withdrawals(),
+            investments.netContributions(),
+            investments.trackingAvailable(),
+            balanceQuality,
+            expenseQuality,
+            nextInvoice),
+        spending.revision());
   }
 
   public List<DashboardCategoryView> categories(
       UUID userId, ReportQuery query, boolean incomeOnly) {
+    return categoriesWithRevision(userId, query, incomeOnly).categories();
+  }
+
+  public CategoriesResult categoriesWithRevision(
+      UUID userId, ReportQuery query, boolean incomeOnly) {
     ResolvedReportQuery resolved = queryResolver.resolve(userId, query);
+    List<ReportEntry> entries = entryAssembler.entries(userId, resolved);
+    if (!incomeOnly) {
+      SpendingProjection spending =
+          query.categoryId() == null
+              ? spendingProjectionService.allocate(
+                  resolved, entries, entryAssembler.exclusions(userId, resolved))
+              : spendingProjectionService.projectionForDestination(
+                  userId, query, query.categoryId());
+      Map<UUID, Integer> counts = new HashMap<>();
+      for (SpendingLine line : spending.lines()) {
+        counts.merge(line.allocatedCategoryId(), 1, Integer::sum);
+      }
+      return new CategoriesResult(
+          spending.totalsByCategory().entrySet().stream()
+              .filter(entry -> entry.getValue().signum() > 0)
+              .sorted(
+                  Map.Entry.<UUID, BigDecimal>comparingByValue()
+                      .reversed()
+                      .thenComparing(entry -> categoryName(resolved, entry.getKey())))
+              .map(
+                  entry ->
+                      new DashboardCategoryView(
+                          entry.getKey(),
+                          categoryName(resolved, entry.getKey()),
+                          MoneyAggregator.format(entry.getValue()),
+                          counts.getOrDefault(entry.getKey(), 0)))
+              .toList(),
+          spending.revision());
+    }
     Map<UUID, CategoryAggregate> aggregates =
-        categoryAggregator.categoriesOf(
-            entryAssembler.entries(userId, resolved), incomeOnly, resolved);
-    return aggregates.entrySet().stream()
-        .filter(entry -> entry.getValue().count > 0)
-        .sorted(
-            Map.Entry.<UUID, CategoryAggregate>comparingByValue(
-                    Comparator.comparing((CategoryAggregate aggregate) -> aggregate.amount))
-                .reversed()
-                .thenComparing(entry -> categoryName(resolved, entry.getKey())))
-        .map(
-            entry ->
-                new DashboardCategoryView(
-                    entry.getKey(),
-                    categoryName(resolved, entry.getKey()),
-                    MoneyAggregator.format(entry.getValue().amount),
-                    entry.getValue().count))
-        .toList();
+        categoryAggregator.categoriesOf(entries, true, resolved);
+    return new CategoriesResult(
+        aggregates.entrySet().stream()
+            .filter(entry -> entry.getValue().count > 0)
+            .sorted(
+                Map.Entry.<UUID, CategoryAggregate>comparingByValue(
+                        Comparator.comparing((CategoryAggregate aggregate) -> aggregate.amount))
+                    .reversed()
+                    .thenComparing(entry -> categoryName(resolved, entry.getKey())))
+            .map(
+                entry ->
+                    new DashboardCategoryView(
+                        entry.getKey(),
+                        categoryName(resolved, entry.getKey()),
+                        MoneyAggregator.format(entry.getValue().amount),
+                        entry.getValue().count))
+            .toList(),
+        spendingProjectionService.allocate(resolved, entries).revision());
   }
 
   public List<DashboardBucketView> timeseries(UUID userId, ReportQuery query) {
@@ -209,6 +259,14 @@ public class ReportingService {
                     MoneyAggregator.format(net.expenses),
                     MoneyAggregator.format(net.income.subtract(net.expenses))))
         .toList();
+  }
+
+  /** Revisão opaca da projeção de despesas que produziu o indicador. */
+  public String expenseRevision(UUID userId, ReportQuery query) {
+    ResolvedReportQuery resolved = queryResolver.resolve(userId, query);
+    return spendingProjectionService
+        .allocate(resolved, entryAssembler.entries(userId, resolved))
+        .revision();
   }
 
   /** Entradas que compõem os totais, na mesma projeção usada pelo drill-down. */
@@ -389,6 +447,62 @@ public class ReportingService {
         freshnessReason);
   }
 
+  /** Cobertura das despesas: fontes manuais completas e conexões relevantes ao período. */
+  private DashboardExpenseQualityView expenseQuality(
+      UUID userId, ResolvedReportQuery resolved, boolean hasExpenseFacts) {
+    if (resolved.accounts().isEmpty()) {
+      return new DashboardExpenseQualityView("UNKNOWN", "UNKNOWN", "NO_ACCOUNTS", 0);
+    }
+    Set<UUID> connectionIds = new LinkedHashSet<>();
+    int manualAccounts = 0;
+    for (AccountView account : resolved.accounts()) {
+      UUID connectionId = resolved.connectionIdsByAccount().get(account.id());
+      if (connectionId == null) {
+        manualAccounts++;
+      } else {
+        connectionIds.add(connectionId);
+      }
+    }
+    Map<UUID, ConnectionQualitySummary> summaries =
+        connectionQualityService.summariesFor(userId, connectionIds);
+    if (connectionIds.isEmpty()) {
+      return new DashboardExpenseQualityView("COMPLETE", "NOT_APPLICABLE", null, manualAccounts);
+    }
+    int complete = 0;
+    int partial = 0;
+    int unknown = 0;
+    boolean possiblyOutdated = false;
+    for (UUID connectionId : connectionIds) {
+      ConnectionQualitySummary summary = summaries.get(connectionId);
+      if (summary == null) {
+        unknown++;
+        continue;
+      }
+      if ("COMPLETE".equals(summary.coverageState())) {
+        complete++;
+      } else if ("PARTIAL".equals(summary.coverageState())) {
+        partial++;
+      } else {
+        unknown++;
+      }
+      if ("POSSIBLY_OUTDATED".equals(summary.state())) {
+        possiblyOutdated = true;
+      }
+    }
+    String coverage =
+        partial > 0 || (unknown > 0 && hasExpenseFacts)
+            ? "PARTIAL"
+            : unknown > 0 ? "UNKNOWN" : "COMPLETE";
+    String freshness =
+        possiblyOutdated ? "POSSIBLY_OUTDATED" : summaries.isEmpty() ? "UNKNOWN" : "CURRENT";
+    String reason =
+        "UNKNOWN".equals(coverage)
+            ? "NO_PROVEN_COVERAGE"
+            : "PARTIAL".equals(coverage) ? "COVERAGE_PARTIAL" : null;
+    return new DashboardExpenseQualityView(
+        coverage, freshness, reason, complete + partial + unknown + (manualAccounts > 0 ? 1 : 0));
+  }
+
   /** Próxima fatura não paga, com saldo em aberto e vencimento em até 7 dias ou vencida. */
   private DashboardInvoiceAttentionView nextInvoice(UUID userId, ResolvedReportQuery resolved) {
     Set<UUID> cardIds = new HashSet<>();
@@ -511,4 +625,8 @@ public class ReportingService {
   private record Pending(int count, BigDecimal income, BigDecimal expenses) {}
 
   private record Balance(BigDecimal amount, Instant referenceAt) {}
+
+  public record SummaryResult(DashboardSummaryView summary, String revision) {}
+
+  public record CategoriesResult(List<DashboardCategoryView> categories, String revision) {}
 }

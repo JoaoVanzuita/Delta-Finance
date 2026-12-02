@@ -576,6 +576,92 @@ class MigrationIT extends PostgresTestBase {
     assertThat(tableExists("broken_schema")).isFalse();
   }
 
+  @Test
+  void v033CriaLimitesMensaisComIsolamentoEAlvosUnicos() {
+    cleanDatabase();
+    migrateTo("032");
+
+    UUID userId = UUID.randomUUID();
+    UUID otherUserId = UUID.randomUUID();
+    insertUser(userId, "migration.budget.a");
+    insertUser(otherUserId, "migration.budget.b");
+    UUID categoryId = UUID.randomUUID();
+    UUID otherCategoryId = UUID.randomUUID();
+    Timestamp now = Timestamp.from(Instant.now());
+    insertCategory(categoryId, userId, null, now);
+    insertCategory(otherCategoryId, otherUserId, null, now);
+
+    migrate();
+
+    assertThat(tableExists("monthly_budget_limit")).isTrue();
+    assertThat(tableExists("monthly_budget_creation_intent")).isTrue();
+    assertThat(columnExists("monthly_budget_limit", "limit_amount_enc")).isTrue();
+    assertThat(indexExists("monthly_budget_limit_general_uk")).isTrue();
+    assertThat(indexExists("monthly_budget_limit_category_uk")).isTrue();
+    assertThat(constraintDefinition("monthly_budget_limit", "monthly_budget_limit_category_fk"))
+        .contains("ON DELETE RESTRICT");
+    assertThat(constraintDefinition("monthly_budget_limit", "monthly_budget_limit_month_ck"))
+        .containsIgnoringCase("extract")
+        .contains("month_start");
+    assertThat(constraintDefinition("monthly_budget_limit", "monthly_budget_limit_currency_ck"))
+        .contains("BRL");
+
+    UUID generalId = UUID.randomUUID();
+    insertBudget(generalId, userId, "2026-11-01", null, "BRL");
+    assertThatThrownBy(() -> insertBudget(UUID.randomUUID(), userId, "2026-11-01", null, "BRL"))
+        .isInstanceOf(DataIntegrityViolationException.class);
+    assertThatThrownBy(
+            () -> insertBudget(UUID.randomUUID(), userId, "2026-11-02", categoryId, "BRL"))
+        .isInstanceOf(DataIntegrityViolationException.class);
+    assertThatThrownBy(
+            () -> insertBudget(UUID.randomUUID(), userId, "2026-11-01", categoryId, "USD"))
+        .isInstanceOf(DataIntegrityViolationException.class);
+    assertThatThrownBy(
+            () -> insertBudget(UUID.randomUUID(), userId, "2026-12-01", otherCategoryId, "BRL"))
+        .isInstanceOf(DataIntegrityViolationException.class);
+
+    UUID intentId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into monthly_budget_creation_intent (user_id, intent_id, limit_id, created_at)"
+            + " values (?, ?, ?, now())",
+        userId,
+        intentId,
+        generalId);
+    assertThatThrownBy(
+            () ->
+                jdbcTemplate.update(
+                    "insert into monthly_budget_creation_intent"
+                        + " (user_id, intent_id, limit_id, created_at) values (?, ?, ?, now())",
+                    userId,
+                    intentId,
+                    UUID.randomUUID()))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  private void insertUser(UUID id, String username) {
+    jdbcTemplate.update(
+        "insert into app_user (id, username_normalized, username_display, password_hash, status,"
+            + " created_at, updated_at, version) values (?, ?, ?, ?, 'ACTIVE', now(), now(), 0)",
+        id,
+        username,
+        username,
+        "hash");
+  }
+
+  private void insertBudget(
+      UUID id, UUID userId, String monthStart, UUID categoryId, String currency) {
+    jdbcTemplate.update(
+        "insert into monthly_budget_limit (id, user_id, month_start, category_id, currency,"
+            + " limit_amount_enc, version, created_at, updated_at)"
+            + " values (?, ?, ?, ?, ?, ?, 0, now(), now())",
+        id,
+        userId,
+        java.sql.Date.valueOf(monthStart),
+        categoryId,
+        currency,
+        new byte[] {1});
+  }
+
   private String ultimaVersao() {
     return versoesAplicaveis().getLast();
   }

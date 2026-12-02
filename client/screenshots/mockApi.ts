@@ -137,6 +137,172 @@ function nextInvoiceFor(db: Db) {
   }
 }
 
+function budgetMonth() {
+  const general = {
+    scope: 'GENERAL',
+    categoryId: null,
+    categoryName: 'Mês inteiro',
+    canSetLimit: true,
+    limitVersion: 1,
+    limitWriteToken: 'token-general',
+    spent: '6420.00',
+    limit: '6500.00',
+    remaining: '80.00',
+    percentage: '98.76923076923077',
+    band: 'NEAR',
+    excludedCount: 2,
+  }
+  const longName = 'Alimentação fora de casa e delivery'
+  const exceeded = {
+    scope: 'CATEGORY',
+    categoryId: 'cat-alimentacao',
+    categoryName: longName,
+    canSetLimit: true,
+    limitVersion: 1,
+    limitWriteToken: 'token-food',
+    spent: '880.50',
+    limit: '800.00',
+    remaining: '-80.50',
+    percentage: '110.0625',
+    band: 'EXCEEDED',
+    excludedCount: 1,
+  }
+  const normal = {
+    scope: 'CATEGORY',
+    categoryId: 'cat-transporte',
+    categoryName: 'Transporte',
+    canSetLimit: true,
+    limitVersion: 1,
+    limitWriteToken: 'token-transport',
+    spent: '120.00',
+    limit: '500.00',
+    remaining: '380.00',
+    percentage: '24',
+    band: 'NORMAL',
+    excludedCount: 0,
+  }
+  const uncategorized = {
+    scope: 'UNCATEGORIZED',
+    categoryId: null,
+    categoryName: 'Sem categoria',
+    canSetLimit: false,
+    limitVersion: null,
+    limitWriteToken: null,
+    spent: '40.00',
+    limit: null,
+    remaining: null,
+    percentage: null,
+    band: null,
+    excludedCount: null,
+  }
+  return {
+    month: '2026-10',
+    periodStart: '2026-10-01',
+    periodEnd: '2026-10-31',
+    timeZone: 'America/Sao_Paulo',
+    currency: 'BRL',
+    general,
+    categories: [exceeded, normal, uncategorized],
+    quality: {
+      coverage: 'PARTIAL',
+      freshness: 'CURRENT',
+      reason: 'COVERAGE_PARTIAL',
+      sources: [
+        {
+          label: 'Conta Alfa',
+          productType: 'TRANSACTIONS',
+          importStatus: 'PARTIAL',
+          coverage: 'PARTIAL',
+          periodStart: '2026-10-01T03:00:00Z',
+          periodEnd: '2026-10-27T03:00:00Z',
+          lastImportCompletedAt: '2026-10-27T12:00:00Z',
+          lastAttemptAt: '2026-10-27T13:00:00Z',
+          providerUpdatedAt: '2026-10-27T11:00:00Z',
+        },
+      ],
+    },
+  }
+}
+
+function budgetEntries(url: URL) {
+  if (url.searchParams.get('view') === 'EXCLUSIONS') {
+    return {
+      items: [
+        {
+          lineId: 'budget-excl-pending',
+          sourceType: 'TRANSACTION',
+          sourceId: 'tx-budget-pending',
+          transactionId: 'tx-budget-pending',
+          occurredOn: '2026-10-20',
+          description: 'Compra pendente',
+          origin: 'MANUAL',
+          originalAmount: '-15.00',
+          originalCurrency: 'BRL',
+          reasonCode: 'PENDING_PURCHASE',
+        },
+        {
+          lineId: 'budget-excl-usd',
+          sourceType: 'TRANSACTION',
+          sourceId: 'tx-budget-usd',
+          transactionId: 'tx-budget-usd',
+          occurredOn: '2026-10-21',
+          description: 'Compra em dólar',
+          origin: 'IMPORTED',
+          originalAmount: '-10.00',
+          originalCurrency: 'USD',
+          reasonCode: 'FOREIGN_CURRENCY',
+        },
+      ],
+      hasMore: false,
+    }
+  }
+  return {
+    items: [
+      {
+        lineId: 'budget-line-1',
+        sourceType: 'TRANSACTION',
+        sourceId: 'tx-aluguel',
+        transactionId: 'tx-aluguel',
+        occurredOn: '2026-10-06',
+        description: 'Aluguel',
+        origin: 'IMPORTED',
+        originalAmount: '-2500.00',
+        originalCurrency: 'BRL',
+        contribution: '2500.00',
+      },
+      {
+        lineId: 'budget-line-2',
+        sourceType: 'TRANSACTION',
+        sourceId: 'tx-food',
+        transactionId: 'tx-food',
+        occurredOn: '2026-10-12',
+        description: 'Jantar fora',
+        origin: 'MANUAL',
+        originalAmount: '-880.50',
+        originalCurrency: 'BRL',
+        contribution: '880.50',
+      },
+      {
+        lineId: 'budget-line-3',
+        sourceType: 'TRANSACTION',
+        sourceId: 'tx-refund',
+        transactionId: 'tx-refund',
+        occurredOn: '2026-10-18',
+        description: 'Estorno restaurante',
+        origin: 'MANUAL',
+        originalAmount: '80.00',
+        originalCurrency: 'BRL',
+        contribution: '-80.00',
+        purchaseId: 'tx-food',
+        received: '80.00',
+        appliedToMonth: '80.00',
+        unappliedAmount: '0.00',
+      },
+    ],
+    hasMore: false,
+  }
+}
+
 /** Resumo do dashboard coerente com as contas/cartões do banco de teste. */
 function dashboardSummary(db: Db) {
   const empty = db.accounts.length === 0
@@ -1172,6 +1338,27 @@ export async function installMockApi(
     }
     if (path.startsWith('/goals/') && method === 'DELETE') {
       return noContent(route)
+    }
+
+    // Orçamento mensal.
+    if (path === '/budgets/months/2026-10') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'Spending-Revision': 'rev-budget-2026-10' },
+        body: JSON.stringify(budgetMonth()),
+      })
+    }
+    if (path === '/budgets/months/2026-10/limits') {
+      const data = budgetMonth()
+      return json(route, 200, {
+        month: data.month,
+        currency: data.currency,
+        items: [data.general, ...data.categories.filter((item) => item.limit)],
+      })
+    }
+    if (path === '/budgets/months/2026-10/entries') {
+      return json(route, 200, budgetEntries(url))
     }
 
     // Dashboard e relatórios.

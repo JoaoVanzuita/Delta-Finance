@@ -23,4 +23,5 @@ public record DashboardSummaryView(
     String netInvestmentContributions,
     boolean investmentTrackingAvailable,
     DashboardBalanceQualityView balanceQuality,
+    DashboardExpenseQualityView expenseQuality,
     DashboardInvoiceAttentionView nextInvoice) {}
