@@ -203,11 +203,11 @@ backend e chaves.
 - OWASP ZAP baseline é executado por `deploy/scripts/zap-baseline.sh`; os
   relatórios ficam em `docs/security/zap/` e o resumo é registrado abaixo.
 - Gate de cobertura: 80% de linhas no domínio e 100% dos caminhos críticos de
-  autorização e dinheiro (`Money`, `OwnershipGuard`, `AuthenticatedUser`) em
+  autorização e dinheiro (`Money`, `AuthenticatedUser` e `OwnershipGuard`) em
   `server/pom.xml`.
 - Testes de segurança de autenticação e sessão: `AuthSessionIT`, `IdempotencyIT`,
   `RegistrationRateLimitIT`, `PasswordResetIT`, `PasswordResetNonWebIT`,
-  `SecurityHeadersIT`, `OwnershipGuardTest` e `SessionExpiry.test.tsx`.
+  `SecurityHeadersIT`, `SessionExpiry.test.tsx` e `OwnershipGuardTest`.
 
 ### Resultado do ZAP baseline
 

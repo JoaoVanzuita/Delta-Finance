@@ -450,7 +450,7 @@ As áreas administrativas compartilham `SettingsLayout`
 - **Componentes:** `useTheme`, `Card`, `Button`, `Badge`, `Progress`.
 - **Estados:** tema resolvido exibido; prévia com valores explicitamente
   ilustrativos; contraste preservado nas quatro paletas e nos dois temas.
-- **Funcionalidade:** [Fundações transversais](features.md#18-fundações-transversais-cross-cutting).
+- **Funcionalidade:** [Fundações transversais](features.md#19-fundações-transversais-cross-cutting).
 
 ### Integração (`/settings/integration`)
 
@@ -621,6 +621,33 @@ As áreas administrativas compartilham `SettingsLayout`
 
 ---
 
+## Orçamento
+
+### Orçamento (`/budgets`)
+
+- **Arquivo:** `features/budgets/pages/BudgetsPage.tsx` · protegida.
+- **Propósito:** acompanhar o gasto do mês, definir/editar o limite do mês
+  inteiro ou de uma categoria e abrir a composição/exclusões em um drawer.
+- **Hierarquia:** seletor de mês; resumo “Mês inteiro” com gasto, limite,
+  restante e percentual; lista de categorias com limite, gasto ou exclusões.
+  O limite geral é independente da soma dos individuais.
+- **Estados:** carregando (“Carregando orçamento…”); erro com retry; vazio com
+  uma CTA; COMPLETE com zero conhecido; PARTIAL com “Dados parciais” uma vez e
+  “Detalhes”; UNKNOWN preserva o limite e omite métricas de gasto.
+- **Editor:** “Definir limite”/“Editar limite”, alvo e mês no contexto, campo
+  “Valor em reais”, `Budget-Precondition` de criação ou token observado,
+  mensagens de validação, conflito e falha, foco e Escape.
+- **Composição:** `Ver composição`; sinais +/−, origem do abatimento, “Valor
+  recebido”, “Aplicado ao gasto” e “Excedente”; “1/2 lançamentos fora do gasto”
+  para exclusões; `Carregar mais`; 409 com recarga do indicador.
+- **API:** `GET /api/v1/budgets/months/{month}`, `.../limits`,
+  `PUT/DELETE .../limits/general`, `PUT/DELETE .../limits/categories/{id}`,
+  `GET .../entries?scope&categoryId&view&expectedRevision|cursor&pageSize`.
+  Cabeçalhos `Spending-Revision` e `Budget-Precondition`.
+- **Funcionalidade:** [Orçamento mensal por categoria](features.md#17-orçamento-mensal-por-categoria).
+
+---
+
 ## Privacidade e Conta
 
 ### Privacidade (`/settings/privacy`)
@@ -641,7 +668,7 @@ As áreas administrativas compartilham `SettingsLayout`
 - **Estados:** exportando; sucesso/erro de exportação; carregamento/erro da
   integração; sucesso/erro de desconexão; erro de exclusão. Após exclusão:
   limpa sessão e navega para `/login` com `{accountDeleted:true}`.
-- **Funcionalidade:** [Privacidade e ciclo de vida](features.md#17-privacidade-e-ciclo-de-vida).
+- **Funcionalidade:** [Privacidade e ciclo de vida](features.md#18-privacidade-e-ciclo-de-vida).
 
 ### Conta (configurações) (`/account`)
 
@@ -696,6 +723,7 @@ As áreas administrativas compartilham `SettingsLayout`
 | Investimentos (`/investments`)                            | Investimentos                       |
 | Patrimônio (`/wealth`)                                    | Patrimônio                          |
 | Metas (`/goals`)                                          | Metas                               |
+| Orçamento (`/budgets`)                                    | Orçamento mensal por categoria      |
 | Privacidade (`/settings/privacy`)                         | Privacidade e ciclo de vida         |
 | Conta (`/account`)                                        | Identidade e sessão                 |
 

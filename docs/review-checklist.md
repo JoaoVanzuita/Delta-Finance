@@ -135,3 +135,33 @@ testes automatizados e o `verify`.
       aplicada editada. Screenshots/evidências sanitizadas.
 - [ ] Performance medida e registrada para busca de 10.000 transações, preview
       de 10.000 candidatos, rate limit e limites de varredura/timeout.
+
+## F06 — Orçamento mensal por categoria
+
+- [x] Leitura e escrita usam o titular da sessão; categoria, limite, cursor e
+      origem alheios retornam 404 indistinguível (`BudgetIT`,
+      `FinalIsolationIT`, `OwnershipGuardTest`).
+- [x] PUT/DELETE exigem `Budget-Precondition`; replay, ausência, conflito de
+      versão, recriação e 204 repetido estão cobertos por `BudgetIT` e
+      `BudgetConcurrencyIT`.
+- [x] O valor é cifrado com UUID estável no AAD, entra na rotação
+      (`KeyRotationIT`), na exportação e na exclusão da conta (`ExportIT`).
+- [x] Gasto usa a mesma projeção do Dashboard; abatimentos, teto local, teto do
+      período, redistribuição e excedente são cobertos por
+      `SpendingAllocationTest`, `BudgetEntriesIT` e `FinalDashboardIT`.
+- [x] Elegibilidade e exclusões são cobertas por `SpendingEligibilityTest`,
+      `BudgetEntriesIT` e `BudgetRecalculationIT`.
+- [x] Limite geral é independente dos individuais, não é copiado entre meses e
+      sobrevive à remoção de limites individuais (`BudgetHistoryIT`).
+- [x] `Spending-Revision`/`SPENDING_VIEW_CHANGED` protegem abertura e
+      continuação; cursor é opaco, vinculado ao titular, filtros e revisão.
+- [x] `npm run openapi:check` passa com `openapi.yaml` e `schema.d.ts`
+      sincronizados.
+- [x] `QueryBudgetIT` mede 46 consultas com 1 categoria e 48 com 50 categorias;
+      Dashboard com 50 categorias mede 70 consultas, abaixo do teto de 80.
+- [x] E2E de orçamento cobre desktop/celular, editor, drawer, exclusões,
+      histórico, links de origem e axe; capturas de resumo, erro e drawer foram
+      geradas nos dois viewports.
+- [x] Exceção registrada para o aceite com cinco participantes
+      (SC-001/SC-004): dispensado neste ambiente; roteiro e evidência
+      alternativa em `specs/008-orcamento-mensal-categoria/quickstart.md`.

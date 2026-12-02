@@ -410,7 +410,7 @@ Procedimentos: [`runbooks/search-index.md`](runbooks/search-index.md),
 - Migrações Flyway em `server/src/main/resources/db/migration/`, aplicadas no
   start. A baseline consolidada é `V001__baseline.sql` (2026-10-26); as migrações
   anteriores foram consolidadas nela e permanecem no histórico do Git. Nunca
-  edite uma migração já aplicada; crie a próxima versão livre (após `V028`).
+  edite uma migração já aplicada; crie a próxima versão livre (após `V033`).
 - `MigrationIT` valida banco vazio, snapshot da versão anterior, aplicação
   idempotente e ausência de objetos legados.
 - `idempotency_key` guarda replay de transações, itens de fatura, pagamentos,
@@ -428,7 +428,10 @@ Procedimentos: [`runbooks/search-index.md`](runbooks/search-index.md),
   `categorization_batch`, `categorization_batch_item`,
   `transaction_search_token` e `transaction_search_index_state` em `V022`–`V025`
   e as colunas de convergência, versão aplicada e fingerprint em `V026`–`V028`
-  (aditivas; o backfill de busca não roda na migration).
+  (aditivas; o backfill de busca não roda na migration). A F06 adiciona
+  `monthly_budget_limit` e `monthly_budget_creation_intent` em `V033`, com valor
+  cifrado, índices únicos parciais por alvo e vínculo de intenção preservado após
+  a remoção.
 - Acesso administrativo local:
 
 ```bash
@@ -579,5 +582,5 @@ Passo a passo em `runbooks/key-rotation.md` e `runbooks/search-index.md`.
 - ZAP baseline: `deploy/scripts/zap-baseline.sh [url...]`; relatórios em
   `docs/security/zap/`.
 - Cobertura: JaCoCo exige 80% de linhas no domínio e 100% em `Money`,
-  `OwnershipGuard` e `AuthenticatedUser`; o build falha abaixo disso.
+  `AuthenticatedUser` e `OwnershipGuard`; o build falha abaixo disso.
 - Release: `docs/release-checklist.md` fixa versões/digests e gates manuais.

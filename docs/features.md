@@ -65,9 +65,11 @@ verificada no servidor em toda operação.
 
 - **`AuthenticatedUser`**: identidade derivada exclusivamente da sessão; nenhum
   controller aceita `user_id` do cliente.
-- **`OwnershipGuard`**: verifica posse por `(user_id, id)`; acesso cruzado é
-  negado como 404 (nunca 403), para impedir sondagem de existência, e audita
-  `AUTHORIZATION_DENIED`.
+- **Verificação de posse**: consultas escopadas por `(user_id, id)` negam acesso
+  cruzado como 404 (nunca 403), para impedir sondagem de existência. O componente
+  `OwnershipGuard` centraliza a leitura por ID e registra `AUTHORIZATION_DENIED`
+  sanitizado; `OwnershipGuardTest` e a regra ArchUnit garantem o uso nas
+  aplicações financeiras.
 - **`SecurityConfig`**: CSRF por cookie `XSRF-TOKEN` + header `X-XSRF-TOKEN`;
   CSP estrita, HSTS em TLS, `frame-options: deny`, referrer policy e permissions policy;
   endpoints públicos restritos a `/auth/csrf`, `/auth/register`, `/auth/login`,
@@ -604,7 +606,30 @@ movimenta dinheiro.
 
 ---
 
-## 17. Privacidade e ciclo de vida
+## 17. Orçamento mensal por categoria
+
+**Módulos backend:** `budgets`, `reporting`, `categories` · **Tela:** `/budgets`
+
+O titular define um limite em reais para o mês inteiro ou para uma categoria de
+despesa ativa e acompanha gasto, restante, percentual e faixa. A configuração é
+por competência; nenhum limite é copiado para outro mês e o limite geral não é a
+soma dos individuais. O gasto vem da mesma projeção do Dashboard: abatimentos são
+aplicados à compra e redistribuídos para as categorias com maior saldo líquido,
+sem categoria negativa. Pagamentos de fatura, transferências próprias,
+investimentos, pendências, moeda estrangeira e receitas aparecem como exclusões
+explicáveis. A composição é paginada por revisão (`Spending-Revision`/409
+`SPENDING_VIEW_CHANGED`) e abre a transação, item ou pagamento de origem.
+
+A escrita exige `Budget-Precondition`: `create/<uuid>` na criação ou o token da
+configuração observada na edição/remoção. O valor é cifrado com o UUID no AAD,
+entra na rotação de chaves, na exportação pessoal e na exclusão da conta. Categoria
+inativa ou de outra natureza é rejeitada no PUT; a remoção aceita categoria própria
+inativa ou com natureza alterada. O isolamento entre titulares usa
+`OwnershipGuard` e 404 indistinguível.
+
+---
+
+## 18. Privacidade e ciclo de vida
 
 **Módulo backend:** `privacy` · **Frontend:** `features/privacy`
 
@@ -626,7 +651,7 @@ Exportação, desconexão e exclusão de conta.
 
 ---
 
-## 18. Fundações transversais (cross-cutting)
+## 19. Fundações transversais (cross-cutting)
 
 Componentes compartilhados que sustentam os módulos acima.
 
