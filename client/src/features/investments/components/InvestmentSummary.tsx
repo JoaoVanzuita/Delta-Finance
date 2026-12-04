@@ -2,16 +2,10 @@ import { formatDateTime, formatMoney, plural } from '@/lib/format'
 import type { InvestmentOverview } from '@/lib/api/finance'
 
 import { formatReferenceDate } from '../format'
+import { summarySourceLabel } from '../labels'
 
 interface InvestmentSummaryProps {
   readonly overview: InvestmentOverview
-}
-
-function incomeSourceLabel(source: InvestmentOverview['incomeSource']): string {
-  if (source === 'PROVIDER') return 'proventos informados pela instituição'
-  if (source === 'MANUAL') return 'proventos manuais'
-  if (source === 'MIXED') return 'instituição e manuais'
-  return 'origem não informada'
 }
 
 /** Resumo do topo: valor atual em destaque e indicadores secundários sem equivalência. */
@@ -60,10 +54,10 @@ export function InvestmentSummary({ overview }: InvestmentSummaryProps) {
           label="Proventos recebidos (12 meses)"
           value={
             overview.incomeSource === 'UNAVAILABLE'
-              ? 'Não informado'
+              ? '—'
               : formatMoney(overview.incomeLast12Months, 'BRL')
           }
-          hint={`Inclui ${incomeSourceLabel(overview.incomeSource)}. Não são receita do Dashboard.`}
+          hint={summarySourceLabel(overview.incomeSource)}
         />
         <SummaryTile
           label="Resultado informado pela instituição"
@@ -102,7 +96,7 @@ function SummaryTile({
 }: {
   readonly label: string
   readonly value: string
-  readonly hint: string
+  readonly hint: string | null
 }) {
   return (
     <div className="rounded-card border border-line bg-surface p-4">
@@ -110,7 +104,7 @@ function SummaryTile({
         {label}
       </dt>
       <dd className="numeric mt-2 text-metric-sm font-semibold text-ink">{value}</dd>
-      <dd className="mt-2 text-caption leading-relaxed text-ink-muted">{hint}</dd>
+      {hint ? <dd className="mt-2 text-caption leading-relaxed text-ink-muted">{hint}</dd> : null}
     </div>
   )
 }

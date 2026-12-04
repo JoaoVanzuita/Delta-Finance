@@ -11,9 +11,20 @@ public record InvestmentIncomeResponse(
     String total,
     String source,
     List<MonthResponse> byMonth,
+    List<AssetResponse> byAsset,
     List<ItemResponse> items) {
 
   public record MonthResponse(String month, String amount, int count) {}
+
+  public record AssetResponse(
+      UUID investmentId,
+      String investmentName,
+      String code,
+      String amount,
+      int count,
+      String sharePercent) {}
+
+  public record PossibleDuplicateResponse(UUID transactionId, LocalDate date, String amount) {}
 
   public record ItemResponse(
       UUID id,
@@ -26,7 +37,9 @@ public record InvestmentIncomeResponse(
       String amount,
       String description,
       String source,
-      boolean editable) {}
+      boolean editable,
+      UUID transactionId,
+      PossibleDuplicateResponse possibleDuplicate) {}
 
   public static InvestmentIncomeResponse from(InvestmentIncomeView view) {
     return new InvestmentIncomeResponse(
@@ -36,6 +49,17 @@ public record InvestmentIncomeResponse(
         view.source(),
         view.byMonth().stream()
             .map(month -> new MonthResponse(month.month(), month.amount(), month.count()))
+            .toList(),
+        view.byAsset().stream()
+            .map(
+                asset ->
+                    new AssetResponse(
+                        asset.investmentId(),
+                        asset.investmentName(),
+                        asset.code(),
+                        asset.amount(),
+                        asset.count(),
+                        asset.sharePercent()))
             .toList(),
         view.items().stream()
             .map(
@@ -51,7 +75,15 @@ public record InvestmentIncomeResponse(
                         item.amount(),
                         item.description(),
                         item.source(),
-                        item.editable()))
+                        item.editable(),
+                        item.transactionId(),
+                        duplicate(item.possibleDuplicate())))
             .toList());
+  }
+
+  private static PossibleDuplicateResponse duplicate(InvestmentIncomeView.PossibleDuplicate value) {
+    return value == null
+        ? null
+        : new PossibleDuplicateResponse(value.transactionId(), value.date(), value.amount());
   }
 }

@@ -16,7 +16,6 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -39,12 +38,11 @@ public class InvestmentQueryService {
   private static final String INVESTMENT_TABLE = "provider_investment";
   private static final String TRANSACTION_TABLE = "provider_investment_transaction";
   private static final int STALE_DAYS = 30;
-  private static final String INTEREST = "INTEREST";
 
   private final ProviderInvestmentRepository investmentRepository;
   private final ProviderInvestmentTransactionRepository transactionRepository;
   private final ProviderInvestmentSyncRepository syncRepository;
-  private final InvestmentIncomeService incomeService;
+  private final InvestmentIncomeAggregationService incomeAggregation;
   private final EncryptedValueReader encryptedValueReader;
   private final Clock clock;
 
@@ -52,20 +50,21 @@ public class InvestmentQueryService {
       ProviderInvestmentRepository investmentRepository,
       ProviderInvestmentTransactionRepository transactionRepository,
       ProviderInvestmentSyncRepository syncRepository,
-      InvestmentIncomeService incomeService,
+      InvestmentIncomeAggregationService incomeAggregation,
       EncryptedValueReader encryptedValueReader,
       Clock clock) {
     this.investmentRepository = investmentRepository;
     this.transactionRepository = transactionRepository;
     this.syncRepository = syncRepository;
-    this.incomeService = incomeService;
+    this.incomeAggregation = incomeAggregation;
     this.encryptedValueReader = encryptedValueReader;
     this.clock = clock;
   }
 
   public InvestmentOverviewView overview(UUID userId) {
     LocalDate today = clock.today();
-    List<InvestmentHoldingView> views = holdingsAll(userId, today);
+    ResolvedIncomeLedger ledger = incomeAggregation.ledger(userId);
+    List<InvestmentHoldingView> views = holdingsAll(userId, today, ledger);
     List<InvestmentHoldingView> active =
         views.stream().filter(InvestmentQueryService::isCurrent).toList();
 
@@ -92,7 +91,7 @@ public class InvestmentQueryService {
       }
     }
 
-    InvestmentIncomeView income = income(userId, today.minusMonths(12), today);
+    InvestmentIncomeView income = incomeView(ledger, today.minusMonths(12), today);
     List<InvestmentSourceView> coverage = sources(userId);
     Instant lastSyncedAt = lastSyncedAt(coverage, views);
     boolean stale = active.stream().anyMatch(InvestmentHoldingView::stale);
@@ -120,7 +119,7 @@ public class InvestmentQueryService {
     LocalDate today = clock.today();
     String normalizedStatus = normalize(status);
     String normalizedClass = normalize(assetClass);
-    return holdingsAll(userId, today).stream()
+    return holdingsAll(userId, today, incomeAggregation.ledger(userId)).stream()
         .filter(holding -> matchesStatus(holding, normalizedStatus))
         .filter(holding -> normalizedClass == null || normalizedClass.equals(holding.assetClass()))
         .sorted(
@@ -138,9 +137,12 @@ public class InvestmentQueryService {
             .findByIdAndUserId(holdingId, userId)
             .orElseThrow(NotFoundException::new);
     Flow flow = flows(userId).getOrDefault(holdingId, new Flow());
-    BigDecimal manualIncome =
-        incomeService.byProviderInvestment(userId).getOrDefault(holdingId, BigDecimal.ZERO);
-    return toView(userId, investment, clock.today(), flow, manualIncome);
+    BigDecimal incomeTotal =
+        incomeAggregation
+            .ledger(userId)
+            .totalByInvestment()
+            .getOrDefault(holdingId, BigDecimal.ZERO);
+    return toView(userId, investment, clock.today(), flow, incomeTotal);
   }
 
   public List<InvestmentSourceView> sources(UUID userId) {
@@ -156,109 +158,22 @@ public class InvestmentQueryService {
       throw new ValidationException("from", "A data inicial deve ser anterior à final.");
     }
 
-    Map<UUID, ProviderInvestment> investments = new HashMap<>();
-    for (ProviderInvestment investment :
-        investmentRepository.findByUserIdOrderByStatusAscTypeAscIdAsc(userId)) {
-      investments.put(investment.getId(), investment);
-    }
+    return incomeView(incomeAggregation.ledger(userId), start, end);
+  }
 
-    List<InvestmentIncomeView.Item> items = new ArrayList<>();
+  private InvestmentIncomeView incomeView(
+      ResolvedIncomeLedger ledger, LocalDate start, LocalDate end) {
+    List<InvestmentIncomeView.Item> items = ledger.forPeriod(start, end);
     TreeMap<YearMonth, BigDecimal> byMonth = new TreeMap<>();
     Map<YearMonth, Integer> monthCounts = new HashMap<>();
     BigDecimal total = BigDecimal.ZERO;
-    boolean hasProvider = false;
-    boolean hasManual = false;
-
-    for (ProviderInvestmentTransaction transaction :
-        transactionRepository.findByUserIdAndTypeAndRemovedAtIsNull(userId, INTEREST)) {
-      LocalDate date =
-          transaction.getTransactionDate() == null
-              ? transaction.getTradeDate()
-              : transaction.getTransactionDate();
-      if (date == null || date.isBefore(start) || date.isAfter(end)) {
-        continue;
-      }
-      BigDecimal amount =
-          decimal(
-              decrypt(
-                  userId,
-                  TRANSACTION_TABLE,
-                  "amount",
-                  transaction.getId(),
-                  transaction.getAmountEnc()));
-      if (amount == null) {
-        continue;
-      }
-      ProviderInvestment investment = investments.get(transaction.getProviderInvestmentId());
-      items.add(
-          new InvestmentIncomeView.Item(
-              null,
-              transaction.getProviderInvestmentId(),
-              investment == null
-                  ? null
-                  : decrypt(
-                      userId,
-                      INVESTMENT_TABLE,
-                      "name",
-                      investment.getId(),
-                      investment.getNameEnc()),
-              investment == null
-                  ? null
-                  : decrypt(
-                      userId,
-                      INVESTMENT_TABLE,
-                      "code",
-                      investment.getId(),
-                      investment.getCodeEnc()),
-              investment == null ? null : investment.getType(),
-              "INTEREST",
-              date,
-              format(amount),
-              decrypt(
-                  userId,
-                  TRANSACTION_TABLE,
-                  "description",
-                  transaction.getId(),
-                  transaction.getDescriptionEnc()),
-              "PROVIDER",
-              false));
-      hasProvider = true;
+    for (InvestmentIncomeView.Item item : items) {
+      BigDecimal amount = new BigDecimal(item.amount());
       total = total.add(amount);
-      YearMonth month = YearMonth.from(date);
+      YearMonth month = YearMonth.from(item.date());
       byMonth.merge(month, amount, BigDecimal::add);
       monthCounts.merge(month, 1, Integer::sum);
     }
-
-    for (InvestmentIncomeEntryView entry : incomeService.list(userId, start, end)) {
-      BigDecimal amount = decimal(entry.amount());
-      if (amount == null) {
-        continue;
-      }
-      ProviderInvestment target = investments.get(entry.targetId());
-      items.add(
-          new InvestmentIncomeView.Item(
-              entry.id(),
-              entry.targetId(),
-              entry.targetName(),
-              entry.targetCode(),
-              target == null ? null : target.getType(),
-              entry.incomeType(),
-              entry.incomeDate(),
-              format(amount),
-              entry.description(),
-              "MANUAL",
-              true));
-      hasManual = true;
-      total = total.add(amount);
-      YearMonth month = YearMonth.from(entry.incomeDate());
-      byMonth.merge(month, amount, BigDecimal::add);
-      monthCounts.merge(month, 1, Integer::sum);
-    }
-
-    items.sort(
-        Comparator.comparing(InvestmentIncomeView.Item::date)
-            .reversed()
-            .thenComparing(item -> item.investmentName() == null ? "" : item.investmentName()));
     List<InvestmentIncomeView.Month> months =
         byMonth.entrySet().stream()
             .map(
@@ -268,16 +183,24 @@ public class InvestmentQueryService {
                         format(entry.getValue()),
                         monthCounts.getOrDefault(entry.getKey(), 0)))
             .toList();
-    String source =
-        hasProvider && hasManual
-            ? "MIXED"
-            : hasProvider ? "PROVIDER" : hasManual ? "MANUAL" : "UNAVAILABLE";
-    return new InvestmentIncomeView(start, end, format(total), source, months, items);
+    return new InvestmentIncomeView(
+        start, end, format(total), incomeSource(items), months, ledger.byAsset(start, end), items);
   }
 
-  private List<InvestmentHoldingView> holdingsAll(UUID userId, LocalDate today) {
+  /** Uma origem é a própria; duas ou mais, {@code MIXED}; nenhuma, {@code UNAVAILABLE}. */
+  private static String incomeSource(List<InvestmentIncomeView.Item> items) {
+    List<String> sources =
+        items.stream().map(InvestmentIncomeView.Item::source).distinct().toList();
+    if (sources.isEmpty()) {
+      return "UNAVAILABLE";
+    }
+    return sources.size() == 1 ? sources.get(0) : "MIXED";
+  }
+
+  private List<InvestmentHoldingView> holdingsAll(
+      UUID userId, LocalDate today, ResolvedIncomeLedger ledger) {
     Map<UUID, Flow> flows = flows(userId);
-    Map<UUID, BigDecimal> manualIncome = incomeService.byProviderInvestment(userId);
+    Map<UUID, BigDecimal> incomeTotals = ledger.totalByInvestment();
     return investmentRepository.findByUserIdOrderByStatusAscTypeAscIdAsc(userId).stream()
         .map(
             investment ->
@@ -286,7 +209,7 @@ public class InvestmentQueryService {
                     investment,
                     today,
                     flows.getOrDefault(investment.getId(), new Flow()),
-                    manualIncome.getOrDefault(investment.getId(), BigDecimal.ZERO)))
+                    incomeTotals.getOrDefault(investment.getId(), BigDecimal.ZERO)))
         .toList();
   }
 
@@ -307,9 +230,7 @@ public class InvestmentQueryService {
       }
       Flow flow = flows.computeIfAbsent(transaction.getProviderInvestmentId(), key -> new Flow());
       String type = transaction.getType();
-      if (INTEREST.equals(type)) {
-        flow.income = flow.income.add(amount);
-      } else if ("SELL".equals(type) || "AMORTIZATION".equals(type)) {
+      if ("SELL".equals(type) || "AMORTIZATION".equals(type)) {
         flow.proceeds = flow.proceeds.add(amount);
       } else if ("BUY".equals(type)) {
         BigDecimal netAmount =
@@ -342,7 +263,7 @@ public class InvestmentQueryService {
       ProviderInvestment investment,
       LocalDate today,
       Flow flow,
-      BigDecimal manualIncome) {
+      BigDecimal incomeTotal) {
     UUID id = investment.getId();
     String name = decrypt(userId, INVESTMENT_TABLE, "name", id, investment.getNameEnc());
     String code = decrypt(userId, INVESTMENT_TABLE, "code", id, investment.getCodeEnc());
@@ -384,7 +305,6 @@ public class InvestmentQueryService {
     }
     BigDecimal balance =
         decimal(decrypt(userId, INVESTMENT_TABLE, "balance", id, investment.getBalanceEnc()));
-    BigDecimal incomeTotal = flow.income.add(manualIncome);
     BigDecimal estimatedProfit = null;
     String estimatedReturn = null;
     if (costBasis != null && balance != null) {
@@ -453,7 +373,6 @@ public class InvestmentQueryService {
   }
 
   private static final class Flow {
-    private BigDecimal income = BigDecimal.ZERO;
     private BigDecimal proceeds = BigDecimal.ZERO;
     private BigDecimal buyCost = BigDecimal.ZERO;
     private BigDecimal buyQuantity = BigDecimal.ZERO;

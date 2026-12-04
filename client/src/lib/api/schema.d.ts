@@ -3540,8 +3540,11 @@ export interface components {
             closedCount: number;
             unavailableCount: number;
             incomeLast12Months: string;
-            /** @enum {string} */
-            incomeSource: "PROVIDER" | "MANUAL" | "MIXED" | "UNAVAILABLE";
+            /**
+             * @description Origem dos proventos do período. Com uma única origem, o valor é PROVIDER, MANUAL ou BANK. MIXED indica duas ou mais origens. UNAVAILABLE indica que não há itens.
+             * @enum {string}
+             */
+            incomeSource: "PROVIDER" | "MANUAL" | "BANK" | "MIXED" | "UNAVAILABLE";
             /** @description Soma de amountProfit informado pelo provedor; nulo quando nenhuma posição informa. */
             profitReported?: string | null;
             profitCoverageCount: number;
@@ -3742,9 +3745,14 @@ export interface components {
             /** Format: date */
             to: string;
             total: string;
-            /** @enum {string} */
-            source: "PROVIDER" | "MANUAL" | "MIXED" | "UNAVAILABLE";
+            /**
+             * @description Origem dos proventos do período. Com uma única origem, o valor é PROVIDER, MANUAL ou BANK. MIXED indica duas ou mais origens. UNAVAILABLE indica que não há itens.
+             * @enum {string}
+             */
+            source: "PROVIDER" | "MANUAL" | "BANK" | "MIXED" | "UNAVAILABLE";
             byMonth: components["schemas"]["InvestmentIncomeMonth"][];
+            /** @description Agrupamento por ativo dos itens do período, já ordenado por valor decrescente (empate: nome, depois código). O cliente só exibe; não soma nem calcula participação. */
+            byAsset: components["schemas"]["InvestmentIncomeAsset"][];
             items: components["schemas"]["InvestmentIncomeItem"][];
         };
         InvestmentIncomeMonth: {
@@ -3756,17 +3764,18 @@ export interface components {
         InvestmentIncomeItem: {
             /**
              * Format: uuid
-             * @description Identificador do provento manual; nulo para INTEREST do provedor.
+             * @description Identificador do provento manual. Nulo para PROVIDER e BANK.
              */
             id?: string | null;
             /** Format: date */
             date: string;
             /**
              * Format: uuid
-             * @description Posição importada associada.
+             * @description Posição associada. Nulo em BANK sem posição identificada.
              */
-            investmentId: string;
+            investmentId?: string | null;
             investmentName?: string | null;
+            /** @description Código da posição. Em BANK sem posição, é o ticker extraído da descrição. */
             code?: string | null;
             type?: string | null;
             /** @enum {string} */
@@ -3774,8 +3783,39 @@ export interface components {
             amount: string;
             description?: string | null;
             /** @enum {string} */
-            source: "PROVIDER" | "MANUAL";
+            source: "PROVIDER" | "MANUAL" | "BANK";
+            /** @description true somente para MANUAL. */
             editable: boolean;
+            /**
+             * Format: uuid
+             * @description Lançamento bancário de origem. Preenchido somente quando source = BANK.
+             */
+            transactionId?: string | null;
+            /** @description Somente em MANUAL. Crédito da conta de investimento na mesma posição, a até 5 dias, que não casou por valor; os dois itens somam no total. */
+            possibleDuplicate?: null | components["schemas"]["InvestmentIncomePossibleDuplicate"];
+        };
+        InvestmentIncomeAsset: {
+            /**
+             * Format: uuid
+             * @description Posição do grupo. Nulo nos grupos de itens BANK sem posição.
+             */
+            investmentId?: string | null;
+            investmentName?: string | null;
+            /** @description Código da posição ou o código extraído. Nulo no grupo sem código. */
+            code?: string | null;
+            /** @description Soma do grupo em BRL, 2 casas. */
+            amount: string;
+            count: number;
+            /** @description Participação no total do período, 1 casa decimal, HALF_EVEN. */
+            sharePercent: string;
+        };
+        InvestmentIncomePossibleDuplicate: {
+            /** Format: uuid */
+            transactionId: string;
+            /** Format: date */
+            date: string;
+            /** @description Valor do crédito em BRL, 2 casas. */
+            amount: string;
         };
         WealthOverview: {
             /** Format: date */

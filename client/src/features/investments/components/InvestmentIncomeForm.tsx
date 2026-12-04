@@ -4,12 +4,16 @@ import {
   type InvestmentIncomeInput,
   type InvestmentIncomeItem,
 } from '@/lib/api/finance'
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 
 import { ApiError } from '@/lib/api/problem'
-import { normalizeMoneyInput, todayIsoDate } from '@/lib/format'
+import { formatMoney, normalizeMoneyInput, todayIsoDate } from '@/lib/format'
+import { queryKeys } from '@/lib/query-keys'
+
+import { formatDayMonth, incomeTransactionHref } from '../format'
 
 const INCOME_TYPES = [
   { value: 'DIVIDEND', label: 'Dividendo' },
@@ -26,6 +30,39 @@ function messageFrom(caught: unknown, fallback: string): string {
 
 function today(): string {
   return todayIsoDate()
+}
+
+const DAY_MS = 86_400_000
+const WINDOW_DAYS = 5
+
+function shiftDays(date: string, days: number): string {
+  return new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10)
+}
+
+/** Crédito da conta já reconhecido pelo servidor para a posição, perto da data informada. */
+function useAccountCredit(investmentId: string, date: string): InvestmentIncomeItem | undefined {
+  const [settledDate, setSettledDate] = useState(date)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettledDate(date), 300)
+    return () => clearTimeout(timer)
+  }, [date])
+
+  const valid = /^[1-9]\d{3}-\d{2}-\d{2}$/.test(settledDate)
+  const from = valid ? shiftDays(settledDate, -WINDOW_DAYS) : ''
+  const to = valid ? shiftDays(settledDate, WINDOW_DAYS) : ''
+  const query = useQuery({
+    // Chave própria: a consulta da janela não substitui a lista da aba.
+    queryKey: queryKeys.investmentIncomeWindow(from, to),
+    queryFn: () => investmentsApi.investmentIncome(from, to),
+    enabled: valid && Boolean(investmentId),
+  })
+
+  if (!investmentId || settledDate !== date) return undefined
+  const distance = (item: InvestmentIncomeItem) =>
+    Math.abs(Date.parse(item.date) - Date.parse(date))
+  return query.data?.items
+    .filter((item) => item.source === 'BANK' && item.investmentId === investmentId)
+    .sort((left, right) => distance(left) - distance(right))[0]
 }
 
 interface InvestmentIncomeFormProps {
@@ -51,6 +88,7 @@ export function InvestmentIncomeForm({
   const [amount, setAmount] = useState(initial?.amount ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [error, setError] = useState<string | null>(null)
+  const credit = useAccountCredit(targetKey, incomeDate)
 
   const targets = holdings.map((holding) => ({
     key: holding.id,
@@ -111,14 +149,9 @@ export function InvestmentIncomeForm({
     >
       {!embedded ? (
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h3 id={`${baseId}-title`} className="text-sm font-semibold text-ink">
-              {initial ? 'Editar provento manual' : 'Registrar provento manual'}
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-              Use quando a instituição não informar dividendos, JCP, aluguel de FII ou cupons.
-            </p>
-          </div>
+          <h3 id={`${baseId}-title`} className="text-sm font-semibold text-ink">
+            {initial ? 'Editar provento manual' : 'Registrar provento manual'}
+          </h3>
           {initial && onCancel ? (
             <button
               type="button"
@@ -193,6 +226,29 @@ export function InvestmentIncomeForm({
             className="min-h-11 rounded-card border border-line bg-surface px-3 text-sm text-ink"
           />
         </label>
+      </div>
+
+      <div
+        role="status"
+        className={
+          credit?.transactionId
+            ? 'rounded-card border border-warning/40 bg-warning-soft p-3 text-sm text-ink'
+            : 'sr-only'
+        }
+      >
+        {credit?.transactionId ? (
+          <>
+            <p>
+              {`Já há crédito de ${formatMoney(credit.amount, 'BRL')} em ${formatDayMonth(credit.date)} na conta de investimento para esta posição. Se for o mesmo provento, não é preciso registrá-lo.`}
+            </p>
+            <Link
+              to={incomeTransactionHref(credit.transactionId)}
+              className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+            >
+              Abrir lançamento
+            </Link>
+          </>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap gap-2">

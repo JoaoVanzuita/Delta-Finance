@@ -498,6 +498,14 @@ Consolidação financeira com totais, categorias, série temporal e drill-down.
 Importação automática de posições e proventos; complemento manual de proventos e
 custo informado. Sem recomendação de investimento.
 
+- **Origens de provento**: instituição (`INTEREST`), manual e créditos da
+  categoria `rendimentos` em conta marcada como investimento (`BANK`). O item
+  `BANK` é somente leitura, traz `transactionId` e é derivado a cada leitura.
+  Instituição e manual prevalecem sobre o crédito correspondente.
+  `GET /api/v1/investments/income` também entrega `possibleDuplicate` nos manuais
+  e o agrupamento `byAsset`. Ver
+  [ADR-0015](adr/0015-proventos-conta-investimento.md).
+
 - **Visão geral** (`GET /api/v1/investments/overview`), **posições**
   (`GET /api/v1/investments/holdings?status&assetClass`),
   **detalhe** (`GET /api/v1/investments/holdings/{id}`),

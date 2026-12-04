@@ -11,9 +11,22 @@ public record InvestmentIncomeView(
     String total,
     String source,
     List<Month> byMonth,
+    List<Asset> byAsset,
     List<Item> items) {
 
   public record Month(String month, String amount, int count) {}
+
+  /** Agrupamento por ativo, já somado e ordenado; sem posição, agrupa pelo código extraído. */
+  public record Asset(
+      UUID investmentId,
+      String investmentName,
+      String code,
+      String amount,
+      int count,
+      String sharePercent) {}
+
+  /** Crédito da conta que pode ser o mesmo pagamento de um provento manual. */
+  public record PossibleDuplicate(UUID transactionId, LocalDate date, String amount) {}
 
   public record Item(
       UUID id,
@@ -26,5 +39,7 @@ public record InvestmentIncomeView(
       String amount,
       String description,
       String source,
-      boolean editable) {}
+      boolean editable,
+      UUID transactionId,
+      PossibleDuplicate possibleDuplicate) {}
 }

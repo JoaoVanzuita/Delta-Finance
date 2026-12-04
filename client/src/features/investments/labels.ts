@@ -41,6 +41,18 @@ export const SCOPE_HINTS: Record<string, string> = {
   ERROR: 'Não foi possível verificar a cobertura desta conexão.',
 }
 
+export const INCOME_SOURCE_LABELS: Record<string, string> = {
+  PROVIDER: 'Instituição',
+  MANUAL: 'Manual',
+  BANK: 'Conta de investimento',
+}
+
+/** Rótulo da origem do total; sem proventos não há origem a mostrar. */
+export function summarySourceLabel(source: string): string | null {
+  if (source === 'MIXED') return 'Mais de uma origem'
+  return INCOME_SOURCE_LABELS[source] ?? null
+}
+
 export function assetClassLabel(value: string | null | undefined): string {
   if (!value) return 'Outros'
   return ASSET_CLASS_LABELS[value] ?? value

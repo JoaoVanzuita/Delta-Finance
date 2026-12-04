@@ -398,7 +398,6 @@ export function InvestmentsPage() {
         open={incomeForm !== null}
         onClose={() => setIncomeForm(null)}
         title={incomeForm === 'new' ? 'Registrar provento manual' : 'Editar provento manual'}
-        description="Proventos do período."
         width="md"
       >
         {incomeForm ? (

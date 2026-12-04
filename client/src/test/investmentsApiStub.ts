@@ -246,6 +246,16 @@ export const INCOME: InvestmentIncome = {
   total: '12.50',
   source: 'PROVIDER',
   byMonth: [{ month: '2026-10', amount: '12.50', count: 1 }],
+  byAsset: [
+    {
+      investmentId: 'holding-1',
+      investmentName: 'FII Alfa',
+      code: 'AAAA11',
+      amount: '12.50',
+      count: 1,
+      sharePercent: '100.0',
+    },
+  ],
   items: [
     {
       id: null,
@@ -259,8 +269,109 @@ export const INCOME: InvestmentIncome = {
       description: 'Rendimento',
       source: 'PROVIDER',
       editable: false,
+      transactionId: null,
+      possibleDuplicate: null,
     },
   ],
+}
+
+const LONG_NAME = 'Fundo de Investimento Imobiliário Logística Exemplo Sintético'
+
+function incomeItem(
+  overrides: Partial<InvestmentIncomeItem> & Pick<InvestmentIncomeItem, 'date' | 'amount'>,
+): InvestmentIncomeItem {
+  return {
+    id: null,
+    investmentId: null,
+    investmentName: null,
+    code: null,
+    type: null,
+    incomeType: 'RENT',
+    description: null,
+    source: 'BANK',
+    editable: false,
+    transactionId: null,
+    possibleDuplicate: null,
+    ...overrides,
+  }
+}
+
+const ALFA = { investmentId: 'holding-1', investmentName: 'FII Alfa', code: 'AAAA11' }
+const BETA = { investmentId: 'holding-2', investmentName: 'FII Beta', code: 'BBBB11' }
+const LONG = { investmentId: 'holding-long', investmentName: LONG_NAME, code: 'LOGS11' }
+
+/** Aba Proventos preenchida com as três origens. Dados sintéticos. */
+export const FILLED_INCOME: InvestmentIncome = {
+  from: '2025-10-27',
+  to: TODAY,
+  total: '160.60',
+  source: 'MIXED',
+  byMonth: [
+    { month: '2026-09', amount: '50.00', count: 2 },
+    { month: '2026-10', amount: '110.60', count: 5 },
+  ],
+  byAsset: [
+    { ...BETA, amount: '88.10', count: 2, sharePercent: '54.9' },
+    { ...ALFA, amount: '52.50', count: 2, sharePercent: '32.7' },
+    { ...LONG, amount: '10.00', count: 1, sharePercent: '6.2' },
+    {
+      investmentId: null,
+      investmentName: null,
+      code: 'ZZZZ11',
+      amount: '7.00',
+      count: 1,
+      sharePercent: '4.4',
+    },
+    {
+      investmentId: null,
+      investmentName: null,
+      code: null,
+      amount: '3.00',
+      count: 1,
+      sharePercent: '1.9',
+    },
+  ],
+  items: [
+    incomeItem({
+      ...ALFA,
+      date: '2026-10-26',
+      amount: '12.50',
+      incomeType: 'INTEREST',
+      source: 'PROVIDER',
+    }),
+    incomeItem({
+      ...BETA,
+      id: 'manual-duplicado',
+      date: '2026-10-18',
+      amount: '45.00',
+      source: 'MANUAL',
+      editable: true,
+      possibleDuplicate: { transactionId: 'tx-beta', date: '2026-10-16', amount: '43.10' },
+    }),
+    incomeItem({ ...BETA, date: '2026-10-16', amount: '43.10', transactionId: 'tx-beta' }),
+    incomeItem({
+      date: '2026-10-05',
+      amount: '7.00',
+      code: 'ZZZZ11',
+      transactionId: 'tx-sem-posicao',
+    }),
+    incomeItem({ date: '2026-10-05', amount: '3.00', transactionId: 'tx-sem-codigo' }),
+    incomeItem({ ...ALFA, date: '2026-09-15', amount: '40.00', transactionId: 'tx-alfa' }),
+    incomeItem({
+      ...LONG,
+      id: 'manual-simples',
+      date: '2026-09-10',
+      amount: '10.00',
+      source: 'MANUAL',
+      editable: true,
+    }),
+  ],
+}
+
+export const FILLED_OVERVIEW: InvestmentOverview = {
+  ...OVERVIEW,
+  incomeLast12Months: '160.60',
+  incomeSource: 'MIXED',
 }
 
 interface StubOptions {
@@ -436,19 +547,41 @@ export function stubInvestmentsApi(options: StubOptions = {}) {
   let holdings = (options.holdings ?? HOLDINGS).map((holding) => ({ ...holding }))
   const overview = options.overview ?? OVERVIEW
   const baseItems = options.income?.items ?? INCOME.items
-  const providerItems = baseItems.filter((item) => !item.editable)
+  const importedItems = baseItems.filter((item) => item.source !== 'MANUAL')
   let manualIncomes: InvestmentIncomeItem[] = baseItems
-    .filter((item) => item.editable)
+    .filter((item) => item.source === 'MANUAL')
     .map((item) => ({ ...item }))
 
   function incomeItems(): InvestmentIncomeItem[] {
-    return [...providerItems, ...manualIncomes].sort((left, right) =>
+    return [...importedItems, ...manualIncomes].sort((left, right) =>
       right.date.localeCompare(left.date),
     )
   }
 
-  function currentIncome(): InvestmentIncome {
-    const items = incomeItems()
+  /** Agrupamento simples para o stub; a regra de produção fica no servidor. */
+  function assetsOf(items: InvestmentIncomeItem[], total: number): InvestmentIncome['byAsset'] {
+    const groups = new Map<string, InvestmentIncomeItem[]>()
+    for (const item of items) {
+      const key = item.investmentId ?? item.code ?? ''
+      groups.set(key, [...(groups.get(key) ?? []), item])
+    }
+    return [...groups.values()].map((group) => {
+      const amount = group.reduce((sum, item) => sum + Number(item.amount), 0)
+      return {
+        investmentId: group[0]!.investmentId ?? null,
+        investmentName: group[0]!.investmentName ?? null,
+        code: group[0]!.code ?? null,
+        amount: amount.toFixed(2),
+        count: group.length,
+        sharePercent: (total === 0 ? 0 : (amount / total) * 100).toFixed(1),
+      }
+    })
+  }
+
+  function currentIncome(from: string | null, to: string | null): InvestmentIncome {
+    const items = incomeItems().filter(
+      (item) => (!from || item.date >= from) && (!to || item.date <= to),
+    )
     const total = items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
     const months = new Map<string, { amount: number; count: number }>()
     for (const item of items) {
@@ -458,25 +591,19 @@ export function stubInvestmentsApi(options: StubOptions = {}) {
       entry.count += 1
       months.set(month, entry)
     }
-    const hasProvider = items.some((item) => item.source === 'PROVIDER')
-    const hasManual = items.some((item) => item.source === 'MANUAL')
+    const sources = [...new Set(items.map((item) => item.source))]
+    const fixedAssets = from || to ? undefined : options.income?.byAsset
     return {
-      from: options.income?.from ?? INCOME.from,
-      to: options.income?.to ?? INCOME.to,
+      from: from ?? options.income?.from ?? INCOME.from,
+      to: to ?? options.income?.to ?? INCOME.to,
       total: total.toFixed(2),
-      source:
-        hasProvider && hasManual
-          ? 'MIXED'
-          : hasProvider
-            ? 'PROVIDER'
-            : hasManual
-              ? 'MANUAL'
-              : 'UNAVAILABLE',
+      source: sources.length > 1 ? 'MIXED' : (sources[0] ?? 'UNAVAILABLE'),
       byMonth: [...months.entries()].map(([month, entry]) => ({
         month,
         amount: entry.amount.toFixed(2),
         count: entry.count,
       })),
+      byAsset: fixedAssets ?? assetsOf(items, total),
       items,
     }
   }
@@ -510,7 +637,10 @@ export function stubInvestmentsApi(options: StubOptions = {}) {
       return jsonResponse(options.contributions ?? CONTRIBUTIONS)
     if (path === '/investments/history') return jsonResponse(INVESTMENT_HISTORY)
     if (path.startsWith('/wealth/history/')) return jsonResponse(SNAPSHOT_DETAIL)
-    if (path === '/investments/income' && method === 'GET') return jsonResponse(currentIncome())
+    if (path === '/investments/income' && method === 'GET') {
+      const params = new URL(url, 'http://localhost').searchParams
+      return jsonResponse(currentIncome(params.get('from'), params.get('to')))
+    }
     if (path === '/investments/holdings') {
       const params = new URL(url, 'http://localhost').searchParams
       const status = params.get('status') ?? 'ALL'

@@ -4,7 +4,8 @@ import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { InvestmentsPage } from '@/features/investments/pages/InvestmentsPage'
-import { INCOME, stubInvestmentsApi } from '@/test/investmentsApiStub'
+import { expectPlainCopy } from '@/test/copy'
+import { FILLED_OVERVIEW, INCOME, OVERVIEW, stubInvestmentsApi } from '@/test/investmentsApiStub'
 import { renderWithProviders } from '@/test/render'
 
 function renderPage() {
@@ -37,7 +38,8 @@ describe('dashboard de investimentos', () => {
     await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
     const summary = await screen.findByRole('region', { name: 'Resumo' })
     expect(within(summary).getByText('R$ 1.750,00')).toBeInTheDocument()
-    expect(within(summary).queryByText('Manual')).not.toBeInTheDocument()
+    expect(within(summary).getByText('Instituição')).toBeInTheDocument()
+    expect(summary).not.toHaveTextContent(/Não são receita do Dashboard|Inclui|Não informado/)
     expect(within(summary).getAllByText('R$ 50,00').length).toBeGreaterThanOrEqual(2)
     expect(within(summary).getByText(/informado para 1 de 3 posições ativas/i)).toBeInTheDocument()
 
@@ -149,6 +151,7 @@ describe('dashboard de investimentos', () => {
         total: '0.00',
         source: 'UNAVAILABLE',
         byMonth: [],
+        byAsset: [],
         items: [],
       },
     })
@@ -158,9 +161,42 @@ describe('dashboard de investimentos', () => {
     await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
     await screen.findByRole('tab', { name: 'Proventos' })
     await user.click(screen.getByRole('tab', { name: 'Proventos' }))
+    const income = await region('Proventos')
     expect(
-      within(await region('Proventos')).getByText(/Nenhum provento no período/i),
+      within(income).getByText('Nenhum provento entre 27/10/2025 e 27/10/2026.'),
     ).toBeInTheDocument()
+    expect(income).not.toHaveTextContent('Nenhum provento no período')
+  })
+
+  it.each([
+    ['MIXED', 'Mais de uma origem'],
+    ['BANK', 'Conta de investimento'],
+    ['PROVIDER', 'Instituição'],
+    ['MANUAL', 'Manual'],
+  ] as const)('resume a origem %s sem avisos', async (incomeSource, label) => {
+    stubInvestmentsApi({ overview: { ...FILLED_OVERVIEW, incomeSource } })
+    renderPage()
+
+    const summary = await region('Resumo')
+    const card = within(summary).getByText('Proventos recebidos (12 meses)').parentElement!
+    expect(card).toHaveTextContent(/R\$\s*160,60/)
+    expect(within(card).getByText(label)).toBeInTheDocument()
+    expect(summary).not.toHaveTextContent(
+      /Não são receita do Dashboard|Inclui|Não informado|origem não informada|proventos informados pela instituição/,
+    )
+    expectPlainCopy(summary)
+  })
+
+  it('mostra travessão sem rótulo quando não há proventos', async () => {
+    stubInvestmentsApi({
+      overview: { ...OVERVIEW, incomeLast12Months: '0.00', incomeSource: 'UNAVAILABLE' },
+    })
+    renderPage()
+
+    const summary = await region('Resumo')
+    const card = within(summary).getByText('Proventos recebidos (12 meses)').parentElement!
+    expect(within(card).getByText('—')).toBeInTheDocument()
+    expect(card.querySelectorAll('dd')).toHaveLength(1)
   })
 
   it('não exibe cobertura nem cadastro de posição manual', async () => {

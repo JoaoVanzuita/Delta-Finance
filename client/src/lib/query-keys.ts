@@ -94,6 +94,8 @@ export const queryKeys = {
   investmentHoldings: (status?: string, assetClass?: string) =>
     ['investments', 'holdings', status ?? '', assetClass ?? ''] as const,
   investmentIncome: ['investments', 'income'] as const,
+  investmentIncomeWindow: (from: string, to: string) =>
+    ['investments', 'income', from, to] as const,
   investmentHistory: ['investments', 'history'] as const,
   investmentHistoryRange: (range: unknown) => ['investments', 'history', range] as const,
   investmentHoldingsPositions: (status?: string, assetClass?: string) =>

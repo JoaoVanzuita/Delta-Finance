@@ -37,6 +37,18 @@ describe('invalidação compartilhada', () => {
     expect(keys).toContain(JSON.stringify(queryKeys.dashboardSummary))
   })
 
+  it('atualiza proventos ao alterar transações, contas e categorias', async () => {
+    for (const invalidate of [
+      invalidateTransactionViews,
+      invalidateAccountViews,
+      invalidateCategoryViews,
+    ]) {
+      const { client, spy } = spyClient()
+      await invalidate(client)
+      expect(invalidatedPrefixes(spy)).toContain(JSON.stringify(queryKeys.investments))
+    }
+  })
+
   it('atualiza contas, cartões, faturas e dashboard ao alterar transações', async () => {
     const { client, spy } = spyClient()
     await invalidateTransactionViews(client)

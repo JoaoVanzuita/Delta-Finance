@@ -8009,8 +8009,12 @@ components:
           enum:
             - PROVIDER
             - MANUAL
+            - BANK
             - MIXED
             - UNAVAILABLE
+          description: >
+            Origem dos proventos do período. Com uma única origem, o valor é PROVIDER, MANUAL ou
+            BANK. MIXED indica duas ou mais origens. UNAVAILABLE indica que não há itens.
         profitReported:
           type: [string, "null"]
           description: Soma de amountProfit informado pelo provedor; nulo quando nenhuma posição informa.
@@ -8501,6 +8505,7 @@ components:
         - total
         - source
         - byMonth
+        - byAsset
         - items
       properties:
         from:
@@ -8516,12 +8521,23 @@ components:
           enum:
             - PROVIDER
             - MANUAL
+            - BANK
             - MIXED
             - UNAVAILABLE
+          description: >
+            Origem dos proventos do período. Com uma única origem, o valor é PROVIDER, MANUAL ou
+            BANK. MIXED indica duas ou mais origens. UNAVAILABLE indica que não há itens.
         byMonth:
           type: array
           items:
             $ref: "#/components/schemas/InvestmentIncomeMonth"
+        byAsset:
+          type: array
+          description: >
+            Agrupamento por ativo dos itens do período, já ordenado por valor decrescente (empate:
+            nome, depois código). O cliente só exibe; não soma nem calcula participação.
+          items:
+            $ref: "#/components/schemas/InvestmentIncomeAsset"
         items:
           type: array
           items:
@@ -8545,7 +8561,6 @@ components:
       type: object
       required:
         - date
-        - investmentId
         - incomeType
         - amount
         - source
@@ -8554,18 +8569,19 @@ components:
         id:
           type: [string, "null"]
           format: uuid
-          description: Identificador do provento manual; nulo para INTEREST do provedor.
+          description: Identificador do provento manual. Nulo para PROVIDER e BANK.
         date:
           type: string
           format: date
         investmentId:
-          type: string
+          type: [string, "null"]
           format: uuid
-          description: Posição importada associada.
+          description: Posição associada. Nulo em BANK sem posição identificada.
         investmentName:
           type: [string, "null"]
         code:
           type: [string, "null"]
+          description: Código da posição. Em BANK sem posição, é o ticker extraído da descrição.
         type:
           type: [string, "null"]
         incomeType:
@@ -8586,8 +8602,62 @@ components:
           enum:
             - PROVIDER
             - MANUAL
+            - BANK
         editable:
           type: boolean
+          description: true somente para MANUAL.
+        transactionId:
+          type: [string, "null"]
+          format: uuid
+          description: Lançamento bancário de origem. Preenchido somente quando source = BANK.
+        possibleDuplicate:
+          description: >
+            Somente em MANUAL. Crédito da conta de investimento na mesma posição, a até 5 dias, que
+            não casou por valor; os dois itens somam no total.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/InvestmentIncomePossibleDuplicate"
+    InvestmentIncomeAsset:
+      type: object
+      required:
+        - amount
+        - count
+        - sharePercent
+      properties:
+        investmentId:
+          type: [string, "null"]
+          format: uuid
+          description: Posição do grupo. Nulo nos grupos de itens BANK sem posição.
+        investmentName:
+          type: [string, "null"]
+        code:
+          type: [string, "null"]
+          description: Código da posição ou o código extraído. Nulo no grupo sem código.
+        amount:
+          type: string
+          description: Soma do grupo em BRL, 2 casas.
+        count:
+          type: integer
+          minimum: 1
+        sharePercent:
+          type: string
+          description: Participação no total do período, 1 casa decimal, HALF_EVEN.
+    InvestmentIncomePossibleDuplicate:
+      type: object
+      required:
+        - transactionId
+        - date
+        - amount
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        amount:
+          type: string
+          description: Valor do crédito em BRL, 2 casas.
     WealthOverview:
       type: object
       required:

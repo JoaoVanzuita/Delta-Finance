@@ -55,7 +55,11 @@ test('investimentos preservam valor atual, proventos e resultados distintos', as
   await expect(page.getByText('Resultado informado pela instituição')).toBeVisible()
   await expect(page.getByText('Resultado estimado', { exact: true })).toBeVisible()
   await expect(page.getByText(/O resultado estimado não é rendimento realizado/)).toBeVisible()
-  await expect(page.getByText(/não são receita do Dashboard/i)).toBeVisible()
+  await expect(page.getByText('Instituição', { exact: true }).first()).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Proventos' }).click()
+  const income = page.getByRole('region', { name: 'Proventos', exact: true })
+  await expect(income.getByRole('heading', { name: 'Por ativo' })).toBeVisible()
 })
 
 test('cartões e faturas mantêm status, saldo devedor e origem', async ({ page }) => {

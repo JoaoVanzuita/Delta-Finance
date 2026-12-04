@@ -679,6 +679,22 @@ function income(db: Db) {
   for (const [month, entry] of months) {
     byMonth.push({ month, amount: entry.amount.toFixed(2), count: entry.count })
   }
+  const assets = new Map<string, { item: (typeof items)[number]; amount: number; count: number }>()
+  for (const item of items) {
+    const key = item.investmentId ?? item.code ?? ''
+    const entry = assets.get(key) ?? { item, amount: 0, count: 0 }
+    entry.amount += Number(item.amount)
+    entry.count += 1
+    assets.set(key, entry)
+  }
+  const byAsset = [...assets.values()].map(({ item, amount, count }) => ({
+    investmentId: item.investmentId,
+    investmentName: item.investmentName,
+    code: item.code,
+    amount: amount.toFixed(2),
+    count,
+    sharePercent: (total === 0 ? 0 : (amount / total) * 100).toFixed(1),
+  }))
   const hasManual = items.some((item) => item.source === 'MANUAL')
   const hasProvider = items.some((item) => item.source === 'PROVIDER')
   return {
@@ -687,6 +703,7 @@ function income(db: Db) {
     total: total.toFixed(2),
     source: hasManual && hasProvider ? 'MIXED' : hasProvider ? 'PROVIDER' : 'MANUAL',
     byMonth,
+    byAsset,
     items,
   }
 }

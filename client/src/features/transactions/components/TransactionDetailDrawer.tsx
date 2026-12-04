@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import { FileText, History, ReceiptText, RotateCcw } from 'lucide-react'
 import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -48,6 +50,7 @@ export function TransactionDetailDrawer({
   onCorrect,
   onApplySimilar,
   onCreateRule,
+  returnLink,
 }: {
   readonly transaction: Transaction | null
   readonly open: boolean
@@ -57,6 +60,7 @@ export function TransactionDetailDrawer({
   readonly onCorrect: (transaction: Transaction) => void
   readonly onApplySimilar?: (transaction: Transaction) => void
   readonly onCreateRule?: (transaction: Transaction) => void
+  readonly returnLink?: ReactNode
 }) {
   const queryClient = useQueryClient()
   const transactionId = transaction?.id
@@ -120,6 +124,7 @@ export function TransactionDetailDrawer({
         </div>
       }
     >
+      {returnLink}
       {detailQuery.isError ? (
         <Alert variant="danger" title="Não foi possível carregar os detalhes">
           <p>

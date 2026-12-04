@@ -171,6 +171,7 @@ async function installStub(page: Page) {
           total: '0.00',
           source: 'UNAVAILABLE',
           byMonth: [],
+          byAsset: [],
           items: [],
         }),
       })

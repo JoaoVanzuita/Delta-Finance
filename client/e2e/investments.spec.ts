@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
 /**
@@ -198,6 +199,16 @@ const INCOME = {
   total: '12.50',
   source: 'PROVIDER',
   byMonth: [{ month: '2026-10', amount: '12.50', count: 1 }],
+  byAsset: [
+    {
+      investmentId: 'holding-1',
+      investmentName: 'FII Alfa',
+      code: 'AAAA11',
+      amount: '12.50',
+      count: 1,
+      sharePercent: '100.0',
+    },
+  ],
   items: [
     {
       id: null,
@@ -213,6 +224,79 @@ const INCOME = {
       editable: false,
     },
   ],
+}
+
+/** Proventos sintéticos com as três origens e um manual marcado pelo servidor. */
+const BANK_INCOME = {
+  ...INCOME,
+  total: '100.60',
+  source: 'MIXED',
+  byMonth: [{ month: '2026-10', amount: '100.60', count: 3 }],
+  byAsset: [
+    {
+      investmentId: 'holding-2',
+      investmentName: 'FII Beta',
+      code: 'BBBB11',
+      amount: '88.10',
+      count: 2,
+      sharePercent: '87.6',
+    },
+    {
+      investmentId: 'holding-1',
+      investmentName: 'FII Alfa',
+      code: 'AAAA11',
+      amount: '12.50',
+      count: 1,
+      sharePercent: '12.4',
+    },
+  ],
+  items: [
+    ...INCOME.items,
+    {
+      id: 'manual-duplicado',
+      date: '2026-10-18',
+      investmentId: 'holding-2',
+      investmentName: 'FII Beta',
+      code: 'BBBB11',
+      type: 'EQUITY',
+      incomeType: 'RENT',
+      amount: '45.00',
+      description: null,
+      source: 'MANUAL',
+      editable: true,
+      transactionId: null,
+      possibleDuplicate: { transactionId: 'tx-beta', date: '2026-10-16', amount: '43.10' },
+    },
+    {
+      id: null,
+      date: '2026-10-16',
+      investmentId: 'holding-2',
+      investmentName: 'FII Beta',
+      code: 'BBBB11',
+      type: 'EQUITY',
+      incomeType: 'RENT',
+      amount: '43.10',
+      description: null,
+      source: 'BANK',
+      editable: false,
+      transactionId: 'tx-beta',
+      possibleDuplicate: null,
+    },
+  ],
+}
+
+const BANK_TRANSACTION = {
+  id: 'tx-beta',
+  accountId: 'account-1',
+  source: 'IMPORTED',
+  status: 'POSTED',
+  type: 'CREDIT',
+  amount: '43.10',
+  currency: 'BRL',
+  postedOn: '2026-10-16',
+  description: 'RENDIMENTOS BBBB11',
+  categoryName: 'Rendimentos',
+  editedFields: [],
 }
 
 interface Holding {
@@ -248,11 +332,14 @@ async function installStub(page: Page, overrides: Overrides = {}): Promise<void>
     ...holding,
   }))
   const baseIncome = overrides.income ?? INCOME
-  const providerIncomeItems = baseIncome.items.filter((item) => !item.editable)
-  let manualIncomes: Array<Record<string, unknown>> = []
+  const baseItems: Array<Record<string, unknown>> = baseIncome.items
+  const importedItems = baseItems.filter((item) => item.source !== 'MANUAL')
+  let manualIncomes: Array<Record<string, unknown>> = baseItems.filter(
+    (item) => item.source === 'MANUAL',
+  )
 
   function currentIncome() {
-    const items = [...providerIncomeItems, ...manualIncomes].sort((left, right) =>
+    const items = [...importedItems, ...manualIncomes].sort((left, right) =>
       String(right.date).localeCompare(String(left.date)),
     )
     const total = items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
@@ -264,19 +351,11 @@ async function installStub(page: Page, overrides: Overrides = {}): Promise<void>
       entry.count += 1
       months.set(month, entry)
     }
-    const hasProvider = items.some((item) => item.source === 'PROVIDER')
-    const hasManual = items.some((item) => item.source === 'MANUAL')
+    const sources = [...new Set(items.map((item) => String(item.source)))]
     return {
       ...baseIncome,
       total: total.toFixed(2),
-      source:
-        hasProvider && hasManual
-          ? 'MIXED'
-          : hasProvider
-            ? 'PROVIDER'
-            : hasManual
-              ? 'MANUAL'
-              : 'UNAVAILABLE',
+      source: sources.length > 1 ? 'MIXED' : (sources[0] ?? 'UNAVAILABLE'),
       byMonth: [...months.entries()].map(([month, entry]) => ({
         month,
         amount: entry.amount.toFixed(2),
@@ -387,6 +466,27 @@ async function installStub(page: Page, overrides: Overrides = {}): Promise<void>
       const id = path.split('/').pop()
       manualIncomes = manualIncomes.filter((item) => item.id !== id)
       return route.fulfill({ status: 204 })
+    }
+    if (path === '/transactions/tx-beta') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(BANK_TRANSACTION),
+      })
+    }
+    if (path === '/transactions/tx-beta/category-history' || path === '/transactions') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [], hasMore: false, total: null, coverage: null }),
+      })
+    }
+    if (path === '/accounts' || path === '/categories') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [] }),
+      })
     }
     if (path === '/investments/holdings') {
       const status = url.searchParams.get('status') ?? 'ALL'
@@ -511,7 +611,7 @@ test('registra provento manual e custo informado', async ({ page }) => {
   await expect(card.getByText('R$ 112,50')).toBeVisible()
 })
 
-test('explica ausência de proventos sem inventar dados', async ({ page }) => {
+test('mostra o período quando não há proventos', async ({ page }) => {
   await installStub(page, {
     overview: {
       ...OVERVIEW,
@@ -532,6 +632,7 @@ test('explica ausência de proventos sem inventar dados', async ({ page }) => {
       total: '0.00',
       source: 'UNAVAILABLE',
       byMonth: [],
+      byAsset: [],
       items: [],
     },
   })
@@ -539,7 +640,59 @@ test('explica ausência de proventos sem inventar dados', async ({ page }) => {
 
   await expect(page.getByText('Cobertura de investimentos não informada')).toBeVisible()
   await page.getByRole('tab', { name: 'Proventos' }).click()
-  await expect(page.getByText('Nenhum provento no período')).toBeVisible()
+  await expect(page.getByText('Nenhum provento entre 27/10/2025 e 27/10/2026.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Posições manuais' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /importar/i })).toHaveCount(0)
 })
+
+async function expectNoViolations(page: Page): Promise<void> {
+  const { violations } = await new AxeBuilder({ page: page as never })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  expect(violations.map((violation) => violation.id)).toEqual([])
+}
+
+for (const width of [375, 768, 1280]) {
+  test(`proventos de conta: origem, lançamento e retorno em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await installStub(page, {
+      overview: { ...OVERVIEW, incomeLast12Months: '100.60', incomeSource: 'MIXED' },
+      income: BANK_INCOME as unknown as typeof INCOME,
+    })
+    await page.goto('/investments')
+
+    await expect(page.getByText('Mais de uma origem')).toBeVisible()
+    await page.getByRole('tab', { name: 'Proventos' }).click()
+    const income = page.getByRole('region', { name: 'Proventos', exact: true })
+    await expect(income.getByText('Possível duplicidade').filter({ visible: true })).toBeVisible()
+    const link = income
+      .getByRole('link', { name: 'Abrir lançamento de BBBB11 de 16/10/2026' })
+      .filter({ visible: true })
+    await expect(link).toBeVisible()
+    await expectNoViolations(page)
+    await page.screenshot({
+      path: test.info().outputPath(`proventos-${width}.png`),
+      fullPage: true,
+    })
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(overflow).toBeLessThanOrEqual(0)
+
+    // Somente teclado: abrir o lançamento e voltar para a aba.
+    await link.focus()
+    await expect(link).toBeFocused()
+    await page.keyboard.press('Enter')
+    const detail = page.getByRole('dialog', { name: 'Detalhes da transação' })
+    await expect(detail.getByText('RENDIMENTOS BBBB11').first()).toBeVisible()
+    const back = detail.getByRole('link', { name: 'Voltar para Investimentos' })
+    await expectNoViolations(page)
+    await back.focus()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/investments\?tab=income$/)
+    await expect(page.getByRole('tab', { name: 'Proventos' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+  })
+}

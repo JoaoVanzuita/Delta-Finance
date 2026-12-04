@@ -298,7 +298,13 @@ export function TransactionsPage() {
 
   const directTransactionId = searchParams.get('transactionId')
   const returnToParam = searchParams.get('returnTo')
-  const returnTo = returnToParam?.startsWith('/budgets') ? returnToParam : undefined
+  const fromInvestments =
+    returnToParam === '/investments' || Boolean(returnToParam?.startsWith('/investments?'))
+  const returnTo =
+    fromInvestments || returnToParam?.startsWith('/budgets')
+      ? (returnToParam ?? undefined)
+      : undefined
+  const returnLabel = fromInvestments ? 'Voltar para Investimentos' : 'Voltar à composição'
   const directDetailQuery = useQuery({
     queryKey: queryKeys.transactionDetail(directTransactionId ?? ''),
     queryFn: () => transactionsApi.transaction(directTransactionId as string),
@@ -312,6 +318,14 @@ export function TransactionsPage() {
     loaded.find((transaction) => transaction.id === activeDetailId) ??
     directDetailQuery.data ??
     null
+  const investmentsReturn = (
+    <Link
+      to={returnTo ?? '/investments'}
+      className="inline-flex min-h-11 items-center text-body-sm font-semibold text-action underline underline-offset-4"
+    >
+      Voltar para Investimentos
+    </Link>
+  )
   const resultLabel =
     total == null
       ? transactionsQuery.isFetching
@@ -741,6 +755,10 @@ export function TransactionsPage() {
         </>
       ) : null}
 
+      {fromInvestments && !detail && !(directTransactionId && directDetailQuery.isError)
+        ? investmentsReturn
+        : null}
+
       {filtersOpen ? (
         <TransactionFiltersDrawer
           open
@@ -759,7 +777,7 @@ export function TransactionsPage() {
             to={returnTo ?? '/transactions'}
             className="mt-2 inline-block text-action underline underline-offset-4"
           >
-            {returnTo ? 'Voltar à composição' : 'Voltar para transações'}
+            {returnTo ? returnLabel : 'Voltar para transações'}
           </Link>
         </Alert>
       ) : null}
@@ -768,6 +786,7 @@ export function TransactionsPage() {
         open={Boolean(detail)}
         transaction={detail}
         onClose={closeDetail}
+        returnLink={fromInvestments ? investmentsReturn : undefined}
         accountName={detail ? (accountNames.get(detail.accountId) ?? 'Conta') : undefined}
         categoryName={
           detail?.categoryName ??

@@ -651,3 +651,61 @@ describe('exclusão de lançamento manual', () => {
     )
   })
 })
+
+describe('retorno para a origem do lançamento', () => {
+  beforeEach(() => {
+    document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  const back = '&returnTo=%2Finvestments%3Ftab%3Dincome'
+
+  it('volta para Investimentos pelo detalhe e depois de fechá-lo', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderTransactions(`/transactions?transactionId=manual-fora-da-lista${back}`)
+
+    const dialog = await screen.findByRole('dialog', { name: 'Detalhes da transação' })
+    expect(within(dialog).getByRole('link', { name: 'Voltar para Investimentos' })).toHaveAttribute(
+      'href',
+      '/investments?tab=income',
+    )
+    expect(screen.queryByText('Voltar à composição')).not.toBeInTheDocument()
+
+    await user.click(within(dialog).getAllByRole('button', { name: 'Fechar' })[0] as HTMLElement)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('link', { name: 'Voltar para Investimentos' })).toHaveAttribute(
+      'href',
+      '/investments?tab=income',
+    )
+  })
+
+  function stubMissing() {
+    const mock = stubApi()
+    const fallback = mock.getMockImplementation()!
+    mock.mockImplementation((url: string, init: RequestInit) =>
+      url.includes('/transactions/ausente')
+        ? jsonResponse({ code: 'NOT_FOUND' }, 404)
+        : fallback(url, init),
+    )
+  }
+
+  it.each([
+    [back, 'Voltar para Investimentos', '/investments?tab=income'],
+    ['&returnTo=%2Finvestments', 'Voltar para Investimentos', '/investments'],
+    ['&returnTo=%2Fbudgets%2F2026-11', 'Voltar à composição', '/budgets/2026-11'],
+    ['&returnTo=https%3A%2F%2Fexample.test', 'Voltar para transações', '/transactions'],
+    ['&returnTo=%2F%2Fexample.test', 'Voltar para transações', '/transactions'],
+    ['&returnTo=%2Finvestments-x', 'Voltar para transações', '/transactions'],
+    ['&returnTo=%2Foutra', 'Voltar para transações', '/transactions'],
+  ])('com %s oferece %s', async (query, label, href) => {
+    stubMissing()
+    renderTransactions(`/transactions?transactionId=ausente${query}`)
+
+    expect(await screen.findByRole('link', { name: label })).toHaveAttribute('href', href)
+  })
+})

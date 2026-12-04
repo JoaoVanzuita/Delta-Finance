@@ -528,8 +528,14 @@ As áreas administrativas compartilham `SettingsLayout`
   texto diferencia aporte (caixa que entra) de aplicação (compra do ativo) e
   deixa claro que aporte não é receita nem despesa.
 - **Proventos:** total do período, gráfico mensal, agrupamento por ativo, lista de
-  lançamentos e cadastro/edição manual em drawer. O texto deixa explícito que
-  proventos não entram automaticamente no Dashboard.
+  lançamentos e cadastro/edição manual em drawer. Cada item indica a origem
+  “Instituição”, “Manual” ou “Conta de investimento”. O item de conta é somente
+  leitura e oferece “Abrir lançamento”; em Transações, “Voltar para
+  Investimentos” retorna à aba. Um manual próximo de um crédito de conta recebe o
+  selo “Possível duplicidade”, e o formulário avisa sem bloquear. A aba não tem
+  filtro de período; sem proventos, informa o intervalo consultado. O crédito de
+  conta que corresponde a um registro da instituição ou manual é exibido uma vez
+  só ([regra](../specs/010-proventos-conta-investimento/spec.md)).
 - **API:** `GET /api/v1/investments/overview`,
   `GET /api/v1/investments/holdings`, `GET /api/v1/investments/history`,
   `GET /api/v1/investments/income`,
@@ -558,8 +564,9 @@ As áreas administrativas compartilham `SettingsLayout`
 - **`InvestmentHoldings`** e **`InvestmentHoldingDrawer`**: cards compactos e
   detalhes do provedor, resultado estimado e configuração de custo/classificação.
 - **`InvestmentIncomeChart`** e **`InvestmentIncomeSection`**: gráfico mensal,
-  agrupamento por ativo, lista e ações de proventos manuais.
-- **`InvestmentIncomeForm`**: provento manual em drawer, vinculado a uma posição.
+  agrupamento por ativo, lista e ações (abrir lançamento ou editar manual).
+- **`InvestmentIncomeForm`**: provento manual em drawer, vinculado a uma posição,
+  com aviso quando já há crédito de conta próximo da data.
 
 ---
 

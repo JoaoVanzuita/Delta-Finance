@@ -199,6 +199,10 @@ class InvestmentDashboardIT extends PostgresTestBase {
     assertThat(income.path("items").get(0).path("amount").asString()).isEqualTo("12.50");
     assertThat(income.path("byMonth")).hasSize(1);
     assertThat(income.path("byMonth").get(0).path("amount").asString()).isEqualTo("12.50");
+    assertThat(income.path("byAsset")).hasSize(1);
+    assertThat(income.path("byAsset").get(0).path("amount").asString()).isEqualTo("12.50");
+    assertThat(income.path("byAsset").get(0).path("count").asInt())
+        .isEqualTo(income.path("items").size());
   }
 
   @Test

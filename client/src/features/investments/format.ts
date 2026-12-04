@@ -28,3 +28,14 @@ export function formatUnitPrice(
 export function formatReferenceDate(value: string | null | undefined): string {
   return formatDateShared(value, { fallback: 'Não informada' })
 }
+
+/** Dia e mês de uma data civil ISO, sem deslocamento de fuso. */
+export function formatDayMonth(value: string): string {
+  return `${value.slice(8, 10)}/${value.slice(5, 7)}`
+}
+
+/** Lançamento de origem de um provento, com retorno para a aba Proventos. */
+export function incomeTransactionHref(transactionId: string): string {
+  const params = new URLSearchParams({ transactionId, returnTo: '/investments?tab=income' })
+  return `/transactions?${params.toString()}`
+}
