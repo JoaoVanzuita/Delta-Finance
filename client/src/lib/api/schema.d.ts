@@ -1566,10 +1566,612 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recurring/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Horizonte de previsão do titular */
+        get: operations["getRecurringSettings"];
+        /**
+         * Altera os dias de previsão
+         * @description Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro.
+         */
+        put: operations["putRecurringSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista regras */
+        get: operations["listRecurringRules"];
+        put?: never;
+        /**
+         * Cria uma regra com identidade estável da intenção
+         * @description Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro.
+         */
+        post: operations["createRecurringRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring/rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulta uma regra */
+        get: operations["getRecurringRule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edita termos a partir de hoje
+         * @description Chave ausente preserva; null remove categoria ou estimativa variável. Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro.
+         */
+        patch: operations["updateRecurringRule"];
+        trace?: never;
+    };
+    "/recurring/rules/{id}/lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pausa, retoma ou encerra
+         * @description Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro.
+         */
+        post: operations["changeRecurringRuleLifecycle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring/rules/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Revisões e decisões de uma regra */
+        get: operations["getRecurringRuleHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring/occurrences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Agenda e histórico de datas previstas */
+        get: operations["listRecurringOccurrences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Previsto em aberto do mês inteiro
+         * @description from e to no mesmo mês; conta bancária e categoria não restringem o total.
+         */
+        get: operations["getRecurringSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring/occurrences/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalhe de uma data prevista */
+        get: operations["getRecurringOccurrence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring/occurrences/{id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lançamentos elegíveis, sem pré-seleção */
+        get: operations["listRecurringCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring/occurrences/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prévia somente leitura do par */
+        post: operations["previewRecurringMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring/occurrences/{id}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirma o par revisado
+         * @description Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro.
+         */
+        post: operations["confirmRecurringMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring/occurrences/{id}/ignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Afasta apenas o par da sugestão
+         * @description Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro.
+         */
+        post: operations["ignoreRecurringSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring/occurrences/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pula ou reabre a data
+         * @description Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro.
+         */
+        post: operations["decideRecurringOccurrence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring/matches/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Desfaz o vínculo pela sua versão
+         * @description Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro.
+         */
+        post: operations["undoRecurringMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        RecurringReference: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        RecurringSettings: {
+            horizonDays: number;
+            version: number;
+            /** Format: date */
+            today: string;
+            /** Format: date */
+            endsOn: string;
+        };
+        RecurringSettingsRequest: {
+            horizonDays: number;
+            expectedVersion: number;
+        };
+        RecurringRule: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            /** @enum {string} */
+            state: "ACTIVE" | "PAUSED" | "ENDED";
+            /** Format: date */
+            effectiveOn: string;
+            name: string;
+            /** @enum {string} */
+            direction: "INCOME" | "EXPENSE";
+            /** Format: uuid */
+            accountId: string;
+            account: components["schemas"]["RecurringReference"] | null;
+            currency: string;
+            /** Format: uuid */
+            categoryId: string | null;
+            category: components["schemas"]["RecurringReference"] | null;
+            /** @enum {string} */
+            frequency: "WEEKLY" | "MONTHLY" | "YEARLY";
+            /** Format: date */
+            firstExpectedOn: string;
+            /** @enum {string} */
+            amountMode: "FIXED" | "VARIABLE";
+            amount: string | null;
+            /** Format: date */
+            nextExpectedOn: string | null;
+            /** Format: date */
+            generatedFrom: string | null;
+            /** Format: date */
+            generatedThrough: string | null;
+            actions: ("EDIT" | "PAUSE" | "RESUME" | "END")[];
+        };
+        RecurringRuleList: {
+            items: components["schemas"]["RecurringRule"][];
+            nextCursor: string | null;
+        };
+        RecurringRuleCreateRequest: {
+            /** Format: uuid */
+            ruleId: string;
+            name: string;
+            /** @enum {string} */
+            direction: "INCOME" | "EXPENSE";
+            /** Format: uuid */
+            accountId: string;
+            currency: string;
+            /** Format: uuid */
+            categoryId?: string | null;
+            /** @enum {string} */
+            frequency: "WEEKLY" | "MONTHLY" | "YEARLY";
+            /** Format: date */
+            firstExpectedOn: string;
+            /** @enum {string} */
+            amountMode: "FIXED" | "VARIABLE";
+            amount?: string | null;
+        };
+        RecurringRuleUpdateRequest: {
+            name?: string;
+            /** @enum {string} */
+            direction?: "INCOME" | "EXPENSE";
+            /** Format: uuid */
+            accountId?: string;
+            currency?: string;
+            /** Format: uuid */
+            categoryId?: string | null;
+            /** @enum {string} */
+            frequency?: "WEEKLY" | "MONTHLY" | "YEARLY";
+            /** Format: date */
+            firstExpectedOn?: string;
+            /** @enum {string} */
+            amountMode?: "FIXED" | "VARIABLE";
+            amount?: string | null;
+            expectedVersion: number;
+        };
+        RecurringLifecycleRequest: {
+            /** @enum {string} */
+            action: "PAUSE" | "RESUME" | "END";
+            expectedVersion: number;
+        };
+        RecurringOccurrence: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            ruleId: string;
+            name: string;
+            /** @enum {string} */
+            state: "UPCOMING" | "DUE" | "OVERDUE" | "MATCHED" | "SKIPPED";
+            /** Format: date */
+            expectedOn: string;
+            /** @enum {string} */
+            amountMode: "FIXED" | "VARIABLE";
+            amount: string | null;
+            currency: string;
+            /** @enum {string} */
+            direction: "INCOME" | "EXPENSE";
+            /** Format: uuid */
+            accountId: string;
+            account: components["schemas"]["RecurringReference"] | null;
+            category: components["schemas"]["RecurringReference"] | null;
+            version: number;
+            inAgenda: boolean;
+        };
+        RecurringCoverage: {
+            complete: boolean;
+            /** Format: date */
+            gapFrom: string | null;
+            /** Format: date */
+            gapTo: string | null;
+        };
+        RecurringAgenda: {
+            items: components["schemas"]["RecurringOccurrence"][];
+            nextCursor: string | null;
+            /** Format: date */
+            today: string;
+            zone: string;
+            /** Format: date */
+            generatedThrough: string;
+            coverage: components["schemas"]["RecurringCoverage"];
+        };
+        RecurringGroup: {
+            knownAmount: string | null;
+            openCount: number;
+            unknownCount: number;
+            partial: boolean;
+        };
+        RecurringSummaryGroup: {
+            /** @enum {string} */
+            direction: "INCOME" | "EXPENSE";
+            currency: string;
+            knownAmount: string | null;
+            openCount: number;
+            unknownCount: number;
+            partial: boolean;
+        };
+        RecurringSummary: {
+            /** @enum {string} */
+            scope: "MONTH_ALL";
+            period: string;
+            /** Format: date */
+            today: string;
+            groups: components["schemas"]["RecurringSummaryGroup"][];
+        };
+        RecurringDifference: {
+            magnitude: string;
+            /** @enum {string} */
+            relation: "LOWER" | "HIGHER" | "EQUAL";
+        };
+        RecurringImpact: {
+            month: string;
+            /** @enum {string} */
+            direction: "INCOME" | "EXPENSE";
+            currency: string;
+            /** @enum {string} */
+            scope: "MONTH_ALL";
+            before: components["schemas"]["RecurringGroup"];
+            after: components["schemas"]["RecurringGroup"];
+            difference: components["schemas"]["RecurringDifference"] | null;
+        };
+        RecurringMatchIdentity: {
+            /** Format: uuid */
+            matchId: string;
+            version: number;
+            /** Format: uuid */
+            transactionId: string;
+        };
+        RecurringTransaction: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "PENDING" | "POSTED" | "SOURCE_REMOVED" | "RECONCILED";
+            /** Format: date */
+            postedOn: string;
+            effectiveAmount: string;
+            currency: string;
+            /** @enum {string} */
+            direction: "INCOME" | "EXPENSE";
+            account: components["schemas"]["RecurringReference"] | null;
+            category: components["schemas"]["RecurringReference"] | null;
+            description: string | null;
+            source: string;
+        };
+        RecurringExtract: {
+            origin: string;
+            /** Format: date-time */
+            lastUpdatedAt: string | null;
+            updateFailed: boolean;
+            partialCoverage: boolean;
+        };
+        RecurringHistoryTransaction: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            postedOn: string | null;
+            amount: string | null;
+            description: string | null;
+        };
+        RecurringTerms: {
+            name: string;
+            /** @enum {string} */
+            direction: "INCOME" | "EXPENSE";
+            currency: string;
+            /** @enum {string} */
+            frequency: "WEEKLY" | "MONTHLY" | "YEARLY";
+            /** Format: date */
+            firstExpectedOn: string;
+            /** @enum {string} */
+            amountMode: "FIXED" | "VARIABLE";
+            amount: string | null;
+        };
+        RecurringHistoryEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            actor: "OWNER" | "SYSTEM";
+            /** @enum {string} */
+            action: "CREATED" | "EDITED" | "PAUSED" | "RESUMED" | "ENDED" | "SKIPPED" | "REOPENED" | "SUGGESTION_IGNORED" | "MATCH_CONFIRMED" | "MATCH_UNDONE" | "MATCH_INVALIDATED";
+            version: number;
+            /** Format: date */
+            effectiveOn: string | null;
+            reason: string | null;
+            /** Format: uuid */
+            occurrenceId: string | null;
+            /** Format: date */
+            expectedOn: string | null;
+            transaction: components["schemas"]["RecurringHistoryTransaction"] | null;
+            terms: components["schemas"]["RecurringTerms"] | null;
+        };
+        RecurringHistory: {
+            items: components["schemas"]["RecurringHistoryEntry"][];
+            nextCursor: string | null;
+        };
+        RecurringOccurrenceDetail: {
+            occurrence: components["schemas"]["RecurringOccurrence"];
+            match: components["schemas"]["RecurringMatchIdentity"] | null;
+            transaction: components["schemas"]["RecurringTransaction"] | null;
+            returnsToAgendaOnUndo: boolean;
+            extract: components["schemas"]["RecurringExtract"] | null;
+            decisions: components["schemas"]["RecurringHistoryEntry"][];
+        };
+        RecurringCandidate: {
+            transaction: components["schemas"]["RecurringTransaction"];
+            reasons: ("EXACT_AMOUNT" | "SAME_DAY" | "NEAR_DATE" | "SAME_CATEGORY")[];
+            divergences: ("AMOUNT_DIFFERS" | "DATE_OUTSIDE_WINDOW" | "CATEGORY_DIFFERS" | "PREVIOUSLY_IGNORED")[];
+        };
+        RecurringCandidatePage: {
+            items: components["schemas"]["RecurringCandidate"][];
+            nextCursor: string | null;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            extract: components["schemas"]["RecurringExtract"] | null;
+        };
+        RecurringPreviewRequest: {
+            /** Format: uuid */
+            transactionId: string;
+            /** @enum {string} */
+            mode: "SUGGESTED" | "MANUAL";
+        };
+        RecurringPreview: {
+            /** @enum {string} */
+            mode: "SUGGESTED" | "MANUAL";
+            occurrence: components["schemas"]["RecurringOccurrence"];
+            transaction: components["schemas"]["RecurringTransaction"];
+            impact: components["schemas"]["RecurringImpact"];
+            reviewToken: string;
+        };
+        RecurringMatchRequest: {
+            /** Format: uuid */
+            transactionId: string;
+            /** @enum {string} */
+            mode: "SUGGESTED" | "MANUAL";
+            reviewToken: string;
+        };
+        RecurringMatchOutcome: {
+            match: components["schemas"]["RecurringMatchIdentity"];
+            occurrence: components["schemas"]["RecurringOccurrence"];
+            transaction: components["schemas"]["RecurringTransaction"];
+            impact: components["schemas"]["RecurringImpact"];
+        };
+        RecurringIgnoreRequest: {
+            /** Format: uuid */
+            transactionId: string;
+            expectedVersion: number;
+        };
+        RecurringIgnoreOutcome: {
+            occurrence: components["schemas"]["RecurringOccurrence"];
+            /** Format: uuid */
+            transactionId: string;
+            /** @enum {string} */
+            state: "IGNORED";
+        };
+        RecurringDecisionRequest: {
+            /** @enum {string} */
+            action: "SKIP" | "REOPEN";
+            expectedVersion: number;
+        };
+        RecurringDecisionOutcome: {
+            occurrence: components["schemas"]["RecurringOccurrence"];
+            impact: components["schemas"]["RecurringImpact"];
+            returnsToAgenda: boolean;
+        };
+        RecurringUndoRequest: {
+            expectedVersion: number;
+        };
+        RecurringUndoOutcome: {
+            /** Format: uuid */
+            matchId: string;
+            matchVersion: number;
+            /** @enum {string} */
+            matchState: "UNDONE";
+            occurrence: components["schemas"]["RecurringOccurrence"];
+            impact: components["schemas"]["RecurringImpact"];
+            returnsToAgenda: boolean;
+        };
         Problem: {
             type: string;
             title: string;
@@ -3560,7 +4162,7 @@ export interface components {
     };
     parameters: {
         PathId: string;
-        /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+        /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
         IdempotencyKey: string;
         Cursor: string;
         Limit: number;
@@ -4553,7 +5155,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -4604,7 +5206,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -4629,7 +5231,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -4688,7 +5290,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -4767,7 +5369,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -4795,7 +5397,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -4842,7 +5444,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -4894,7 +5496,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -4918,7 +5520,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -5167,7 +5769,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -5199,7 +5801,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -5231,7 +5833,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -5263,7 +5865,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -5295,7 +5897,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -5357,7 +5959,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Chave de idempotência por operação, aceita apenas em transações, itens de fatura e pagamentos de fatura. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -6854,6 +7456,722 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getRecurringSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putRecurringSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringSettings"];
+                };
+            };
+            /** @description JSON ou parâmetro malformado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description CSRF ausente ou inválido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listRecurringRules: {
+        parameters: {
+            query?: {
+                state?: "ACTIVE" | "PAUSED" | "ENDED";
+                accountId?: string;
+                categoryId?: string;
+                cursor?: string;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRuleList"];
+                };
+            };
+            /** @description JSON ou parâmetro malformado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    createRecurringRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringRuleCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRule"];
+                };
+            };
+            /** @description JSON ou parâmetro malformado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description CSRF ausente ou inválido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getRecurringRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateRecurringRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringRuleUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRule"];
+                };
+            };
+            /** @description JSON ou parâmetro malformado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description CSRF ausente ou inválido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    changeRecurringRuleLifecycle: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringLifecycleRequest"];
+            };
+        };
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRule"];
+                };
+            };
+            /** @description JSON ou parâmetro malformado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description CSRF ausente ou inválido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getRecurringRuleHistory: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                cursor?: string;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringHistory"];
+                };
+            };
+            /** @description JSON ou parâmetro malformado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listRecurringOccurrences: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                accountId?: string;
+                categoryId?: string;
+                direction?: "INCOME" | "EXPENSE";
+                currency?: string;
+                state?: "UPCOMING" | "DUE" | "OVERDUE" | "MATCHED" | "SKIPPED";
+                cursor?: string;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringAgenda"];
+                };
+            };
+            /** @description JSON ou parâmetro malformado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getRecurringSummary: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                currency?: string;
+                direction?: "INCOME" | "EXPENSE";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringSummary"];
+                };
+            };
+            /** @description JSON ou parâmetro malformado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getRecurringOccurrence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOccurrenceDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listRecurringCandidates: {
+        parameters: {
+            query: {
+                mode: "SUGGESTED" | "MANUAL";
+                from?: string;
+                to?: string;
+                cursor?: string;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringCandidatePage"];
+                };
+            };
+            /** @description JSON ou parâmetro malformado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    previewRecurringMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringPreview"];
+                };
+            };
+            /** @description JSON ou parâmetro malformado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description CSRF ausente ou inválido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    confirmRecurringMatch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringMatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringMatchOutcome"];
+                };
+            };
+            /** @description JSON ou parâmetro malformado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description CSRF ausente ou inválido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    ignoreRecurringSuggestion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringIgnoreRequest"];
+            };
+        };
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringIgnoreOutcome"];
+                };
+            };
+            /** @description JSON ou parâmetro malformado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description CSRF ausente ou inválido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    decideRecurringOccurrence: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringDecisionOutcome"];
+                };
+            };
+            /** @description JSON ou parâmetro malformado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description CSRF ausente ou inválido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    undoRecurringMatch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringUndoRequest"];
+            };
+        };
+        responses: {
+            /** @description Resposta privada, sem cache. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringUndoOutcome"];
+                };
+            };
+            /** @description JSON ou parâmetro malformado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description CSRF ausente ou inválido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableEntity"];

@@ -1,5 +1,6 @@
 package com.deltafinance.privacy.application;
 
+import com.deltafinance.accounts.application.ImportedDataDiscardedEvent;
 import com.deltafinance.connections.application.SyncJobService;
 import com.deltafinance.integrations.application.IntegrationService;
 import com.deltafinance.integrations.application.IntegrationView;
@@ -7,6 +8,7 @@ import com.deltafinance.shared.audit.AuditEventType;
 import com.deltafinance.shared.audit.AuditService;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,12 +27,15 @@ public class DisconnectService {
   private final SyncJobService syncJobService;
   private final JdbcTemplate jdbcTemplate;
   private final AuditService auditService;
+  private final ApplicationEventPublisher eventPublisher;
 
   public DisconnectService(
       IntegrationService integrationService,
       SyncJobService syncJobService,
       JdbcTemplate jdbcTemplate,
-      AuditService auditService) {
+      AuditService auditService,
+      ApplicationEventPublisher eventPublisher) {
+    this.eventPublisher = eventPublisher;
     this.integrationService = integrationService;
     this.syncJobService = syncJobService;
     this.jdbcTemplate = jdbcTemplate;
@@ -47,6 +52,13 @@ public class DisconnectService {
 
     int deletedAccounts = 0;
     if (deleteImportedData) {
+      eventPublisher.publishEvent(
+          new ImportedDataDiscardedEvent(
+              userId,
+              jdbcTemplate.queryForList(
+                  "select id from financial_account where user_id = ? and origin = 'IMPORTED'",
+                  UUID.class,
+                  userId)));
       deletedAccounts =
           jdbcTemplate.update(
               "delete from financial_account where user_id = ? and origin = 'IMPORTED'", userId);

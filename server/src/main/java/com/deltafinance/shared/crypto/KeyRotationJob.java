@@ -135,6 +135,12 @@ public class KeyRotationJob {
           new Field("goal_allocation", "allocated_amount"),
           new Field("goal_progress_snapshot", "current_value"),
           new Field("goal_progress_snapshot", "remaining"),
+          new Field("recurring_rule", "name"),
+          new Field("recurring_rule", "amount"),
+          new Field("recurring_occurrence", "name"),
+          new Field("recurring_occurrence", "amount"),
+          new Field("recurring_match", "observed_amount"),
+          new Field("recurring_history", "details", false),
           // Respostas de replay têm TTL de 24 h, mas ainda podem existir durante a rotação.
           new Field("idempotency_key", "response_body", false));
 

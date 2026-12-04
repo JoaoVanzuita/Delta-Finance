@@ -27,6 +27,13 @@ import org.springframework.dao.DataIntegrityViolationException;
  */
 class MigrationIT extends PostgresTestBase {
 
+  /** Outras suítes compartilham o contexto em cache: o schema volta sempre à versão atual. */
+  @org.junit.jupiter.api.AfterEach
+  void restaurarSchemaAtual() {
+    cleanDatabase();
+    migrate();
+  }
+
   @Test
   void aplicaTodasAsMigracoesEmBancoVazio() {
     cleanDatabase();
@@ -359,6 +366,187 @@ class MigrationIT extends PostgresTestBase {
                     manualId,
                     importedId))
         .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
+  void v034CriaRecorrenciaEmBancoVindoDaV033SemAlterarDados() {
+    cleanDatabase();
+    migrateTo("033");
+    UUID userId = insertRecurringUser("migration.recurring");
+    UUID accountId = insertRecurringAccount(userId);
+    UUID categoryId = insertRecurringCategory(userId);
+    UUID transactionId = UUID.randomUUID();
+    insertTransaction(transactionId, userId, accountId, categoryId, "MANUAL", "{}");
+
+    migrate();
+
+    for (String table :
+        new String[] {
+          "recurring_preference",
+          "recurring_rule",
+          "recurring_occurrence",
+          "recurring_match",
+          "recurring_history",
+          "transaction_material_revision",
+          "idempotency_privacy_generation"
+        }) {
+      assertThat(tableExists(table)).as(table).isTrue();
+    }
+    assertThat(columnExists("idempotency_key", "privacy_generation")).isTrue();
+    assertThat(indexExists("recurring_match_active_occurrence_uk")).isTrue();
+    assertThat(indexExists("recurring_match_active_transaction_uk")).isTrue();
+    assertThat(indexExists("recurring_match_ignored_pair_uk")).isTrue();
+    assertThat(count("recurring_rule")).isZero();
+    // Base estável: dados preexistentes não ganham linha de revisão.
+    assertThat(count("transaction_material_revision")).isZero();
+  }
+
+  @Test
+  void v034GaranteUnicidadesEscopoERevisaoMaterial() {
+    cleanDatabase();
+    migrate();
+    UUID userId = insertRecurringUser("migration.recurring.a");
+    UUID otherId = insertRecurringUser("migration.recurring.b");
+    UUID accountId = insertRecurringAccount(userId);
+    UUID categoryId = insertRecurringCategory(userId);
+    UUID firstRule = insertRecurringRule(userId, accountId);
+    UUID secondRule = insertRecurringRule(userId, accountId);
+    UUID first = insertRecurringOccurrence(userId, firstRule, accountId);
+    UUID second = insertRecurringOccurrence(userId, secondRule, accountId);
+
+    assertThat(first).isNotEqualTo(second);
+    assertThatThrownBy(() -> insertRecurringOccurrence(userId, firstRule, accountId))
+        .hasMessageContaining("recurring_occurrence_rule_date_uk");
+    assertThatThrownBy(() -> insertRecurringOccurrence(otherId, firstRule, accountId, "2027-06-05"))
+        .hasMessageContaining("recurring_occurrence_rule_fk");
+
+    UUID transactionId = UUID.randomUUID();
+    insertTransaction(transactionId, userId, accountId, categoryId, "MANUAL", "{}");
+    insertRecurringMatch(userId, first, transactionId, "ACTIVE");
+    assertThatThrownBy(() -> insertRecurringMatch(userId, second, transactionId, "ACTIVE"))
+        .hasMessageContaining("recurring_match_active_transaction_uk");
+    assertThatThrownBy(() -> insertRecurringMatch(userId, first, UUID.randomUUID(), "ACTIVE"))
+        .hasMessageContaining("recurring_match_active_occurrence_uk");
+    insertRecurringMatch(userId, second, transactionId, "IGNORED");
+    assertThatThrownBy(() -> insertRecurringMatch(userId, second, transactionId, "IGNORED"))
+        .hasMessageContaining("recurring_match_ignored_pair_uk");
+    assertThatThrownBy(() -> insertRecurringMatch(otherId, first, transactionId, "UNDONE"))
+        .hasMessageContaining("recurring_match_occurrence_fk");
+
+    // Revisão material: perda e recuperação avançam duas vezes; edição irrelevante não avança.
+    jdbcTemplate.update(
+        "update transaction set notes_enc = ? where id = ?", new byte[] {9}, transactionId);
+    assertThat(revision(userId, transactionId)).isZero();
+    jdbcTemplate.update("update transaction set status = 'RECONCILED' where id = ?", transactionId);
+    jdbcTemplate.update("update transaction set status = 'POSTED' where id = ?", transactionId);
+    assertThat(revision(userId, transactionId)).isZero();
+    jdbcTemplate.update("update transaction set status = 'PENDING' where id = ?", transactionId);
+    jdbcTemplate.update("update transaction set status = 'POSTED' where id = ?", transactionId);
+    assertThat(revision(userId, transactionId)).isEqualTo(2);
+
+    // A exclusão física não é bloqueada, conserva a decisão e avança a revisão.
+    jdbcTemplate.update("delete from transaction where id = ?", transactionId);
+    assertThat(count("recurring_match")).isEqualTo(2);
+    assertThat(revision(userId, transactionId)).isEqualTo(3);
+
+    jdbcTemplate.update("delete from app_user where id = ?", userId);
+    assertThat(count("recurring_match")).isZero();
+    assertThat(count("transaction_material_revision")).isZero();
+  }
+
+  private long revision(UUID userId, UUID transactionId) {
+    return jdbcTemplate.queryForObject(
+        "select coalesce(max(revision), 0) from transaction_material_revision"
+            + " where user_id = ? and transaction_id = ?",
+        Long.class,
+        userId,
+        transactionId);
+  }
+
+  private int count(String table) {
+    return jdbcTemplate.queryForObject("select count(*) from " + table, Integer.class);
+  }
+
+  private UUID insertRecurringUser(String username) {
+    UUID userId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into app_user (id, username_normalized, username_display, password_hash, status,"
+            + " created_at, updated_at, version) values (?, ?, ?, 'hash', 'ACTIVE', now(), now(), 0)",
+        userId,
+        username,
+        username);
+    return userId;
+  }
+
+  private UUID insertRecurringAccount(UUID userId) {
+    UUID accountId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into financial_account (id, user_id, origin, type, currency, status, created_at,"
+            + " updated_at, version) values (?, ?, 'MANUAL', 'BANK', 'BRL', 'ACTIVE', now(), now(), 0)",
+        accountId,
+        userId);
+    return accountId;
+  }
+
+  private UUID insertRecurringCategory(UUID userId) {
+    UUID categoryId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into category (id, user_id, name_enc, normalized_name_hash, kind, active,"
+            + " created_at, updated_at, version) values (?, ?, ?, ?, 'OTHER', true, now(), now(), 0)",
+        categoryId,
+        userId,
+        new byte[] {1},
+        new byte[] {2});
+    return categoryId;
+  }
+
+  private UUID insertRecurringRule(UUID userId, UUID accountId) {
+    UUID ruleId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into recurring_rule (id, user_id, state, effective_on, first_expected_on,"
+            + " frequency, account_id, currency, direction, name_enc, amount_mode, intent_hash,"
+            + " created_at, updated_at) values (?, ?, 'ACTIVE', current_date, current_date,"
+            + " 'MONTHLY', ?, 'BRL', 'EXPENSE', ?, 'VARIABLE', ?, now(), now())",
+        ruleId,
+        userId,
+        accountId,
+        new byte[] {1},
+        new byte[] {2});
+    return ruleId;
+  }
+
+  private UUID insertRecurringOccurrence(UUID userId, UUID ruleId, UUID accountId) {
+    return insertRecurringOccurrence(userId, ruleId, accountId, "2027-05-05");
+  }
+
+  private UUID insertRecurringOccurrence(
+      UUID userId, UUID ruleId, UUID accountId, String expectedOn) {
+    UUID occurrenceId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into recurring_occurrence (id, user_id, rule_id, expected_on, rule_version,"
+            + " name_enc, amount_mode, currency, direction, account_id, availability, created_at,"
+            + " updated_at) values (?, ?, ?, cast(? as date), 1, ?, 'VARIABLE', 'BRL',"
+            + " 'EXPENSE', ?, 'ACTIVE', now(), now())",
+        occurrenceId,
+        userId,
+        ruleId,
+        expectedOn,
+        new byte[] {1},
+        accountId);
+    return occurrenceId;
+  }
+
+  private void insertRecurringMatch(
+      UUID userId, UUID occurrenceId, UUID transactionId, String state) {
+    jdbcTemplate.update(
+        "insert into recurring_match (id, user_id, occurrence_id, transaction_id, origin, state,"
+            + " criterion_version, observed_revision, decided_at, created_at, updated_at)"
+            + " values (?, ?, ?, ?, 'MANUAL', ?, 1, 0, now(), now(), now())",
+        UUID.randomUUID(),
+        userId,
+        occurrenceId,
+        transactionId,
+        state);
   }
 
   private void insertTransaction(

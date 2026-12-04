@@ -49,6 +49,10 @@ class KeyRotationIT extends PostgresTestBase {
   private UUID investmentIncomeId;
   private UUID budgetLimitId;
   private UUID budgetIntentId;
+  private UUID recurringRuleId;
+  private UUID recurringOccurrenceId;
+  private UUID recurringMatchId;
+  private UUID recurringHistoryId;
 
   @BeforeEach
   void setUp() {
@@ -172,6 +176,60 @@ class KeyRotationIT extends PostgresTestBase {
     budgetLimitId = UUID.randomUUID();
     budgetIntentId = UUID.randomUUID();
     insertPostMvpRows(now);
+    insertRecurringRows(now);
+  }
+
+  private void insertRecurringRows(Timestamp now) {
+    recurringRuleId = UUID.randomUUID();
+    recurringOccurrenceId = UUID.randomUUID();
+    recurringMatchId = UUID.randomUUID();
+    recurringHistoryId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into recurring_rule (id, user_id, version, state, effective_on,"
+            + " first_expected_on, frequency, account_id, currency, direction, name_enc,"
+            + " amount_mode, intent_hash, created_at, updated_at) values (?, ?, 1, 'ACTIVE',"
+            + " '2026-10-01', '2026-10-05', 'MONTHLY', ?, 'BRL', 'EXPENSE', ?, 'VARIABLE', ?, ?, ?)",
+        recurringRuleId,
+        user.id(),
+        accountId,
+        encrypt(recurringRuleId, "recurring_rule", "name", "Previsão rotacionada"),
+        new byte[] {1},
+        now,
+        now);
+    jdbcTemplate.update(
+        "insert into recurring_occurrence (id, user_id, rule_id, expected_on, rule_version,"
+            + " name_enc, amount_mode, amount_enc, currency, direction, account_id, availability,"
+            + " created_at, updated_at) values (?, ?, ?, '2026-10-05', 1, ?, 'FIXED', ?, 'BRL',"
+            + " 'EXPENSE', ?, 'ACTIVE', ?, ?)",
+        recurringOccurrenceId,
+        user.id(),
+        recurringRuleId,
+        encrypt(recurringOccurrenceId, "recurring_occurrence", "name", "Data rotacionada"),
+        encrypt(recurringOccurrenceId, "recurring_occurrence", "amount", "10.00"),
+        accountId,
+        now,
+        now);
+    jdbcTemplate.update(
+        "insert into recurring_match (id, user_id, occurrence_id, transaction_id, origin, state,"
+            + " criterion_version, observed_revision, observed_posted_on, observed_amount_enc,"
+            + " decided_at, created_at, updated_at) values (?, ?, ?, ?, 'MANUAL', 'ACTIVE', 1, 0,"
+            + " '2026-10-01', ?, ?, ?, ?)",
+        recurringMatchId,
+        user.id(),
+        recurringOccurrenceId,
+        transactionId,
+        encrypt(recurringMatchId, "recurring_match", "observed_amount", "-10.00"),
+        now,
+        now,
+        now);
+    jdbcTemplate.update(
+        "insert into recurring_history (id, user_id, rule_id, action, actor, version, details_enc,"
+            + " occurred_at) values (?, ?, ?, 'CREATED', 'OWNER', 1, ?, ?)",
+        recurringHistoryId,
+        user.id(),
+        recurringRuleId,
+        encrypt(recurringHistoryId, "recurring_history", "details", "{}"),
+        now);
   }
 
   private void insertPostMvpRows(Timestamp now) {
@@ -498,6 +556,31 @@ class KeyRotationIT extends PostgresTestBase {
         "manual_cost_basis");
     assertRotated(investmentIncomeId, "investment_income", "amount", "description");
     assertRotated(budgetLimitId, "monthly_budget_limit", "limit_amount");
+    assertRotated(recurringRuleId, "recurring_rule", "name");
+    // Estimativa ausente continua ausente após a rotação.
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select amount_enc is null from recurring_rule where id = ?",
+                Boolean.class,
+                recurringRuleId))
+        .isTrue();
+    assertRotated(recurringOccurrenceId, "recurring_occurrence", "name");
+    assertRotated(recurringOccurrenceId, "recurring_occurrence", "amount");
+    assertRotated(recurringMatchId, "recurring_match", "observed_amount");
+    assertRotated(recurringHistoryId, "recurring_history", "details");
+    // Contexto autenticado trocado não decifra.
+    byte[] sealed =
+        jdbcTemplate.queryForObject(
+            "select amount_enc from recurring_occurrence where id = ?",
+            byte[].class,
+            recurringOccurrenceId);
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () ->
+                cryptoService.decrypt(
+                    sealed,
+                    new CryptoContext(
+                        user.id(), "recurring_match", "observed_amount", recurringOccurrenceId)))
+        .isInstanceOf(RuntimeException.class);
     assertThat(
             rotatedCrypto.decryptString(
                 jdbcTemplate.queryForObject(

@@ -19,10 +19,25 @@ public final class CardPaymentDescription {
   private CardPaymentDescription() {}
 
   public static boolean looksLikePayment(String description) {
-    String normalized =
-        Normalizer.normalize(description == null ? "" : description, Normalizer.Form.NFD)
-            .replaceAll("\\p{M}", "")
-            .toLowerCase(Locale.ROOT);
+    String normalized = normalize(description);
     return PAYMENT_TERMS.stream().anyMatch(normalized::contains);
+  }
+
+  /**
+   * Pagamento que nomeia a fatura ou o cartão.
+   *
+   * <p>Usado onde não há tipo nem categoria para restringir o contexto: "boleto" ou "pagamento"
+   * sozinhos descrevem contas comuns, como aluguel, e não bastam.
+   */
+  public static boolean looksLikeBillPayment(String description) {
+    String normalized = normalize(description);
+    return PAYMENT_TERMS.stream().anyMatch(normalized::contains)
+        && (normalized.contains("fatura") || normalized.contains("cartao"));
+  }
+
+  private static String normalize(String description) {
+    return Normalizer.normalize(description == null ? "" : description, Normalizer.Form.NFD)
+        .replaceAll("\\p{M}", "")
+        .toLowerCase(Locale.ROOT);
   }
 }

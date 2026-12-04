@@ -3,7 +3,7 @@ import type { RouteObject } from 'react-router'
 
 import { routes } from '@/app/router'
 
-/** Achata folhas de rota (index, path final e wildcard) sem perder as 28 entradas atuais. */
+/** Achata folhas de rota (index, path final e wildcard) sem perder as 29 entradas atuais. */
 function routePaths(routeList: readonly RouteObject[], parentPath = ''): string[] {
   const result: string[] = []
   for (const route of routeList) {
@@ -36,7 +36,7 @@ describe('tabela de rotas', () => {
   it('preserva as 28 entradas atuais, incluindo públicas, contextuais e 404', () => {
     const paths = routePaths(routes)
 
-    expect(paths).toHaveLength(28)
+    expect(paths).toHaveLength(29)
     expect(paths).toEqual(
       expect.arrayContaining([
         '/',
@@ -44,6 +44,7 @@ describe('tabela de rotas', () => {
         '/register',
         '/dashboard',
         '/budgets',
+        '/recurring',
         '/accounts',
         '/accounts/new',
         '/accounts/:id',

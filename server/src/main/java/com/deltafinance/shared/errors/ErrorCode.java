@@ -53,5 +53,11 @@ public final class ErrorCode {
   // Reconciliação (F04).
   public static final String MATCH_INCOMPATIBLE = "MATCH_INCOMPATIBLE";
 
+  // Previsões (F07). Nenhuma mensagem identifica quem ocupa um recurso alheio.
+  public static final String RECURRING_REVIEW_CHANGED = "RECURRING_REVIEW_CHANGED";
+  public static final String RECURRING_VERSION_CONFLICT = "RECURRING_VERSION_CONFLICT";
+  public static final String RECURRING_MATCH_CONFLICT = "RECURRING_MATCH_CONFLICT";
+  public static final String RECURRING_RECEIPT_REVOKED = "RECURRING_RECEIPT_REVOKED";
+
   private ErrorCode() {}
 }

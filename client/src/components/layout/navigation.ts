@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Calculator,
+  CalendarClock,
   CreditCard,
   GitCompareArrows,
   Landmark,
@@ -31,7 +32,7 @@ export interface NavigationGroup {
 }
 
 /**
- * Arquitetura da informação: cinco grupos e quatorze destinos existentes.
+ * Arquitetura da informação: cinco grupos e quinze destinos existentes.
  *
  * Rotina primeiro, administração ao final. Nenhuma URL é criada, removida ou renomeada.
  */
@@ -63,6 +64,7 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
     items: [
       { to: '/goals', label: 'Metas', icon: Target },
       { to: '/budgets', label: 'Orçamento', icon: Calculator },
+      { to: '/recurring', label: 'Previsões', icon: CalendarClock },
       { to: '/investments', label: 'Investimentos', icon: TrendingUp },
       { to: '/wealth', label: 'Patrimônio', icon: Landmark },
     ],

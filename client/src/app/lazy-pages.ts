@@ -17,6 +17,11 @@ export const BudgetsPage = lazy(() =>
     default: module.BudgetsPage,
   })),
 )
+export const RecurringPage = lazy(() =>
+  import('@/features/recurring/pages/RecurringPage').then((module) => ({
+    default: module.RecurringPage,
+  })),
+)
 export const AccountsPage = lazy(() =>
   import('@/features/accounts/pages/AccountsPage').then((module) => ({
     default: module.AccountsPage,

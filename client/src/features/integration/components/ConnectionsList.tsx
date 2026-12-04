@@ -6,7 +6,7 @@ import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { ApiError } from '@/lib/api/problem'
 import { plural } from '@/lib/format'
-import { invalidateIntegrationViews } from '@/lib/invalidation'
+import { invalidateIntegrationViews, purgeRecurringViews } from '@/lib/invalidation'
 
 import { connectionsApi, type Connection, type ReservedBalanceTreatment } from '@/lib/api/finance'
 import { ConnectionQualityDrawer } from './ConnectionQualityDrawer'
@@ -85,6 +85,7 @@ export function ConnectionsList({
     mutationFn: (input: { id: string; deleteHistory: boolean }) =>
       connectionsApi.removeConnection(input.id, input.deleteHistory),
     onSuccess: (_result, input) => {
+      if (input.deleteHistory) purgeRecurringViews(queryClient)
       setRemovingId(null)
       setError(null)
       setMessage(

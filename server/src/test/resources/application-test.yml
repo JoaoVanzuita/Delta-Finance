@@ -11,6 +11,9 @@ spring:
       minimum-idle: 1
 
 delta:
+  recurring:
+    # Testes chamam a manutenção explicitamente.
+    scheduler-enabled: false
   sync:
     scheduler-enabled: false
     jitter: 0s

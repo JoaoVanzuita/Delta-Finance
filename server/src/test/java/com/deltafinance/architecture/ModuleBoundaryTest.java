@@ -41,7 +41,8 @@ class ModuleBoundaryTest {
     "com.deltafinance.privacy..",
     "com.deltafinance.investments..",
     "com.deltafinance.wealth..",
-    "com.deltafinance.goals.."
+    "com.deltafinance.goals..",
+    "com.deltafinance.recurring.."
   };
 
   private static final String[] FINANCIAL_MODULES = {
@@ -57,7 +58,8 @@ class ModuleBoundaryTest {
     "com.deltafinance.privacy..",
     "com.deltafinance.investments..",
     "com.deltafinance.wealth..",
-    "com.deltafinance.goals.."
+    "com.deltafinance.goals..",
+    "com.deltafinance.recurring.."
   };
 
   @ArchTest
@@ -177,7 +179,8 @@ class ModuleBoundaryTest {
               "com.deltafinance.wealth.application..",
               "com.deltafinance.goals.application..",
               "com.deltafinance.privacy.application..",
-              "com.deltafinance.reconciliation.application..")
+              "com.deltafinance.reconciliation.application..",
+              "com.deltafinance.recurring.application..")
           .should()
           .callMethodWhere(
               com.tngtech.archunit.base.DescribedPredicate.describe(
@@ -187,6 +190,32 @@ class ModuleBoundaryTest {
                           && call.getTarget().getOwner().isAssignableTo(Repository.class)))
           .because(
               "leitura por ID de recurso financeiro deve passar pelo OwnershipGuard e falhar com 404");
+
+  @ArchTest
+  static final ArchRule recorrenciaNaoGravaNemComandaFatosFinanceiros =
+      ArchRuleDefinition.noClasses()
+          .that()
+          .resideInAPackage("com.deltafinance.recurring..")
+          .should()
+          .dependOnClassesThat()
+          .areAssignableTo(Repository.class)
+          .orShould()
+          .dependOnClassesThat()
+          .haveNameMatching(
+              ".*\\.(ManualTransactionService|TransactionCorrectionService"
+                  + "|TransactionImportService|InvoicePaymentService|InvoiceItemService"
+                  + "|InternalMatchService|InternalMatchDecisionService)")
+          .because("previsões só leem os fatos; nunca pagam, lançam ou conciliam");
+
+  @ArchTest
+  static final ArchRule produtoresNaoDependemDaRecorrencia =
+      ArchRuleDefinition.noClasses()
+          .that()
+          .resideOutsideOfPackage("com.deltafinance.recurring..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("com.deltafinance.recurring..")
+          .because("a recorrência é consumidora; nenhum produtor volta a depender dela");
 
   private static ArchCondition<JavaClass> naoDeclararBuscaPorIdSemUsuario() {
     return new ArchCondition<>("não declarar findById/getById/deleteById/existsById") {

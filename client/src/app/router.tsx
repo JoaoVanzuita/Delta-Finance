@@ -11,6 +11,7 @@ import {
   AccountSettingsPage,
   AccountsPage,
   BudgetsPage,
+  RecurringPage,
   CardDetailPage,
   CardsPage,
   CategoriesPage,
@@ -62,6 +63,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: 'dashboard', element: <DashboardPage /> },
           { path: 'budgets', element: <BudgetsPage /> },
+          { path: 'recurring', element: <RecurringPage /> },
           { path: 'accounts', element: <AccountsPage /> },
           { path: 'accounts/new', element: <ManualAccountPage /> },
           { path: 'accounts/:id', element: <AccountDetailPage /> },

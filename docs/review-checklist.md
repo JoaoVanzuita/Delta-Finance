@@ -165,3 +165,19 @@ testes automatizados e o `verify`.
 - [x] Exceção registrada para o aceite com cinco participantes
       (SC-001/SC-004): dispensado neste ambiente; roteiro e evidência
       alternativa em `specs/008-orcamento-mensal-categoria/quickstart.md`.
+
+## F07 — Lançamentos recorrentes
+
+- [x] Leitura, busca, resumo, cursor, prévia e comandos usam o titular da
+      sessão; IDs alheios respondem 404 indistinguível (`Recurring*ContractIT`).
+- [x] Escritas exigem CSRF; respostas usam `no-store`.
+- [x] Prever, associar e desfazer não alteram saldo, extrato, fatura nem
+      orçamento (`RecurringRealizedIT`, `RecurringCardIT`).
+- [x] Um vínculo ativo por ocorrência e por lançamento sob disputa
+      (`RecurringMatchConcurrencyIT`).
+- [x] Nome e quantias cifrados, com rotação, exportação, exclusão de titular e
+      expurgo no descarte (`KeyRotationIT`, `ExportIT`, `RecurringPrivacyIT`).
+- [x] Copy, axe e larguras de 320 a 1280 px nas telas da F07.
+- [ ] Compreensão da prévia com cinco pessoas (SC-002).
+- [ ] Planos de consulta em extrato denso.
+- [ ] Smoke integrado com API e banco reais pela interface.

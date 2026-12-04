@@ -10,7 +10,7 @@ executadas pelo Flyway.
 
 - Nome: `V<versão>__<descrição>.sql`, versão numérica crescente e imutável.
 - Uma migração aplicada **nunca** é editada; correções exigem nova versão.
-- A próxima migração é `V034` (a árvore vigente termina em `V033`); não reutilize
+- A próxima migração é `V035` (a árvore vigente termina em `V034`); não reutilize
   números de migrações já aplicadas.
 - Toda migração deve ser compatível com a versão anterior da aplicação durante
   o deploy (expand/contract), porque server antigo e novo podem coexistir por

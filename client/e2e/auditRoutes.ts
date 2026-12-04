@@ -17,6 +17,7 @@ export const AUDIT_ROUTES: readonly AuditRoute[] = [
   { path: '/register', name: 'cadastro', authenticated: false },
   { path: '/rota-inexistente', name: '404 público', authenticated: false },
   { path: '/dashboard', name: 'dashboard' },
+  { path: '/recurring', name: 'previsões' },
   { path: '/accounts', name: 'contas' },
   { path: '/accounts/acc-cash', name: 'detalhe de conta manual' },
   { path: '/accounts/acc-bank', name: 'detalhe de conta importada' },

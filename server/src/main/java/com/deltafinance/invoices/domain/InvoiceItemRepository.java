@@ -40,6 +40,19 @@ public interface InvoiceItemRepository extends JpaRepository<InvoiceItem, UUID> 
       """)
   List<UUID> findInstallmentTransactionIds(@Param("userId") UUID userId);
 
+  /** Compras que originaram um conjunto de parcelas: duas ou mais ativas na mesma transação. */
+  @Query(
+      """
+      select i.transactionId from InvoiceItem i
+      where i.userId = :userId
+        and i.transactionId is not null
+        and i.totalInstallments > 1
+        and i.removedAt is null
+      group by i.transactionId
+      having count(i) > 1
+      """)
+  List<UUID> findAggregatedPlanTransactionIds(@Param("userId") UUID userId);
+
   /** Parcelas vinculadas a transação no intervalo, opcionalmente de um cartão. */
   @Query(
       """

@@ -3,6 +3,7 @@ package com.deltafinance.connections.application;
 import com.deltafinance.accounts.application.AccountImportResult;
 import com.deltafinance.accounts.application.AccountImportService;
 import com.deltafinance.accounts.application.AccountQueryService;
+import com.deltafinance.accounts.application.ImportedDataDiscardedEvent;
 import com.deltafinance.accounts.domain.ReservedBalanceTreatment;
 import com.deltafinance.connections.domain.ConnectionStatus;
 import com.deltafinance.connections.domain.PluggyConnection;
@@ -40,6 +41,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -80,6 +82,7 @@ public class ConnectionService {
   private final ConnectionQualityRecorder qualityRecorder;
   private final JdbcTemplate jdbcTemplate;
   private final Clock clock;
+  private final ApplicationEventPublisher eventPublisher;
 
   public ConnectionService(
       PluggyConnectionRepository connectionRepository,
@@ -104,7 +107,9 @@ public class ConnectionService {
       ConnectionCoverageService coverageService,
       ConnectionQualityRecorder qualityRecorder,
       JdbcTemplate jdbcTemplate,
-      Clock clock) {
+      Clock clock,
+      ApplicationEventPublisher eventPublisher) {
+    this.eventPublisher = eventPublisher;
     this.connectionRepository = connectionRepository;
     this.integrationService = integrationService;
     this.authClient = authClient;
@@ -413,6 +418,14 @@ public class ConnectionService {
       // Notas/categorizações das transações importadas ficam como metadados históricos cifrados,
       // antes de as transações serem apagadas. O fingerprint não permite reidentificar a origem.
       archiveDeletionMetadata(userId, connectionId);
+      eventPublisher.publishEvent(
+          new ImportedDataDiscardedEvent(
+              userId,
+              jdbcTemplate.queryForList(
+                  "select id from financial_account where user_id = ? and connection_id = ?",
+                  UUID.class,
+                  userId,
+                  connectionId)));
       deletedAccounts =
           jdbcTemplate.update(
               "delete from financial_account where user_id = ? and connection_id = ?",

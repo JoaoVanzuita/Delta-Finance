@@ -149,6 +149,31 @@ public class InvoiceReportingService {
     return Set.copyOf(itemRepository.findInstallmentTransactionIds(userId));
   }
 
+  /** Origens que a recorrência não pode selecionar, resolvidas pela identidade do lançamento. */
+  public record SettlementNature(
+      Set<UUID> aggregatedPlanOrigins, Set<UUID> paymentSourceTransactions) {}
+
+  /**
+   * Distingue a compra que apenas originou um conjunto de parcelas (dois ou mais itens ativos) da
+   * parcela com lançamento próprio, e reconhece a perna de pagamento em qualquer ciclo.
+   */
+  public SettlementNature settlementNature(UUID userId, Collection<UUID> transactionIds) {
+    Set<UUID> aggregated =
+        itemRepository.findAggregatedPlanTransactionIds(userId).stream()
+            .filter(transactionIds::contains)
+            .collect(Collectors.toSet());
+    Set<UUID> payments =
+        paymentRepository
+            .findByUserIdAndPaidOnGreaterThanEqualAndPaidOnLessThanOrderByPaidOnAscIdAsc(
+                userId, LocalDate.of(1, 1, 1), LocalDate.of(9999, 12, 31))
+            .stream()
+            .filter(payment -> "CONFIRMED".equals(payment.getStatus().name()))
+            .map(InvoicePayment::getSourceTransactionId)
+            .filter(transactionIds::contains)
+            .collect(Collectors.toSet());
+    return new SettlementNature(aggregated, payments);
+  }
+
   /** Parcelas vinculadas a transação no intervalo, para substituir o valor total da compra. */
   public List<InvoiceReportItem> installmentItems(
       UUID userId, LocalDate from, LocalDate toExclusive, UUID accountId) {

@@ -21,6 +21,8 @@ export async function invalidateDashboard(queryClient: QueryClient): Promise<voi
     invalidate(queryClient, queryKeys.dashboardEntries),
     invalidate(queryClient, queryKeys.budgets),
     invalidate(queryClient, queryKeys.budgetEntriesPrefix),
+    // Previsões leem o extrato e a fatura: nenhuma decisão ou candidato antigo sobrevive.
+    invalidate(queryClient, queryKeys.recurring),
     // Mantém o contador de Reconciliação da navegação coerente após mutações.
     invalidate(queryClient, queryKeys.syncStatus),
   ])
@@ -127,6 +129,14 @@ export async function invalidateReconciliationViews(queryClient: QueryClient): P
     invalidate(queryClient, queryKeys.invoices),
     invalidateDashboard(queryClient),
   ])
+}
+
+/**
+ * Descarte do extrato: o cache é removido, não apenas marcado como antigo, para que nenhum
+ * comprovante expurgado reapareça enquanto a agenda é relida.
+ */
+export function purgeRecurringViews(queryClient: QueryClient): void {
+  queryClient.removeQueries({ queryKey: queryKeys.recurring })
 }
 
 /**

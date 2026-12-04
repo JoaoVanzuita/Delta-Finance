@@ -1624,6 +1624,194 @@ class ExportDatasetCatalog {
               return row;
             }),
         new ExportDataset(
+            "recurring_preferences",
+            List.of("id", "horizonDays", "createdAt", "updatedAt"),
+            "select id, user_id, horizon_days, created_at, updated_at"
+                + " from recurring_preference where user_id = ? order by id",
+            rs -> {
+              Map<String, Object> row = new LinkedHashMap<>();
+              row.put("id", uuid(rs, "id"));
+              row.put("horizonDays", rs.getObject("horizon_days", Integer.class));
+              row.put("createdAt", instant(rs, "created_at"));
+              row.put("updatedAt", instant(rs, "updated_at"));
+              return row;
+            }),
+        new ExportDataset(
+            "recurring_rules",
+            List.of(
+                "id",
+                "version",
+                "state",
+                "effectiveOn",
+                "firstExpectedOn",
+                "frequency",
+                "accountId",
+                "categoryId",
+                "currency",
+                "direction",
+                "name",
+                "amountMode",
+                "amount",
+                "createdAt"),
+            "select id, user_id, version, state, effective_on, first_expected_on, frequency, account_id, category_id, currency, direction, name_enc,"
+                + " amount_mode, amount_enc, created_at"
+                + " from recurring_rule where user_id = ? order by created_at, id",
+            rs -> {
+              Map<String, Object> row = new LinkedHashMap<>();
+              row.put("id", uuid(rs, "id"));
+              row.put("version", rs.getObject("version", Long.class));
+              row.put("state", rs.getString("state"));
+              row.put("effectiveOn", date(rs, "effective_on"));
+              row.put("firstExpectedOn", date(rs, "first_expected_on"));
+              row.put("frequency", rs.getString("frequency"));
+              row.put("accountId", uuid(rs, "account_id"));
+              row.put("categoryId", uuid(rs, "category_id"));
+              row.put("currency", rs.getString("currency"));
+              row.put("direction", rs.getString("direction"));
+              row.put(
+                  "name",
+                  decrypt(
+                      rs.getObject("user_id", UUID.class),
+                      "recurring_rule",
+                      "name",
+                      uuid(rs, "id"),
+                      rs.getBytes("name_enc")));
+              row.put("amountMode", rs.getString("amount_mode"));
+              row.put(
+                  "amount",
+                  decrypt(
+                      rs.getObject("user_id", UUID.class),
+                      "recurring_rule",
+                      "amount",
+                      uuid(rs, "id"),
+                      rs.getBytes("amount_enc")));
+              row.put("createdAt", instant(rs, "created_at"));
+              return row;
+            }),
+        new ExportDataset(
+            "recurring_occurrences",
+            List.of(
+                "id",
+                "ruleId",
+                "expectedOn",
+                "name",
+                "amountMode",
+                "amount",
+                "currency",
+                "direction",
+                "accountId",
+                "categoryId",
+                "availability",
+                "skippedAt"),
+            "select id, user_id, rule_id, expected_on, name_enc, amount_mode, amount_enc, currency, direction, account_id, category_id, availability, skipped_at"
+                + " from recurring_occurrence where user_id = ? order by expected_on, id",
+            rs -> {
+              Map<String, Object> row = new LinkedHashMap<>();
+              row.put("id", uuid(rs, "id"));
+              row.put("ruleId", uuid(rs, "rule_id"));
+              row.put("expectedOn", date(rs, "expected_on"));
+              row.put(
+                  "name",
+                  decrypt(
+                      rs.getObject("user_id", UUID.class),
+                      "recurring_occurrence",
+                      "name",
+                      uuid(rs, "id"),
+                      rs.getBytes("name_enc")));
+              row.put("amountMode", rs.getString("amount_mode"));
+              row.put(
+                  "amount",
+                  decrypt(
+                      rs.getObject("user_id", UUID.class),
+                      "recurring_occurrence",
+                      "amount",
+                      uuid(rs, "id"),
+                      rs.getBytes("amount_enc")));
+              row.put("currency", rs.getString("currency"));
+              row.put("direction", rs.getString("direction"));
+              row.put("accountId", uuid(rs, "account_id"));
+              row.put("categoryId", uuid(rs, "category_id"));
+              row.put("availability", rs.getString("availability"));
+              row.put("skippedAt", instant(rs, "skipped_at"));
+              return row;
+            }),
+        new ExportDataset(
+            "recurring_matches",
+            List.of(
+                "id",
+                "occurrenceId",
+                "transactionId",
+                "origin",
+                "state",
+                "observedPostedOn",
+                "observedAmount",
+                "reason",
+                "decidedAt",
+                "endedAt",
+                "purgedAt"),
+            "select id, user_id, occurrence_id, transaction_id, origin, state, observed_posted_on, observed_amount_enc, reason, decided_at, ended_at, purged_at"
+                + " from recurring_match where user_id = ? order by decided_at, id",
+            rs -> {
+              Map<String, Object> row = new LinkedHashMap<>();
+              row.put("id", uuid(rs, "id"));
+              row.put("occurrenceId", uuid(rs, "occurrence_id"));
+              row.put("transactionId", uuid(rs, "transaction_id"));
+              row.put("origin", rs.getString("origin"));
+              row.put("state", rs.getString("state"));
+              row.put("observedPostedOn", date(rs, "observed_posted_on"));
+              row.put(
+                  "observedAmount",
+                  decrypt(
+                      rs.getObject("user_id", UUID.class),
+                      "recurring_match",
+                      "observed_amount",
+                      uuid(rs, "id"),
+                      rs.getBytes("observed_amount_enc")));
+              row.put("reason", rs.getString("reason"));
+              row.put("decidedAt", instant(rs, "decided_at"));
+              row.put("endedAt", instant(rs, "ended_at"));
+              row.put("purgedAt", instant(rs, "purged_at"));
+              return row;
+            }),
+        new ExportDataset(
+            "recurring_history",
+            List.of(
+                "id",
+                "ruleId",
+                "occurrenceId",
+                "matchId",
+                "action",
+                "actor",
+                "version",
+                "effectiveOn",
+                "reason",
+                "details",
+                "occurredAt"),
+            "select id, user_id, rule_id, occurrence_id, match_id, action, actor, version, effective_on, reason, details_enc, occurred_at"
+                + " from recurring_history where user_id = ? order by occurred_at, sequence",
+            rs -> {
+              Map<String, Object> row = new LinkedHashMap<>();
+              row.put("id", uuid(rs, "id"));
+              row.put("ruleId", uuid(rs, "rule_id"));
+              row.put("occurrenceId", uuid(rs, "occurrence_id"));
+              row.put("matchId", uuid(rs, "match_id"));
+              row.put("action", rs.getString("action"));
+              row.put("actor", rs.getString("actor"));
+              row.put("version", rs.getObject("version", Long.class));
+              row.put("effectiveOn", date(rs, "effective_on"));
+              row.put("reason", rs.getString("reason"));
+              row.put(
+                  "details",
+                  decrypt(
+                      rs.getObject("user_id", UUID.class),
+                      "recurring_history",
+                      "details",
+                      uuid(rs, "id"),
+                      rs.getBytes("details_enc")));
+              row.put("occurredAt", instant(rs, "occurred_at"));
+              return row;
+            }),
+        new ExportDataset(
             "audit_events",
             List.of("id", "eventType", "targetType", "targetId", "metadata", "createdAt"),
             "select id, event_type, target_type, target_id, metadata::text, created_at"

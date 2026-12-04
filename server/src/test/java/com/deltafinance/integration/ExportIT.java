@@ -81,6 +81,11 @@ class ExportIT extends PostgresTestBase {
           "connections",
           "connection_product_status",
           "connection_deletion_metadata",
+          "recurring_preferences",
+          "recurring_rules",
+          "recurring_occurrences",
+          "recurring_matches",
+          "recurring_history",
           "sync_runs",
           "sync_jobs",
           "audit_events");

@@ -90,6 +90,12 @@ public class AccountDeletionService {
     int deleted = 0;
     // Módulos secundários não são alcançados pelo tombstone de app_user; apague os filhos antes
     // dos pais, sempre com escopo no titular.
+    // Recorrência: histórico, vínculos e ocorrências saem junto da regra.
+    deleted += jdbcTemplate.update("delete from recurring_history where user_id = ?", userId);
+    deleted += jdbcTemplate.update("delete from recurring_match where user_id = ?", userId);
+    deleted += jdbcTemplate.update("delete from recurring_occurrence where user_id = ?", userId);
+    deleted += jdbcTemplate.update("delete from recurring_rule where user_id = ?", userId);
+    deleted += jdbcTemplate.update("delete from recurring_preference where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from goal_progress_snapshot where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from goal_allocation where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from financial_goal where user_id = ?", userId);
@@ -119,6 +125,8 @@ public class AccountDeletionService {
     deleted += jdbcTemplate.update("delete from pluggy_connection where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from pluggy_integration where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from idempotency_key where user_id = ?", userId);
+    jdbcTemplate.update("delete from idempotency_privacy_generation where user_id = ?", userId);
+    jdbcTemplate.update("delete from transaction_material_revision where user_id = ?", userId);
     deleted +=
         jdbcTemplate.update(
             "delete from login_attempt where username_hash = ?",

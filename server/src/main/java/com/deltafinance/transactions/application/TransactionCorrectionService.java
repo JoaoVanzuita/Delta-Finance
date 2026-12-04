@@ -61,6 +61,7 @@ public class TransactionCorrectionService {
   private final CategoryNatureGuard categoryNatureGuard;
   private final CategorizationProperties categorizationProperties;
   private final Clock clock;
+  private final TransactionMaterialRevisionService revisionService;
 
   public TransactionCorrectionService(
       TransactionRepository transactionRepository,
@@ -76,7 +77,9 @@ public class TransactionCorrectionService {
       TransactionSearchIndexService searchIndexService,
       CategoryNatureGuard categoryNatureGuard,
       CategorizationProperties categorizationProperties,
-      Clock clock) {
+      Clock clock,
+      TransactionMaterialRevisionService revisionService) {
+    this.revisionService = revisionService;
     this.transactionRepository = transactionRepository;
     this.correctionRepository = correctionRepository;
     this.categoryService = categoryService;
@@ -142,6 +145,7 @@ public class TransactionCorrectionService {
             encrypt(userId, transactionId, "description_effective", next));
         transaction.markEdited("description");
         drafts.add(new CorrectionDraft("description", previous, next));
+        revisionService.recordEncryptedChange(userId, transactionId, null, null, previous, next);
         descriptionChanged = true;
       }
     }
@@ -172,6 +176,13 @@ public class TransactionCorrectionService {
         transaction.markEdited("amount");
         drafts.add(
             new CorrectionDraft("amount", previousAmount.toPlainString(), signed.toPlainString()));
+        revisionService.recordEncryptedChange(
+            userId,
+            transactionId,
+            previousAmount.toPlainString(),
+            signed.toPlainString(),
+            null,
+            null);
       }
     }
 

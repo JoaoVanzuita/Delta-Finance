@@ -9,6 +9,7 @@ import type { Page, Route } from '@playwright/test'
 
 import type { Db } from './db'
 import { seedDb } from './db'
+import { createRecurringMock } from './recurringMock'
 
 function json(route: Route, status: number, body: unknown): Promise<void> {
   return route.fulfill({
@@ -705,6 +706,8 @@ export async function installMockApi(
     .context()
     .addCookies([{ name: 'XSRF-TOKEN', value: 'csrf-token', domain: '127.0.0.1', path: '/' }])
 
+  const recurring = createRecurringMock()
+
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -722,6 +725,9 @@ export async function installMockApi(
         'Não foi possível carregar os dados agora. Tente novamente em instantes.',
       )
     }
+
+    const planned = recurring.handle(method, url, method === 'GET' ? null : request.postDataJSON())
+    if (planned) return json(route, planned.status, planned.body)
 
     // Identidade e sessão.
     if (path === '/auth/csrf') return noContent(route)

@@ -75,7 +75,18 @@ public class IdempotencyFilter extends OncePerRequestFilter {
           new ProtectedOperation("PATCH", "^/api/v1/categorization-rules/[^/]+$"),
           new ProtectedOperation("DELETE", "^/api/v1/categorization-rules/[^/]+$"),
           new ProtectedOperation("POST", "^/api/v1/categorization-rules/[^/]+/preview$"),
-          new ProtectedOperation("POST", "^/api/v1/categorization-rules/[^/]+/revert$"));
+          new ProtectedOperation("POST", "^/api/v1/categorization-rules/[^/]+/revert$"),
+          // F07: só os comandos. A prévia é leitura e fica fora do replay.
+          new ProtectedOperation("PUT", "^/api/v1/recurring/settings$"),
+          new ProtectedOperation("POST", "^/api/v1/recurring/rules$"),
+          new ProtectedOperation("PATCH", "^/api/v1/recurring/rules/[^/]+$"),
+          new ProtectedOperation("POST", "^/api/v1/recurring/rules/[^/]+/lifecycle$"),
+          new ProtectedOperation(
+              "POST", "^/api/v1/recurring/occurrences/[^/]+/(matches|ignore|decision)$"),
+          new ProtectedOperation("POST", "^/api/v1/recurring/matches/[^/]+/undo$"));
+
+  /** Comprovantes desta área podem conter dados do extrato e são revogados no expurgo. */
+  private static final String PRIVACY_SCOPED_PREFIX = "/api/v1/recurring/";
 
   private final JdbcTemplate jdbcTemplate;
   private final CryptoService cryptoService;
@@ -150,11 +161,16 @@ public class IdempotencyFilter extends OncePerRequestFilter {
 
     UUID rowId = UUID.randomUUID();
     Instant now = clock.now();
+    Long generation =
+        request.getRequestURI().startsWith(PRIVACY_SCOPED_PREFIX)
+            ? currentGeneration(userId)
+            : null;
     try {
       jdbcTemplate.update(
           "insert into idempotency_key"
-              + " (id, user_id, key, method, path, request_hash, created_at, expires_at)"
-              + " values (?, ?, ?, ?, ?, ?, ?, ?)",
+              + " (id, user_id, key, method, path, request_hash, created_at, expires_at,"
+              + " privacy_generation)"
+              + " values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
           rowId,
           userId,
           key,
@@ -162,7 +178,8 @@ public class IdempotencyFilter extends OncePerRequestFilter {
           request.getRequestURI(),
           requestHash,
           Timestamp.from(now),
-          Timestamp.from(now.plus(TTL)));
+          Timestamp.from(now.plus(TTL)),
+          generation);
     } catch (DuplicateKeyException exception) {
       Existing concurrent = find(userId, key);
       if (concurrent != null) {
@@ -200,11 +217,54 @@ public class IdempotencyFilter extends OncePerRequestFilter {
           responseBodyEnc,
           Timestamp.from(clock.now().plus(TTL)),
           rowId);
+      if (generation != null) {
+        discardBodyIfRevoked(userId, rowId, generation);
+      }
     } else {
       // Falhas do servidor não são definitivas: libera a chave para um novo retry.
       jdbcTemplate.update("delete from idempotency_key where id = ?", rowId);
     }
     responseWrapper.copyBodyToResponse();
+  }
+
+  /** Garante a linha de geração do titular e devolve o valor vigente. */
+  private long currentGeneration(UUID userId) {
+    jdbcTemplate.update(
+        "insert into idempotency_privacy_generation (user_id, generation) values (?, 0)"
+            + " on conflict (user_id) do nothing",
+        userId);
+    return jdbcTemplate.queryForObject(
+        "select generation from idempotency_privacy_generation where user_id = ?",
+        Long.class,
+        userId);
+  }
+
+  /**
+   * Um preenchimento iniciado antes do expurgo não pode repor o conteúdo.
+   *
+   * <p>O {@code for share} espera um expurgo em andamento e relê a geração confirmada.
+   */
+  private void discardBodyIfRevoked(UUID userId, UUID rowId, long generation) {
+    jdbcTemplate.update(
+        "update idempotency_key set response_body_enc = null where id = ? and user_id = ?"
+            + " and coalesce((select generation from idempotency_privacy_generation"
+            + " where user_id = ? for share), -1) <> ?",
+        rowId,
+        userId,
+        userId,
+        generation);
+  }
+
+  private boolean revoked(Existing existing) {
+    if (existing.privacyGeneration() == null) {
+      return false;
+    }
+    List<Long> current =
+        jdbcTemplate.queryForList(
+            "select generation from idempotency_privacy_generation where user_id = ?",
+            Long.class,
+            existing.userId());
+    return current.isEmpty() || !existing.privacyGeneration().equals(current.getFirst());
   }
 
   private void replayOrConflict(
@@ -216,6 +276,15 @@ public class IdempotencyFilter extends OncePerRequestFilter {
           HttpStatus.CONFLICT,
           ErrorCode.IDEMPOTENCY_KEY_REUSED,
           "Esta Idempotency-Key já foi usada com outro conteúdo.",
+          path);
+      return;
+    }
+    if (revoked(existing)) {
+      writeProblem(
+          response,
+          HttpStatus.CONFLICT,
+          ErrorCode.RECURRING_RECEIPT_REVOKED,
+          "Os dados do extrato foram removidos. Consulte o histórico da previsão.",
           path);
       return;
     }
@@ -244,8 +313,8 @@ public class IdempotencyFilter extends OncePerRequestFilter {
   private Existing find(UUID userId, String key) {
     List<Existing> rows =
         jdbcTemplate.query(
-            "select id, user_id, request_hash, response_status, response_body_enc, expires_at"
-                + " from idempotency_key where user_id = ? and key = ?",
+            "select id, user_id, request_hash, response_status, response_body_enc, expires_at,"
+                + " privacy_generation from idempotency_key where user_id = ? and key = ?",
             (rs, rowNum) ->
                 new Existing(
                     rs.getObject("id", UUID.class),
@@ -253,7 +322,8 @@ public class IdempotencyFilter extends OncePerRequestFilter {
                     rs.getBytes("request_hash"),
                     rs.getObject("response_status", Integer.class),
                     rs.getBytes("response_body_enc"),
-                    rs.getTimestamp("expires_at").toInstant()),
+                    rs.getTimestamp("expires_at").toInstant(),
+                    rs.getObject("privacy_generation", Long.class)),
             userId,
             key);
     return rows.isEmpty() ? null : rows.getFirst();
@@ -311,7 +381,8 @@ public class IdempotencyFilter extends OncePerRequestFilter {
       byte[] requestHash,
       Integer responseStatus,
       byte[] responseBodyEnc,
-      Instant expiresAt) {}
+      Instant expiresAt,
+      Long privacyGeneration) {}
 
   private record ProtectedOperation(String method, Pattern path) {
     private ProtectedOperation(String method, String path) {

@@ -9,8 +9,9 @@ info:
 
     monetários trafegam como strings decimais para evitar ponto flutuante. O
 
-    contrato cobre 80 caminhos e 109 operações no total, incluindo busca global,
-    categorização, regras locais, lotes e reconciliação da F04.
+    contrato cobre 96 caminhos e 128 operações no total, incluindo busca global,
+    categorização, regras locais, lotes e reconciliação da F04, além das
+    previsões da F07.
 
     "
   license:
@@ -39,6 +40,8 @@ tags:
     description: Resumo, categorias, série temporal e drill-down.
   - name: Budgets
     description: Orçamento mensal por categoria e limite geral do mês.
+  - name: Recurring
+    description: Previsões do titular, agenda e identificação no extrato.
   - name: Sync
     description: Estado e histórico de sincronizações.
   - name: Privacy
@@ -3014,6 +3017,748 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+  /recurring/settings:
+    get:
+      tags:
+        - Recurring
+      summary: Horizonte de previsão do titular
+      operationId: getRecurringSettings
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    put:
+      tags:
+        - Recurring
+      summary: Altera os dias de previsão
+      operationId: putRecurringSettings
+      description: "Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro."
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecurringSettingsRequest"
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringSettings"
+        "400":
+          description: JSON ou parâmetro malformado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: CSRF ausente ou inválido.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /recurring/rules:
+    get:
+      tags:
+        - Recurring
+      summary: Lista regras
+      operationId: listRecurringRules
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - ACTIVE
+              - PAUSED
+              - ENDED
+        - name: accountId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: categoryId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringRuleList"
+        "400":
+          description: JSON ou parâmetro malformado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+    post:
+      tags:
+        - Recurring
+      summary: Cria uma regra com identidade estável da intenção
+      operationId: createRecurringRule
+      description: "Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro."
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecurringRuleCreateRequest"
+      responses:
+        "201":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringRule"
+        "400":
+          description: JSON ou parâmetro malformado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: CSRF ausente ou inválido.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /recurring/rules/{id}:
+    get:
+      tags:
+        - Recurring
+      summary: Consulta uma regra
+      operationId: getRecurringRule
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringRule"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags:
+        - Recurring
+      summary: Edita termos a partir de hoje
+      operationId: updateRecurringRule
+      description: "Chave ausente preserva; null remove categoria ou estimativa variável. Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro."
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecurringRuleUpdateRequest"
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringRule"
+        "400":
+          description: JSON ou parâmetro malformado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: CSRF ausente ou inválido.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /recurring/rules/{id}/lifecycle:
+    post:
+      tags:
+        - Recurring
+      summary: "Pausa, retoma ou encerra"
+      operationId: changeRecurringRuleLifecycle
+      description: "Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro."
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecurringLifecycleRequest"
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringRule"
+        "400":
+          description: JSON ou parâmetro malformado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: CSRF ausente ou inválido.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /recurring/rules/{id}/history:
+    get:
+      tags:
+        - Recurring
+      summary: Revisões e decisões de uma regra
+      operationId: getRecurringRuleHistory
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringHistory"
+        "400":
+          description: JSON ou parâmetro malformado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /recurring/occurrences:
+    get:
+      tags:
+        - Recurring
+      summary: Agenda e histórico de datas previstas
+      operationId: listRecurringOccurrences
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: accountId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: categoryId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: direction
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - INCOME
+              - EXPENSE
+        - name: currency
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - UPCOMING
+              - DUE
+              - OVERDUE
+              - MATCHED
+              - SKIPPED
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringAgenda"
+        "400":
+          description: JSON ou parâmetro malformado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /recurring/summary:
+    get:
+      tags:
+        - Recurring
+      summary: Previsto em aberto do mês inteiro
+      operationId: getRecurringSummary
+      description: "from e to no mesmo mês; conta bancária e categoria não restringem o total."
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: currency
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: direction
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - INCOME
+              - EXPENSE
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringSummary"
+        "400":
+          description: JSON ou parâmetro malformado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /recurring/occurrences/{id}:
+    get:
+      tags:
+        - Recurring
+      summary: Detalhe de uma data prevista
+      operationId: getRecurringOccurrence
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringOccurrenceDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /recurring/occurrences/{id}/candidates:
+    get:
+      tags:
+        - Recurring
+      summary: "Lançamentos elegíveis, sem pré-seleção"
+      operationId: listRecurringCandidates
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - name: mode
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - SUGGESTED
+              - MANUAL
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringCandidatePage"
+        "400":
+          description: JSON ou parâmetro malformado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /recurring/occurrences/{id}/preview:
+    post:
+      tags:
+        - Recurring
+      summary: Prévia somente leitura do par
+      operationId: previewRecurringMatch
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecurringPreviewRequest"
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringPreview"
+        "400":
+          description: JSON ou parâmetro malformado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: CSRF ausente ou inválido.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /recurring/occurrences/{id}/matches:
+    post:
+      tags:
+        - Recurring
+      summary: Confirma o par revisado
+      operationId: confirmRecurringMatch
+      description: "Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro."
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecurringMatchRequest"
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringMatchOutcome"
+        "400":
+          description: JSON ou parâmetro malformado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: CSRF ausente ou inválido.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /recurring/occurrences/{id}/ignore:
+    post:
+      tags:
+        - Recurring
+      summary: Afasta apenas o par da sugestão
+      operationId: ignoreRecurringSuggestion
+      description: "Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro."
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecurringIgnoreRequest"
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringIgnoreOutcome"
+        "400":
+          description: JSON ou parâmetro malformado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: CSRF ausente ou inválido.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /recurring/occurrences/{id}/decision:
+    post:
+      tags:
+        - Recurring
+      summary: Pula ou reabre a data
+      operationId: decideRecurringOccurrence
+      description: "Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro."
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecurringDecisionRequest"
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringDecisionOutcome"
+        "400":
+          description: JSON ou parâmetro malformado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: CSRF ausente ou inválido.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /recurring/matches/{id}/undo:
+    post:
+      tags:
+        - Recurring
+      summary: Desfaz o vínculo pela sua versão
+      operationId: undoRecurringMatch
+      description: "Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro."
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecurringUndoRequest"
+      responses:
+        "200":
+          description: "Resposta privada, sem cache."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringUndoOutcome"
+        "400":
+          description: JSON ou parâmetro malformado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: CSRF ausente ou inválido.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
 components:
   securitySchemes:
     sessionCookie:
@@ -3037,8 +3782,8 @@ components:
       in: header
       required: false
       description:
-        Chave de idempotência por operação, aceita apenas em transações,
-        itens de fatura e pagamentos de fatura. Repetições com o mesmo método,
+        Chave de idempotência por operação, aceita em transações,
+        itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método,
         caminho, query string e corpo recebem a resposta original por 24 h; corpo
         divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o
         cabeçalho é ignorado.
@@ -3192,6 +3937,1017 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
   schemas:
+    RecurringReference:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      additionalProperties: false
+    RecurringSettings:
+      type: object
+      required:
+        - horizonDays
+        - version
+        - today
+        - endsOn
+      properties:
+        horizonDays:
+          type: integer
+          minimum: 1
+          maximum: 90
+        version:
+          type: integer
+        today:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+      additionalProperties: false
+    RecurringSettingsRequest:
+      type: object
+      required:
+        - horizonDays
+        - expectedVersion
+      properties:
+        horizonDays:
+          type: integer
+          minimum: 1
+          maximum: 90
+        expectedVersion:
+          type: integer
+      additionalProperties: false
+    RecurringRule:
+      type: object
+      required:
+        - id
+        - version
+        - state
+        - effectiveOn
+        - name
+        - direction
+        - accountId
+        - account
+        - currency
+        - categoryId
+        - category
+        - frequency
+        - firstExpectedOn
+        - amountMode
+        - amount
+        - nextExpectedOn
+        - generatedFrom
+        - generatedThrough
+        - actions
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        state:
+          type: string
+          enum:
+            - ACTIVE
+            - PAUSED
+            - ENDED
+        effectiveOn:
+          type: string
+          format: date
+        name:
+          type: string
+        direction:
+          type: string
+          enum:
+            - INCOME
+            - EXPENSE
+        accountId:
+          type: string
+          format: uuid
+        account:
+          oneOf:
+            - $ref: "#/components/schemas/RecurringReference"
+            - type: "null"
+        currency:
+          type: string
+        categoryId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        category:
+          oneOf:
+            - $ref: "#/components/schemas/RecurringReference"
+            - type: "null"
+        frequency:
+          type: string
+          enum:
+            - WEEKLY
+            - MONTHLY
+            - YEARLY
+        firstExpectedOn:
+          type: string
+          format: date
+        amountMode:
+          type: string
+          enum:
+            - FIXED
+            - VARIABLE
+        amount:
+          type:
+            - string
+            - "null"
+          pattern: "^-?\\d+(\\.\\d{1,2})?$"
+        nextExpectedOn:
+          type:
+            - string
+            - "null"
+          format: date
+        generatedFrom:
+          type:
+            - string
+            - "null"
+          format: date
+        generatedThrough:
+          type:
+            - string
+            - "null"
+          format: date
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - EDIT
+              - PAUSE
+              - RESUME
+              - END
+      additionalProperties: false
+    RecurringRuleList:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecurringRule"
+        nextCursor:
+          type:
+            - string
+            - "null"
+      additionalProperties: false
+    RecurringRuleCreateRequest:
+      type: object
+      required:
+        - ruleId
+        - name
+        - direction
+        - accountId
+        - currency
+        - frequency
+        - firstExpectedOn
+        - amountMode
+      properties:
+        ruleId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        direction:
+          type: string
+          enum:
+            - INCOME
+            - EXPENSE
+        accountId:
+          type: string
+          format: uuid
+        currency:
+          type: string
+        categoryId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        frequency:
+          type: string
+          enum:
+            - WEEKLY
+            - MONTHLY
+            - YEARLY
+        firstExpectedOn:
+          type: string
+          format: date
+        amountMode:
+          type: string
+          enum:
+            - FIXED
+            - VARIABLE
+        amount:
+          type:
+            - string
+            - "null"
+          pattern: "^-?\\d+(\\.\\d{1,2})?$"
+      additionalProperties: false
+    RecurringRuleUpdateRequest:
+      type: object
+      required:
+        - expectedVersion
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        direction:
+          type: string
+          enum:
+            - INCOME
+            - EXPENSE
+        accountId:
+          type: string
+          format: uuid
+        currency:
+          type: string
+        categoryId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        frequency:
+          type: string
+          enum:
+            - WEEKLY
+            - MONTHLY
+            - YEARLY
+        firstExpectedOn:
+          type: string
+          format: date
+        amountMode:
+          type: string
+          enum:
+            - FIXED
+            - VARIABLE
+        amount:
+          type:
+            - string
+            - "null"
+          pattern: "^-?\\d+(\\.\\d{1,2})?$"
+        expectedVersion:
+          type: integer
+      additionalProperties: false
+    RecurringLifecycleRequest:
+      type: object
+      required:
+        - action
+        - expectedVersion
+      properties:
+        action:
+          type: string
+          enum:
+            - PAUSE
+            - RESUME
+            - END
+        expectedVersion:
+          type: integer
+      additionalProperties: false
+    RecurringOccurrence:
+      type: object
+      required:
+        - id
+        - ruleId
+        - name
+        - state
+        - expectedOn
+        - amountMode
+        - amount
+        - currency
+        - direction
+        - accountId
+        - account
+        - category
+        - version
+        - inAgenda
+      properties:
+        id:
+          type: string
+          format: uuid
+        ruleId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        state:
+          type: string
+          enum:
+            - UPCOMING
+            - DUE
+            - OVERDUE
+            - MATCHED
+            - SKIPPED
+        expectedOn:
+          type: string
+          format: date
+        amountMode:
+          type: string
+          enum:
+            - FIXED
+            - VARIABLE
+        amount:
+          type:
+            - string
+            - "null"
+          pattern: "^-?\\d+(\\.\\d{1,2})?$"
+        currency:
+          type: string
+        direction:
+          type: string
+          enum:
+            - INCOME
+            - EXPENSE
+        accountId:
+          type: string
+          format: uuid
+        account:
+          oneOf:
+            - $ref: "#/components/schemas/RecurringReference"
+            - type: "null"
+        category:
+          oneOf:
+            - $ref: "#/components/schemas/RecurringReference"
+            - type: "null"
+        version:
+          type: integer
+        inAgenda:
+          type: boolean
+      additionalProperties: false
+    RecurringCoverage:
+      type: object
+      required:
+        - complete
+        - gapFrom
+        - gapTo
+      properties:
+        complete:
+          type: boolean
+        gapFrom:
+          type:
+            - string
+            - "null"
+          format: date
+        gapTo:
+          type:
+            - string
+            - "null"
+          format: date
+      additionalProperties: false
+    RecurringAgenda:
+      type: object
+      required:
+        - items
+        - nextCursor
+        - today
+        - zone
+        - generatedThrough
+        - coverage
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecurringOccurrence"
+        nextCursor:
+          type:
+            - string
+            - "null"
+        today:
+          type: string
+          format: date
+        zone:
+          type: string
+        generatedThrough:
+          type: string
+          format: date
+        coverage:
+          $ref: "#/components/schemas/RecurringCoverage"
+      additionalProperties: false
+    RecurringGroup:
+      type: object
+      required:
+        - knownAmount
+        - openCount
+        - unknownCount
+        - partial
+      properties:
+        knownAmount:
+          type:
+            - string
+            - "null"
+          pattern: "^-?\\d+(\\.\\d{1,2})?$"
+        openCount:
+          type: integer
+        unknownCount:
+          type: integer
+        partial:
+          type: boolean
+      additionalProperties: false
+    RecurringSummaryGroup:
+      type: object
+      required:
+        - direction
+        - currency
+        - knownAmount
+        - openCount
+        - unknownCount
+        - partial
+      properties:
+        direction:
+          type: string
+          enum:
+            - INCOME
+            - EXPENSE
+        currency:
+          type: string
+        knownAmount:
+          type:
+            - string
+            - "null"
+          pattern: "^-?\\d+(\\.\\d{1,2})?$"
+        openCount:
+          type: integer
+        unknownCount:
+          type: integer
+        partial:
+          type: boolean
+      additionalProperties: false
+    RecurringSummary:
+      type: object
+      required:
+        - scope
+        - period
+        - today
+        - groups
+      properties:
+        scope:
+          type: string
+          enum:
+            - MONTH_ALL
+        period:
+          type: string
+        today:
+          type: string
+          format: date
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecurringSummaryGroup"
+      additionalProperties: false
+    RecurringDifference:
+      type: object
+      required:
+        - magnitude
+        - relation
+      properties:
+        magnitude:
+          type: string
+          pattern: "^-?\\d+(\\.\\d{1,2})?$"
+        relation:
+          type: string
+          enum:
+            - LOWER
+            - HIGHER
+            - EQUAL
+      additionalProperties: false
+    RecurringImpact:
+      type: object
+      required:
+        - month
+        - direction
+        - currency
+        - scope
+        - before
+        - after
+        - difference
+      properties:
+        month:
+          type: string
+        direction:
+          type: string
+          enum:
+            - INCOME
+            - EXPENSE
+        currency:
+          type: string
+        scope:
+          type: string
+          enum:
+            - MONTH_ALL
+        before:
+          $ref: "#/components/schemas/RecurringGroup"
+        after:
+          $ref: "#/components/schemas/RecurringGroup"
+        difference:
+          oneOf:
+            - $ref: "#/components/schemas/RecurringDifference"
+            - type: "null"
+      additionalProperties: false
+    RecurringMatchIdentity:
+      type: object
+      required:
+        - matchId
+        - version
+        - transactionId
+      properties:
+        matchId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        transactionId:
+          type: string
+          format: uuid
+      additionalProperties: false
+    RecurringTransaction:
+      type: object
+      required:
+        - id
+        - status
+        - postedOn
+        - effectiveAmount
+        - currency
+        - direction
+        - account
+        - category
+        - description
+        - source
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - PENDING
+            - POSTED
+            - SOURCE_REMOVED
+            - RECONCILED
+        postedOn:
+          type: string
+          format: date
+        effectiveAmount:
+          type: string
+          pattern: "^-?\\d+(\\.\\d{1,2})?$"
+        currency:
+          type: string
+        direction:
+          type: string
+          enum:
+            - INCOME
+            - EXPENSE
+        account:
+          oneOf:
+            - $ref: "#/components/schemas/RecurringReference"
+            - type: "null"
+        category:
+          oneOf:
+            - $ref: "#/components/schemas/RecurringReference"
+            - type: "null"
+        description:
+          type:
+            - string
+            - "null"
+        source:
+          type: string
+      additionalProperties: false
+    RecurringExtract:
+      type: object
+      required:
+        - origin
+        - lastUpdatedAt
+        - updateFailed
+        - partialCoverage
+      properties:
+        origin:
+          type: string
+        lastUpdatedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        updateFailed:
+          type: boolean
+        partialCoverage:
+          type: boolean
+      additionalProperties: false
+    RecurringHistoryTransaction:
+      type: object
+      required:
+        - id
+        - postedOn
+        - amount
+        - description
+      properties:
+        id:
+          type: string
+          format: uuid
+        postedOn:
+          type:
+            - string
+            - "null"
+          format: date
+        amount:
+          type:
+            - string
+            - "null"
+          pattern: "^-?\\d+(\\.\\d{1,2})?$"
+        description:
+          type:
+            - string
+            - "null"
+      additionalProperties: false
+    RecurringTerms:
+      type: object
+      required:
+        - name
+        - direction
+        - currency
+        - frequency
+        - firstExpectedOn
+        - amountMode
+        - amount
+      properties:
+        name:
+          type: string
+        direction:
+          type: string
+          enum:
+            - INCOME
+            - EXPENSE
+        currency:
+          type: string
+        frequency:
+          type: string
+          enum:
+            - WEEKLY
+            - MONTHLY
+            - YEARLY
+        firstExpectedOn:
+          type: string
+          format: date
+        amountMode:
+          type: string
+          enum:
+            - FIXED
+            - VARIABLE
+        amount:
+          type:
+            - string
+            - "null"
+          pattern: "^-?\\d+(\\.\\d{1,2})?$"
+      additionalProperties: false
+    RecurringHistoryEntry:
+      type: object
+      required:
+        - id
+        - at
+        - actor
+        - action
+        - version
+        - effectiveOn
+        - reason
+        - occurrenceId
+        - expectedOn
+        - transaction
+        - terms
+      properties:
+        id:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+        actor:
+          type: string
+          enum:
+            - OWNER
+            - SYSTEM
+        action:
+          type: string
+          enum:
+            - CREATED
+            - EDITED
+            - PAUSED
+            - RESUMED
+            - ENDED
+            - SKIPPED
+            - REOPENED
+            - SUGGESTION_IGNORED
+            - MATCH_CONFIRMED
+            - MATCH_UNDONE
+            - MATCH_INVALIDATED
+        version:
+          type: integer
+        effectiveOn:
+          type:
+            - string
+            - "null"
+          format: date
+        reason:
+          type:
+            - string
+            - "null"
+        occurrenceId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        expectedOn:
+          type:
+            - string
+            - "null"
+          format: date
+        transaction:
+          oneOf:
+            - $ref: "#/components/schemas/RecurringHistoryTransaction"
+            - type: "null"
+        terms:
+          oneOf:
+            - $ref: "#/components/schemas/RecurringTerms"
+            - type: "null"
+      additionalProperties: false
+    RecurringHistory:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecurringHistoryEntry"
+        nextCursor:
+          type:
+            - string
+            - "null"
+      additionalProperties: false
+    RecurringOccurrenceDetail:
+      type: object
+      required:
+        - occurrence
+        - match
+        - transaction
+        - returnsToAgendaOnUndo
+        - extract
+        - decisions
+      properties:
+        occurrence:
+          $ref: "#/components/schemas/RecurringOccurrence"
+        match:
+          oneOf:
+            - $ref: "#/components/schemas/RecurringMatchIdentity"
+            - type: "null"
+        transaction:
+          oneOf:
+            - $ref: "#/components/schemas/RecurringTransaction"
+            - type: "null"
+        returnsToAgendaOnUndo:
+          type: boolean
+        extract:
+          oneOf:
+            - $ref: "#/components/schemas/RecurringExtract"
+            - type: "null"
+        decisions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecurringHistoryEntry"
+      additionalProperties: false
+    RecurringCandidate:
+      type: object
+      required:
+        - transaction
+        - reasons
+        - divergences
+      properties:
+        transaction:
+          $ref: "#/components/schemas/RecurringTransaction"
+        reasons:
+          type: array
+          items:
+            type: string
+            enum:
+              - EXACT_AMOUNT
+              - SAME_DAY
+              - NEAR_DATE
+              - SAME_CATEGORY
+        divergences:
+          type: array
+          items:
+            type: string
+            enum:
+              - AMOUNT_DIFFERS
+              - DATE_OUTSIDE_WINDOW
+              - CATEGORY_DIFFERS
+              - PREVIOUSLY_IGNORED
+      additionalProperties: false
+    RecurringCandidatePage:
+      type: object
+      required:
+        - items
+        - nextCursor
+        - from
+        - to
+        - extract
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecurringCandidate"
+        nextCursor:
+          type:
+            - string
+            - "null"
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        extract:
+          oneOf:
+            - $ref: "#/components/schemas/RecurringExtract"
+            - type: "null"
+      additionalProperties: false
+    RecurringPreviewRequest:
+      type: object
+      required:
+        - transactionId
+        - mode
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        mode:
+          type: string
+          enum:
+            - SUGGESTED
+            - MANUAL
+      additionalProperties: false
+    RecurringPreview:
+      type: object
+      required:
+        - mode
+        - occurrence
+        - transaction
+        - impact
+        - reviewToken
+      properties:
+        mode:
+          type: string
+          enum:
+            - SUGGESTED
+            - MANUAL
+        occurrence:
+          $ref: "#/components/schemas/RecurringOccurrence"
+        transaction:
+          $ref: "#/components/schemas/RecurringTransaction"
+        impact:
+          $ref: "#/components/schemas/RecurringImpact"
+        reviewToken:
+          type: string
+      additionalProperties: false
+    RecurringMatchRequest:
+      type: object
+      required:
+        - transactionId
+        - mode
+        - reviewToken
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        mode:
+          type: string
+          enum:
+            - SUGGESTED
+            - MANUAL
+        reviewToken:
+          type: string
+      additionalProperties: false
+    RecurringMatchOutcome:
+      type: object
+      required:
+        - match
+        - occurrence
+        - transaction
+        - impact
+      properties:
+        match:
+          $ref: "#/components/schemas/RecurringMatchIdentity"
+        occurrence:
+          $ref: "#/components/schemas/RecurringOccurrence"
+        transaction:
+          $ref: "#/components/schemas/RecurringTransaction"
+        impact:
+          $ref: "#/components/schemas/RecurringImpact"
+      additionalProperties: false
+    RecurringIgnoreRequest:
+      type: object
+      required:
+        - transactionId
+        - expectedVersion
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        expectedVersion:
+          type: integer
+      additionalProperties: false
+    RecurringIgnoreOutcome:
+      type: object
+      required:
+        - occurrence
+        - transactionId
+        - state
+      properties:
+        occurrence:
+          $ref: "#/components/schemas/RecurringOccurrence"
+        transactionId:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+            - IGNORED
+      additionalProperties: false
+    RecurringDecisionRequest:
+      type: object
+      required:
+        - action
+        - expectedVersion
+      properties:
+        action:
+          type: string
+          enum:
+            - SKIP
+            - REOPEN
+        expectedVersion:
+          type: integer
+      additionalProperties: false
+    RecurringDecisionOutcome:
+      type: object
+      required:
+        - occurrence
+        - impact
+        - returnsToAgenda
+      properties:
+        occurrence:
+          $ref: "#/components/schemas/RecurringOccurrence"
+        impact:
+          $ref: "#/components/schemas/RecurringImpact"
+        returnsToAgenda:
+          type: boolean
+      additionalProperties: false
+    RecurringUndoRequest:
+      type: object
+      required:
+        - expectedVersion
+      properties:
+        expectedVersion:
+          type: integer
+      additionalProperties: false
+    RecurringUndoOutcome:
+      type: object
+      required:
+        - matchId
+        - matchVersion
+        - matchState
+        - occurrence
+        - impact
+        - returnsToAgenda
+      properties:
+        matchId:
+          type: string
+          format: uuid
+        matchVersion:
+          type: integer
+        matchState:
+          type: string
+          enum:
+            - UNDONE
+        occurrence:
+          $ref: "#/components/schemas/RecurringOccurrence"
+        impact:
+          $ref: "#/components/schemas/RecurringImpact"
+        returnsToAgenda:
+          type: boolean
+      additionalProperties: false
     Problem:
       type: object
       required:

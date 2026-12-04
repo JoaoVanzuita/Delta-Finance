@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input'
 import { PageHeader, SectionHeader } from '@/components/ui/page-header'
 import { ApiError } from '@/lib/api/problem'
 import { markSessionCleared } from '@/lib/api/client'
-import { invalidateIntegrationViews } from '@/lib/invalidation'
+import { invalidateIntegrationViews, purgeRecurringViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
 
 import { connectionStatusLabels } from '@/features/integration/syncLabels'
@@ -85,6 +85,7 @@ export function PrivacySettingsPage() {
   const disconnectMutation = useMutation({
     mutationFn: () => integrationsApi.disconnect(deleteImportedData),
     onSuccess: () => {
+      if (deleteImportedData) purgeRecurringViews(queryClient)
       setConfirmDisconnect(false)
       setDisconnectError(null)
       setDisconnectMessage(

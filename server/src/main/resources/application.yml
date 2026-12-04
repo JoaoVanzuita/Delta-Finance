@@ -160,6 +160,11 @@ delta:
     batch-max-candidates: ${DELTA_CATEGORIZATION_BATCH_MAX_CANDIDATES:10000}
     preview-ttl: ${DELTA_CATEGORIZATION_PREVIEW_TTL:30m}
     undo-window: ${DELTA_CATEGORIZATION_UNDO_WINDOW:24h}
+  recurring:
+    # Manutenção local das previsões: completa a janela e revalida vínculos.
+    scheduler-enabled: ${DELTA_RECURRING_SCHEDULER_ENABLED:true}
+    scheduler-interval: ${DELTA_RECURRING_SCHEDULER_INTERVAL:15m}
+    initial-delay: ${DELTA_RECURRING_INITIAL_DELAY:20s}
   wealth:
     snapshot:
       # Snapshot mensal imutável; o job captura o fechamento do mês anterior.

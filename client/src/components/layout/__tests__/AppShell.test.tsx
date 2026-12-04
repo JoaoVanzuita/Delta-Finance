@@ -40,7 +40,7 @@ describe('AppShell', () => {
     expect(screen.queryByText(/valores em BRL/)).not.toBeInTheDocument()
   })
 
-  it('organiza os quatorze destinos em cinco grupos, com Configurações ao final', () => {
+  it('organiza os quinze destinos em cinco grupos, com Configurações ao final', () => {
     renderWithProviders(
       <AppShell>
         <h1>Conteúdo</h1>
@@ -60,10 +60,10 @@ describe('AppShell', () => {
     expect(NAVIGATION_GROUPS).toHaveLength(5)
     expect(NAVIGATION_GROUPS[4]?.label).toBe('Configurações')
     expect(NAVIGATION_GROUPS[4]?.kind).toBe('admin')
-    expect(NAVIGATION_GROUPS.flatMap((group) => group.items)).toHaveLength(14)
+    expect(NAVIGATION_GROUPS.flatMap((group) => group.items)).toHaveLength(15)
 
     const navigation = screen.getByRole('navigation', { name: 'Navegação principal' })
-    expect(navigation.querySelectorAll('a')).toHaveLength(14)
+    expect(navigation.querySelectorAll('a')).toHaveLength(15)
     expect(screen.getByRole('link', { name: 'Instituições conectadas' })).toHaveAttribute(
       'href',
       '/settings/integration',

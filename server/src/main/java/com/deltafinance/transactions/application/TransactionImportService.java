@@ -79,6 +79,8 @@ public class TransactionImportService {
    */
   private final TransactionRepository transactionRepository;
 
+  private final TransactionMaterialRevisionService revisionService;
+
   private final FinancialAccountRepository accountRepository;
   private final ImportCategoryResolver categoryResolver;
   private final LocalCategorizationService localCategorization;
@@ -115,7 +117,9 @@ public class TransactionImportService {
       ApplicationEventPublisher eventPublisher,
       SyncCancellationRegistry cancellationRegistry,
       Clock clock,
-      PlatformTransactionManager transactionManager) {
+      PlatformTransactionManager transactionManager,
+      TransactionMaterialRevisionService revisionService) {
+    this.revisionService = revisionService;
     this.transactionRepository = transactionRepository;
     this.accountRepository = accountRepository;
     this.categoryResolver = categoryResolver;
@@ -678,6 +682,14 @@ public class TransactionImportService {
         fingerprint);
     transaction.applyAccountCurrency(effectiveCurrency);
     transaction.applySourceCurrency(ImportTransactionRules.sourceCurrency(account, imported));
+    // previousAmount/previousDescription são nulos quando a edição do titular é preservada.
+    revisionService.recordEncryptedChange(
+        userId,
+        transaction.getId(),
+        previousAmount,
+        amount.toPlainString(),
+        previousDescription,
+        description);
     if (amountEdited) {
       transaction.setAmountEffectiveEnc(preservedAmount);
       transaction.setType(preservedType);

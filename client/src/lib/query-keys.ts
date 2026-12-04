@@ -72,6 +72,16 @@ export const queryKeys = {
   ) => ['budgets', 'entries', month, scope, categoryId, view, revision] as const,
   budgetEntriesPrefix: ['budgets', 'entries'] as const,
 
+  recurring: ['recurring'] as const,
+  recurringSettings: ['recurring', 'settings'] as const,
+  recurringRules: ['recurring', 'rules'] as const,
+  recurringRuleHistory: (id: string) => ['recurring', 'history', id] as const,
+  recurringAgenda: (filters: unknown) => ['recurring', 'agenda', filters] as const,
+  recurringSummary: (month: string) => ['recurring', 'summary', month] as const,
+  recurringOccurrence: (id: string) => ['recurring', 'occurrence', id] as const,
+  recurringCandidates: (id: string, search: unknown) =>
+    ['recurring', 'candidates', id, search] as const,
+
   internalMatches: ['internalMatches'] as const,
   syncStatus: ['syncStatus'] as const,
   syncRuns: ['syncRuns'] as const,

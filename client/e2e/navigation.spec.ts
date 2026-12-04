@@ -79,6 +79,7 @@ const DESTINATIONS = [
   '/accounts',
   '/cards',
   '/budgets',
+  '/recurring',
   '/goals',
   '/investments',
   '/wealth',
@@ -89,16 +90,14 @@ const DESTINATIONS = [
   '/account',
 ]
 
-test('desktop mostra cinco grupos, quatorze destinos e Configurações ao final', async ({
-  page,
-}) => {
+test('desktop mostra cinco grupos, quinze destinos e Configurações ao final', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await installEmptyStub(page, 2)
   await page.goto('/dashboard')
 
   const nav = page.getByRole('navigation', { name: 'Navegação principal' })
   await expect(nav).toBeVisible()
-  await expect(nav.locator('a')).toHaveCount(14)
+  await expect(nav.locator('a')).toHaveCount(15)
   for (const group of [
     'Início',
     'Movimentações',

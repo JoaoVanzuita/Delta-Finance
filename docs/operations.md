@@ -404,18 +404,42 @@ Procedimentos: [`runbooks/search-index.md`](runbooks/search-index.md),
   gerar ponto no histórico. Não há movimento de dinheiro nem criação de ordens.
 - Excluir uma meta remove suas alocações e seu histórico; a UI exige confirmação.
 
+## Previsões recorrentes (F07)
+
+Decisões em [ADR-0014](adr/0014-recurring.md). A manutenção é local, não usa a
+fila de sincronização e não depende do provedor.
+
+| Propriedade | Variável | Padrão | Efeito |
+| --- | --- | --- | --- |
+| `delta.recurring.scheduler-enabled` | `DELTA_RECURRING_SCHEDULER_ENABLED` | `true` | completa janelas e revalida vínculos |
+| `delta.recurring.scheduler-interval` | `DELTA_RECURRING_SCHEDULER_INTERVAL` | `15m` | intervalo entre passagens |
+| `delta.recurring.initial-delay` | `DELTA_RECURRING_INITIAL_DELAY` | `20s` | espera após subir |
+
+- Desligar o agendador não apaga dados; as leituras seguem completando a janela
+  do titular que consulta.
+- Falha de um titular registra apenas o tipo do erro e é repetida na passagem
+  seguinte.
+- Depois de uma parada, datas passadas não são geradas retroativamente.
+- Nome, quantias e termos históricos são cifrados e entram na rotação de chave
+  (`recurring_rule`, `recurring_occurrence`, `recurring_match`,
+  `recurring_history`).
+- O `pg_dump` inclui as tabelas da F07. Restaurar um backup anterior a um
+  descarte de extrato recupera as cópias então existentes: reaplique o descarte
+  depois da restauração.
+
 ## Banco e migrações
 
 - PostgreSQL 18.6, volume `pgdata`.
 - Migrações Flyway em `server/src/main/resources/db/migration/`, aplicadas no
   start. A baseline consolidada é `V001__baseline.sql` (2026-10-26); as migrações
   anteriores foram consolidadas nela e permanecem no histórico do Git. Nunca
-  edite uma migração já aplicada; crie a próxima versão livre (após `V033`).
+  edite uma migração já aplicada; crie a próxima versão livre (após `V034`).
 - `MigrationIT` valida banco vazio, snapshot da versão anterior, aplicação
   idempotente e ausência de objetos legados.
 - `idempotency_key` guarda replay de transações, itens de fatura, pagamentos,
-  preview/apply/undo de lotes de categoria e CRUD/preview/revert de regras; as
-  demais mutações ignoram `Idempotency-Key`.
+  preview/apply/undo de lotes de categoria, CRUD/preview/revert de regras de
+  categorização e comandos de previsões; as demais mutações ignoram
+  `Idempotency-Key`.
 - Descrições, valores e histórico de metas são cifrados; metadados de consulta
   (corretora, origem, tipo, estado, percentual e datas) ficam em claro para
   consulta e ordenação.

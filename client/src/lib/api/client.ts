@@ -56,6 +56,12 @@ const IDEMPOTENT_OPERATIONS: ReadonlyArray<{
   { method: 'DELETE', path: /^\/categorization-rules\/[^/]+$/ },
   { method: 'POST', path: /^\/categorization-rules\/[^/]+\/preview$/ },
   { method: 'POST', path: /^\/categorization-rules\/[^/]+\/revert$/ },
+  { method: 'PUT', path: /^\/recurring\/settings$/ },
+  { method: 'POST', path: /^\/recurring\/rules$/ },
+  { method: 'PATCH', path: /^\/recurring\/rules\/[^/]+$/ },
+  { method: 'POST', path: /^\/recurring\/rules\/[^/]+\/lifecycle$/ },
+  { method: 'POST', path: /^\/recurring\/occurrences\/[^/]+\/(matches|ignore|decision)$/ },
+  { method: 'POST', path: /^\/recurring\/matches\/[^/]+\/undo$/ },
 ]
 
 /** Indica se a operação aceita `Idempotency-Key` no backend. */
