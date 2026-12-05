@@ -35,6 +35,9 @@ public final class ErrorCode {
   public static final String SEARCH_INDEX_UNAVAILABLE = "SEARCH_INDEX_UNAVAILABLE";
   public static final String SEARCH_TIMEOUT = "SEARCH_TIMEOUT";
 
+  // Totais do filtro. A mensagem nunca informa valores nem quantidades.
+  public static final String SUMMARY_TOO_LARGE = "SUMMARY_TOO_LARGE";
+
   // Categorização, regras e lotes (F04).
   public static final String BATCH_TOO_LARGE = "BATCH_TOO_LARGE";
   public static final String BATCH_EXPIRED = "BATCH_EXPIRED";

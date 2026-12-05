@@ -83,6 +83,7 @@ public class InvoiceReportingService {
       UUID paymentId,
       UUID invoiceId,
       UUID paymentAccountId,
+      UUID cardAccountId,
       UUID sourceTransactionId,
       LocalDate paidOn,
       BigDecimal amount,
@@ -91,22 +92,23 @@ public class InvoiceReportingService {
 
   public List<InvoicePaymentReport> paymentsForReporting(
       UUID userId, LocalDate from, LocalDate toExclusive, UUID accountId) {
-    return paymentRepository
-        .findByUserIdAndPaidOnGreaterThanEqualAndPaidOnLessThanOrderByPaidOnAscIdAsc(
-            userId, from, toExclusive)
-        .stream()
-        .filter(payment -> accountId == null || accountId.equals(payment.getPaymentAccountId()))
+    return paymentRepository.findForReporting(userId, from, toExclusive).stream()
+        .filter(
+            row -> accountId == null || accountId.equals(row.getPayment().getPaymentAccountId()))
         .map(
-            payment ->
-                new InvoicePaymentReport(
-                    payment.getId(),
-                    payment.getInvoiceId(),
-                    payment.getPaymentAccountId(),
-                    payment.getSourceTransactionId(),
-                    payment.getPaidOn(),
-                    decryptPaymentAmount(payment),
-                    "BRL",
-                    payment.getStatus().name()))
+            row -> {
+              InvoicePayment payment = row.getPayment();
+              return new InvoicePaymentReport(
+                  payment.getId(),
+                  payment.getInvoiceId(),
+                  payment.getPaymentAccountId(),
+                  row.getCardAccountId(),
+                  payment.getSourceTransactionId(),
+                  payment.getPaidOn(),
+                  decryptPaymentAmount(payment),
+                  "BRL",
+                  payment.getStatus().name());
+            })
         .toList();
   }
 

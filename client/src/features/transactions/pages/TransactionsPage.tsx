@@ -19,6 +19,9 @@ import { BatchToolbar } from '@/features/transactions/components/BatchToolbar'
 import { RuleFormDialog, type RuleSeed } from '@/features/categorization/components/RuleFormDialog'
 import { TransactionDetailDrawer } from '@/features/transactions/components/TransactionDetailDrawer'
 import { TransactionFiltersDrawer } from '@/features/transactions/components/TransactionFiltersDrawer'
+import { TransactionTotalsBar } from '@/features/transactions/components/TransactionTotalsBar'
+import { coverageLabel } from '@/features/transactions/coverage'
+import { ValueVisibilityProvider } from '@/features/dashboard/visibility'
 import { TransactionRow } from '@/features/transactions/components/TransactionRow'
 import {
   amountRangeError,
@@ -38,8 +41,6 @@ import {
 import { queryKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/cn'
 import { ApiError } from '@/lib/api/problem'
-
-type SearchCoverageStatus = 'FULL' | 'PARTIAL' | 'REBUILDING' | 'UNKNOWN' | 'UNAVAILABLE'
 
 const SEARCH_DEBOUNCE_MS = 300
 const UNCATEGORIZED_VALUE = '__uncategorized__'
@@ -326,14 +327,6 @@ export function TransactionsPage() {
       Voltar para Investimentos
     </Link>
   )
-  const resultLabel =
-    total == null
-      ? transactionsQuery.isFetching
-        ? 'Buscando…'
-        : ''
-      : searchActive
-        ? plural(total, 'resultado', 'resultados')
-        : plural(loaded.length, 'transação exibida', 'transações exibidas')
   const retryAfter =
     transactionsQuery.error instanceof ApiError
       ? transactionsQuery.error.retryAfterSeconds
@@ -489,10 +482,11 @@ export function TransactionsPage() {
 
         {searchActive || coverage ? (
           <p className="text-caption text-ink-muted" role="status" aria-live="polite">
-            {resultLabel}
             {coverage
-              ? ` · ${coverageLabel(coverage.status, coverage.indexedCount, coverage.totalCount)}`
-              : ''}
+              ? coverageLabel(coverage.status, coverage.indexedCount, coverage.totalCount)
+              : transactionsQuery.isFetching
+                ? 'Buscando…'
+                : ''}
           </p>
         ) : null}
         {total != null && total > 0 && !selectAllResults ? (
@@ -588,6 +582,14 @@ export function TransactionsPage() {
           </p>
         ) : null}
       </div>
+
+      <ValueVisibilityProvider>
+        <TransactionTotalsBar
+          filters={normalizedFilters}
+          enabled={!amountError}
+          onSelectMonth={(from, to) => applyFilters({ ...filters, from, to })}
+        />
+      </ValueVisibilityProvider>
 
       {transactionsQuery.isLoading ? (
         <div className="space-y-2" role="status" aria-live="polite">
@@ -831,21 +833,6 @@ export function TransactionsPage() {
 
 function amountFilterLabel(prefix: string, value: string, currency?: string): string {
   return `${prefix}: ${currency ? formatMoney(value, currency) : value.replace('.', ',')}`
-}
-
-function coverageLabel(status: string, indexed: number, totalCount: number): string {
-  switch (status as SearchCoverageStatus) {
-    case 'FULL':
-      return 'busca em todo o histórico'
-    case 'PARTIAL':
-      return `busca parcial (${indexed} de ${totalCount})`
-    case 'REBUILDING':
-      return 'busca em atualização'
-    case 'UNAVAILABLE':
-      return 'busca indisponível'
-    default:
-      return 'cobertura da busca não confirmada'
-  }
 }
 
 function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {

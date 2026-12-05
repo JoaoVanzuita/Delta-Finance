@@ -7,14 +7,17 @@ import com.deltafinance.transactions.domain.CategorizationRule;
 import com.deltafinance.transactions.domain.CategorizationRuleRepository;
 import com.deltafinance.transactions.domain.CategorySource;
 import com.deltafinance.transactions.domain.Transaction;
+import com.deltafinance.transactions.domain.TransactionRepository;
 import com.deltafinance.transactions.domain.TransactionType;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
@@ -32,16 +35,19 @@ public class TransactionViewAssembler {
   private final EncryptedValueReader encryptedValueReader;
   private final LocalCategorizationService localCategorization;
   private final CategorizationRuleRepository ruleRepository;
+  private final TransactionRepository transactionRepository;
 
   public TransactionViewAssembler(
       CategoryRepository categoryRepository,
       EncryptedValueReader encryptedValueReader,
       LocalCategorizationService localCategorization,
-      CategorizationRuleRepository ruleRepository) {
+      CategorizationRuleRepository ruleRepository,
+      TransactionRepository transactionRepository) {
     this.categoryRepository = categoryRepository;
     this.encryptedValueReader = encryptedValueReader;
     this.localCategorization = localCategorization;
     this.ruleRepository = ruleRepository;
+    this.transactionRepository = transactionRepository;
   }
 
   public List<TransactionView> assemble(UUID userId, List<Transaction> transactions) {
@@ -49,14 +55,30 @@ public class TransactionViewAssembler {
       return List.of();
     }
     Map<UUID, String> categoryNames = loadCategoryNames(userId, transactions);
+    Map<UUID, LocalDate> dueDates = loadDueDates(userId, transactions);
     return transactions.stream()
-        .map(transaction -> toView(transaction, categoryNames, false))
+        .map(transaction -> toView(transaction, categoryNames, dueDates, false))
+        .toList();
+  }
+
+  /**
+   * Montagem para apuração: não carrega o vencimento da fatura, que os relatórios resolvem pelo
+   * próprio calendário.
+   */
+  public List<TransactionView> assembleForAnalysis(UUID userId, List<Transaction> transactions) {
+    if (transactions.isEmpty()) {
+      return List.of();
+    }
+    Map<UUID, String> categoryNames = loadCategoryNames(userId, transactions);
+    return transactions.stream()
+        .map(transaction -> toView(transaction, categoryNames, Map.of(), false))
         .toList();
   }
 
   public TransactionView assembleOne(Transaction transaction) {
     Map<UUID, String> names = loadCategoryNames(transaction.getUserId(), List.of(transaction));
-    return toView(transaction, names, true);
+    Map<UUID, LocalDate> dueDates = loadDueDates(transaction.getUserId(), List.of(transaction));
+    return toView(transaction, names, dueDates, true);
   }
 
   private String loadCategoryName(UUID userId, UUID categoryId) {
@@ -91,8 +113,28 @@ public class TransactionViewAssembler {
     return names;
   }
 
+  private Map<UUID, LocalDate> loadDueDates(UUID userId, List<Transaction> transactions) {
+    Collection<UUID> invoiceIds =
+        transactions.stream()
+            .map(Transaction::getInvoiceId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
+    if (invoiceIds.isEmpty()) {
+      return Map.of();
+    }
+    return transactionRepository.findInvoiceDueDates(userId, invoiceIds).stream()
+        .collect(
+            Collectors.toMap(
+                TransactionRepository.InvoiceDueDate::getId,
+                TransactionRepository.InvoiceDueDate::getDueDate));
+  }
+
   private TransactionView toView(
-      Transaction transaction, Map<UUID, String> categoryNames, boolean withSuggestion) {
+      Transaction transaction,
+      Map<UUID, String> categoryNames,
+      Map<UUID, LocalDate> dueDates,
+      boolean withSuggestion) {
     UUID userId = transaction.getUserId();
     UUID id = transaction.getId();
     String effectiveDescription =
@@ -210,7 +252,8 @@ public class TransactionViewAssembler {
             ? null
             : "Regra " + (suggestionRuleName == null ? "" : suggestionRuleName),
         suggestion == null ? null : suggestion.getId(),
-        suggestion == null ? null : suggestion.getDefinitionVersion());
+        suggestion == null ? null : suggestion.getDefinitionVersion(),
+        transaction.getInvoiceId() == null ? null : dueDates.get(transaction.getInvoiceId()));
   }
 
   /** Apenas os últimos 4 caracteres; o ID integral nunca sai da API. */

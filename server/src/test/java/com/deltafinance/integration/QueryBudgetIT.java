@@ -297,6 +297,43 @@ class QueryBudgetIT extends PostgresTestBase {
         categories.durationNanos() / 1_000,
         budget.queries(),
         budget.durationNanos() / 1_000);
+    String bankAccount = "";
+    for (JsonNode account : accounts().path("items")) {
+      if (!"CREDIT".equals(account.path("type").asString())) {
+        bankAccount = account.path("id").asString();
+      }
+    }
+    String byAccount = "/api/v1/dashboard/summary?" + range + "&accountId=" + bankAccount;
+    measure(() -> alice.get(byAccount));
+    Measurement dashboardByAccount = measure(() -> alice.get(byAccount));
+    measure(() -> alice.get("/api/v1/transactions?limit=50&" + range));
+    Measurement list = measure(() -> alice.get("/api/v1/transactions?limit=50&" + range));
+    Measurement search =
+        measure(() -> alice.get("/api/v1/transactions?limit=50&q=compra&prefix=false&" + range));
+    System.out.printf(
+        "KP-F08 dashboardAccountQueries=%d dashboardAccountUs=%d listQueries=%d listUs=%d"
+            + " searchQueries=%d searchUs=%d%n",
+        dashboardByAccount.queries(),
+        dashboardByAccount.durationNanos() / 1_000,
+        list.queries(),
+        list.durationNanos() / 1_000,
+        search.queries(),
+        search.durationNanos() / 1_000);
+    measure(() -> alice.get("/api/v1/transactions/summary?" + range));
+    Measurement totals = measure(() -> alice.get("/api/v1/transactions/summary?" + range));
+    Measurement searchTotals =
+        measure(() -> alice.get("/api/v1/transactions/summary?q=compra&prefix=false"));
+    System.out.printf(
+        "KP-F08 totalsQueries=%d totalsUs=%d searchTotalsQueries=%d searchTotalsUs=%d%n",
+        totals.queries(),
+        totals.durationNanos() / 1_000,
+        searchTotals.queries(),
+        searchTotals.durationNanos() / 1_000);
+    // Duas leituras da projeção (período e série); o número não cresce com os lançamentos.
+    assertThat(totals.queries()).as("totais: %s", totals.queries()).isLessThan(80);
+    assertThat(searchTotals.queries())
+        .as("totais com busca: %s", searchTotals.queries())
+        .isLessThan(80);
     // Com três cartões o resumo já fazia 94 consultas antes da data da fatura (custo por cartão
     // anterior a ela, fora do teto de 80 da ADR-0013). Este teste trava a regressão: a leitura por
     // fatura acrescenta um número constante de consultas, que não cresce com os lançamentos.

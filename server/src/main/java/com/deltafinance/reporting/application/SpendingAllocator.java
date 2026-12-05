@@ -219,11 +219,9 @@ class SpendingAllocator {
         entry.source(),
         entry.sourceId(),
         "TRANSACTION".equals(entry.source()) ? entry.sourceId() : entry.transactionId(),
-        "INVOICE_ITEM".equals(entry.source()) || "OFFICIAL_BILL".equals(entry.source())
-            ? entry.invoiceId()
-            : null,
+        "TRANSACTION".equals(entry.source()) ? null : entry.invoiceId(),
         "INVOICE_ITEM".equals(entry.source()) ? entry.sourceId() : null,
-        null,
+        "INVOICE_PAYMENT".equals(entry.source()) ? entry.sourceId() : null,
         entry.occurredOn(),
         entry.description(),
         entry.origin(),
@@ -258,11 +256,9 @@ class SpendingAllocator {
         entry.source(),
         entry.sourceId(),
         "TRANSACTION".equals(entry.source()) ? entry.sourceId() : entry.transactionId(),
-        "INVOICE_ITEM".equals(entry.source()) || "OFFICIAL_BILL".equals(entry.source())
-            ? entry.invoiceId()
-            : null,
+        "TRANSACTION".equals(entry.source()) ? null : entry.invoiceId(),
         "INVOICE_ITEM".equals(entry.source()) ? entry.sourceId() : null,
-        null,
+        "INVOICE_PAYMENT".equals(entry.source()) ? entry.sourceId() : null,
         entry.occurredOn(),
         entry.description(),
         entry.origin(),

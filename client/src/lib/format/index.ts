@@ -404,6 +404,11 @@ export function formatMonthKeyShort(value: string | null | undefined): string {
     .replace('.', '')
 }
 
+/** Mês abreviado ("nov") de uma chave AAAA-MM, para eixos compactos. */
+export function formatMonthShort(value: string): string {
+  return formatMonthKeyShort(value).split(' ')[0] ?? value
+}
+
 /** Fração 0–1 formatada como percentual, sem converter o valor inteiro para float. */
 export function formatRatePercent(value: string | number | null | undefined): string {
   const numeric = typeof value === 'number' ? value : Number(value)

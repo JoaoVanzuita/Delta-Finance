@@ -4,6 +4,7 @@ import { api } from '../client'
 
 export type Transaction = components['schemas']['Transaction']
 export type TransactionPage = components['schemas']['TransactionPage']
+export type TransactionSummary = components['schemas']['TransactionSummary']
 export type CategoryHistory = components['schemas']['CategoryHistory']
 export type CategoryHistoryPage = components['schemas']['CategoryHistoryPage']
 export type ManualTransactionInput = components['schemas']['ManualTransactionRequest']
@@ -51,6 +52,8 @@ function transactionQuery(filters: TransactionFilters): string {
 export const transactionsApi = {
   transactions: (filters: TransactionFilters = {}) =>
     api.get<TransactionPage>(`/transactions${transactionQuery(filters)}`),
+  summary: (filters: TransactionFilters = {}) =>
+    api.get<TransactionSummary>(`/transactions/summary${transactionQuery(filters)}`),
   transaction: (id: string) => api.get<Transaction>(`/transactions/${id}`),
   categoryHistory: (id: string, cursor?: string) =>
     api.get<CategoryHistoryPage>(

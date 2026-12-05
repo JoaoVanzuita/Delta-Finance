@@ -285,7 +285,15 @@ receitas` e `Transferências externas (saídas)` × `(entradas)`. A categoria
   `replace: true`, URL restaurável e cobertura `FULL/PARTIAL/REBUILDING/UNKNOWN/
 UNAVAILABLE`. A tela nunca filtra apenas os registros carregados nem apresenta
   resultado parcial como histórico completo.
+- **Totais:** região "Totais do filtro" abaixo dos filtros, com Entradas, Saídas
+  e Resultado, o que ficou fora por motivo, outra moeda, parcelas de compras
+  anteriores, "Últimos 12 meses" quando não há período e "Total parcial" quando a
+  busca não cobre tudo. Estados de carregando, erro com "Tentar de novo" e
+  recorte grande demais. Respeita a ocultação de valores.
+- **Saídas por mês:** com busca, categoria ou "sem categoria", 12 barras que
+  aplicam o mês tocado em `from`/`to`.
 - **Linha:** categoria com ícone/cor determinística, descrição, tipo, conta,
+  "Fatura vence dd/MM" nas compras em fatura,
   status técnico quando aplicável, valor alinhado e checkbox de seleção; ações
   secundárias em menu contextual com edição rápida de categoria.
 - **Detalhe:** `TransactionDetailDrawer` com proveniência da categoria, regra/
@@ -299,6 +307,7 @@ UNAVAILABLE`. A tela nunca filtra apenas os registros carregados nem apresenta
   semelhança/campos afetados, protegidos, moedas, cobertura parcial quando houver
   termo, apply por item com resultado por transação e “Desfazer” dentro de 24 h.
 - **API:** `GET /api/v1/transactions` (cursor, limite 50, `total`/`coverage`),
+  `GET /api/v1/transactions/summary` (totais e série do filtro),
   `GET /api/v1/transactions/{id}`, `GET /api/v1/transactions/{id}/category-history`,
   `PATCH`/`DELETE`, `POST /api/v1/transactions/category-batches/preview`,
   `GET .../{id}`, `GET .../{id}/items`, `POST .../{id}/apply` e `POST .../{id}/undo`.

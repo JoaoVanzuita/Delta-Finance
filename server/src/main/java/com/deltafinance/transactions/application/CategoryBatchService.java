@@ -1012,7 +1012,7 @@ public class CategoryBatchService {
     }
     LocalDate from = request.from() == null ? LocalDate.of(1, 1, 1) : request.from();
     LocalDate to = request.to() == null ? LocalDate.of(9999, 12, 31) : request.to();
-    sql.append(" and t.posted_on between ? and ?");
+    sql.append(" and " + TransactionRepository.SQL_LIST_DATE + " between ? and ?");
     args.add(from);
     args.add(to);
     if (currency != null) {

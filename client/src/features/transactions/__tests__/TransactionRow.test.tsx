@@ -100,4 +100,20 @@ describe('linha de transação', () => {
     expect(await screen.findByText(/20\/10\/2026/)).toBeInTheDocument()
     expect(screen.queryByText('Efetivada')).not.toBeInTheDocument()
   })
+
+  it('explica em que fatura a compra conta, sem trocar a data da linha', async () => {
+    stub()
+    renderWithProviders(
+      <TransactionRow
+        transaction={{ ...TRANSACTION, invoiceDueDate: '2026-11-05' }}
+        accountName="Cartão Alfa"
+        categoryName="Casa"
+        onDetails={vi.fn()}
+        onCorrect={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByText(/20\/10\/2026/)).toBeInTheDocument()
+    expect(screen.getByText(/Fatura vence 05\/11/)).toBeInTheDocument()
+  })
 })

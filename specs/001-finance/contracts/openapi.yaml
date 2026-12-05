@@ -1009,6 +1009,99 @@ paths:
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
       operationId: postTransactions
+  /transactions/summary:
+    get:
+      tags:
+        - Transactions
+      summary: Totais e série mensal do filtro de Transações
+      description: Mesmos filtros da lista. Os totais vêm da apuração de gastos do Dashboard
+        (ADR-0017). Sem from/to, cobre os últimos 12 meses.
+      parameters:
+        - $ref: "#/components/parameters/DateFrom"
+        - $ref: "#/components/parameters/DateTo"
+        - $ref: "#/components/parameters/AccountId"
+        - $ref: "#/components/parameters/CategoryId"
+        - $ref: "#/components/parameters/TransactionType"
+        - $ref: "#/components/parameters/Origin"
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - POSTED
+              - SOURCE_REMOVED
+              - RECONCILED
+        - $ref: "#/components/parameters/MinAmount"
+        - $ref: "#/components/parameters/MaxAmount"
+        - name: q
+          in: query
+          description:
+            Termos de busca (até 5, 2–64 caracteres cada, 200 no total). Acentos e caixa não
+            diferenciam; termos são combinados com AND. Ausente preserva a lista atual.
+          schema:
+            type: string
+            maxLength: 200
+        - name: prefix
+          in: query
+          description: Prefixo habilitado para termos de 3–20 caracteres (default true).
+          schema:
+            type: boolean
+            default: true
+        - name: uncategorized
+          in: query
+          description: Filtra transações sem categoria; exclusivo com categoryId.
+          schema:
+            type: boolean
+            default: false
+        - name: currency
+          in: query
+          description: Moeda ISO-4217; não converte nem soma valores.
+          schema:
+            type: string
+            pattern: "^[A-Za-z]{3}$"
+      responses:
+        "200":
+          description: Totais do recorte. Spending-Revision identifica a projeção usada.
+          headers:
+            Spending-Revision:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: SUMMARY_TOO_LARGE; há lançamentos demais para somar.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          description: Limite de consultas de busca excedido.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Índice de busca indisponível.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "504":
+          description: Consulta de busca excedeu o tempo limite.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      operationId: getTransactionsSummary
   /transactions/{id}:
     parameters:
       - $ref: "#/components/parameters/PathId"
@@ -6243,6 +6336,12 @@ components:
           format: uuid
         suggestionRuleVersion:
           type: integer
+        invoiceDueDate:
+          type:
+            - string
+            - "null"
+          format: date
+          description: Vencimento da fatura da compra de cartão; é a data em que ela conta.
     TransactionPage:
       type: object
       required:
@@ -6294,6 +6393,120 @@ components:
           type: integer
           format: int64
           description: Transações atuais do usuário.
+    TransactionSummary:
+      type: object
+      required:
+        - scope
+        - from
+        - to
+        - income
+        - expenses
+        - result
+        - countedCount
+        - excluded
+        - otherCurrencies
+        - months
+      properties:
+        scope:
+          type: string
+          enum:
+            - PERIOD
+            - LAST_12_MONTHS
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        income:
+          type: string
+        expenses:
+          type: string
+        result:
+          type: string
+        countedCount:
+          type: integer
+        excluded:
+          type: array
+          items:
+            $ref: "#/components/schemas/TransactionSummaryExclusion"
+        otherCurrencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/TransactionSummaryCurrency"
+        carriedInstallments:
+          oneOf:
+            - $ref: "#/components/schemas/TransactionSummaryAmount"
+            - type: "null"
+        months:
+          type: array
+          minItems: 12
+          maxItems: 12
+          items:
+            $ref: "#/components/schemas/TransactionSummaryMonth"
+        coverage:
+          oneOf:
+            - $ref: "#/components/schemas/SearchCoverage"
+            - type: "null"
+          description: Cobertura do índice; nula fora de busca.
+    TransactionSummaryExclusion:
+      type: object
+      required:
+        - reason
+        - count
+      properties:
+        reason:
+          type: string
+          enum:
+            - OWN_TRANSFER
+            - INVOICE_PAYMENT
+            - PENDING
+            - FOREIGN_CURRENCY
+            - OTHER
+        count:
+          type: integer
+        amount:
+          type:
+            - string
+            - "null"
+          description: Soma absoluta em BRL; nula para outra moeda.
+    TransactionSummaryCurrency:
+      type: object
+      required:
+        - currency
+        - count
+        - income
+        - expenses
+      properties:
+        currency:
+          type: string
+        count:
+          type: integer
+        income:
+          type: string
+        expenses:
+          type: string
+    TransactionSummaryAmount:
+      type: object
+      required:
+        - count
+        - amount
+      properties:
+        count:
+          type: integer
+        amount:
+          type: string
+    TransactionSummaryMonth:
+      type: object
+      required:
+        - month
+        - expenses
+      properties:
+        month:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}$"
+        expenses:
+          type: string
     CategoryHistory:
       type: object
       required:
@@ -7718,6 +7931,7 @@ components:
             - TRANSACTION
             - INVOICE_ITEM
             - OFFICIAL_BILL
+            - INVOICE_PAYMENT
         sourceId:
           type: string
           format: uuid

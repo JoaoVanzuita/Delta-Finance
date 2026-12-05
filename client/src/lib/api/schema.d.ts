@@ -491,6 +491,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/transactions/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Totais e série mensal do filtro de Transações
+         * @description Mesmos filtros da lista. Os totais vêm da apuração de gastos do Dashboard (ADR-0017). Sem from/to, cobre os últimos 12 meses.
+         */
+        get: operations["getTransactionsSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/transactions/{id}": {
         parameters: {
             query?: never;
@@ -2722,6 +2742,11 @@ export interface components {
             /** Format: uuid */
             suggestionRuleId?: string;
             suggestionRuleVersion?: number;
+            /**
+             * Format: date
+             * @description Vencimento da fatura da compra de cartão; é a data em que ela conta.
+             */
+            invoiceDueDate?: string | null;
         };
         TransactionPage: {
             items: components["schemas"]["Transaction"][];
@@ -2751,6 +2776,45 @@ export interface components {
              * @description Transações atuais do usuário.
              */
             totalCount: number;
+        };
+        TransactionSummary: {
+            /** @enum {string} */
+            scope: "PERIOD" | "LAST_12_MONTHS";
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            income: string;
+            expenses: string;
+            result: string;
+            countedCount: number;
+            excluded: components["schemas"]["TransactionSummaryExclusion"][];
+            otherCurrencies: components["schemas"]["TransactionSummaryCurrency"][];
+            carriedInstallments?: components["schemas"]["TransactionSummaryAmount"] | null;
+            months: components["schemas"]["TransactionSummaryMonth"][];
+            /** @description Cobertura do índice; nula fora de busca. */
+            coverage?: components["schemas"]["SearchCoverage"] | null;
+        };
+        TransactionSummaryExclusion: {
+            /** @enum {string} */
+            reason: "OWN_TRANSFER" | "INVOICE_PAYMENT" | "PENDING" | "FOREIGN_CURRENCY" | "OTHER";
+            count: number;
+            /** @description Soma absoluta em BRL; nula para outra moeda. */
+            amount?: string | null;
+        };
+        TransactionSummaryCurrency: {
+            currency: string;
+            count: number;
+            income: string;
+            expenses: string;
+        };
+        TransactionSummaryAmount: {
+            count: number;
+            amount: string;
+        };
+        TransactionSummaryMonth: {
+            month: string;
+            expenses: string;
         };
         CategoryHistory: {
             /** Format: uuid */
@@ -3402,7 +3466,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            source: "TRANSACTION" | "INVOICE_ITEM" | "OFFICIAL_BILL";
+            source: "TRANSACTION" | "INVOICE_ITEM" | "OFFICIAL_BILL" | "INVOICE_PAYMENT";
             /** Format: uuid */
             sourceId: string;
             /**
@@ -5249,6 +5313,84 @@ export interface operations {
                 };
             };
             422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getTransactionsSummary: {
+        parameters: {
+            query?: {
+                from?: components["parameters"]["DateFrom"];
+                to?: components["parameters"]["DateTo"];
+                accountId?: components["parameters"]["AccountId"];
+                categoryId?: components["parameters"]["CategoryId"];
+                type?: components["parameters"]["TransactionType"];
+                origin?: components["parameters"]["Origin"];
+                status?: "PENDING" | "POSTED" | "SOURCE_REMOVED" | "RECONCILED";
+                minAmount?: components["parameters"]["MinAmount"];
+                maxAmount?: components["parameters"]["MaxAmount"];
+                /** @description Termos de busca (até 5, 2–64 caracteres cada, 200 no total). Acentos e caixa não diferenciam; termos são combinados com AND. Ausente preserva a lista atual. */
+                q?: string;
+                /** @description Prefixo habilitado para termos de 3–20 caracteres (default true). */
+                prefix?: boolean;
+                /** @description Filtra transações sem categoria; exclusivo com categoryId. */
+                uncategorized?: boolean;
+                /** @description Moeda ISO-4217; não converte nem soma valores. */
+                currency?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Totais do recorte. Spending-Revision identifica a projeção usada. */
+            200: {
+                headers: {
+                    "Spending-Revision"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description SUMMARY_TOO_LARGE; há lançamentos demais para somar. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["UnprocessableEntity"];
+            /** @description Limite de consultas de busca excedido. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Índice de busca indisponível. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Consulta de busca excedeu o tempo limite. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getTransactionsId: {

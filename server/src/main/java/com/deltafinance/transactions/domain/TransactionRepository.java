@@ -41,6 +41,50 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
 
   List<Transaction> findByUserIdAndIdIn(UUID userId, Collection<UUID> ids);
 
+  /**
+   * Data pela qual o período da lista é recortado, em SQL: o vencimento da fatura quando há fatura,
+   * senão a data do lançamento. Espera a tabela {@code transaction} com o alias {@code t}.
+   */
+  String SQL_LIST_DATE =
+      "coalesce((select i.due_date from invoice i"
+          + " where i.user_id = t.user_id and i.id = t.invoice_id), t.posted_on)";
+
+  /** Vencimento das faturas citadas, para exibição na lista. */
+  @Query(
+      "select i.id as id, i.dueDate as dueDate from Invoice i"
+          + " where i.userId = :userId and i.id in :ids")
+  List<InvoiceDueDate> findInvoiceDueDates(
+      @Param("userId") UUID userId, @Param("ids") Collection<UUID> ids);
+
+  /** Data de recorte na lista de cada lançamento pedido. */
+  @Query(
+      """
+      select t.id as id,
+             coalesce(
+               (select i.dueDate from Invoice i
+                where i.userId = t.userId and i.id = t.invoiceId),
+               t.postedOn) as date
+      from Transaction t
+      where t.userId = :userId and t.id in :ids
+      """)
+  List<ListDate> findListDates(@Param("userId") UUID userId, @Param("ids") Collection<UUID> ids);
+
+  interface InvoiceDueDate {
+    UUID getId();
+
+    LocalDate getDueDate();
+  }
+
+  interface ListDate {
+    UUID getId();
+
+    LocalDate getDate();
+  }
+
+  @Query("select t.id from Transaction t where t.userId = :userId and t.status = :status")
+  List<UUID> findIdsByStatus(
+      @Param("userId") UUID userId, @Param("status") TransactionStatus status);
+
   @Query(
       """
       select t from Transaction t
@@ -51,8 +95,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         and (:status is null or t.status = :status)
         and (:type is null or t.type = :type)
         and (:source is null or t.source = :source)
-        and t.postedOn >= :from
-        and t.postedOn <= :to
+        and coalesce(
+              (select i.dueDate from Invoice i
+               where i.userId = t.userId and i.id = t.invoiceId),
+              t.postedOn) between :from and :to
         and (:currency is null or t.currency = :currency)
       order by t.postedOn desc, t.id desc
       """)
@@ -79,8 +125,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         and (:status is null or t.status = :status)
         and (:type is null or t.type = :type)
         and (:source is null or t.source = :source)
-        and t.postedOn >= :from
-        and t.postedOn <= :to
+        and coalesce(
+              (select i.dueDate from Invoice i
+               where i.userId = t.userId and i.id = t.invoiceId),
+              t.postedOn) between :from and :to
         and (:currency is null or t.currency = :currency)
         and (
           t.postedOn < :cursorPostedOn
@@ -113,8 +161,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         and (:status is null or t.status = :status)
         and (:type is null or t.type = :type)
         and (:source is null or t.source = :source)
-        and t.postedOn >= :from
-        and t.postedOn <= :to
+        and coalesce(
+              (select i.dueDate from Invoice i
+               where i.userId = t.userId and i.id = t.invoiceId),
+              t.postedOn) between :from and :to
         and (:currency is null or t.currency = :currency)
       """)
   long countFiltered(

@@ -279,6 +279,16 @@ Movimentos financeiros de contas e cartões, importados ou manuais.
   para restaurar a janela; paginação por cursor (`posted_on desc, id desc`). A
   partir da F04 aceita `q`, `prefix`, `uncategorized` e `currency` e retorna
   `total`/`coverage`.
+- **Período pelo mês de análise (F08)**: com `from`/`to`, lista, contagem e
+  "selecionar todos os N resultados" recortam pelo vencimento da fatura quando há
+  fatura, senão por `posted_on`; a ordem continua pela data do lançamento e cada
+  item traz `invoiceDueDate`.
+- **Totais do filtro (F08)** (`GET /api/v1/transactions/summary`): Entradas,
+  Saídas e Resultado em BRL pela mesma projeção do Dashboard, o que ficou fora
+  por motivo, valores em outra moeda, parcelas de compras anteriores e, com busca
+  ou categoria, as saídas dos últimos 12 meses. Sem período, os totais cobrem os
+  últimos 12 meses. Recorte grande demais responde `409 SUMMARY_TOO_LARGE`.
+  Ver a [ADR-0017](adr/0017-totais-de-lista-na-projecao.md).
 - **Busca global (F04)**: projeção `transaction_search_token` com HMAC por
   usuário/contexto/versão, sem texto puro; indexa descrição efetiva e original;
   suporta `EXACT`/`PREFIX`; cobertura `FULL/PARTIAL/REBUILDING/UNKNOWN/UNAVAILABLE`.
@@ -491,6 +501,10 @@ Consolidação financeira com totais, categorias, série temporal e drill-down.
   marcada como estimada. A composição mostra a data da compra e a fatura em que
   ela conta. Fatura só oficial, sem compras locais no ciclo, entra pelo total em
   "Cartão sem detalhamento", grupo que não aceita limite de orçamento.
+- **Pagamento de fatura no recorte** ([ADR-0017](adr/0017-totais-de-lista-na-projecao.md)):
+  com filtro que inclui a conta pagadora e não o cartão, o pagamento conta como
+  despesa (`INVOICE_PAYMENT`). Em todas as contas, ou com o cartão no recorte,
+  contam as compras. Os totais do filtro de Transações usam a mesma regra.
 - **`MoneyAggregator`** e **`DrillDownService`**: agregação em string decimal e
   drill-down paginado.
 

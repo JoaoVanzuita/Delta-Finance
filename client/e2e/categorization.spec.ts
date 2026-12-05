@@ -102,6 +102,9 @@ async function installStub(page: Page) {
       })
     }
     if (path === '/categories') return json({ items: CATEGORIES })
+    if (path === '/transactions/summary') {
+      return json({ countedCount: 0, excluded: [], otherCurrencies: [], months: [] })
+    }
     if (path === '/transactions' && method === 'GET') {
       return json({ items: [current], hasMore: false, total: null, coverage: null })
     }

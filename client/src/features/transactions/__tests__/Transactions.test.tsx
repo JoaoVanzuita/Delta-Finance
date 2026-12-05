@@ -79,6 +79,9 @@ function stubApi(deleteResponse: () => Response = () => jsonResponse(null, 204))
     if (url.includes('/transactions/manual-1') && init.method === 'DELETE') {
       return deleteResponse()
     }
+    if (url.includes('/transactions/summary')) {
+      return jsonResponse({}, 404)
+    }
     if (url.includes('/category-history')) {
       return jsonResponse({ items: [], hasMore: false })
     }
@@ -333,6 +336,9 @@ describe('exclusão de lançamento manual', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
+        if (url.includes('/transactions/summary')) {
+          return jsonResponse({}, 404)
+        }
         if (url.includes('/transactions')) {
           const q = new URL(url, 'http://localhost').searchParams.get('q')
           if (q === 'a' || q === 'ab') {
@@ -416,6 +422,9 @@ describe('exclusão de lançamento manual', () => {
 
   it('restaura a janela de paginação a partir da URL', async () => {
     const fetchMock = vi.fn((url: string) => {
+      if (url.includes('/transactions/summary')) {
+        return jsonResponse({}, 404)
+      }
       if (url.includes('/transactions')) {
         const params = new URL(url, 'http://localhost').searchParams
         if (params.get('cursor') === 'page-2') {
@@ -470,6 +479,9 @@ describe('exclusão de lançamento manual', () => {
           sample: [],
         })
       }
+      if (url.includes('/transactions/summary')) {
+        return jsonResponse({}, 404)
+      }
       if (url.includes('/transactions')) {
         return jsonResponse({
           items: [MANUAL, IMPORTED],
@@ -514,6 +526,9 @@ describe('exclusão de lançamento manual', () => {
 
   it('restaura página profunda buscando todas as páginas intermediárias', async () => {
     const fetchMock = vi.fn((url: string) => {
+      if (url.includes('/transactions/summary')) {
+        return jsonResponse({}, 404)
+      }
       if (url.includes('/transactions')) {
         const cursor = new URL(url, 'http://localhost').searchParams.get('cursor')
         if (cursor === 'page-3') {
@@ -563,6 +578,9 @@ describe('exclusão de lançamento manual', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
+        if (url.includes('/transactions/summary')) {
+          return jsonResponse({}, 404)
+        }
         if (url.includes('/transactions')) {
           const cursor = new URL(url, 'http://localhost').searchParams.get('cursor')
           if (cursor === 'page-2') {

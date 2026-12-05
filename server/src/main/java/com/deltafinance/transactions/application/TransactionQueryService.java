@@ -17,7 +17,10 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
 /** Consulta paginada de transações, sempre escopada pelo usuário da sessão. */
@@ -289,6 +292,22 @@ public class TransactionQueryService {
     return max == null || magnitude.compareTo(max.abs()) <= 0;
   }
 
+  /** Data pela qual cada lançamento entra no período da lista. */
+  public Map<UUID, LocalDate> listDates(UUID userId, Collection<UUID> ids) {
+    if (ids.isEmpty()) {
+      return Map.of();
+    }
+    return transactionRepository.findListDates(userId, ids).stream()
+        .collect(
+            Collectors.toMap(
+                TransactionRepository.ListDate::getId, TransactionRepository.ListDate::getDate));
+  }
+
+  /** IDs dos lançamentos do titular num status. */
+  public Set<UUID> idsWithStatus(UUID userId, TransactionStatus status) {
+    return Set.copyOf(transactionRepository.findIdsByStatus(userId, status));
+  }
+
   /** Retorna uma transação do usuário ou lança 404. */
   public TransactionView get(UUID userId, UUID transactionId) {
     return ownershipGuard.require(
@@ -324,7 +343,7 @@ public class TransactionQueryService {
     if (statuses == null || statuses.isEmpty()) {
       return List.of();
     }
-    return viewAssembler.assemble(
+    return viewAssembler.assembleForAnalysis(
         userId,
         transactionRepository.findForReporting(
             userId, from, toExclusive, accountId, categoryId, type, source, statuses));
@@ -349,7 +368,7 @@ public class TransactionQueryService {
     if (statuses == null || statuses.isEmpty()) {
       return List.of();
     }
-    return viewAssembler.assemble(
+    return viewAssembler.assembleForAnalysis(
         userId,
         transactionRepository.findForAnalysis(
             userId,
@@ -374,7 +393,7 @@ public class TransactionQueryService {
     if (statuses == null || statuses.isEmpty()) {
       return List.of();
     }
-    return viewAssembler.assemble(
+    return viewAssembler.assembleForAnalysis(
         userId,
         transactionRepository.findLinkedReductionsBefore(
             userId, relatedTransactionId, toExclusive, statuses));

@@ -254,6 +254,7 @@ class ReportEntryAssemblerAnalysisDateTest {
         null,
         null,
         null,
+        null,
         null);
   }
 

@@ -83,15 +83,7 @@ public class TransactionSearchQueryService {
     if (criteria.terms().isEmpty()) {
       throw new ValidationException("q", "Informe um termo de busca.");
     }
-    rateLimiter.check(userId);
-    SearchCoverage coverage = stateService.coverage(userId);
-    if (SearchCoverage.UNAVAILABLE.equals(coverage.status())) {
-      throw new ApiException(
-          HttpStatus.SERVICE_UNAVAILABLE,
-          ErrorCode.SEARCH_INDEX_UNAVAILABLE,
-          "O índice de busca está indisponível. Tente novamente mais tarde.");
-    }
-
+    SearchCoverage coverage = admit(userId);
     FilterSql filter = buildFilter(userId, criteria);
     boolean amountRange = criteria.minAmount() != null || criteria.maxAmount() != null;
     if (amountRange) {
@@ -107,6 +99,40 @@ public class TransactionSearchQueryService {
     args.add(pageRequest.limit() + 1);
     List<IdRow> rows = queryIds(pageSql, args);
     return page(userId, rows, pageRequest.limit(), total, coverage);
+  }
+
+  /** IDs que casam com a busca; {@code overCap} indica que há mais de {@code cap}. */
+  public record MatchingIds(List<UUID> ids, boolean overCap, SearchCoverage coverage) {}
+
+  /**
+   * Conjunto de lançamentos que casam com a busca, sem paginação e sem recorte de período.
+   *
+   * <p>O período fica a cargo de quem soma: uma compra de cartão de outubro pode contar em
+   * novembro. Devolve no máximo {@code cap + 1} IDs.
+   */
+  public MatchingIds matchingIds(UUID userId, SearchCriteria criteria, int cap) {
+    if (criteria.terms().isEmpty()) {
+      throw new ValidationException("q", "Informe um termo de busca.");
+    }
+    SearchCoverage coverage = admit(userId);
+    FilterSql filter = buildFilter(userId, criteria.withoutPeriod());
+    List<Object> args = new ArrayList<>(filter.args());
+    args.add(cap + 1);
+    List<UUID> ids = queryIds(filter.sql() + " limit ?", args).stream().map(IdRow::id).toList();
+    return new MatchingIds(ids, ids.size() > cap, coverage);
+  }
+
+  /** Limite de requisições e disponibilidade do índice, comuns a toda consulta textual. */
+  private SearchCoverage admit(UUID userId) {
+    rateLimiter.check(userId);
+    SearchCoverage coverage = stateService.coverage(userId);
+    if (SearchCoverage.UNAVAILABLE.equals(coverage.status())) {
+      throw new ApiException(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          ErrorCode.SEARCH_INDEX_UNAVAILABLE,
+          "O índice de busca está indisponível. Tente novamente mais tarde.");
+    }
+    return coverage;
   }
 
   private SearchResult searchWithAmountRange(
@@ -245,7 +271,7 @@ public class TransactionSearchQueryService {
     }
     LocalDate from = criteria.from() != null ? criteria.from() : MIN_POSTED_ON;
     LocalDate to = criteria.to() != null ? criteria.to() : MAX_POSTED_ON;
-    sql.append(" and t.posted_on >= ? and t.posted_on <= ?");
+    sql.append(" and " + TransactionRepository.SQL_LIST_DATE + " between ? and ?");
     args.add(from);
     args.add(to);
     if (criteria.currency() != null && !criteria.currency().isBlank()) {

@@ -3,6 +3,8 @@
 **Status** Aceito para a F06 · **Data** 29/11/2026
 
 > **Nota (05/12/2026).** A data que define o mês de uma compra de cartão passou a ser o vencimento da fatura. Ver a [ADR-0016](0016-cartao-pela-data-da-fatura.md). O restante desta decisão continua valendo.
+>
+> **Nota (05/12/2026).** Quando o recorte de contas inclui a conta pagadora e não inclui o cartão, o pagamento da fatura passa a contar como despesa. Ver a [ADR-0017](0017-totais-de-lista-na-projecao.md).
 
 ## Contexto
 

@@ -26,6 +26,7 @@ const sourceLabels: Record<string, string> = {
   TRANSACTION: 'Transação',
   INVOICE_ITEM: 'Item de fatura',
   OFFICIAL_BILL: 'Fatura do banco',
+  INVOICE_PAYMENT: 'Pagamento de fatura',
 }
 
 /**

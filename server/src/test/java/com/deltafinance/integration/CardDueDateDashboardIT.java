@@ -147,6 +147,55 @@ class CardDueDateDashboardIT extends PostgresTestBase {
   }
 
   @Test
+  void pagamentoDeFaturaContaSoQuandoOCartaoEstaForaDoRecorte() throws Exception {
+    payNovemberInvoice();
+    String range = "from=2026-11-01&to=2026-11-30&period=MONTH";
+    String uncategorized = "00000000-0000-0000-0000-000000000000";
+
+    // Só a conta pagadora: o pagamento é saída do recorte, junto com a feira.
+    String byCash = "/api/v1/dashboard/summary?" + range + "&accountId=" + cashId;
+    assertThat(json(alice, byCash).path("expenses").asString()).isEqualTo("190.00");
+    Map<String, String> cashCategories = new LinkedHashMap<>();
+    for (JsonNode category :
+        json(alice, "/api/v1/dashboard/categories?" + range + "&accountId=" + cashId)) {
+      cashCategories.put(
+          category.path("categoryId").asString(), category.path("amount").asString());
+    }
+    assertThat(cashCategories).containsEntry(uncategorized, "150.00").containsEntry(food, "40.00");
+    JsonNode payment =
+        entryByDescription(
+            json(alice, "/api/v1/reports/entries?" + range + "&limit=100&accountId=" + cashId),
+            "Pagamento de fatura");
+    assertThat(payment.path("source").asString()).isEqualTo("INVOICE_PAYMENT");
+    assertThat(payment.path("invoiceId").asString()).isNotBlank();
+
+    // Só o cartão: as compras contam e o pagamento não aparece.
+    assertThat(
+            json(alice, "/api/v1/dashboard/summary?" + range + "&accountId=" + cardId)
+                .path("expenses")
+                .asString())
+        .isEqualTo("150.00");
+
+    // Cartão e conta pagadora juntos, e sem filtro: as compras contam uma vez.
+    assertThat(
+            json(
+                    alice,
+                    "/api/v1/dashboard/summary?"
+                        + range
+                        + "&accountId="
+                        + cardId
+                        + "&accountId="
+                        + cashId)
+                .path("expenses")
+                .asString())
+        .isEqualTo("190.00");
+    assertThat(summary(alice, "2026-11-01", "2026-11-30").path("expenses").asString())
+        .isEqualTo("190.00");
+    assertThat(budgetMonth(alice, "2026-11").path("general").path("spent").asString())
+        .isEqualTo("190.00");
+  }
+
+  @Test
   void serieMensalESemanalUsamDataDaFaturaESomamTodosOsFatos() throws Exception {
     payNovemberInvoice();
 

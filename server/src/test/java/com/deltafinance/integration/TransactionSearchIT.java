@@ -37,6 +37,9 @@ class TransactionSearchIT extends PostgresTestBase {
   @Autowired private SearchIndexStateService stateService;
   @Autowired private SearchProperties searchProperties;
 
+  @Autowired
+  private com.deltafinance.transactions.application.TransactionSearchQueryService searchService;
+
   private AuthTestClient alice;
   private AuthTestClient bob;
   private String aliceAccount;
@@ -399,6 +402,39 @@ class TransactionSearchIT extends PostgresTestBase {
                 "select coalesce(string_agg(token_hmac::text, ','), '') from transaction_search_token",
                 String.class))
         .doesNotContain(term);
+  }
+
+  @Test
+  void idsDaBuscaIgnoramPeriodoRespeitamTitularETeto() throws Exception {
+    create(alice, aliceAccount, "DEBIT", "10.00", "Cafe um", "2025-01-05", null);
+    create(alice, aliceAccount, "DEBIT", "10.00", "Cafe dois", "2026-10-10", null);
+    create(alice, aliceAccount, "DEBIT", "10.00", "Cafe tres", "2026-10-11", null);
+    create(bob, bobAccount, "DEBIT", "10.00", "Cafe alheio", "2026-10-10", null);
+    completaBackfill();
+    var criteria =
+        new com.deltafinance.transactions.application.SearchCriteria(
+            List.of("cafe"),
+            true,
+            null,
+            null,
+            false,
+            null,
+            null,
+            null,
+            java.time.LocalDate.of(2026, 10, 1),
+            java.time.LocalDate.of(2026, 10, 31),
+            null,
+            null,
+            null);
+
+    var all = searchService.matchingIds(userId(), criteria, 3);
+    assertThat(all.ids()).hasSize(3);
+    assertThat(all.overCap()).isFalse();
+    assertThat(all.coverage().status()).isEqualTo("FULL");
+
+    var capped = searchService.matchingIds(userId(), criteria, 2);
+    assertThat(capped.overCap()).isTrue();
+    assertThat(capped.ids()).hasSize(3);
   }
 
   private void completaBackfill() {

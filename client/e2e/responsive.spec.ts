@@ -154,6 +154,13 @@ async function installStub(page: Page) {
         }),
       })
     }
+    if (path === '/transactions/summary') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ countedCount: 0, excluded: [], otherCurrencies: [], months: [] }),
+      })
+    }
     if (path === '/investments/holdings') {
       return route.fulfill({
         status: 200,

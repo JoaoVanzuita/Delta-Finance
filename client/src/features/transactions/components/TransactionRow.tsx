@@ -5,6 +5,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Popover } from '@/components/ui/popover'
 import { CategoryIcon } from '@/features/categories/CategoryIcon'
 import { CategoryQuickEdit } from '@/features/transactions/components/CategoryQuickEdit'
+import { analysisDateLabel } from '@/lib/analysisDate'
 import type { Transaction } from '@/lib/api/finance'
 import { formatDate, formatMoney } from '@/lib/format'
 import { TRANSACTION_STATUS_LABELS, TRANSACTION_TYPE_LABELS } from '@/lib/labels'
@@ -36,6 +37,9 @@ export function TransactionRow({
   readonly onCorrect: () => void
   readonly showDate?: boolean
 }) {
+  const invoiceDue = transaction.invoiceDueDate
+    ? analysisDateLabel('INVOICE_DUE', transaction.invoiceDueDate)
+    : null
   const technicalStatus =
     transaction.status === 'PENDING' || transaction.status === 'SOURCE_REMOVED'
   return (
@@ -77,6 +81,12 @@ export function TransactionRow({
             <span>{accountName}</span>
             <span aria-hidden="true">·</span>
             <span>{TRANSACTION_TYPE_LABELS[transaction.type] ?? transaction.type}</span>
+            {invoiceDue ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{invoiceDue}</span>
+              </>
+            ) : null}
           </span>
         </span>
         {technicalStatus ? (

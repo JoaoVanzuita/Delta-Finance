@@ -18,6 +18,8 @@ export const queryKeys = {
   transactionFilters: (filters: Record<string, unknown>) => ['transactions', filters] as const,
   transactionSearch: (filters: Record<string, unknown>) =>
     ['transactions', 'search', filters] as const,
+  transactionSummary: (filters: Record<string, unknown>) =>
+    ['transactions', 'summary', filters] as const,
   transactionDetail: (id: string) => ['transactions', 'detail', id] as const,
   transactionCategoryHistory: (id: string) => ['transactions', 'category-history', id] as const,
   categorizationRules: ['categorizationRules'] as const,

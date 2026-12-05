@@ -47,4 +47,5 @@ public record TransactionView(
     String suggestedCategoryName,
     String suggestionReason,
     UUID suggestionRuleId,
-    Integer suggestionRuleVersion) {}
+    Integer suggestionRuleVersion,
+    LocalDate invoiceDueDate) {}

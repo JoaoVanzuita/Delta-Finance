@@ -18,4 +18,23 @@ public record SearchCriteria(
     LocalDate to,
     String currency,
     BigDecimal minAmount,
-    BigDecimal maxAmount) {}
+    BigDecimal maxAmount) {
+
+  /** Mesmos filtros sem o intervalo de datas. */
+  public SearchCriteria withoutPeriod() {
+    return new SearchCriteria(
+        terms,
+        prefix,
+        accountId,
+        categoryId,
+        uncategorized,
+        status,
+        type,
+        origin,
+        null,
+        null,
+        currency,
+        minAmount,
+        maxAmount);
+  }
+}

@@ -25,11 +25,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /** Monta as entradas do drill-down e dos totais, incluindo faturas e estornos. */
@@ -89,6 +91,20 @@ class ReportEntryAssembler {
   }
 
   List<ReportEntry> entries(UUID userId, ResolvedReportQuery resolved) {
+    return entries(userId, resolved, date -> resolved.from());
+  }
+
+  /**
+   * Mesmas entradas de uma janela longa, com os tetos de abatimento aplicados mês a mês, para que
+   * cada mês da janela feche com a leitura do próprio mês.
+   */
+  List<ReportEntry> monthlyEntries(UUID userId, ResolvedReportQuery resolved) {
+    return entries(userId, resolved, date -> date.withDayOfMonth(1));
+  }
+
+  /** {@code capWindow} agrupa as datas de análise em que cada teto de abatimento vale. */
+  private List<ReportEntry> entries(
+      UUID userId, ResolvedReportQuery resolved, UnaryOperator<LocalDate> capWindow) {
     List<ReportEntry> entries = new ArrayList<>();
     List<InvoiceReportItem> decreases = new ArrayList<>();
     Map<UUID, BigDecimal> remainingReductions = new HashMap<>();
@@ -103,13 +119,22 @@ class ReportEntryAssembler {
     Set<UUID> installmentTransactionIds = invoiceReportingService.installmentTransactionIds(userId);
     Set<UUID> investmentFlowTransactions = investmentFlowTransactions(userId, resolved);
     Set<UUID> paymentSourceTransactions = new HashSet<>();
+    Set<UUID> expensePaymentTransactions = new HashSet<>();
+    List<InvoicePaymentReport> expensePaymentsWithoutTransaction = new ArrayList<>();
     // A janela de cartões alcança lançamentos anteriores ao período; o pagamento correspondente
     // também precisa ser reconhecido para não virar despesa ou abatimento.
     for (InvoicePaymentReport payment :
         invoiceReportingService.paymentsForReporting(
             userId, calendar.candidatesFrom(), resolved.toExclusive(), singleAccountId(resolved))) {
-      if ("CONFIRMED".equals(payment.status()) && payment.sourceTransactionId() != null) {
-        paymentSourceTransactions.add(payment.sourceTransactionId());
+      if (!"CONFIRMED".equals(payment.status())) {
+        continue;
+      }
+      boolean expense = countsAsExpense(resolved, payment);
+      if (payment.sourceTransactionId() != null) {
+        (expense ? expensePaymentTransactions : paymentSourceTransactions)
+            .add(payment.sourceTransactionId());
+      } else if (expense && calendar.inPeriod(payment.paidOn())) {
+        expensePaymentsWithoutTransaction.add(payment);
       }
     }
 
@@ -131,7 +156,13 @@ class ReportEntryAssembler {
       if (!calendar.inPeriod(analysisDate.date())) {
         continue;
       }
-      if (!isTransactionIncluded(transaction, resolved)) {
+      // O débito que paga um cartão fora do recorte costuma estar classificado como
+      // transferência; ele é a saída do recorte e não passa pela exclusão de transferências.
+      boolean included =
+          expensePaymentTransactions.contains(transaction.id())
+              ? isExpensePaymentIncluded(transaction, resolved)
+              : isTransactionIncluded(transaction, resolved);
+      if (!included) {
         continue;
       }
       if (installmentTransactionIds.contains(transaction.id())) {
@@ -224,6 +255,7 @@ class ReportEntryAssembler {
               analysisDate.source()));
     }
 
+    entries.addAll(paymentEntries(resolved, expensePaymentsWithoutTransaction));
     entries.addAll(
         installmentEntries(
             userId, resolved, calendar, effectiveCategoryId, installmentTransactionIds));
@@ -273,14 +305,17 @@ class ReportEntryAssembler {
       entries.addAll(officialOnlyBillEntries(userId, resolved, calendar));
     }
 
-    Map<UUID, BigDecimal> grossExpensesByAccount =
+    Map<CardWindow, BigDecimal> grossExpensesByCard =
         decreases.isEmpty()
             ? Map.of()
             : grossCardExpenses(
-                userId, resolved, calendar, invoiceItems, installmentTransactionIds);
+                userId, resolved, calendar, invoiceItems, installmentTransactionIds, capWindow);
     for (InvoiceReportItem item : decreases) {
       BigDecimal cardExpenses =
-          grossExpensesByAccount.getOrDefault(item.cardAccountId(), BigDecimal.ZERO);
+          grossExpensesByCard.getOrDefault(
+              new CardWindow(
+                  item.cardAccountId(), capWindow.apply(calendar.dueDateOf(item.invoiceId()))),
+              BigDecimal.ZERO);
       BigDecimal effective =
           item.amount()
               .min(item.invoiceTotalBeforeItem().max(BigDecimal.ZERO))
@@ -312,7 +347,18 @@ class ReportEntryAssembler {
     // drill-down mostra o estorno mesmo sem despesa no período. Nos demais recortes, a redução é
     // limitada às despesas para manter resumo, categorias, série e drill-down iguais.
     if (resolved.type() == null) {
-      capExpenseReductions(entries);
+      entries =
+          entries.stream()
+              .collect(
+                  Collectors.groupingBy(
+                      entry -> capWindow.apply(entry.analysisDate()),
+                      LinkedHashMap::new,
+                      Collectors.toCollection(ArrayList::new)))
+              .values()
+              .stream()
+              .peek(ReportEntryAssembler::capExpenseReductions)
+              .flatMap(List::stream)
+              .collect(Collectors.toCollection(ArrayList::new));
     }
     entries.sort(Comparator.comparing(ReportEntry::occurredOn).thenComparing(ReportEntry::id));
     return entries;
@@ -407,7 +453,7 @@ class ReportEntryAssembler {
       if (payment.sourceTransactionId() != null) {
         continue;
       }
-      if (!"CONFIRMED".equals(payment.status())) {
+      if (!"CONFIRMED".equals(payment.status()) || countsAsExpense(resolved, payment)) {
         continue;
       }
       if (!accountIncluded(resolved, payment.paymentAccountId())) {
@@ -455,8 +501,13 @@ class ReportEntryAssembler {
     if (transaction.status().equals(TransactionStatus.PENDING.name())) {
       return "PENDING_PURCHASE";
     }
-    if (paymentsByTransaction.containsKey(transaction.id())) {
-      return "INVOICE_PAYMENT";
+    InvoicePaymentReport payment = paymentsByTransaction.get(transaction.id());
+    if (payment != null) {
+      if (!countsAsExpense(resolved, payment)
+          || MoneyAggregator.parse(transaction.amount()).signum() >= 0) {
+        return "INVOICE_PAYMENT";
+      }
+      return "BRL".equalsIgnoreCase(transaction.currency()) ? null : "FOREIGN_CURRENCY";
     }
     if ("TRANSFER".equals(transaction.type())
         || (transaction.categoryId() != null
@@ -558,13 +609,16 @@ class ReportEntryAssembler {
                 && entry.periodExcessOrZero().signum() == 0);
   }
 
-  private Map<UUID, BigDecimal> grossCardExpenses(
+  private record CardWindow(UUID cardAccountId, LocalDate window) {}
+
+  private Map<CardWindow, BigDecimal> grossCardExpenses(
       UUID userId,
       ResolvedReportQuery resolved,
       AnalysisCalendar calendar,
       List<InvoiceReportItem> invoiceItems,
-      Set<UUID> installmentTransactionIds) {
-    Map<UUID, BigDecimal> gross = new HashMap<>();
+      Set<UUID> installmentTransactionIds,
+      UnaryOperator<LocalDate> capWindow) {
+    Map<CardWindow, BigDecimal> gross = new HashMap<>();
     for (TransactionView transaction :
         candidates(userId, resolved, calendar, null, null, null, EFFECTIVE_STATUSES)) {
       if (!calendar.inPeriod(calendar.of(transaction).date())
@@ -580,13 +634,21 @@ class ReportEntryAssembler {
       }
       BigDecimal amount = MoneyAggregator.parse(transaction.amount());
       if (amount.signum() < 0) {
-        gross.merge(transaction.accountId(), amount.abs(), BigDecimal::add);
+        gross.merge(
+            new CardWindow(
+                transaction.accountId(), capWindow.apply(calendar.of(transaction).date())),
+            amount.abs(),
+            BigDecimal::add);
       }
     }
     for (InvoiceReportItem item : invoiceItems) {
       if ("EXPENSE_INCREASE".equals(item.reportingEffect())
           && isCreditAccount(resolved, item.cardAccountId())) {
-        gross.merge(item.cardAccountId(), item.amount(), BigDecimal::add);
+        gross.merge(
+            new CardWindow(
+                item.cardAccountId(), capWindow.apply(calendar.dueDateOf(item.invoiceId()))),
+            item.amount(),
+            BigDecimal::add);
       }
     }
     if (!installmentTransactionIds.isEmpty()) {
@@ -595,7 +657,11 @@ class ReportEntryAssembler {
               userId, calendar.invoicesDueInPeriod())) {
         if (accountIncluded(resolved, item.cardAccountId())
             && isCreditAccount(resolved, item.cardAccountId())) {
-          gross.merge(item.cardAccountId(), item.amount(), BigDecimal::add);
+          gross.merge(
+              new CardWindow(
+                  item.cardAccountId(), capWindow.apply(calendar.dueDateOf(item.invoiceId()))),
+              item.amount(),
+              BigDecimal::add);
         }
       }
     }
@@ -604,6 +670,62 @@ class ReportEntryAssembler {
 
   private static boolean accountIncluded(ResolvedReportQuery resolved, UUID accountId) {
     return resolved.accountIds().isEmpty() || resolved.accountIds().contains(accountId);
+  }
+
+  /**
+   * Pagamento de fatura que é saída no recorte (ADR-0017): a conta pagadora está nele e o cartão
+   * não. Com o cartão no recorte, as compras já contam; sem filtro de conta, todas estão nele.
+   */
+  private boolean countsAsExpense(ResolvedReportQuery resolved, InvoicePaymentReport payment) {
+    return accountIncluded(resolved, payment.paymentAccountId())
+        && !accountIncluded(resolved, payment.cardAccountId())
+        && accountCurrencyIsBrl(resolved, payment.cardAccountId());
+  }
+
+  private boolean isExpensePaymentIncluded(
+      TransactionView transaction, ResolvedReportQuery resolved) {
+    BigDecimal amount = MoneyAggregator.parse(transaction.amount());
+    return accountIncluded(resolved, transaction.accountId())
+        && "BRL".equalsIgnoreCase(transaction.currency())
+        && amount.signum() < 0
+        && (!ReportQueryResolver.UNCATEGORIZED_ID.equals(resolved.categoryId())
+            || transaction.categoryId() == null)
+        && MoneyAggregator.withinRange(amount, resolved.minAmount(), resolved.maxAmount());
+  }
+
+  /** Pagamentos registrados à mão não têm lançamento; entram pela própria data de pagamento. */
+  private List<ReportEntry> paymentEntries(
+      ResolvedReportQuery resolved, List<InvoicePaymentReport> payments) {
+    if ((resolved.categoryId() != null
+            && !ReportQueryResolver.UNCATEGORIZED_ID.equals(resolved.categoryId()))
+        || (resolved.type() != null && resolved.type() != TransactionType.DEBIT)
+        || (resolved.origin() != null && resolved.origin() != TransactionSource.MANUAL)) {
+      return List.of();
+    }
+    return payments.stream()
+        .filter(payment -> payment.amount() != null && payment.amount().signum() > 0)
+        .filter(
+            payment ->
+                MoneyAggregator.withinRange(
+                    payment.amount(), resolved.minAmount(), resolved.maxAmount()))
+        .map(
+            payment ->
+                new ReportEntry(
+                    payment.paymentId(),
+                    "INVOICE_PAYMENT",
+                    payment.paymentId(),
+                    "MANUAL",
+                    payment.paidOn(),
+                    Money.scaled(payment.amount().negate()),
+                    "Pagamento de fatura",
+                    null,
+                    payment.paymentAccountId(),
+                    payment.invoiceId(),
+                    null,
+                    null,
+                    "DEBIT",
+                    Direction.EXPENSE))
+        .toList();
   }
 
   /** O repositório ainda filtra por uma conta; para múltiplas, o recorte é feito em memória. */
