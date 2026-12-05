@@ -107,8 +107,12 @@ test('desktop mostra cinco grupos, quinze destinos e Configurações ao final', 
   ]) {
     await expect(nav.getByText(group, { exact: true })).toBeVisible()
   }
+  const monthly = ['/dashboard', '/transactions', '/budgets', '/recurring', '/cards']
   for (const destination of DESTINATIONS) {
-    await expect(nav.locator(`a[href="${destination}"]`)).toHaveCount(1)
+    const selector = monthly.includes(destination)
+      ? `a[href^="${destination}?month="]`
+      : `a[href="${destination}"]`
+    await expect(nav.locator(selector)).toHaveCount(1)
   }
   await expect(nav.getByRole('link', { name: /Reconciliação/ })).toContainText('2')
   await expect(nav.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')

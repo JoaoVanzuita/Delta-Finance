@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarClock } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 
 import { ValueVisibilityProvider } from '@/features/dashboard/visibility'
 import {
@@ -10,15 +11,15 @@ import {
   type RecurringImpact,
   type RecurringRule,
 } from '@/lib/api/finance'
-import { currentCivilMonth, formatDate, shiftCivilMonth } from '@/lib/format'
+import { currentCivilMonth, formatDate } from '@/lib/format'
 import { queryKeys } from '@/lib/query-keys'
 
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Field } from '@/components/ui/field'
-import { IconButton } from '@/components/ui/icon-button'
-import { Input } from '@/components/ui/input'
+import { MonthStepper } from '@/components/ui/month-stepper'
+import { useMonthParam } from '@/lib/month/useMonthParam'
 import { PageHeader } from '@/components/ui/page-header'
 import { Select } from '@/components/ui/select'
 
@@ -59,9 +60,10 @@ export function RecurringPage() {
 
 function Agenda() {
   const queryClient = useQueryClient()
-  const [month, setMonth] = useState(() => currentCivilMonth())
-  const [accountId, setAccountId] = useState('')
-  const [categoryId, setCategoryId] = useState('')
+  const { month, setMonth } = useMonthParam()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const accountId = searchParams.get('accountId') ?? ''
+  const categoryId = searchParams.get('categoryId') ?? ''
   const [view, setView] = useState<View>('agenda')
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [purged, setPurged] = useState(false)
@@ -120,15 +122,28 @@ function Agenda() {
     queryClient.removeQueries({ queryKey: queryKeys.recurring })
   }
 
+  function setAgendaFilter(name: 'accountId' | 'categoryId', value: string) {
+    const next = new URLSearchParams(searchParams)
+    if (value) next.set(name, value)
+    else next.delete(name)
+    setSearchParams(next)
+  }
+
   function clearFilters() {
-    setAccountId('')
-    setCategoryId('')
-    setMonth(currentCivilMonth())
+    const next = new URLSearchParams(searchParams)
+    next.delete('accountId')
+    next.delete('categoryId')
+    next.set('month', currentCivilMonth())
+    setSearchParams(next)
   }
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Agenda de compromissos" actions={firstRule ? undefined : createButton} />
+      <PageHeader
+        title="Agenda de compromissos"
+        meta={view !== 'rules' ? <MonthStepper month={month} onChange={setMonth} /> : undefined}
+        actions={firstRule ? undefined : createButton}
+      />
       {purged ? <Alert variant="warning">{SOURCE_PURGED}</Alert> : null}
 
       {error ? (
@@ -173,33 +188,11 @@ function Agenda() {
           ) : (
             <>
               <div className="flex flex-wrap items-end gap-3">
-                <div className="flex items-end gap-1">
-                  <IconButton
-                    label="Mês anterior"
-                    onClick={() => setMonth(shiftCivilMonth(month, -1))}
-                  >
-                    <ChevronLeft className="size-5" />
-                  </IconButton>
-                  <Field id="recurring-month" label="Período">
-                    <Input
-                      id="recurring-month"
-                      type="month"
-                      value={month}
-                      onChange={(event) => event.target.value && setMonth(event.target.value)}
-                    />
-                  </Field>
-                  <IconButton
-                    label="Próximo mês"
-                    onClick={() => setMonth(shiftCivilMonth(month, 1))}
-                  >
-                    <ChevronRight className="size-5" />
-                  </IconButton>
-                </div>
                 <Field id="recurring-account" label="Conta bancária">
                   <Select
                     id="recurring-account"
                     value={accountId}
-                    onChange={(event) => setAccountId(event.target.value)}
+                    onChange={(event) => setAgendaFilter('accountId', event.target.value)}
                   >
                     <option value="">Todas</option>
                     {accountItems.map((account) => (
@@ -213,7 +206,7 @@ function Agenda() {
                   <Select
                     id="recurring-category"
                     value={categoryId}
-                    onChange={(event) => setCategoryId(event.target.value)}
+                    onChange={(event) => setAgendaFilter('categoryId', event.target.value)}
                   >
                     <option value="">Todas</option>
                     {categoryItems.map((category) => (

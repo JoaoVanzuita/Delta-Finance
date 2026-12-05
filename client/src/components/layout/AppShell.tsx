@@ -14,6 +14,7 @@ import { Brand } from './Brand'
 import {
   activeGroupIndex,
   isNavigationItemActive,
+  navigationHref,
   navigationLookupPath,
   NAVIGATION_GROUPS,
 } from './navigation'
@@ -42,7 +43,7 @@ function NavigationItemLink({
   const active = isNavigationItemActive(item, location.pathname)
   const link = (
     <Link
-      to={item.to}
+      to={navigationHref(item.to, location.pathname, location.search)}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
       className={cn(

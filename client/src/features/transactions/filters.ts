@@ -1,4 +1,9 @@
+import { monthBounds, readMonthPeriod } from '@/lib/month/useMonthParam'
+import { normalizeAmountInput } from '@/lib/filters'
+
 export interface TransactionFilterState {
+  readonly month?: string
+  readonly range?: 'all'
   readonly q?: string
   readonly prefix?: string
   readonly accountId?: string
@@ -18,6 +23,8 @@ export function filtersFromSearchParams(params: URLSearchParams): TransactionFil
   const categoryId = params.get('categoryId') || undefined
   const uncategorized = params.get('uncategorized') === 'true' ? 'true' : undefined
   return {
+    month: params.get('month') || undefined,
+    range: params.get('range') === 'all' ? 'all' : undefined,
     q: params.get('q') || undefined,
     prefix: params.get('prefix') === 'false' ? 'false' : undefined,
     accountId: params.get('accountId') || undefined,
@@ -28,8 +35,8 @@ export function filtersFromSearchParams(params: URLSearchParams): TransactionFil
     status: params.get('status') || undefined,
     type: params.get('type') || undefined,
     origin: params.get('origin') || undefined,
-    from: params.get('from') || undefined,
-    to: params.get('to') || undefined,
+    from: params.get('from') ?? undefined,
+    to: params.get('to') ?? undefined,
     minAmount: params.get('minAmount') || undefined,
     maxAmount: params.get('maxAmount') || undefined,
   }
@@ -39,7 +46,7 @@ export function searchParamsFromFilters(filters: TransactionFilterState): URLSea
   const params = new URLSearchParams()
   const uncategorized = filters.uncategorized === 'true'
   for (const [key, value] of Object.entries(filters)) {
-    if (!value) continue
+    if (!value && !((key === 'from' || key === 'to') && value === '')) continue
     if (uncategorized && key === 'categoryId') continue
     if (!uncategorized && key === 'uncategorized') continue
     params.set(key, value)
@@ -47,12 +54,30 @@ export function searchParamsFromFilters(filters: TransactionFilterState): URLSea
   return params
 }
 
+export function effectiveTransactionFilters(filters: TransactionFilterState) {
+  const { month: _month, range: _range, from, to, ...criteria } = filters
+  const reference = readMonthPeriod(searchParamsFromFilters(filters), 'transactions')
+  return {
+    ...criteria,
+    ...(reference.mode === 'month' ? monthBounds(reference.month) : { from, to }),
+    q: filters.q?.trim() || undefined,
+    prefix: filters.prefix !== 'false',
+    uncategorized: filters.uncategorized === 'true',
+    minAmount: filters.minAmount ? normalizeAmountInput(filters.minAmount) : undefined,
+    maxAmount: filters.maxAmount ? normalizeAmountInput(filters.maxAmount) : undefined,
+  }
+}
+
 export function filterCount(filters: TransactionFilterState): number {
-  return Object.values(filters).filter(Boolean).length
+  const { month: _month, range, from, to, ...criteria } = filters
+  return (
+    Object.values(criteria).filter(Boolean).length +
+    Number(range !== undefined || from !== undefined || to !== undefined)
+  )
 }
 
 export function hasActiveFilters(filters: TransactionFilterState): boolean {
-  return Object.entries(filters).some(([key, value]) => key !== 'q' && Boolean(value))
+  return filterCount({ ...filters, q: undefined }) > 0
 }
 
 export { amountRangeError, dateRangeError, normalizeAmountInput } from '@/lib/filters'

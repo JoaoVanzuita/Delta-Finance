@@ -139,7 +139,7 @@ async function installStub(page: Page): Promise<ApiState> {
   return state
 }
 
-test('busca global, filtros na URL e detalhe em drawer', async ({ page }) => {
+test('busca mensal, filtros na URL e detalhe em drawer', async ({ page }) => {
   const state = await installStub(page)
   await page.goto('/transactions')
 
@@ -150,11 +150,11 @@ test('busca global, filtros na URL e detalhe em drawer', async ({ page }) => {
   await page.getByRole('searchbox').fill('luz')
   await expect(page.getByText('Conta de luz')).toBeVisible()
   await expect(page.getByText('Salário do mês')).toBeHidden()
-  await expect(page.getByText(/busca em todo o histórico/)).toBeVisible()
+  await expect(page.getByText(/Busca completa no período/)).toBeVisible()
   await page.getByRole('searchbox').fill('')
   await expect(page.getByText('Salário do mês')).toBeVisible()
 
-  await page.getByRole('button', { name: /Filtros/ }).click()
+  await page.getByRole('button', { name: /Mais filtros/ }).click()
   const filters = page.getByRole('dialog', { name: 'Filtros de transações' })
   await filters.getByLabel('Estado').selectOption('PENDING')
   await filters.getByRole('button', { name: 'Aplicar filtros' }).click()

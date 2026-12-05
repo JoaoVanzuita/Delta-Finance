@@ -517,8 +517,19 @@ export function formatCivilMonth(value: string): string {
 /** Soma meses civis a AAAA-MM sem depender do fuso do navegador. */
 export function shiftCivilMonth(value: string, delta: number): string {
   const [year, month] = value.split('-').map(Number)
-  const date = new Date(Date.UTC(year ?? 2000, (month ?? 1) - 1 + delta, 1))
-  return date.toISOString().slice(0, 7)
+  const offset = Math.min(
+    9999 * 12 - 1,
+    Math.max(0, ((year ?? 2000) - 1) * 12 + (month ?? 1) - 1 + delta),
+  )
+  return `${String(Math.floor(offset / 12) + 1).padStart(4, '0')}-${String((offset % 12) + 1).padStart(2, '0')}`
+}
+
+/** Limites inclusivos de uma chave de mês civil. */
+export function monthBounds(month: string): { from: string; to: string } {
+  const [year = 2000, number = 1] = month.split('-').map(Number)
+  const date = new Date(0)
+  date.setUTCFullYear(year, number, 0)
+  return { from: `${month}-01`, to: `${month}-${String(date.getUTCDate()).padStart(2, '0')}` }
 }
 
 export function formatDateTime(

@@ -1,10 +1,11 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 
-import { CalendarDays, SlidersHorizontal, X } from 'lucide-react'
+import { SlidersHorizontal, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Drawer } from '@/components/ui/drawer'
 import { Field } from '@/components/ui/field'
+import { MonthStepper } from '@/components/ui/month-stepper'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import {
@@ -20,7 +21,9 @@ import { TRANSACTION_ORIGIN_LABELS, TRANSACTION_TYPE_LABELS } from '@/lib/labels
 
 interface DashboardFiltersProps {
   readonly value: DashboardFiltersValue
-  readonly period: DashboardPeriod
+  readonly month: string
+  readonly monthly: boolean
+  readonly onMonthChange: (month: string) => void
   readonly accounts: readonly Account[]
   readonly categories: readonly Category[]
   readonly onApply: (filters: DashboardFiltersValue) => void
@@ -54,29 +57,20 @@ function FilterChip({
   )
 }
 
-/**
- * Barra compacta de período e filtros do Dashboard.
- *
- * Período e intervalo ficam visíveis; conta, categoria, tipo, origem e faixa de
- * valor ficam em drawer. Aplicar/remover um filtro navega e atualiza a URL; os
- * rascunhos locais permanecem apenas enquanto o drawer está aberto.
- */
 export function DashboardFilters({
   value,
-  period,
+  month,
+  monthly,
+  onMonthChange,
   accounts,
   categories,
   onApply,
 }: DashboardFiltersProps) {
   const { formatMoney: formatVisibleMoney } = useValueVisibility()
-  const [customOpen, setCustomOpen] = useState(Boolean(value.from || value.to))
   const [advancedOpen, setAdvancedOpen] = useState(false)
-  const [fromDraft, setFromDraft] = useState(value.from ?? '')
-  const [toDraft, setToDraft] = useState(value.to ?? '')
   const [advancedDraft, setAdvancedDraft] = useState(value)
   const [advancedError, setAdvancedError] = useState<string>()
 
-  const dateError = dateRangeError(fromDraft || undefined, toDraft || undefined, { maxDays: 366 })
   const advancedDateError = dateRangeError(
     advancedDraft.from || undefined,
     advancedDraft.to || undefined,
@@ -141,42 +135,17 @@ export function DashboardFilters({
       remove: () => onApply({ ...value, maxAmount: undefined }),
     })
   }
-  if (value.from) {
+  if (!monthly) {
+    const label = [
+      value.from ? `De ${formatDate(value.from)}` : '',
+      value.to ? `Até ${formatDate(value.to)}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
     activeChips.push({
-      key: 'from',
-      label: `De: ${formatDate(value.from)}`,
-      remove: () => {
-        setFromDraft('')
-        onApply({ ...value, from: undefined })
-      },
-    })
-  }
-  if (value.to) {
-    activeChips.push({
-      key: 'to',
-      label: `Até: ${formatDate(value.to)}`,
-      remove: () => {
-        setToDraft('')
-        onApply({ ...value, to: undefined })
-      },
-    })
-  }
-
-  const customRange = Boolean(value.from || value.to)
-
-  function selectPeriod(next: DashboardPeriod) {
-    setCustomOpen(false)
-    setFromDraft('')
-    setToDraft('')
-    onApply({ ...value, period: next, from: undefined, to: undefined })
-  }
-
-  function applyCustomRange() {
-    if (dateError) return
-    onApply({
-      ...value,
-      from: fromDraft || undefined,
-      to: toDraft || undefined,
+      key: 'period',
+      label: label || (value.period === 'WEEK' ? 'Semana' : 'Ano'),
+      remove: () => onMonthChange(month),
     })
   }
 
@@ -210,9 +179,6 @@ export function DashboardFilters({
       ...advancedDraft,
       minAmount,
       maxAmount,
-      period: value.period,
-      from: value.from,
-      to: value.to,
     })
     setAdvancedOpen(false)
   }
@@ -246,82 +212,7 @@ export function DashboardFilters({
       </h2>
 
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-        <div
-          role="group"
-          aria-label="Período"
-          className="inline-flex rounded-control border border-line bg-surface-muted p-0.5"
-        >
-          {PERIOD_OPTIONS.map((option) => {
-            const selected = !customRange && period === option.value
-            return (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => selectPeriod(option.value)}
-                className={[
-                  'min-h-11 rounded-[8px] px-3 text-body-sm font-semibold transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
-                  selected
-                    ? 'bg-surface text-ink shadow-[var(--shadow-card)]'
-                    : 'text-ink-muted hover:text-ink',
-                ].join(' ')}
-              >
-                {option.label}
-              </button>
-            )
-          })}
-        </div>
-
-        <button
-          type="button"
-          aria-expanded={customOpen}
-          onClick={() => setCustomOpen((current) => !current)}
-          className={[
-            'inline-flex min-h-11 items-center gap-2 rounded-control border px-3 text-body-sm font-semibold transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
-            customRange
-              ? 'border-primary/40 bg-primary-soft text-ink'
-              : 'border-line bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink',
-          ].join(' ')}
-        >
-          <CalendarDays aria-hidden="true" className="size-4" />
-          Personalizado
-        </button>
-
-        {customOpen ? (
-          <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
-            <label className="flex flex-col gap-1 text-caption font-medium text-ink-muted">
-              De
-              <Input
-                type="date"
-                value={fromDraft}
-                max={toDraft || undefined}
-                onChange={(event) => setFromDraft(event.target.value)}
-                className="w-full sm:w-40"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-caption font-medium text-ink-muted">
-              Até
-              <Input
-                type="date"
-                value={toDraft}
-                min={fromDraft || undefined}
-                onChange={(event) => setToDraft(event.target.value)}
-                className="w-full sm:w-40"
-              />
-            </label>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={applyCustomRange}
-              disabled={Boolean(dateError)}
-            >
-              Aplicar
-            </Button>
-          </div>
-        ) : null}
+        {monthly ? <MonthStepper month={month} onChange={onMonthChange} /> : null}
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button
@@ -330,7 +221,7 @@ export function DashboardFilters({
             onClick={openAdvanced}
             leadingIcon={<SlidersHorizontal aria-hidden="true" className="size-4" />}
           >
-            Filtros
+            Mais filtros
             {advancedCount > 0 ? (
               <span className="rounded-pill bg-primary px-2 py-0.5 text-caption font-semibold text-on-primary">
                 {advancedCount}
@@ -339,27 +230,12 @@ export function DashboardFilters({
             ) : null}
           </Button>
           {activeChips.length > 0 ? (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                setCustomOpen(false)
-                setFromDraft('')
-                setToDraft('')
-                onApply({ period: 'MONTH' })
-              }}
-            >
+            <Button type="button" variant="ghost" onClick={() => onApply({ period: 'MONTH' })}>
               Limpar
             </Button>
           ) : null}
         </div>
       </div>
-
-      {customOpen && dateError ? (
-        <p role="alert" className="mt-2 text-body-sm text-expense">
-          {dateError}
-        </p>
-      ) : null}
 
       {activeChips.length > 0 ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
@@ -523,6 +399,48 @@ export function DashboardFilters({
                     ...advancedDraft,
                     maxAmount: event.target.value || undefined,
                   })
+                }
+              />
+            </Field>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field id="dashboard-period" label="Período">
+              <Select
+                id="dashboard-period"
+                value={advancedDraft.period ?? 'MONTH'}
+                onChange={(event) =>
+                  setAdvancedDraft({
+                    ...advancedDraft,
+                    period: event.target.value as DashboardPeriod,
+                    from: undefined,
+                    to: undefined,
+                  })
+                }
+              >
+                {PERIOD_OPTIONS.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field id="dashboard-from" label="De">
+              <Input
+                id="dashboard-from"
+                type="date"
+                value={advancedDraft.from ?? ''}
+                onChange={(event) =>
+                  setAdvancedDraft({ ...advancedDraft, from: event.target.value || undefined })
+                }
+              />
+            </Field>
+            <Field id="dashboard-to" label="Até">
+              <Input
+                id="dashboard-to"
+                type="date"
+                value={advancedDraft.to ?? ''}
+                onChange={(event) =>
+                  setAdvancedDraft({ ...advancedDraft, to: event.target.value || undefined })
                 }
               />
             </Field>

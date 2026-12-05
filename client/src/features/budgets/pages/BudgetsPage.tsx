@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Calculator, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Calculator } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
@@ -13,15 +13,10 @@ import {
   type BudgetEntryView,
 } from '@/lib/api/finance'
 import { ApiError } from '@/lib/api/problem'
-import {
-  currentCivilMonth,
-  formatCivilMonth,
-  formatDateTime,
-  formatMoney,
-  formatPercent,
-  shiftCivilMonth,
-} from '@/lib/format'
+import { formatCivilMonth, formatDateTime, formatMoney, formatPercent } from '@/lib/format'
 import { invalidateBudgetViews } from '@/lib/invalidation'
+import { useMonthParam } from '@/lib/month/useMonthParam'
+import { MonthStepper } from '@/components/ui/month-stepper'
 import { queryKeys } from '@/lib/query-keys'
 
 import { Alert } from '@/components/ui/alert'
@@ -88,9 +83,16 @@ function groupFromLimit(
 export function BudgetsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const queryClient = useQueryClient()
-  const month = searchParams.get('month') ?? currentCivilMonth()
+  const { month, setMonth } = useMonthParam()
   const [message, setMessage] = useState<string | null>(null)
   const [editor, setEditor] = useState<BudgetEditorTarget | null>(null)
+
+  const [editorMonth, setEditorMonth] = useState(month)
+  if (editorMonth !== month) {
+    setEditorMonth(month)
+    setEditor(null)
+    setMessage(null)
+  }
 
   const monthQuery = useQuery({
     queryKey: queryKeys.budgetMonth(month),
@@ -181,17 +183,8 @@ export function BudgetsPage() {
     }
   })()
 
-  function changeMonth(delta: number) {
-    setMessage(null)
-    setEditor(null)
-    const next = new URLSearchParams(searchParams)
-    next.set('month', shiftCivilMonth(month, delta))
-    next.delete('drawer')
-    next.delete('scope')
-    next.delete('categoryId')
-    next.delete('focusLineId')
-    next.delete('pages')
-    setSearchParams(next, { replace: true })
+  function changeMonth(next: string) {
+    setMonth(next, ['drawer', 'scope', 'categoryId', 'focusLineId', 'pages'])
   }
 
   function openEditor(target: BudgetGroup | null) {
@@ -278,43 +271,7 @@ export function BudgetsPage() {
       <PageHeader
         title="Orçamento"
         description="Escolha quanto pretende gastar no mês e acompanhe o que já usou."
-        meta={
-          <div className="flex items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => changeMonth(-1)}
-              aria-label={`Mês anterior, ${formatCivilMonth(shiftCivilMonth(month, -1))}`}
-            >
-              <ChevronLeft aria-hidden="true" className="size-4" />
-            </Button>
-            <label className="sr-only" htmlFor="budget-month">
-              Mês do orçamento
-            </label>
-            <input
-              id="budget-month"
-              type="month"
-              value={month}
-              onChange={(event) => {
-                if (event.target.value) {
-                  setSearchParams({ month: event.target.value }, { replace: true })
-                }
-              }}
-              className="min-h-11 rounded-control border border-line bg-surface px-3 text-body-sm text-ink"
-              aria-label="Mês do orçamento"
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => changeMonth(1)}
-              aria-label={`Próximo mês, ${formatCivilMonth(shiftCivilMonth(month, 1))}`}
-            >
-              <ChevronRight aria-hidden="true" className="size-4" />
-            </Button>
-          </div>
-        }
+        meta={<MonthStepper month={month} onChange={changeMonth} />}
       />
 
       {message ? (

@@ -268,6 +268,15 @@ Painel de cartões separado das contas.
 
 ---
 
+## Mês de referência (F09)
+
+Dashboard, Transações, Orçamento e Previsões compartilham o seletor de mês
+anterior, próximo e escolha direta de mês e ano. Os links entre essas telas
+e Cartões carregam `month=YYYY-MM`. A URL permite recarregar e reproduzir a
+consulta. Sem referência válida, a consulta mensal usa o mês civil de São Paulo.
+Dashboard e Transações continuam aceitando links antigos com uma ou duas datas.
+Consulte a [ADR 0018](adr/0018-mes-como-unidade.md).
+
 ## 9. Transações e lançamentos manuais
 
 **Módulo backend:** `transactions` · **Frontend:** `features/transactions`

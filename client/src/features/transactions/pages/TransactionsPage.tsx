@@ -3,13 +3,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Plus, Search, SlidersHorizontal, X } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { MonthStepper } from '@/components/ui/month-stepper'
+import { isCivilMonth, readMonthPeriod } from '@/lib/month/useMonthParam'
 import { PageHeader } from '@/components/ui/page-header'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -25,6 +27,7 @@ import { ValueVisibilityProvider } from '@/features/dashboard/visibility'
 import { TransactionRow } from '@/features/transactions/components/TransactionRow'
 import {
   amountRangeError,
+  effectiveTransactionFilters,
   filterCount,
   filtersFromSearchParams,
   hasActiveFilters,
@@ -54,12 +57,21 @@ const COMMON_TYPE_OPTIONS = [
   { value: 'ADJUSTMENT', label: 'Ajuste' },
 ]
 
-/** Lista operacional de transações com busca global, filtros na URL e detalhe em drawer. */
+/** Lista de transações com período e filtros na URL. */
 export function TransactionsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { key: locationKey } = useLocation()
+  const reference = readMonthPeriod(searchParams, 'transactions')
   const filters = useMemo(() => filtersFromSearchParams(searchParams), [searchParams])
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [searchInput, setSearchInput] = useState(filters.q ?? '')
+  const [searchDraft, setSearchDraft] = useState({ entry: locationKey, value: filters.q ?? '' })
+  if (searchDraft.entry !== locationKey) {
+    setSearchDraft({ entry: locationKey, value: filters.q ?? '' })
+  }
+  const searchInput = searchDraft.value
+  function setSearchInput(value: string) {
+    setSearchDraft({ entry: locationKey, value })
+  }
   const [detailId, setDetailId] = useState<string | null>(null)
   const [correcting, setCorrecting] = useState<Transaction | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -86,27 +98,15 @@ export function TransactionsPage() {
     maxAmount?: string
   } | null>(null)
   const [ruleSeed, setRuleSeed] = useState<RuleSeed | null>(null)
-  const lastUrlTerm = useRef(filters.q ?? '')
 
   const accountsQuery = useQuery({ queryKey: queryKeys.accounts, queryFn: accountsApi.accounts })
   const categoriesQuery = useQuery({
     queryKey: queryKeys.categories,
     queryFn: categoriesApi.categories,
   })
-  const amountError = amountRangeError(filters.minAmount, filters.maxAmount)
-  const normalizedFilters = useMemo(
-    () => ({
-      ...filters,
-      q: filters.q?.trim() || undefined,
-      prefix: filters.prefix === 'false' ? false : true,
-      uncategorized: filters.uncategorized === 'true',
-      minAmount: filters.minAmount ? normalizeAmountInput(filters.minAmount) : undefined,
-      maxAmount: filters.maxAmount ? normalizeAmountInput(filters.maxAmount) : undefined,
-    }),
-    [filters],
-  )
-
-  const filterSignature = useMemo(() => searchParamsFromFilters(filters).toString(), [filters])
+  const filterError = reference.error ?? amountRangeError(filters.minAmount, filters.maxAmount)
+  const normalizedFilters = useMemo(() => effectiveTransactionFilters(filters), [filters])
+  const filterSignature = JSON.stringify(normalizedFilters)
   const lastFilterSignature = useRef(filterSignature)
   useEffect(() => {
     if (lastFilterSignature.current === filterSignature) {
@@ -116,34 +116,21 @@ export function TransactionsPage() {
     setSelectedIds(new Set())
     setExcludedIds(new Set())
     setSelectAllResults(false)
+    setBatchRequest(null)
   }, [filterSignature])
 
-  // Back/forward restaura o termo; a digitação local não é sobrescrita pelo eco da URL.
-  useEffect(() => {
-    const urlTerm = filters.q ?? ''
-    if (urlTerm !== lastUrlTerm.current) {
-      lastUrlTerm.current = urlTerm
-      setSearchInput(urlTerm)
-    }
-  }, [filters.q])
-
-  // Debounce de 300 ms com replace para não criar uma entrada por tecla.
   useEffect(() => {
     const next = searchInput.trim()
-    if (next === (filters.q ?? '')) {
-      return
-    }
+    if (next === (filters.q ?? '')) return
     const timeout = window.setTimeout(() => {
-      lastUrlTerm.current = next
-      setSelectedIds(new Set())
-      setExcludedIds(new Set())
-      setSelectAllResults(false)
-      setSearchParams(searchParamsFromFilters({ ...filters, q: next || undefined }), {
-        replace: true,
-      })
+      const params = new URLSearchParams(searchParams)
+      if (next) params.set('q', next)
+      else params.delete('q')
+      params.delete('page')
+      setSearchParams(params, { replace: true })
     }, SEARCH_DEBOUNCE_MS)
     return () => window.clearTimeout(timeout)
-  }, [searchInput, filters, setSearchParams])
+  }, [searchInput, filters.q, searchParams, setSearchParams])
 
   const transactionsQuery = useInfiniteQuery({
     queryKey: queryKeys.transactionSearch(normalizedFilters),
@@ -155,7 +142,7 @@ export function TransactionsPage() {
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => (last.hasMore ? (last.nextCursor ?? undefined) : undefined),
-    enabled: !amountError,
+    enabled: !filterError,
     // Respostas obsoletas não substituem o termo mais recente.
     staleTime: 0,
   })
@@ -214,13 +201,16 @@ export function TransactionsPage() {
     transactionsQuery.error instanceof ApiError &&
     transactionsQuery.error.code === 'SEARCH_RATE_LIMITED'
 
-  function applyFilters(next: TransactionFilterState) {
+  function applyFilters(next: TransactionFilterState, keepDraft = true) {
+    const q = keepDraft && next.q === filters.q ? searchInput.trim() || undefined : next.q
     setSelectedIds(new Set())
     setExcludedIds(new Set())
     setSelectAllResults(false)
     setSearchParams(
       searchParamsFromFilters({
         ...next,
+        month: next.month ?? reference.month,
+        q,
         minAmount: next.minAmount ? normalizeAmountInput(next.minAmount) : undefined,
         maxAmount: next.maxAmount ? normalizeAmountInput(next.maxAmount) : undefined,
       }),
@@ -230,7 +220,12 @@ export function TransactionsPage() {
   }
 
   function removeFilter(key: keyof TransactionFilterState) {
-    applyFilters({ ...filters, [key]: undefined })
+    applyFilters({ ...filters, [key]: undefined }, key !== 'q')
+  }
+
+  function selectMonth(month: string) {
+    if (!isCivilMonth(month) || (reference.mode === 'month' && month === reference.month)) return
+    applyFilters({ ...filters, month, from: undefined, to: undefined, range: undefined })
   }
 
   function loadMore() {
@@ -319,28 +314,41 @@ export function TransactionsPage() {
     loaded.find((transaction) => transaction.id === activeDetailId) ??
     directDetailQuery.data ??
     null
-  const investmentsReturn = (
+  const originReturn = returnTo ? (
     <Link
-      to={returnTo ?? '/investments'}
+      to={returnTo}
       className="inline-flex min-h-11 items-center text-body-sm font-semibold text-action underline underline-offset-4"
     >
-      Voltar para Investimentos
+      {returnLabel}
     </Link>
-  )
+  ) : null
   const retryAfter =
     transactionsQuery.error instanceof ApiError
       ? transactionsQuery.error.retryAfterSeconds
       : undefined
   const emptySearchMessage =
     coverage?.status === 'FULL'
-      ? 'A busca considera todo o histórico. Tente outro termo ou remova filtros.'
+      ? 'Tente outro termo ou ajuste o período e os filtros.'
       : coverage?.status === 'REBUILDING'
         ? 'A busca está sendo atualizada; ainda não cobre todo o histórico.'
         : coverage?.status === 'PARTIAL'
           ? 'A busca pode não encontrar itens ainda não atualizados.'
           : 'A cobertura da busca ainda não foi confirmada.'
   const searchInputLabel =
-    coverage?.status === 'FULL' ? 'Buscar em todas as transações' : 'Buscar no histórico'
+    reference.mode === 'month'
+      ? 'Buscar neste mês'
+      : reference.mode === 'interval'
+        ? 'Buscar neste intervalo'
+        : 'Buscar no histórico'
+  const periodLabel =
+    reference.mode === 'all'
+      ? 'Todo o histórico'
+      : [
+          reference.from !== undefined ? `De ${formatDate(reference.from)}` : '',
+          reference.to !== undefined ? `Até ${formatDate(reference.to)}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
 
   return (
     <div className="space-y-6">
@@ -355,6 +363,11 @@ export function TransactionsPage() {
       />
 
       <div className="space-y-3 rounded-panel border border-line bg-surface p-3 shadow-[var(--shadow-card)] sm:p-4">
+        {reference.mode === 'month' ? (
+          <MonthStepper month={reference.month} onChange={selectMonth} />
+        ) : (
+          <FilterChip label={periodLabel} onRemove={() => selectMonth(reference.month)} />
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <label className="min-w-0 flex-1 text-body-sm">
             <span className="sr-only">{searchInputLabel}</span>
@@ -367,7 +380,7 @@ export function TransactionsPage() {
                 type="search"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Buscar no histórico"
+                placeholder={searchInputLabel}
                 className="pl-9"
               />
             </span>
@@ -378,7 +391,7 @@ export function TransactionsPage() {
             onClick={() => setFiltersOpen(true)}
             leadingIcon={<SlidersHorizontal aria-hidden="true" className="size-4" />}
           >
-            Filtros
+            Mais filtros
             {activeFilters > 0 ? (
               <span className="rounded-pill bg-primary px-2 py-0.5 text-caption font-semibold text-on-primary">
                 {activeFilters}
@@ -393,7 +406,7 @@ export function TransactionsPage() {
           ) : null}
         </div>
 
-        <div className="grid gap-2 border-t border-line pt-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-2 border-t border-line pt-3 sm:grid-cols-3">
           <Field id="quick-filter-account" label="Conta">
             <Select
               id="quick-filter-account"
@@ -456,34 +469,14 @@ export function TransactionsPage() {
               ))}
             </Select>
           </Field>
-          <Field id="quick-filter-from" label="De">
-            <Input
-              id="quick-filter-from"
-              type="date"
-              value={filters.from ?? ''}
-              max={filters.to || undefined}
-              onChange={(event) =>
-                applyFilters({ ...filters, from: event.target.value || undefined })
-              }
-            />
-          </Field>
-          <Field id="quick-filter-to" label="Até">
-            <Input
-              id="quick-filter-to"
-              type="date"
-              value={filters.to ?? ''}
-              min={filters.from || undefined}
-              onChange={(event) =>
-                applyFilters({ ...filters, to: event.target.value || undefined })
-              }
-            />
-          </Field>
         </div>
 
         {searchActive || coverage ? (
           <p className="text-caption text-ink-muted" role="status" aria-live="polite">
             {coverage
-              ? coverageLabel(coverage.status, coverage.indexedCount, coverage.totalCount)
+              ? coverage.status === 'FULL' && reference.mode !== 'all'
+                ? 'Busca completa no período'
+                : coverageLabel(coverage.status, coverage.indexedCount, coverage.totalCount)
               : transactionsQuery.isFetching
                 ? 'Buscando…'
                 : ''}
@@ -549,18 +542,6 @@ export function TransactionsPage() {
                 onRemove={() => removeFilter('origin')}
               />
             ) : null}
-            {filters.from ? (
-              <FilterChip
-                label={`De: ${formatDate(filters.from)}`}
-                onRemove={() => removeFilter('from')}
-              />
-            ) : null}
-            {filters.to ? (
-              <FilterChip
-                label={`Até: ${formatDate(filters.to)}`}
-                onRemove={() => removeFilter('to')}
-              />
-            ) : null}
             {filters.minAmount ? (
               <FilterChip
                 label={amountFilterLabel('Mínimo', filters.minAmount, filters.currency)}
@@ -576,9 +557,9 @@ export function TransactionsPage() {
           </div>
         ) : null}
 
-        {amountError ? (
+        {filterError ? (
           <p role="alert" className="text-body-sm text-expense">
-            {amountError}
+            {filterError}
           </p>
         ) : null}
       </div>
@@ -586,8 +567,9 @@ export function TransactionsPage() {
       <ValueVisibilityProvider>
         <TransactionTotalsBar
           filters={normalizedFilters}
-          enabled={!amountError}
-          onSelectMonth={(from, to) => applyFilters({ ...filters, from, to })}
+          enabled={!filterError}
+          onSelectMonth={selectMonth}
+          selectedMonth={reference.mode === 'month' ? reference.month : undefined}
         />
       </ValueVisibilityProvider>
 
@@ -600,7 +582,7 @@ export function TransactionsPage() {
         </div>
       ) : null}
 
-      {transactionsQuery.isError ? (
+      {!filterError && transactionsQuery.isError ? (
         <Alert
           variant="danger"
           title={
@@ -627,33 +609,32 @@ export function TransactionsPage() {
         </Alert>
       ) : null}
 
-      {transactionsQuery.isSuccess && ordered.length === 0 ? (
+      {!filterError && transactionsQuery.isSuccess && ordered.length === 0 ? (
         <div className="rounded-card border border-dashed border-line-strong bg-surface p-6">
           <h2 className="text-section-title font-semibold text-ink">
             {searchActive
               ? 'Nenhum resultado para esta busca'
               : hasAnyFilter
                 ? 'Nenhuma transação com estes filtros'
-                : 'Nenhuma transação ainda'}
+                : 'Nenhuma transação neste mês'}
           </h2>
           <p className="mt-1 max-w-prose text-body-sm text-ink-muted">
             {searchActive
               ? emptySearchMessage
               : hasAnyFilter
                 ? 'Nenhuma movimentação corresponde aos filtros.'
-                : 'Importe uma conexão bancária ou registre um lançamento manual para começar.'}
+                : 'Escolha outro mês para consultar suas transações.'}
           </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {hasAnyFilter ? (
-              <Button type="button" variant="secondary" onClick={() => applyFilters({})}>
-                Limpar filtros
-              </Button>
-            ) : (
-              <Link to="/transactions/new" className={cn(buttonVariants({ variant: 'primary' }))}>
-                Novo lançamento
-              </Link>
-            )}
-          </div>
+          {hasAnyFilter ? (
+            <Button
+              className="mt-4"
+              type="button"
+              variant="secondary"
+              onClick={() => applyFilters({})}
+            >
+              Limpar filtros
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
@@ -733,8 +714,8 @@ export function TransactionsPage() {
                         type: filters.type,
                         status: filters.status,
                         origin: filters.origin,
-                        from: filters.from,
-                        to: filters.to,
+                        from: normalizedFilters.from,
+                        to: normalizedFilters.to,
                         currency: filters.currency,
                         q: filters.q?.trim() || undefined,
                         prefix: filters.prefix === 'false' ? false : true,
@@ -758,7 +739,7 @@ export function TransactionsPage() {
       ) : null}
 
       {fromInvestments && !detail && !(directTransactionId && directDetailQuery.isError)
-        ? investmentsReturn
+        ? originReturn
         : null}
 
       {filtersOpen ? (
@@ -788,7 +769,7 @@ export function TransactionsPage() {
         open={Boolean(detail)}
         transaction={detail}
         onClose={closeDetail}
-        returnLink={fromInvestments ? investmentsReturn : undefined}
+        returnLink={originReturn}
         accountName={detail ? (accountNames.get(detail.accountId) ?? 'Conta') : undefined}
         categoryName={
           detail?.categoryName ??

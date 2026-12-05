@@ -1,4 +1,6 @@
-import { screen, waitFor } from '@testing-library/react'
+import { useLocation, useNavigate } from 'react-router'
+import userEvent from '@testing-library/user-event'
+import { act, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -562,4 +564,47 @@ describe('BudgetsPage', () => {
     expect(entries).toHaveBeenCalledTimes(2)
     expect(link.getAttribute('href')).toContain('pages%3D2')
   })
+})
+
+it('salta para fevereiro bissexto e consulta o mês escolhido', async () => {
+  const request = vi
+    .spyOn(budgetsApi, 'month')
+    .mockResolvedValue({ month: month(), revision: 'rev-1' })
+  vi.spyOn(categoriesApi, 'categories').mockResolvedValue({ items: [] })
+  renderWithProviders(<BudgetsPage />, { route: '/budgets?month=2026-11' })
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: /Escolher mês, novembro/ }))
+  await user.selectOptions(screen.getByLabelText('Mês'), '02')
+  await user.clear(screen.getByLabelText('Ano'))
+  await user.type(screen.getByLabelText('Ano'), '2024')
+  await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+  await waitFor(() => expect(request).toHaveBeenLastCalledWith('2024-02'))
+})
+
+it('fecha o editor ao mudar o mês por navegação e restaura o mês ao voltar', async () => {
+  vi.spyOn(categoriesApi, 'categories').mockResolvedValue({ items: [] })
+  const request = vi
+    .spyOn(budgetsApi, 'month')
+    .mockResolvedValue({ month: month(), revision: 'rev-1' })
+  let navigate!: ReturnType<typeof useNavigate>
+  function LocationProbe() {
+    navigate = useNavigate()
+    return <output>{useLocation().search}</output>
+  }
+  renderWithProviders(
+    <>
+      <BudgetsPage />
+      <LocationProbe />
+    </>,
+    { route: '/budgets?month=2026-11' },
+  )
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Editar limite' }))
+  expect(screen.getByRole('dialog')).toBeVisible()
+  await act(() => navigate('/budgets?month=2026-12'))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await waitFor(() => expect(request).toHaveBeenLastCalledWith('2026-12'))
+  await act(() => navigate(-1))
+  expect(screen.getByRole('button', { name: /Escolher mês, novembro de 2026/ })).toBeVisible()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })

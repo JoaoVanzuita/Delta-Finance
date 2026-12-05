@@ -93,12 +93,9 @@
   atenção” quando houver pendência acionável; `DashboardPrimaryChart` com um
   gráfico por vez; últimas movimentações. Investimentos, patrimônio e metas não
   ocupam a primeira dobra.
-- **Filtros:** barra compacta com período (`WEEK`/`MONTH`/`YEAR`), intervalo
-  personalizado e chips de filtros ativos. Conta, categoria, tipo, origem e faixa
-  de valor ficam em drawer. Período, contas, categoria, tipo, origem e valores
-  são persistidos em search params (`period`, `from`, `to`, `accountId`,
-  `categoryId`, `type`, `origin`, `minAmount`, `maxAmount`), preservando voltar,
-  avançar e recarregar.
+- **Período:** seletor do mês civil de São Paulo. Em “Mais filtros”, é possível
+  consultar semana, ano ou intervalo livre e combinar contas, categoria, tipo,
+  origem e valor. Remover o chip de período recupera o mês de referência.
 - **Gráfico principal:** abas `Evolução`, `Despesas` e `Receitas`; apenas o
   painel ativo é montado. Evolução usa a série temporal; despesas/receitas usam
   donut + tabela acessível e drill-down preservando filtros/período. O donut não
@@ -272,26 +269,21 @@ receitas` e `Transferências externas (saídas)` × `(entradas)`. A categoria
 ### Transações (`/transactions`)
 
 - **Arquivo:** `features/transactions/pages/TransactionsPage.tsx` · protegida.
-- **Propósito:** lista operacional agrupada por data, com busca global no backend,
-  filtros comuns visíveis (período, conta, categoria e tipo) e avançados em
-  drawer, seleção múltipla com preview de lote, detalhe em drawer e correção
-  contextual.
-- **Filtros:** `q`, `prefix`, `accountId`, `categoryId`, `uncategorized`, `currency`,
-  `status`, `type`, `origin`, `from`, `to`, `minAmount`, `maxAmount` e `page` na
-  URL; período, conta, categoria e tipo visíveis, valor/origem/status no drawer;
-  validação de intervalo e faixa; chips ativos; `uncategorized` exclusivo com
-  `categoryId`. Recarregar/voltar restaura termo, filtros e janela de paginação.
-- **Busca:** `GET /api/v1/transactions?q=` no backend, com debounce de 300 ms,
-  `replace: true`, URL restaurável e cobertura `FULL/PARTIAL/REBUILDING/UNKNOWN/
-UNAVAILABLE`. A tela nunca filtra apenas os registros carregados nem apresenta
-  resultado parcial como histórico completo.
+- **Propósito:** lista agrupada por data com busca no servidor, seleção múltipla,
+  prévia de lote, detalhe e correção.
+- **Período:** o seletor muda o mês com uma ação. Em “Mais filtros”, escolha
+  intervalo personalizado ou todo o histórico. Remover o chip de período
+  recupera o mês de referência. A troca reinicia a página e a seleção.
+- **Busca:** lista, resumo e prévia por filtro usam o mesmo recorte. A busca
+  espera 300 ms antes de atualizar a URL. Recarregar ou voltar recupera termo,
+  filtros e página da entrada. A cobertura informa as limitações do índice.
 - **Totais:** região "Totais do filtro" abaixo dos filtros, com Entradas, Saídas
   e Resultado, o que ficou fora por motivo, outra moeda, parcelas de compras
   anteriores, "Últimos 12 meses" quando não há período e "Total parcial" quando a
   busca não cobre tudo. Estados de carregando, erro com "Tentar de novo" e
   recorte grande demais. Respeita a ocultação de valores.
 - **Saídas por mês:** com busca, categoria ou "sem categoria", 12 barras que
-  aplicam o mês tocado em `from`/`to`.
+  aplicam o mês tocado em `month`.
 - **Linha:** categoria com ícone/cor determinística, descrição, tipo, conta,
   "Fatura vence dd/MM" nas compras em fatura,
   status técnico quando aplicável, valor alinhado e checkbox de seleção; ações
@@ -649,6 +641,9 @@ As áreas administrativas compartilham `SettingsLayout`
 - **Hierarquia:** seletor de mês; resumo “Mês inteiro” com gasto, limite,
   restante e percentual; lista de categorias com limite, gasto ou exclusões.
   O limite geral é independente da soma dos individuais.
+- **Período:** o seletor compartilha o mês com as outras telas. Ao trocar,
+  fecha a composição e o editor. Voltar pelo histórico restaura a composição
+  salva na URL anterior.
 - **Estados:** carregando (“Carregando orçamento…”); erro com retry; vazio com
   uma CTA; COMPLETE com zero conhecido; PARTIAL com “Dados parciais” uma vez e
   “Detalhes”; UNKNOWN preserva o limite e omite métricas de gasto.
@@ -665,6 +660,13 @@ As áreas administrativas compartilham `SettingsLayout`
 - **Funcionalidade:** [Orçamento mensal por categoria](features.md#17-orçamento-mensal-por-categoria).
 
 ---
+
+## Previsões
+
+### Agenda de compromissos (`/recurring`)
+
+- O seletor no cabeçalho aplica a mesma janela inclusiva à agenda e ao resumo.
+  Ao trocar de mês, a agenda preserva os filtros de conta e categoria.
 
 ## Privacidade e Conta
 

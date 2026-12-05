@@ -167,3 +167,26 @@ describe('AppShell', () => {
     await expectNoA11yViolations()
   })
 })
+
+it.each([
+  ['/invoices/inv-1?month=2024-02&itemId=item-1', '2024-02', 'Cartões'],
+  ['/transactions?month=invalido&to=2024-02-29&q=café', '2024-02', 'Transações'],
+])('leva somente o mês de %s aos destinos mensais', (route, month, active) => {
+  renderWithProviders(
+    <AppShell>
+      <h1>Conteúdo</h1>
+    </AppShell>,
+    { route },
+  )
+  for (const [name, path] of [
+    ['Dashboard', '/dashboard'],
+    ['Transações', '/transactions'],
+    ['Orçamento', '/budgets'],
+    ['Previsões', '/recurring'],
+    ['Cartões', '/cards'],
+  ]) {
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', `${path}?month=${month}`)
+  }
+  expect(screen.getByRole('link', { name: active })).toHaveAttribute('aria-current', 'page')
+  expect(screen.getByRole('link', { name: 'Contas' })).toHaveAttribute('href', '/accounts')
+})

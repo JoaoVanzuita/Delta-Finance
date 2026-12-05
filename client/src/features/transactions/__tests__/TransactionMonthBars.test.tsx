@@ -85,7 +85,7 @@ describe('saídas por mês', () => {
     const list = await series()
     await user.click(within(list).getByRole('button', { name: /^fev/ }))
 
-    expect(onSelectMonth).toHaveBeenCalledWith('2026-02-01', '2026-02-28')
+    expect(onSelectMonth).toHaveBeenCalledWith('2026-02')
   })
 
   it('continua disponível quando o mês escolhido não tem lançamentos', async () => {

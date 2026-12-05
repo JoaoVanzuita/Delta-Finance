@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -106,8 +106,12 @@ describe('BudgetHistory', () => {
     renderWithProviders(<BudgetsPage />, { route: '/budgets?month=2026-11' })
     await waitFor(() => expect(budgetsApi.month).toHaveBeenCalledWith('2026-11'))
 
-    const input = screen.getByLabelText('Mês do orçamento')
-    fireEvent.change(input, { target: { value: '2027-01' } })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /Escolher mês/ }))
+    await user.selectOptions(screen.getByLabelText('Mês'), '01')
+    await user.clear(screen.getByLabelText('Ano'))
+    await user.type(screen.getByLabelText('Ano'), '2027')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
 
     expect(await screen.findByText(/R\$\s*90,00/)).toBeInTheDocument()
     resolveNovember?.({

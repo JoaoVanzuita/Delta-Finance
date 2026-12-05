@@ -1,3 +1,4 @@
+import { currentCivilMonth, monthBounds } from '@/lib/format'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
@@ -357,7 +358,7 @@ describe('dashboard', () => {
         },
       },
     })
-    const { unmount } = renderPage()
+    const { unmount } = renderPage('/dashboard?month=2026-10')
 
     expect(await screen.findByText('Cobertura desconhecida')).toBeVisible()
     expect(screen.getByText('Atualização do banco não confirmada')).toBeVisible()
@@ -608,13 +609,9 @@ describe('dashboard', () => {
 
     await screen.findByRole('heading', { level: 2, name: 'Saldo em contas' })
 
-    await user.click(screen.getByRole('button', { name: 'Ano' }))
-    await waitFor(() => {
-      expect(screen.getByTestId('location').textContent).toContain('period=YEAR')
-    })
-
-    await user.click(screen.getByRole('button', { name: /Filtros/ }))
+    await user.click(screen.getByRole('button', { name: /Mais filtros/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Filtros do dashboard' })
+    await user.selectOptions(within(dialog).getByLabelText('Período'), 'YEAR')
     await user.click(within(dialog).getByRole('checkbox', { name: /Carteira/ }))
     await user.selectOptions(within(dialog).getByLabelText('Categoria'), 'cat-1')
     await user.selectOptions(within(dialog).getByLabelText('Tipo'), 'DEBIT')
@@ -654,7 +651,7 @@ describe('dashboard', () => {
     expect(await screen.findByText('Conta: Carteira')).toBeInTheDocument()
     expect(screen.getByText('Categoria: Feira')).toBeInTheDocument()
     expect(screen.getByText('Valor mínimo: R$ 10,00')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ano' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Remover filtro Ano' })).toBeVisible()
   })
 
   it('distingue período sem dados de filtros sem resultado sem exibir zero artificial no hero', async () => {
@@ -685,7 +682,7 @@ describe('dashboard', () => {
       timeseries: [],
     })
 
-    const { unmount } = renderPage()
+    const { unmount } = renderPage('/dashboard?month=2026-10')
     expect(
       await screen.findByRole('heading', { name: 'Nenhuma movimentação no período' }),
     ).toBeInTheDocument()
@@ -936,7 +933,9 @@ describe('dashboard', () => {
       summaryDetail: 'O intervalo máximo é de 366 dias.',
     })
     renderPage('/dashboard?from=2025-01-01&to=2026-12-31')
-    expect(await screen.findByText('O intervalo máximo é de 366 dias.')).toBeVisible()
+    expect(
+      await screen.findByText('O intervalo máximo é de 366 dias. Estreite o período.'),
+    ).toBeVisible()
   })
 
   it('usa período padrão seguro quando period é inválido, preservando a conta', async () => {
@@ -1090,4 +1089,38 @@ describe('dashboard', () => {
       screen.queryByRole('heading', { name: 'Comece conectando uma instituição' }),
     ).not.toBeInTheDocument()
   })
+})
+
+it.each([
+  ['/dashboard?month=2024-02&accountId=acc-1&accountId=acc-2', 'MONTH', '2024-02-01', '2024-02-29'],
+  ['/dashboard?month=2024-02&period=WEEK', 'WEEK', null, null],
+  ['/dashboard?period=YEAR&to=2024-02-29', 'YEAR', null, '2024-02-29'],
+])('consulta o recorte da URL %s', async (route, period, from, to) => {
+  const fetchMock = stubApi()
+  renderPage(route)
+  await waitFor(() => {
+    const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/dashboard/summary'))
+    const params = new URL(String(call?.[0]), 'http://localhost').searchParams
+    expect(params.get('period')).toBe(period)
+    expect(params.get('from')).toBe(from)
+    expect(params.get('to')).toBe(to)
+    expect(params.getAll('accountId')).toEqual(
+      new URL(route, 'http://localhost').searchParams.getAll('accountId'),
+    )
+  })
+})
+
+it('usa o mês civil padrão e conserva o mês no atalho de atenção', async () => {
+  const fetchMock = stubApi({ summary: { ...SUMMARY, pendingCount: 1, pendingExpenses: '10.00' } })
+  renderPage('/dashboard')
+  const month = currentCivilMonth()
+  await waitFor(() => {
+    const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/dashboard/summary'))
+    const params = new URL(String(call?.[0]), 'http://localhost').searchParams
+    expect(params.get('from')).toBe(`${month}-01`)
+    expect(params.get('to')).toBe(monthBounds(month).to)
+  })
+  const link = await screen.findByRole('link', { name: 'Revisar transações' })
+  expect(link.getAttribute('href')).toContain(`month=${month}`)
+  expect(link.getAttribute('href')).not.toContain('from=')
 })

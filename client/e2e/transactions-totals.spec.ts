@@ -89,7 +89,7 @@ async function installStub(page: Page) {
 }
 
 async function search(page: Page) {
-  await page.goto('/transactions')
+  await page.goto('/transactions?month=2026-11')
   await page.getByRole('searchbox').fill('café')
   await expect(page.getByRole('region', { name: 'Totais do filtro' })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Saídas por mês' })).toBeVisible()
@@ -121,8 +121,8 @@ test('tocar num mês aplica o período na URL', async ({ page }) => {
 
   await page.getByRole('button', { name: /^out de 2026/ }).click()
 
-  await expect(page).toHaveURL(/from=2026-10-01/)
-  await expect(page).toHaveURL(/to=2026-10-31/)
+  await expect(page).toHaveURL(/month=2026-10/)
+  await expect(page).not.toHaveURL(/(?:from|to)=/)
   await expect(page).toHaveURL(/q=caf/)
 })
 
@@ -157,3 +157,72 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(audit.violations, JSON.stringify(audit.violations, null, 2)).toEqual([])
   })
 }
+
+test('aplica mês, intervalo e histórico às requisições de lista e resumo', async ({ page }) => {
+  await installStub(page)
+  const rows = [
+    { ...PURCHASE, id: 'before', postedOn: '2026-10-31', description: 'Café anterior' },
+    { ...PURCHASE, id: 'start', postedOn: '2026-11-01', description: 'Café no primeiro dia' },
+    { ...PURCHASE, id: 'end', postedOn: '2026-11-30', description: 'Café no último dia' },
+    { ...PURCHASE, id: 'after', postedOn: '2026-12-01', description: 'Café posterior' },
+  ].map((row) => ({ ...row, invoiceId: null, invoiceDueDate: null }))
+  const observed: URL[] = []
+  await page.route(/\/api\/v1\/transactions(?:\/summary)?\?/, (route) => {
+    const url = new URL(route.request().url())
+    observed.push(url)
+    const from = url.searchParams.get('from')
+    const to = url.searchParams.get('to')
+    const items = rows.filter(
+      (row) => (!from || row.postedOn >= from) && (!to || row.postedOn <= to),
+    )
+    const coverage = { status: 'PARTIAL', indexedCount: 4, totalCount: 5 }
+    return route.fulfill({
+      json: url.pathname.endsWith('/summary')
+        ? { ...SUMMARY, scope: from || to ? 'PERIOD' : 'LAST_12_MONTHS', coverage }
+        : { items, total: items.length, hasMore: false, coverage },
+    })
+  })
+  async function expectDates(from: string | null, to: string | null) {
+    await expect
+      .poll(
+        () =>
+          new Set(
+            observed
+              .filter(
+                (url) =>
+                  url.searchParams.get('from') === from &&
+                  url.searchParams.get('to') === to &&
+                  url.searchParams.get('q') === 'café' &&
+                  !url.searchParams.has('month') &&
+                  !url.searchParams.has('range'),
+              )
+              .map((url) => url.pathname),
+          ).size,
+      )
+      .toBe(2)
+  }
+  await page.goto('/transactions?month=2026-11&q=caf%C3%A9')
+  await expectDates('2026-11-01', '2026-11-30')
+  await expect(page.getByText('Café no primeiro dia')).toBeVisible()
+  await expect(page.getByText('Café no último dia')).toBeVisible()
+  await expect(page.getByText('Café anterior')).toHaveCount(0)
+  await expect(page.getByText('Café posterior')).toHaveCount(0)
+  await expect(page.getByText(/Total parcial/)).toBeVisible()
+  const drawer = page.getByRole('dialog', { name: 'Filtros de transações' })
+  await page.getByRole('button', { name: /Mais filtros/ }).click()
+  await drawer.getByLabel('Período').selectOption('interval')
+  await drawer.getByLabel('De', { exact: true }).fill('2026-11-20')
+  await drawer.getByLabel('Até', { exact: true }).fill('2026-12-05')
+  await drawer.getByRole('button', { name: 'Aplicar filtros' }).click()
+  await expectDates('2026-11-20', '2026-12-05')
+  await expect(page.getByText('Café no primeiro dia')).toHaveCount(0)
+  await expect(page.getByText('Café posterior')).toBeVisible()
+  await page.getByRole('button', { name: /Mais filtros/ }).click()
+  await drawer.getByLabel('Período').selectOption('all')
+  await drawer.getByRole('button', { name: 'Aplicar filtros' }).click()
+  await expectDates(null, null)
+  await expect(page.getByText('Café anterior')).toBeVisible()
+  await expect(page.getByText('Últimos 12 meses', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /Remover.*Todo o histórico/ }).click()
+  await expect(page.getByRole('button', { name: /Escolher mês, novembro de 2026/ })).toBeVisible()
+})

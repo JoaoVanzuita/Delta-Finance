@@ -22,13 +22,15 @@ interface TransactionTotalsBarProps {
   readonly filters: TransactionFilters
   readonly enabled?: boolean
   /** Aplica na lista o período do mês tocado na série. */
-  readonly onSelectMonth?: (from: string, to: string) => void
+  readonly selectedMonth?: string
+  readonly onSelectMonth?: (month: string) => void
 }
 
 /** Entradas, saídas e resultado do recorte filtrado, calculados pelo servidor. */
 export function TransactionTotalsBar({
   filters,
   enabled = true,
+  selectedMonth,
   onSelectMonth,
 }: TransactionTotalsBarProps) {
   const query = useQuery({
@@ -57,9 +59,13 @@ export function TransactionTotalsBar({
     onSelectMonth &&
     (filters.q || filters.categoryId || filters.uncategorized) &&
     summary.months.some((month) => Number(month.expenses) !== 0) ? (
-      <TransactionMonthBars months={summary.months} onSelectMonth={onSelectMonth} />
+      <TransactionMonthBars
+        months={summary.months}
+        selectedMonth={selectedMonth}
+        onSelectMonth={onSelectMonth}
+      />
     ) : null
-  if (empty) return series
+  if (empty && summary.scope !== 'LAST_12_MONTHS') return series
 
   const tooLarge = query.error instanceof ApiError && query.error.code === 'SUMMARY_TOO_LARGE'
 

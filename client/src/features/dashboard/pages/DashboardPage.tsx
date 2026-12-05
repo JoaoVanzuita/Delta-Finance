@@ -43,7 +43,9 @@ import {
 } from '@/features/dashboard/components/DashboardStates'
 import { useValueVisibility, ValueVisibilityProvider } from '@/features/dashboard/visibility'
 import { categoryDisplayName, formatPeriodLabel } from '@/features/dashboard/format'
-import { formatLongMonthYear, formatMoney, toFiniteNumber } from '@/lib/format'
+import { formatCivilMonth, formatMoney, shiftCivilMonth, toFiniteNumber } from '@/lib/format'
+import { FIRST_MONTH, monthBounds, useMonthParam } from '@/lib/month/useMonthParam'
+import { dateRangeError } from '@/lib/filters'
 import { queryKeys } from '@/lib/query-keys'
 
 import { ApiError } from '@/lib/api/problem'
@@ -99,10 +101,15 @@ function searchParamsFromFilters(filters: DashboardFiltersValue): URLSearchParam
 function transactionHrefFor(
   filters: DashboardFiltersValue,
   summary: { periodStart: string; periodEnd: string },
+  month: string,
+  monthly: boolean,
 ): string {
   const params = new URLSearchParams()
-  params.set('from', summary.periodStart)
-  params.set('to', summary.periodEnd)
+  params.set('month', month)
+  if (!monthly) {
+    params.set('from', summary.periodStart)
+    params.set('to', summary.periodEnd)
+  }
   if (filters.categoryId) params.set('categoryId', filters.categoryId)
   if (filters.type) params.set('type', filters.type)
   if (filters.origin) params.set('origin', filters.origin)
@@ -126,23 +133,6 @@ function hasAdvancedFilters(filters: DashboardFiltersValue): boolean {
   )
 }
 
-/** Intervalo do mês anterior a uma data ISO, para o atalho de período vazio. */
-function previousMonthRange(start: string): { from: string; to: string; label: string } | null {
-  const parts = start.split('-').map(Number)
-  const year = parts[0]
-  const month = parts[1]
-  if (parts.length !== 3 || year === undefined || month === undefined) return null
-  if (Number.isNaN(year) || Number.isNaN(month)) return null
-  const first = new Date(Date.UTC(year, month - 2, 1))
-  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0))
-  const label = formatLongMonthYear(first.toISOString().slice(0, 10))
-  return {
-    from: first.toISOString().slice(0, 10),
-    to: last.toISOString().slice(0, 10),
-    label,
-  }
-}
-
 export function DashboardPage() {
   return (
     <ValueVisibilityProvider>
@@ -160,8 +150,12 @@ function DashboardContent() {
   const [searchParams, setSearchParams] = useSearchParams()
   const queryClient = useQueryClient()
   const { hidden, toggle } = useValueVisibility()
-  const filters = useMemo(() => filtersFromSearchParams(searchParams), [searchParams])
-  const period = filters.period ?? 'MONTH'
+  const reference = useMonthParam('dashboard')
+  const visibleFilters = useMemo(() => filtersFromSearchParams(searchParams), [searchParams])
+  const monthly = reference.mode === 'month'
+  const filters = monthly ? { ...visibleFilters, ...monthBounds(reference.month) } : visibleFilters
+  const dateError =
+    dateRangeError(reference.from, reference.to, { maxDays: 366 }) ?? reference.error
 
   const [chartView, setChartView] = useState<ChartView>('evolution')
   const [drillDown, setDrillDown] = useState<DrillDown | null>(null)
@@ -174,22 +168,26 @@ function DashboardContent() {
   const summaryQuery = useQuery({
     queryKey: queryKeys.dashboardSummaryFor(filters),
     queryFn: () => dashboardApi.summaryWithRevision(filters),
+    enabled: !dateError,
   })
   const categoriesQuery = useQuery({
     queryKey: queryKeys.dashboardCategoriesFor(filters, 'EXPENSE'),
     queryFn: () => dashboardApi.categories(filters, 'EXPENSE'),
     enabled:
-      chartView === 'expense' || (categoryDrawerOpen && categoryDrawerDirection === 'EXPENSE'),
+      !dateError &&
+      (chartView === 'expense' || (categoryDrawerOpen && categoryDrawerDirection === 'EXPENSE')),
   })
   const incomeCategoriesQuery = useQuery({
     queryKey: queryKeys.dashboardCategoriesFor(filters, 'INCOME'),
     queryFn: () => dashboardApi.categories(filters, 'INCOME'),
-    enabled: chartView === 'income' || (categoryDrawerOpen && categoryDrawerDirection === 'INCOME'),
+    enabled:
+      !dateError &&
+      (chartView === 'income' || (categoryDrawerOpen && categoryDrawerDirection === 'INCOME')),
   })
   const timeseriesQuery = useQuery({
     queryKey: queryKeys.dashboardTimeseriesFor(filters),
     queryFn: () => dashboardApi.timeseries(filters),
-    enabled: chartView === 'evolution',
+    enabled: !dateError && chartView === 'evolution',
   })
   const accountsQuery = useQuery({ queryKey: queryKeys.accounts, queryFn: accountsApi.accounts })
   const categoryListQuery = useQuery({
@@ -268,7 +266,7 @@ function DashboardContent() {
     (accountsQuery.data?.items.length ?? 0) === 0 &&
     (summary?.balanceQuality.connectionCount ?? 0) === 0 &&
     (summary?.balanceQuality.manualAccountCount ?? 0) === 0
-  const filtered = hasAdvancedFilters(filters)
+  const filtered = hasAdvancedFilters(visibleFilters)
   const accountFiltered = (filters.accountIds ?? []).length > 0
   const noEligibleBalanceAccounts =
     summary !== undefined &&
@@ -277,10 +275,12 @@ function DashboardContent() {
   const periodLabel = summary
     ? formatPeriodLabel(summary.periodStart, summary.periodEnd)
     : 'Período selecionado'
-  const transactionHref = summary ? transactionHrefFor(filters, summary) : '/transactions'
+  const transactionHref = summary
+    ? transactionHrefFor(visibleFilters, summary, reference.month, monthly)
+    : '/transactions'
   const previousMonth =
-    emptyPeriod && !filtered && period === 'MONTH' && summary
-      ? previousMonthRange(summary.periodStart)
+    emptyPeriod && !filtered && monthly && reference.month !== FIRST_MONTH
+      ? shiftCivilMonth(reference.month, -1)
       : null
 
   const announcement = summaryQuery.isFetching
@@ -298,7 +298,13 @@ function DashboardContent() {
       : 'Carregando dashboard…'
 
   function applyFilters(next: DashboardFiltersValue) {
-    setSearchParams(searchParamsFromFilters(next), { replace: false })
+    const params = searchParamsFromFilters(next)
+    params.set('month', reference.month)
+    setSearchParams(params)
+    closeDetails()
+  }
+
+  function closeDetails() {
     setDrillDown(null)
     setCategoryDrawerOpen(false)
     setRecentDrawerOpen(false)
@@ -401,8 +407,13 @@ function DashboardContent() {
 
   const filtersBar = (
     <DashboardFilters
-      value={filters}
-      period={period}
+      value={visibleFilters}
+      month={reference.month}
+      monthly={monthly}
+      onMonthChange={(month) => {
+        reference.setMonth(month)
+        closeDetails()
+      }}
       accounts={accountsQuery.data?.items ?? []}
       categories={categoryListQuery.data?.items ?? []}
       onApply={applyFilters}
@@ -419,16 +430,20 @@ function DashboardContent() {
     )
   }
 
-  if (summaryQuery.isError || !summary) {
+  if (dateError || summaryQuery.isError || !summary) {
     const message =
-      summaryQuery.error instanceof ApiError
+      dateError ??
+      (summaryQuery.error instanceof ApiError
         ? summaryQuery.error.message
-        : 'Ocorreu uma falha temporária ao carregar os relatórios.'
+        : 'Ocorreu uma falha temporária ao carregar os relatórios.')
     return (
       <div className="space-y-5">
         {header}
         {filtersBar}
-        <DashboardError message={message} onRetry={() => void summaryQuery.refetch()} />
+        <DashboardError
+          message={message}
+          onRetry={dateError ? undefined : () => void summaryQuery.refetch()}
+        />
       </div>
     )
   }
@@ -440,8 +455,8 @@ function DashboardContent() {
     return (
       <div className="space-y-6">
         {header}
-        <DashboardLiveRegion message={announcement} />
         {filtersBar}
+        <DashboardLiveRegion message={announcement} />
         <DashboardEmptyOnboarding />
       </div>
     )
@@ -450,8 +465,8 @@ function DashboardContent() {
   return (
     <div className="space-y-6">
       {header}
-      <DashboardLiveRegion message={announcement} />
       {filtersBar}
+      <DashboardLiveRegion message={announcement} />
 
       {nameCoverageIssue ? (
         <DashboardPartialError
@@ -487,13 +502,8 @@ function DashboardContent() {
       {emptyPeriod ? (
         <DashboardEmptyPeriod
           filtered={filtered}
-          previousPeriodLabel={previousMonth?.label}
-          onPreviousPeriod={
-            previousMonth
-              ? () =>
-                  applyFilters({ period: 'MONTH', from: previousMonth.from, to: previousMonth.to })
-              : undefined
-          }
+          previousPeriodLabel={previousMonth ? formatCivilMonth(previousMonth) : undefined}
+          onPreviousPeriod={previousMonth ? () => reference.setMonth(previousMonth) : undefined}
           onClearFilters={clearFilters}
         />
       ) : (

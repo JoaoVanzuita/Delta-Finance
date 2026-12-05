@@ -205,3 +205,86 @@ test('metas preservam alvo, progresso e alocações planejadas', async ({ page }
   await expect(page.getByText('R$ 10.000,00').first()).toBeVisible()
   await expect(page.getByText('50%').first()).toBeVisible()
 })
+
+test('total por categoria, Dashboard, Orçamento e composição consultam a mesma competência', async ({
+  page,
+}) => {
+  const db = seedDb()
+  await installMockApi(page, db)
+  const category = 'cat-alimentacao'
+  const revision = 'rev-budget-2026-10'
+  const projection = [
+    { date: '2026-09-30', amount: '22.00' },
+    { date: '2026-10-01', amount: '880.50' },
+    { date: '2026-11-01', amount: '33.00' },
+  ]
+  const totalFor = (from: string | null, to: string | null) =>
+    projection.find(({ date }) => from && to && date >= from && date <= to)?.amount ?? '0.00'
+  await page.route('**/api/v1/**', async (route) => {
+    const url = new URL(route.request().url())
+    const from = url.searchParams.get('from')
+    const to = url.searchParams.get('to')
+    const total = totalFor(from, to)
+    if (
+      url.pathname === '/api/v1/transactions/summary' ||
+      url.pathname === '/api/v1/dashboard/categories'
+    ) {
+      expect([from, to]).toEqual(['2026-10-01', '2026-10-31'])
+    }
+    const answer = (json: unknown) =>
+      route.fulfill({ json, headers: { 'Spending-Revision': revision } })
+    if (url.pathname === '/api/v1/transactions/summary') {
+      expect(url.searchParams.get('categoryId')).toBe(category)
+      return answer({
+        scope: 'PERIOD',
+        income: '0.00',
+        expenses: total,
+        result: `-${total}`,
+        countedCount: 1,
+        excluded: [],
+        otherCurrencies: [],
+        months: [],
+      })
+    }
+    if (url.pathname === '/api/v1/dashboard/categories') {
+      return answer([
+        { categoryId: category, categoryName: 'Alimentação', amount: total, transactionCount: 1 },
+      ])
+    }
+    if (url.pathname === '/api/v1/budgets/months/2026-10/entries') {
+      expect(url.searchParams.get('categoryId')).toBe(category)
+      expect(url.searchParams.get('expectedRevision')).toBe(revision)
+      return answer({
+        items: [
+          {
+            lineId: 'linha-outubro',
+            sourceType: 'TRANSACTION',
+            sourceId: 'compra-outubro',
+            transactionId: 'compra-outubro',
+            occurredOn: '2026-10-01',
+            description: 'Compra classificada em Alimentação',
+            origin: 'MANUAL',
+            originalAmount: '-880.50',
+            originalCurrency: 'BRL',
+            contribution: '880.50',
+          },
+        ],
+        hasMore: false,
+      })
+    }
+    return route.fallback()
+  })
+
+  await page.goto(`/transactions?month=2026-10&categoryId=${category}`)
+  await expect(page.getByRole('region', { name: 'Totais do filtro' })).toContainText(/R\$\s*880,50/)
+  await page.getByRole('link', { name: 'Dashboard' }).click()
+  await page.getByRole('tab', { name: 'Despesas' }).click()
+  await expect(page.getByText(/R\$\s*880,50/).first()).toBeVisible()
+
+  await page.getByRole('link', { name: 'Orçamento' }).click()
+  await expect(page.getByText(/R\$\s*880,50/).first()).toBeVisible()
+  await page.getByRole('button', { name: /Ver composição.*Alimentação/ }).click()
+  const composition = page.getByRole('dialog', { name: /Composição/ })
+  await expect(composition.getByText('Compra classificada em Alimentação')).toBeVisible()
+  await expect(composition.getByText(/R\$\s*880,50/).first()).toBeVisible()
+})

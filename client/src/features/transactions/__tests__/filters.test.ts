@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  effectiveTransactionFilters,
   filterCount,
   filtersFromSearchParams,
   hasActiveFilters,
@@ -45,4 +46,18 @@ describe('filtros de transações', () => {
     expect(hasActiveFilters({ q: 'mercado', type: 'DEBIT' })).toBe(true)
     expect(filterCount({ q: 'mercado', type: 'DEBIT' })).toBe(2)
   })
+})
+
+it.each([
+  ['month=2024-02&q=café&categoryId=c', '2024-02-01', '2024-02-29', 2],
+  ['to=2024-02-12&q=café&categoryId=c', undefined, '2024-02-12', 3],
+  ['month=2024-02&range=all&q=café&categoryId=c', undefined, undefined, 3],
+])('deriva o recorte de %s', (query, from, to, count) => {
+  const filters = filtersFromSearchParams(new URLSearchParams(query))
+  const criteria = effectiveTransactionFilters(filters)
+  expect(criteria).toMatchObject({ from, to, q: 'café', categoryId: 'c' })
+  expect(criteria).not.toHaveProperty('month')
+  expect(criteria).not.toHaveProperty('range')
+  expect(filterCount(filters)).toBe(count)
+  expect(filtersFromSearchParams(searchParamsFromFilters(filters))).toEqual(filters)
 })

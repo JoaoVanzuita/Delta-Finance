@@ -17,6 +17,28 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
+import { readMonthPeriod } from '@/lib/month/useMonthParam'
+
+const MONTH_DESTINATIONS = new Set([
+  '/dashboard',
+  '/transactions',
+  '/budgets',
+  '/recurring',
+  '/cards',
+])
+
+export function navigationHref(to: string, pathname: string, search: string): string {
+  if (!MONTH_DESTINATIONS.has(to)) return to
+  const surface =
+    pathname === '/dashboard'
+      ? 'dashboard'
+      : pathname === '/transactions'
+        ? 'transactions'
+        : 'monthly'
+  const { month } = readMonthPeriod(new URLSearchParams(search), surface)
+  return `${to}?month=${month}`
+}
+
 export interface NavigationItem {
   readonly to: string
   readonly label: string

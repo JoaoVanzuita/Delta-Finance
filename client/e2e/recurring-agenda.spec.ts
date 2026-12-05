@@ -66,3 +66,43 @@ test('os dias de previsão são validados na agenda', async ({ page }) => {
   // Com um dia de previsão, 05/05 sai da janela que começa em 04/05.
   await expect(page.getByRole('article', { name: 'Aluguel, 05/05/2027' })).toHaveCount(0)
 })
+
+test('agenda e resumo usam o mês da URL após troca e recarga', async ({ page }) => {
+  await openRecurring(page)
+  const requests: URL[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname.includes('/recurring/')) requests.push(url)
+  })
+  await page.goto('/recurring?month=2024-02')
+  await expect(page.getByRole('button', { name: /Escolher mês, fevereiro de 2024/ })).toBeVisible()
+  await expect
+    .poll(
+      () =>
+        requests.filter(
+          (url) =>
+            url.searchParams.get('from') === '2024-02-01' &&
+            url.searchParams.get('to') === '2024-02-29',
+        ).length,
+    )
+    .toBe(2)
+  await page.getByLabel('Conta bancária', { exact: true }).selectOption('acc-bank')
+  await page.getByLabel('Categoria', { exact: true }).selectOption('cat-moradia')
+  await page.getByRole('button', { name: 'Próximo mês' }).click()
+  await expect(page.getByLabel('Conta bancária', { exact: true })).toHaveValue('acc-bank')
+  await expect(page.getByLabel('Categoria', { exact: true })).toHaveValue('cat-moradia')
+  await expect
+    .poll(() =>
+      requests.some(
+        (url) =>
+          url.pathname.endsWith('/occurrences') &&
+          url.searchParams.get('from') === '2024-03-01' &&
+          url.searchParams.get('to') === '2024-03-31' &&
+          url.searchParams.get('accountId') === 'acc-bank' &&
+          url.searchParams.get('categoryId') === 'cat-moradia',
+      ),
+    )
+    .toBe(true)
+  await page.reload()
+  await expect(page.getByRole('button', { name: /Escolher mês, março de 2024/ })).toBeVisible()
+})

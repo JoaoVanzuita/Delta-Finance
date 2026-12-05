@@ -50,6 +50,9 @@ export function TransactionFiltersDrawer({
   readonly onApply: (filters: TransactionFilterState) => void
 }) {
   const [draft, setDraft] = useState(value)
+  const [period, setPeriod] = useState(
+    value.from !== undefined || value.to !== undefined ? 'interval' : (value.range ?? 'month'),
+  )
   const [error, setError] = useState<string | undefined>(undefined)
   const accountRef = useRef<HTMLSelectElement>(null)
 
@@ -60,13 +63,16 @@ export function TransactionFiltersDrawer({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const amountError = amountRangeError(draft.minAmount, draft.maxAmount)
-    const rangeError = dateRangeError(draft.from, draft.to)
+    const rangeError = period === 'interval' ? dateRangeError(draft.from, draft.to) : undefined
     if (amountError || rangeError) {
       setError(amountError ?? rangeError)
       return
     }
     onApply({
       ...draft,
+      range: period === 'all' ? 'all' : undefined,
+      from: period === 'interval' ? draft.from || undefined : undefined,
+      to: period === 'interval' ? draft.to || undefined : undefined,
       minAmount: draft.minAmount ? normalizeAmountInput(draft.minAmount) : undefined,
       maxAmount: draft.maxAmount ? normalizeAmountInput(draft.maxAmount) : undefined,
     })
@@ -198,24 +204,39 @@ export function TransactionFiltersDrawer({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="filter-from" label="De">
-            <Input
-              id="filter-from"
-              type="date"
-              value={draft.from ?? ''}
-              max={draft.to || undefined}
-              onChange={(event) => update('from', event.target.value || undefined)}
-            />
+          <Field id="filter-period" label="Período">
+            <Select
+              id="filter-period"
+              value={period}
+              onChange={(event) => setPeriod(event.target.value)}
+            >
+              <option value="month">Mês de referência</option>
+              <option value="interval">Intervalo personalizado</option>
+              <option value="all">Todo o histórico</option>
+            </Select>
           </Field>
-          <Field id="filter-to" label="Até">
-            <Input
-              id="filter-to"
-              type="date"
-              value={draft.to ?? ''}
-              min={draft.from || undefined}
-              onChange={(event) => update('to', event.target.value || undefined)}
-            />
-          </Field>
+          {period === 'interval' ? (
+            <>
+              <Field id="filter-from" label="De">
+                <Input
+                  id="filter-from"
+                  type="date"
+                  value={draft.from ?? ''}
+                  max={draft.to || undefined}
+                  onChange={(event) => update('from', event.target.value || undefined)}
+                />
+              </Field>
+              <Field id="filter-to" label="Até">
+                <Input
+                  id="filter-to"
+                  type="date"
+                  value={draft.to ?? ''}
+                  min={draft.from || undefined}
+                  onChange={(event) => update('to', event.target.value || undefined)}
+                />
+              </Field>
+            </>
+          ) : null}
           <Field id="filter-min" label="Valor mínimo" hint="Valor absoluto na moeda do filtro.">
             <Input
               id="filter-min"

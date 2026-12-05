@@ -85,11 +85,7 @@ export function monthScope(month: string): string {
   return `Todas as previsões de ${label}`
 }
 
-export function monthBounds(month: string): { from: string; to: string } {
-  const [year = 2000, number = 1] = month.split('-').map(Number)
-  const last = new Date(Date.UTC(year, number, 0)).getUTCDate()
-  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` }
-}
+export { monthBounds } from '@/lib/format'
 
 export function accountName(account: {
   readonly alias?: string

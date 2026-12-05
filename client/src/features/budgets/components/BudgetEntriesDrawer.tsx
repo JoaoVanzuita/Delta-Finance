@@ -100,9 +100,9 @@ function budgetReturnTo(
   return `/budgets?${params.toString()}`
 }
 
-function withReturnTo(href: string, returnTo: string): string {
+function withReturnTo(href: string, returnTo: string, month: string): string {
   const separator = href.includes('?') ? '&' : '?'
-  return `${href}${separator}returnTo=${encodeURIComponent(returnTo)}`
+  return `${href}${separator}${new URLSearchParams({ month, returnTo })}`
 }
 
 /** Composição paginada; o valor só é somado no backend. */
@@ -307,6 +307,7 @@ export function BudgetEntriesDrawer({
                               to={withReturnTo(
                                 `/transactions?transactionId=${encodeURIComponent(entry.purchaseId)}`,
                                 returnTo,
+                                month,
                               )}
                               className="text-action underline underline-offset-4"
                             >
@@ -328,7 +329,7 @@ export function BudgetEntriesDrawer({
 
                 {href ? (
                   <Link
-                    to={withReturnTo(href, returnTo)}
+                    to={withReturnTo(href, returnTo, month)}
                     data-line-id={entry.lineId}
                     aria-label={`Abrir ${
                       entry.sourceType === 'INVOICE_ITEM'

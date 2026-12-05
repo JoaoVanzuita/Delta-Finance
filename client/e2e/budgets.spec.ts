@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import { seedDb } from '../screenshots/db'
 
 const USER = {
   id: '11111111-1111-1111-1111-111111111111',
@@ -469,7 +470,7 @@ for (const viewport of [
     await page.goto('/budgets?month=2026-11')
 
     await expect(page.getByRole('heading', { name: 'Orçamento' })).toBeVisible()
-    await expect(page.getByLabel('Mês do orçamento')).toHaveValue('2026-11')
+    await expect(page.getByRole('button', { name: /Escolher mês, novembro de 2026/ })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Mês inteiro' })).toBeVisible()
     await expect(page.getByText('Gasto', { exact: true })).toBeVisible()
     await expect(page.getByText(/R\$\s*320,00/).first()).toBeVisible()
@@ -538,18 +539,18 @@ for (const viewport of [
     await expect(page.getByText(/R\$\s*320,00/).first()).toBeVisible()
 
     await page.getByRole('button', { name: /Próximo mês/ }).click()
-    await expect(page.getByLabel('Mês do orçamento')).toHaveValue('2026-12')
+    await expect(page.getByRole('button', { name: /Escolher mês, dezembro de 2026/ })).toBeVisible()
     await expect(page.getByText(/R\$\s*40,00/).first()).toBeVisible()
     await expect(page.getByText(/R\$\s*320,00/)).toHaveCount(0)
     await expect(page.getByText(/0% utilizado/)).toHaveCount(0)
 
     await page.getByRole('button', { name: /Próximo mês/ }).click()
-    await expect(page.getByLabel('Mês do orçamento')).toHaveValue('2027-01')
+    await expect(page.getByRole('button', { name: /Escolher mês, janeiro de 2027/ })).toBeVisible()
     await expect(page.getByText(/R\$\s*90,00/).first()).toBeVisible()
     await expect(page.getByText(/R\$\s*40,00/)).toHaveCount(0)
 
     await page.getByRole('button', { name: /Mês anterior/ }).click()
-    await expect(page.getByLabel('Mês do orçamento')).toHaveValue('2026-12')
+    await expect(page.getByRole('button', { name: /Escolher mês, dezembro de 2026/ })).toBeVisible()
     expect(state.months['2026-12']?.general.limit).toBeNull()
     expect(state.months['2026-11']?.general.limit).toBe('400.00')
   })
@@ -638,4 +639,39 @@ test('duas sessões não compartilham o orçamento', async ({ browser }) => {
 
   await aliceContext.close()
   await bobContext.close()
+})
+
+test('trocar a competência fecha a composição e Voltar restaura a entrada', async ({ page }) => {
+  await installStub(page)
+  await page.goto('/budgets?month=2026-11')
+  await page.getByRole('button', { name: /Ver composição.*Alimentação/ }).click()
+  const composition = page.getByRole('dialog', { name: /Composição/ })
+  await expect(composition.getByText('Compra 100')).toBeVisible()
+  // Uma navegação de mês por URL pode acontecer enquanto o foco está no drawer.
+  const detailUrl = page.url()
+  await page.goto('/budgets?month=2026-12')
+  await expect(composition).toHaveCount(0)
+  await page.goBack()
+  await expect(page).toHaveURL(detailUrl)
+  await expect(composition.getByText('Compra 100')).toBeVisible()
+})
+
+test('detalhe fora do mês da lista volta à linha da composição', async ({ page }) => {
+  await installStub(page)
+  const db = seedDb()
+  const entry = db.transactions[0]
+  if (!entry) throw new Error('Fixture de transação ausente')
+  await page.route('**/api/v1/transactions/tx-100', (route) =>
+    route.fulfill({ json: { ...entry, id: 'tx-100', postedOn: '2026-10-30' } }),
+  )
+  await page.goto('/budgets?month=2026-11')
+  await page.getByRole('button', { name: 'Ver composição do mês inteiro' }).click()
+  await page.getByRole('link', { name: /Abrir lançamento Compra 100/ }).click()
+  await expect(page).toHaveURL(/month=2026-11/)
+  const detail = page.getByRole('dialog', { name: 'Detalhes da transação' })
+  await expect(detail).toBeVisible()
+  await expect(detail.getByText('30/10/2026', { exact: false }).first()).toBeVisible()
+  await detail.getByRole('link', { name: 'Voltar à composição' }).click()
+  const restored = page.getByRole('dialog', { name: /Composição/ })
+  await expect(restored.getByRole('link', { name: /Abrir lançamento Compra 100/ })).toBeFocused()
 })

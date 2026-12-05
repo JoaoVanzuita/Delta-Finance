@@ -114,7 +114,7 @@ const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 
 test('busca global encontra transação fora da primeira página', async ({ page }) => {
   await installStub(page)
-  await page.goto('/transactions')
+  await page.goto('/transactions?range=all')
   await page.waitForLoadState('networkidle')
 
   await expect(page.getByText('Conta de luz')).toBeVisible()
@@ -127,7 +127,7 @@ test('busca global encontra transação fora da primeira página', async ({ page
 
 test('acentos, prefixo e estados de cobertura são explícitos', async ({ page }) => {
   await installStub(page)
-  await page.goto('/transactions')
+  await page.goto('/transactions?range=all')
   await page.waitForLoadState('networkidle')
 
   const input = page.getByRole('searchbox')
@@ -147,7 +147,7 @@ test('acentos, prefixo e estados de cobertura são explícitos', async ({ page }
 
 test('estado de busca mantém acessibilidade e teclado', async ({ page }) => {
   await installStub(page)
-  await page.goto('/transactions')
+  await page.goto('/transactions?range=all')
   await page.waitForLoadState('networkidle')
   await page.getByRole('searchbox').fill('antiga')
   await expect(page.getByText('Padaria Histórica')).toBeVisible({ timeout: 5_000 })

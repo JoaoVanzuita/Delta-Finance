@@ -243,7 +243,7 @@ describe('exclusão de lançamento manual', () => {
   it('busca em todo o histórico do servidor, não apenas nos carregados', async () => {
     const fetchMock = stubApi()
     const user = userEvent.setup()
-    renderTransactions()
+    renderTransactions('/transactions?range=all')
 
     await screen.findByText('Conta de luz')
     await user.type(screen.getByRole('searchbox'), 'antiga')
@@ -277,7 +277,7 @@ describe('exclusão de lançamento manual', () => {
     await user.clear(screen.getByRole('searchbox'))
     await user.type(screen.getByRole('searchbox'), 'nada')
     expect(await screen.findByText('Nenhum resultado para esta busca')).toBeInTheDocument()
-    expect(screen.getAllByText(/busca em todo o histórico/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Busca completa no período/).length).toBeGreaterThan(0)
   })
 
   it('não promete cobertura total quando a busca é parcial', async () => {
@@ -288,9 +288,7 @@ describe('exclusão de lançamento manual', () => {
     await screen.findByText('Conta de luz')
     await user.type(screen.getByRole('searchbox'), 'parcial')
 
-    expect(
-      await screen.findByRole('searchbox', { name: 'Buscar no histórico' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('searchbox', { name: 'Buscar neste mês' })).toBeInTheDocument()
     expect(
       screen.queryByRole('searchbox', { name: 'Buscar em todas as transações' }),
     ).not.toBeInTheDocument()
@@ -300,9 +298,7 @@ describe('exclusão de lançamento manual', () => {
     stubApi()
     renderTransactions()
 
-    expect(
-      await screen.findByRole('searchbox', { name: 'Buscar no histórico' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('searchbox', { name: 'Buscar neste mês' })).toBeInTheDocument()
     expect(
       screen.queryByRole('searchbox', { name: 'Buscar em todas as transações' }),
     ).not.toBeInTheDocument()
@@ -407,8 +403,8 @@ describe('exclusão de lançamento manual', () => {
     expect(screen.getByLabelText('Conta')).toBeInTheDocument()
     expect(screen.getByLabelText('Categoria')).toBeInTheDocument()
     expect(screen.getByLabelText('Tipo')).toBeInTheDocument()
-    expect(screen.getByLabelText('De')).toBeInTheDocument()
-    expect(screen.getByLabelText('Até')).toBeInTheDocument()
+    expect(screen.queryByLabelText('De')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Até')).not.toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Conta'), 'acc-1')
     await user.selectOptions(screen.getByLabelText('Tipo'), 'DEBIT')
@@ -503,7 +499,7 @@ describe('exclusão de lançamento manual', () => {
     vi.stubGlobal('fetch', fetchMock)
     document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
     const user = userEvent.setup()
-    renderTransactions()
+    renderTransactions('/transactions?month=2024-02')
 
     await screen.findByText('Conta de luz')
     await user.click(screen.getByRole('button', { name: 'Selecionar todos os 2 resultados' }))
@@ -520,7 +516,11 @@ describe('exclusão de lançamento manual', () => {
         String(url).includes('/category-batches/preview'),
       )
       expect(preview).toBeTruthy()
-      expect(JSON.parse(String(preview?.[1]?.body)).excludedTransactionIds).toEqual(['imported-1'])
+      expect(JSON.parse(String(preview?.[1]?.body))).toMatchObject({
+        excludedTransactionIds: ['imported-1'],
+        from: '2024-02-01',
+        to: '2024-02-29',
+      })
     })
   })
 
@@ -631,7 +631,7 @@ describe('exclusão de lançamento manual', () => {
     renderTransactions()
 
     await screen.findByText('Conta de luz')
-    await user.click(screen.getByRole('button', { name: /Filtros/ }))
+    await user.click(screen.getByRole('button', { name: /Mais filtros/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Filtros de transações' })
     await user.selectOptions(within(dialog).getByLabelText('Estado'), 'PENDING')
     await user.selectOptions(within(dialog).getByLabelText('Tipo'), 'DEBIT')
@@ -658,7 +658,7 @@ describe('exclusão de lançamento manual', () => {
   it('abre o detalhe por transactionId fora da lista e limpa a origem ao fechar', async () => {
     stubApi()
     const user = userEvent.setup()
-    renderTransactions('/transactions?transactionId=manual-fora-da-lista')
+    renderTransactions('/transactions?month=2024-02&transactionId=manual-fora-da-lista')
 
     const dialog = await screen.findByRole('dialog', { name: 'Detalhes da transação' })
     expect(dialog).toBeVisible()
@@ -726,4 +726,36 @@ describe('retorno para a origem do lançamento', () => {
 
     expect(await screen.findByRole('link', { name: label })).toHaveAttribute('href', href)
   })
+})
+
+it('consulta as mesmas datas na lista e no resumo e volta ao mês anterior pelo histórico', async () => {
+  const request = stubApi()
+  renderTransactions('/transactions?month=2024-02&q=parcial&page=2')
+  const user = userEvent.setup()
+  await waitFor(() =>
+    expect(
+      request.mock.calls.filter(
+        ([url]) => /transactions(?:\/summary)?\?/.test(url) && url.includes('to=2024-02-29'),
+      ).length,
+    ).toBeGreaterThanOrEqual(2),
+  )
+  await user.click(screen.getByRole('button', { name: 'Próximo mês' }))
+  expect(screen.getByTestId('location')).toHaveTextContent('month=2024-03')
+  expect(screen.getByTestId('location')).not.toHaveTextContent('page=')
+  await user.click(screen.getByRole('button', { name: 'voltar' }))
+  expect(screen.getByTestId('location')).toHaveTextContent('month=2024-02')
+})
+
+it('descarta busca pendente ao voltar para outra entrada com o mesmo termo', async () => {
+  const request = stubApi()
+  renderTransactions('/transactions?month=2026-11&q=parcial')
+  const user = userEvent.setup()
+  await screen.findByText('Conta de luz')
+  await user.click(screen.getByRole('button', { name: 'Próximo mês' }))
+  await user.type(screen.getByRole('searchbox'), 'x')
+  await user.click(screen.getByRole('button', { name: 'voltar' }))
+  expect(screen.getByRole('searchbox')).toHaveValue('parcial')
+  expect(screen.getByTestId('location')).toHaveTextContent('month=2026-11')
+  await new Promise((resolve) => window.setTimeout(resolve, 350))
+  expect(request.mock.calls.some(([url]) => url.includes('q=parcialx'))).toBe(false)
 })

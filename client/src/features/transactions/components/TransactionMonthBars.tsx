@@ -6,11 +6,16 @@ import { formatMonthKeyShort, formatMonthShort } from '@/lib/format'
 interface TransactionMonthBarsProps {
   /** Do mais antigo ao mais recente; o último é o mês de referência. */
   readonly months: TransactionSummary['months']
-  readonly onSelectMonth: (from: string, to: string) => void
+  readonly selectedMonth?: string
+  readonly onSelectMonth: (month: string) => void
 }
 
 /** Saídas dos últimos meses do recorte; a altura serve só ao desenho. */
-export function TransactionMonthBars({ months, onSelectMonth }: TransactionMonthBarsProps) {
+export function TransactionMonthBars({
+  months,
+  selectedMonth = months.at(-1)?.month,
+  onSelectMonth,
+}: TransactionMonthBarsProps) {
   const { hidden, formatMoney } = useValueVisibility()
   const highest = Math.max(...months.map((month) => Number(month.expenses)), 0)
 
@@ -19,8 +24,8 @@ export function TransactionMonthBars({ months, onSelectMonth }: TransactionMonth
       aria-label="Saídas por mês"
       className="grid grid-cols-6 gap-1 rounded-panel border border-line bg-surface p-3 sm:grid-cols-12"
     >
-      {months.map((month, index) => {
-        const current = index === months.length - 1
+      {months.map((month) => {
+        const current = month.month === selectedMonth
         const value = hidden ? HIDDEN_VALUE_LABEL : formatMoney(month.expenses)
         return (
           <li key={month.month} className="min-w-0">
@@ -28,7 +33,7 @@ export function TransactionMonthBars({ months, onSelectMonth }: TransactionMonth
               type="button"
               aria-current={current ? 'date' : undefined}
               aria-label={`${formatMonthKeyShort(month.month)}: ${value}`}
-              onClick={() => onSelectMonth(...monthRange(month.month))}
+              onClick={() => onSelectMonth(month.month)}
               className="flex min-h-11 w-full flex-col items-center gap-1 rounded-control p-1 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               <span aria-hidden="true" className="flex h-12 w-full items-end justify-center">
@@ -55,11 +60,4 @@ export function TransactionMonthBars({ months, onSelectMonth }: TransactionMonth
       })}
     </ul>
   )
-}
-
-/** Primeiro e último dia do mês civil AAAA-MM. */
-function monthRange(key: string): [string, string] {
-  const [year = 0, month = 1] = key.split('-').map(Number)
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
-  return [`${key}-01`, `${key}-${String(lastDay).padStart(2, '0')}`]
 }

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -53,4 +53,50 @@ describe('filtros avançados de transações', () => {
       expect.objectContaining({ categoryId: 'cat-1', uncategorized: undefined }),
     )
   })
+})
+
+it('aplica todo o histórico e remove os limites do intervalo', async () => {
+  const onApply = vi.fn()
+  renderWithProviders(
+    <TransactionFiltersDrawer
+      open
+      onClose={vi.fn()}
+      value={{ from: '2024-02-01' }}
+      accounts={[]}
+      categories={[]}
+      onApply={onApply}
+    />,
+  )
+  const user = userEvent.setup()
+  await user.selectOptions(screen.getByLabelText('Período'), 'all')
+  await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+  expect(onApply).toHaveBeenCalledWith(
+    expect.objectContaining({ range: 'all', from: undefined, to: undefined }),
+  )
+})
+
+it('mantém o intervalo invertido no rascunho até cancelar', async () => {
+  const onApply = vi.fn()
+  const onClose = vi.fn()
+  renderWithProviders(
+    <TransactionFiltersDrawer
+      open
+      onClose={onClose}
+      value={{}}
+      accounts={[]}
+      categories={[]}
+      onApply={onApply}
+    />,
+  )
+  const user = userEvent.setup()
+  await user.selectOptions(screen.getByLabelText('Período'), 'interval')
+  fireEvent.change(screen.getByLabelText('De'), { target: { value: '2024-03-01' } })
+  fireEvent.change(screen.getByLabelText('Até'), { target: { value: '2024-02-29' } })
+  await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'A data inicial deve ser anterior à data final.',
+  )
+  await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+  expect(onClose).toHaveBeenCalledOnce()
+  expect(onApply).not.toHaveBeenCalled()
 })

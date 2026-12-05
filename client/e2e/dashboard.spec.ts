@@ -154,7 +154,7 @@ async function installStub(page: Page, options: StubOptions = {}): Promise<StubS
               detail:
                 start > end
                   ? 'A data inicial deve ser anterior à data final.'
-                  : 'O intervalo máximo é de 366 dias.',
+                  : 'O intervalo máximo é de 366 dias. Estreite o período.',
             }),
           })
         }
@@ -363,14 +363,9 @@ test('filtra pela URL, detalha categoria sem refazer o resumo e mantém back/for
   await page.getByRole('button', { name: 'Fechar' }).click()
   await expect(page.getByRole('dialog', { name: 'Categoria: Feira' })).toBeHidden()
 
-  await page.getByRole('button', { name: 'Ano' }).click()
-  await expect(page).toHaveURL(/period=YEAR/)
-  await expect
-    .poll(() => state.summaryUrls.some((search) => search.includes('period=YEAR')))
-    .toBe(true)
-
-  await page.getByRole('button', { name: /Filtros/ }).click()
+  await page.getByRole('button', { name: /Mais filtros/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Filtros do dashboard' })
+  await dialog.getByLabel('Período').selectOption('YEAR')
   await dialog.getByRole('checkbox', { name: 'Carteira' }).check()
   await dialog.getByRole('button', { name: 'Aplicar filtros' }).click()
   await expect(page).toHaveURL(/accountId=acc-cash/)
@@ -537,7 +532,10 @@ test('intervalos inválidos produzem erro explicável e preservam a conta válid
 
   await page.goto('/dashboard?from=2025-01-01&to=2026-12-31')
   await expect(
-    page.getByRole('alert').filter({ hasText: 'O intervalo máximo é de 366 dias.' }).first(),
+    page
+      .getByRole('alert')
+      .filter({ hasText: 'O intervalo máximo é de 366 dias. Estreite o período.' })
+      .first(),
   ).toBeVisible()
 
   await page.goto('/dashboard?period=INVALID&accountId=acc-cash')
