@@ -115,6 +115,7 @@ public class ReportingService {
     DashboardExpenseQualityView expenseQuality =
         expenseQuality(userId, resolved, !spending.lines().isEmpty());
     DashboardInvoiceAttentionView nextInvoice = nextInvoice(userId, resolved);
+    List<DashboardOpenInvoiceView> openInvoices = openInvoices(userId, resolved);
 
     return new SummaryResult(
         new DashboardSummaryView(
@@ -137,7 +138,8 @@ public class ReportingService {
             investments.trackingAvailable(),
             balanceQuality,
             expenseQuality,
-            nextInvoice),
+            nextInvoice,
+            openInvoices),
         spending.revision());
   }
 
@@ -205,7 +207,7 @@ public class ReportingService {
     List<Bucket> buckets = queryResolver.buckets(resolved);
     Map<LocalDate, BucketAggregate> aggregates = new HashMap<>();
     for (ReportEntry entry : entries) {
-      LocalDate date = queryResolver.bucketStartFor(entry.occurredOn(), resolved.period());
+      LocalDate date = queryResolver.bucketStartFor(entry.analysisDate(), resolved.period());
       if (date == null) {
         continue;
       }
@@ -503,6 +505,35 @@ public class ReportingService {
         coverage, freshness, reason, complete + partial + unknown + (manualAccounts > 0 ? 1 : 0));
   }
 
+  /** Fatura aberta de cada cartão incluído no recorte, pelo vencimento mais próximo (ADR-0016). */
+  private List<DashboardOpenInvoiceView> openInvoices(UUID userId, ResolvedReportQuery resolved) {
+    Map<UUID, AccountView> cards = new HashMap<>();
+    for (AccountView account : resolved.accounts()) {
+      if ("CREDIT".equals(account.type()) && accountIncluded(resolved, account.id())) {
+        cards.put(account.id(), account);
+      }
+    }
+    if (cards.isEmpty()) {
+      return List.of();
+    }
+    return invoiceQueryService.openInvoices(userId, cards.keySet(), clock.today()).stream()
+        .map(
+            invoice -> {
+              AccountView card = cards.get(invoice.cardAccountId());
+              return new DashboardOpenInvoiceView(
+                  invoice.id(),
+                  invoice.cardAccountId(),
+                  cardLabel(card),
+                  MoneyAggregator.format(MoneyAggregator.parse(invoice.total())),
+                  card.currency(),
+                  invoice.dueDate());
+            })
+        .sorted(
+            Comparator.comparing(DashboardOpenInvoiceView::dueDate)
+                .thenComparing(DashboardOpenInvoiceView::cardLabel))
+        .toList();
+  }
+
   /** Próxima fatura não paga, com saldo em aberto e vencimento em até 7 dias ou vencida. */
   private DashboardInvoiceAttentionView nextInvoice(UUID userId, ResolvedReportQuery resolved) {
     Set<UUID> cardIds = new HashSet<>();
@@ -590,6 +621,9 @@ public class ReportingService {
   private String categoryName(ResolvedReportQuery resolved, UUID categoryId) {
     if (ReportQueryResolver.UNCATEGORIZED_ID.equals(categoryId)) {
       return ReportQueryResolver.UNCATEGORIZED_NAME;
+    }
+    if (SpendingCategories.CARD_UNDETAILED_ID.equals(categoryId)) {
+      return SpendingCategories.CARD_UNDETAILED_NAME;
     }
     return resolved
         .categoryNames()

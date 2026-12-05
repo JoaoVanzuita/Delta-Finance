@@ -868,7 +868,10 @@ class InvoiceIT extends PostgresTestBase {
   void dashboardMostraSaldoDevedorLogoAposCompraNoCartaoSemAbrirFaturas() throws Exception {
     createCardTransaction("DEBIT", "-100.00", "2026-10-20");
 
-    JsonNode summary = summary("from=2026-10-01&to=2026-10-31");
+    // F19 (FR-001, FR-004): a compra de 20/10 vence em 15/11 e conta em novembro.
+    assertThat(summary("from=2026-10-01&to=2026-10-31").path("expenses").asString())
+        .isEqualTo("0.00");
+    JsonNode summary = summary("from=2026-11-01&to=2026-11-30");
     assertThat(summary.path("expenses").asString()).isEqualTo("100.00");
     assertThat(summary.path("cardOutstandingBalance").asString()).isEqualTo("100.00");
   }
@@ -887,7 +890,8 @@ class InvoiceIT extends PostgresTestBase {
             null));
     sync();
 
-    JsonNode summary = summary("from=2026-10-01&to=2026-10-31");
+    // F19 (FR-001, FR-004): a compra de 20/10 vence em 15/11 e conta em novembro.
+    JsonNode summary = summary("from=2026-11-01&to=2026-11-30");
     assertThat(summary.path("expenses").asString()).isEqualTo("80.00");
     assertThat(summary.path("cardOutstandingBalance").asString()).isEqualTo("80.00");
 

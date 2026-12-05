@@ -48,7 +48,12 @@ class SpendingEligibilityTest {
     transactions = mock(TransactionQueryService.class);
     invoices = mock(InvoiceReportingService.class);
     investments = mock(InvestmentContributionService.class);
-    assembler = new ReportEntryAssembler(transactions, invoices, investments);
+    assembler =
+        new ReportEntryAssembler(
+            transactions,
+            invoices,
+            investments,
+            mock(com.deltafinance.invoices.application.CardCycleService.class));
     resolved =
         new ResolvedReportQuery(
             DAY,
@@ -74,6 +79,16 @@ class SpendingEligibilityTest {
             invocation -> {
               @SuppressWarnings("unchecked")
               java.util.Collection<TransactionStatus> statuses = invocation.getArgument(7);
+              return rows.stream()
+                  .filter(row -> statuses.contains(TransactionStatus.valueOf(row.status())))
+                  .toList();
+            });
+    when(transactions.listForAnalysis(
+            any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), anyCollection()))
+        .thenAnswer(
+            invocation -> {
+              @SuppressWarnings("unchecked")
+              java.util.Collection<TransactionStatus> statuses = invocation.getArgument(10);
               return rows.stream()
                   .filter(row -> statuses.contains(TransactionStatus.valueOf(row.status())))
                   .toList();

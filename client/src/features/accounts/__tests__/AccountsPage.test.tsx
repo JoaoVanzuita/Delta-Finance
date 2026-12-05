@@ -108,6 +108,7 @@ const SUMMARY = {
     freshnessReason: null,
   },
   nextInvoice: null,
+  openInvoices: [],
 }
 
 function stubApi(summary = SUMMARY, accounts: unknown = ACCOUNTS) {

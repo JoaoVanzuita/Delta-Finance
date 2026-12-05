@@ -180,8 +180,18 @@ class FinalInvoiceIT extends PostgresTestBase {
     assertThat(second.path("outstanding").asString()).isEqualTo("50.00");
 
     JsonNode summary = summary();
-    // 100 + 50 compras + 25 juros - 30 crédito; pagamento não é despesa.
-    assertThat(summary.path("expenses").asString()).isEqualTo("145.00");
+    // F19 (FR-001, ADR-0016): outubro tem a fatura que vence em 15/10 (100 + 25 juros - 30
+    // crédito); a compra de 50 da segunda fatura conta em novembro. Pagamento não é despesa.
+    assertThat(summary.path("expenses").asString()).isEqualTo("95.00");
+    JsonNode november =
+        json(
+            alice
+                .get("/api/v1/dashboard/summary?from=2026-11-01&to=2026-11-30")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(november.path("expenses").asString()).isEqualTo("50.00");
     assertThat(summary.path("cardOutstandingBalance").asString()).isEqualTo("105.00");
 
     BigDecimal detailSum = BigDecimal.ZERO;

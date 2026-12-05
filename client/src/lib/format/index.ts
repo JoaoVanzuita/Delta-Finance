@@ -470,6 +470,22 @@ export function formatDate(
   }).format(date)
 }
 
+/** Dia e mês (dd/MM) de uma data, como em "vence 05/11". */
+export function formatDayMonth(
+  value: string | null | undefined,
+  options: DateFormatOptions = {},
+): string {
+  const date = parseDateInput(value)
+  if (!date) {
+    return options.fallback ?? (value ? String(value) : 'Data não informada')
+  }
+  return new Intl.DateTimeFormat(LOCALE, {
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: TIME_ZONE,
+  }).format(date)
+}
+
 /** Mês civil atual (AAAA-MM) no fuso padrão do produto. */
 export function currentCivilMonth(timeZone = TIME_ZONE): string {
   const parts = new Intl.DateTimeFormat('en-CA', {

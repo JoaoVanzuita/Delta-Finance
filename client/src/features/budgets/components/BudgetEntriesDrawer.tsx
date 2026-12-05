@@ -16,6 +16,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Drawer } from '@/components/ui/drawer'
 import { Skeleton } from '@/components/ui/skeleton'
+import { analysisDateLabel } from '@/lib/analysisDate'
 
 const REASON_LABELS: Record<string, string> = {
   SOURCE_REMOVED: 'Removido na origem',
@@ -73,6 +74,9 @@ function entryHref(entry: BudgetEntry): string | null {
   }
   if (entry.sourceType === 'INVOICE_PAYMENT' && entry.invoiceId && entry.paymentId) {
     return `/invoices/${encodeURIComponent(entry.invoiceId)}?paymentId=${encodeURIComponent(entry.paymentId)}`
+  }
+  if (entry.sourceType === 'OFFICIAL_BILL' && entry.invoiceId) {
+    return `/invoices/${encodeURIComponent(entry.invoiceId)}`
   }
   return null
 }
@@ -231,6 +235,7 @@ export function BudgetEntriesDrawer({
                     </p>
                     <p className="mt-0.5 text-caption text-ink-muted">
                       {formatDate(entry.occurredOn)}
+                      {analysisNote(entry)}
                       {scope === 'GENERAL'
                         ? ` · ${categoryLabel(entry.allocatedCategoryId, categoryNames)}`
                         : ''}
@@ -330,7 +335,9 @@ export function BudgetEntriesDrawer({
                         ? 'item da fatura'
                         : entry.sourceType === 'INVOICE_PAYMENT'
                           ? 'pagamento da fatura'
-                          : 'lançamento'
+                          : entry.sourceType === 'OFFICIAL_BILL'
+                            ? 'fatura do banco'
+                            : 'lançamento'
                     }${entry.description ? ` ${entry.description}` : ''}`}
                     className="mt-2 inline-block text-caption text-action underline underline-offset-4"
                   >
@@ -357,4 +364,13 @@ export function BudgetEntriesDrawer({
       ) : null}
     </Drawer>
   )
+}
+
+/** Texto secundário com o mês da linha quando ele não é a data do lançamento (ADR-0016). */
+function analysisNote(entry: {
+  analysisDate?: string | null
+  analysisDateSource?: Parameters<typeof analysisDateLabel>[0]
+}): string {
+  const label = analysisDateLabel(entry.analysisDateSource, entry.analysisDate)
+  return label ? ` · ${label}` : ''
 }

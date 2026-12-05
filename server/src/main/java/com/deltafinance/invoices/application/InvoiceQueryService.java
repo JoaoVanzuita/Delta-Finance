@@ -151,6 +151,42 @@ public class InvoiceQueryService {
     return null;
   }
 
+  /**
+   * Fatura aberta de cada cartão: a {@code OPEN} de ciclo mais recente já iniciado, com total maior
+   * que zero (ADR-0016). Uma única consulta para todos os cartões.
+   *
+   * <p>As compras dessa fatura só entram no gasto no mês do vencimento (ADR-0016); a lista dá
+   * visibilidade ao que já foi gasto no ciclo corrente.
+   */
+  public List<InvoiceView> openInvoices(
+      UUID userId, Collection<UUID> cardAccountIds, LocalDate today) {
+    if (cardAccountIds == null || cardAccountIds.isEmpty()) {
+      return List.of();
+    }
+    Map<UUID, Invoice> current = new java.util.HashMap<>();
+    for (Invoice invoice :
+        invoiceRepository.findByUserIdAndCardAccountIdInOrderByDueDateAsc(userId, cardAccountIds)) {
+      if (invoice.getStatus() != InvoiceStatus.OPEN
+          || invoice.getCycleStart() == null
+          || invoice.getCycleStart().isAfter(today)) {
+        continue;
+      }
+      current.merge(
+          invoice.getCardAccountId(),
+          invoice,
+          (existing, candidate) ->
+              candidate.getCycleStart().isAfter(existing.getCycleStart()) ? candidate : existing);
+    }
+    List<InvoiceView> result = new java.util.ArrayList<>();
+    for (Invoice invoice : current.values()) {
+      InvoiceView view = toView(invoice, null);
+      if (view.total() != null && new BigDecimal(view.total()).signum() > 0) {
+        result.add(view);
+      }
+    }
+    return result;
+  }
+
   /** Converte faturas em visões carregando as Bills oficiais uma única vez por cartão. */
   public List<InvoiceView> toViews(UUID userId, UUID cardAccountId, List<Invoice> invoices) {
     Map<UUID, ProviderBillView> providerBills =

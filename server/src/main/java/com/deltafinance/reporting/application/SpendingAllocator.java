@@ -219,7 +219,9 @@ class SpendingAllocator {
         entry.source(),
         entry.sourceId(),
         "TRANSACTION".equals(entry.source()) ? entry.sourceId() : entry.transactionId(),
-        "INVOICE_ITEM".equals(entry.source()) ? entry.invoiceId() : null,
+        "INVOICE_ITEM".equals(entry.source()) || "OFFICIAL_BILL".equals(entry.source())
+            ? entry.invoiceId()
+            : null,
         "INVOICE_ITEM".equals(entry.source()) ? entry.sourceId() : null,
         null,
         entry.occurredOn(),
@@ -235,7 +237,9 @@ class SpendingAllocator {
         null,
         null,
         null,
-        null);
+        null,
+        entry.analysisDate(),
+        entry.analysisDateSource());
   }
 
   private SpendingLine reductionLine(
@@ -254,7 +258,9 @@ class SpendingAllocator {
         entry.source(),
         entry.sourceId(),
         "TRANSACTION".equals(entry.source()) ? entry.sourceId() : entry.transactionId(),
-        "INVOICE_ITEM".equals(entry.source()) ? entry.invoiceId() : null,
+        "INVOICE_ITEM".equals(entry.source()) || "OFFICIAL_BILL".equals(entry.source())
+            ? entry.invoiceId()
+            : null,
         "INVOICE_ITEM".equals(entry.source()) ? entry.sourceId() : null,
         null,
         entry.occurredOn(),
@@ -271,7 +277,9 @@ class SpendingAllocator {
         Money.scaled(applied),
         Money.scaled(applied),
         Money.scaled(unapplied),
-        reasonCode);
+        reasonCode,
+        entry.analysisDate(),
+        entry.analysisDateSource());
   }
 
   private static String stableId(String source, UUID sourceId, UUID category, String component) {

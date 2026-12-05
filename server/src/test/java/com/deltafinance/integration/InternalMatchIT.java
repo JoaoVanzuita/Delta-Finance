@@ -319,7 +319,10 @@ class InternalMatchIT extends PostgresTestBase {
     JsonNode summary = summary("from=2026-10-01&to=2026-10-31");
     // FR-054/FR-055: o pagamento de fatura é movimento interno e nunca vira despesa, mesmo
     // antes da confirmação; a pendência continua visível em pendingInternalMatches.
-    assertThat(summary.path("expenses").asString()).isEqualTo("100.00");
+    // F19 FR-001: a compra de 23/10 está na fatura que vence em 15/11 e conta em novembro.
+    assertThat(summary.path("expenses").asString()).isEqualTo("0.00");
+    assertThat(summary("from=2026-11-01&to=2026-11-30").path("expenses").asString())
+        .isEqualTo("100.00");
     assertThat(summary.path("pendingInternalMatches").asInt()).isEqualTo(1);
 
     JsonNode match = internalMatches("PENDING").path("items").get(0);
@@ -329,7 +332,9 @@ class InternalMatchIT extends PostgresTestBase {
         .andExpect(status().isOk());
 
     JsonNode after = summary("from=2026-10-01&to=2026-10-31");
-    assertThat(after.path("expenses").asString()).isEqualTo("100.00");
+    assertThat(after.path("expenses").asString()).isEqualTo("0.00");
+    assertThat(summary("from=2026-11-01&to=2026-11-30").path("expenses").asString())
+        .isEqualTo("100.00");
     assertThat(after.path("pendingInternalMatches").asInt()).isZero();
 
     JsonNode invoices =

@@ -2,6 +2,8 @@
 
 **Status** Aceito para a F06 · **Data** 29/11/2026
 
+> **Nota (05/12/2026).** A data que define o mês de uma compra de cartão passou a ser o vencimento da fatura. Ver a [ADR-0016](0016-cartao-pela-data-da-fatura.md). O restante desta decisão continua valendo.
+
 ## Contexto
 
 O Dashboard já redistribui abatimentos entre categorias. O total de uma categoria pode refletir um crédito cuja origem pertence a outra. Hoje o detalhe filtra pela categoria do lançamento e pode omitir essa parcela. Por exemplo, uma compra de outubro recebe um estorno de R$ 30 em novembro. Se a única despesa de novembro for R$ 50 em outra categoria, o gasto dessa categoria será R$ 20. Para explicar esse valor, o detalhe precisa mostrar +R$ 50 e −R$ 30 com suas respectivas origens. [Investigação da F06](../../specs/008-orcamento-mensal-categoria/research.md)

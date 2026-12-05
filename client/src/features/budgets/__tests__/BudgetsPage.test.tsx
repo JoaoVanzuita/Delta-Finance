@@ -72,6 +72,8 @@ const ENTRY: BudgetEntry = {
   itemId: null,
   paymentId: null,
   occurredOn: '2026-11-02',
+  analysisDate: '2026-11-02',
+  analysisDateSource: 'POSTED' as const,
   description: 'Compra 100',
   origin: 'MANUAL',
   sourceCategoryId: 'cat-food',

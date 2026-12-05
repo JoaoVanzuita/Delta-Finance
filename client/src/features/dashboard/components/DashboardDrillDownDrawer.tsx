@@ -12,6 +12,7 @@ import { MoneyText } from '@/features/dashboard/visibility'
 import { formatDate, formatPercent, plural } from '@/lib/format'
 
 import { entryHref } from '../entry-link'
+import { analysisDateLabel } from '@/lib/analysisDate'
 
 const REASON_LABELS: Record<string, string> = {
   SOURCE_REMOVED: 'Removido na origem',
@@ -230,6 +231,7 @@ export function DashboardDrillDownDrawer({
                     <p className="mt-0.5 truncate text-caption text-ink-muted">
                       {formatDate(entry.occurredOn)}
                       {accountName ? ` · ${accountName}` : ''} · {categoryName}
+                      {analysisNote(entry)}
                     </p>
                     <div className="mt-1 flex flex-wrap gap-1">
                       <Badge variant="neutral">
@@ -334,4 +336,13 @@ export function DashboardDrillDownDrawer({
       ) : null}
     </Drawer>
   )
+}
+
+/** Texto secundário com o mês da linha quando ele não é a data do lançamento (ADR-0016). */
+function analysisNote(entry: {
+  analysisDate?: string | null
+  analysisDateSource?: Parameters<typeof analysisDateLabel>[0]
+}): string {
+  const label = analysisDateLabel(entry.analysisDateSource, entry.analysisDate)
+  return label ? ` · ${label}` : ''
 }

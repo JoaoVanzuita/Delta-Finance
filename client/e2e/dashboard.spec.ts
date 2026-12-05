@@ -186,6 +186,7 @@ async function installStub(page: Page, options: StubOptions = {}): Promise<StubS
           investmentTrackingAvailable: false,
           balanceQuality: BALANCE_QUALITY,
           nextInvoice: options.nextInvoice ?? null,
+          openInvoices: [],
           ...options.summary,
         }),
       })
@@ -405,6 +406,32 @@ test('atenção mostra fatura próxima e ação única, sem “sem categoria”'
     '/invoices/inv-1',
   )
   await expect(attention.getByText(/sem categoria/i)).toHaveCount(0)
+})
+
+test('fatura aberta aparece fora dos totais, com link e valor mascarável', async ({ page }) => {
+  await installStub(page, {
+    summary: {
+      openInvoices: [
+        {
+          invoiceId: 'inv-open',
+          cardAccountId: 'acc-card',
+          cardLabel: 'Cartão Alfa',
+          total: '830.00',
+          currency: 'BRL',
+          dueDate: '2026-11-05',
+        },
+      ],
+    },
+  })
+  await page.goto('/dashboard')
+
+  const list = page.getByRole('list', { name: 'Faturas abertas' })
+  const link = list.getByRole('link', { name: /Fatura aberta do Cartão Alfa/ })
+  await expect(link).toHaveText(/Fatura aberta do Cartão Alfa: R\$\s*830,00 · vence 05\/11/)
+  await expect(link).toHaveAttribute('href', '/invoices/inv-open')
+
+  await page.getByRole('button', { name: 'Ocultar valores' }).click()
+  await expect(list.getByText(/830,00/)).toHaveCount(0)
 })
 
 test('ocultar valores mascara texto, acessibilidade e persiste por usuário sem refetch', async ({

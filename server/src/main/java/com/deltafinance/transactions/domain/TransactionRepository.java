@@ -157,6 +157,44 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       @Param("statuses") Collection<TransactionStatus> statuses);
 
   /**
+   * Candidatos da apuração mensal em uma única leitura (ADR-0016).
+   *
+   * <p>Reúne os lançamentos do período, as compras das faturas que vencem no período (em qualquer
+   * data de lançamento) e as compras de cartão ainda sem fatura desde {@code cardFrom}. O mês de
+   * cada candidato é decidido em memória pela data de análise.
+   */
+  @Query(
+      """
+      select t from Transaction t
+      where t.userId = :userId
+        and (
+          (t.postedOn >= :from and t.postedOn < :toExclusive)
+          or t.invoiceId in :invoiceIds
+          or (t.invoiceId is null
+              and t.accountId in :cardAccountIds
+              and t.postedOn >= :cardFrom
+              and t.postedOn < :toExclusive))
+        and (:accountId is null or t.accountId = :accountId)
+        and (:categoryId is null or t.categoryId = :categoryId)
+        and (:type is null or t.type = :type)
+        and (:source is null or t.source = :source)
+        and t.status in :statuses
+      order by t.postedOn asc, t.id asc
+      """)
+  List<Transaction> findForAnalysis(
+      @Param("userId") UUID userId,
+      @Param("from") LocalDate from,
+      @Param("toExclusive") LocalDate toExclusive,
+      @Param("invoiceIds") Collection<UUID> invoiceIds,
+      @Param("cardAccountIds") Collection<UUID> cardAccountIds,
+      @Param("cardFrom") LocalDate cardFrom,
+      @Param("accountId") UUID accountId,
+      @Param("categoryId") UUID categoryId,
+      @Param("type") TransactionType type,
+      @Param("source") TransactionSource source,
+      @Param("statuses") Collection<TransactionStatus> statuses);
+
+  /**
    * Estornos/chargebacks vinculados a uma transação, anteriores a uma data.
    *
    * <p>Usado para limitar a redução acumulada de despesas ao valor efetivo do original (FR-057).

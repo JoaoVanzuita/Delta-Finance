@@ -7,7 +7,8 @@ import java.util.UUID;
  * Entrada do drill-down serializada na API, com valor decimal em string.
  *
  * <p>No modo de contribuições, os campos de composição identificam a parcela rateada e o motivo,
- * preservando {@code amount} com o sinal contábil do detalhe legado.
+ * preservando {@code amount} com o sinal contábil do detalhe legado. {@code occurredOn} é a data da
+ * compra ou do lançamento; {@code analysisDate} coloca a linha no período (ADR-0016).
  */
 public record ReportEntryView(
     UUID id,
@@ -36,7 +37,9 @@ public record ReportEntryView(
     String acceptedAgainstPurchase,
     String appliedToMonth,
     String unappliedAmount,
-    String reasonCode) {
+    String reasonCode,
+    LocalDate analysisDate,
+    AnalysisDateSource analysisDateSource) {
 
   public static ReportEntryView from(ReportEntry entry) {
     return new ReportEntryView(
@@ -66,7 +69,9 @@ public record ReportEntryView(
         null,
         null,
         null,
-        null);
+        null,
+        entry.analysisDate(),
+        entry.analysisDateSource());
   }
 
   /** Adapta uma linha materializada preservando o envelope do drill-down. */
@@ -101,6 +106,8 @@ public record ReportEntryView(
             : MoneyAggregator.format(line.acceptedAgainstPurchase()),
         line.appliedToMonth() == null ? null : MoneyAggregator.format(line.appliedToMonth()),
         line.unappliedAmount() == null ? null : MoneyAggregator.format(line.unappliedAmount()),
-        line.reasonCode());
+        line.reasonCode(),
+        line.analysisDate(),
+        line.analysisDateSource());
   }
 }

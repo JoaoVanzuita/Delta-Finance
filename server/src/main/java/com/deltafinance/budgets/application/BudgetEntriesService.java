@@ -1,6 +1,7 @@
 package com.deltafinance.budgets.application;
 
 import com.deltafinance.categories.application.CategoryService;
+import com.deltafinance.reporting.application.AnalysisDateSource;
 import com.deltafinance.reporting.application.SpendingCategories;
 import com.deltafinance.reporting.application.SpendingExclusion;
 import com.deltafinance.reporting.application.SpendingLine;
@@ -167,7 +168,9 @@ public class BudgetEntriesService {
         line.acceptedAgainstPurchase() == null ? null : Money.plain(line.acceptedAgainstPurchase()),
         line.appliedToMonth() == null ? null : Money.plain(line.appliedToMonth()),
         line.unappliedAmount() == null ? null : Money.plain(line.unappliedAmount()),
-        line.reasonCode());
+        line.reasonCode(),
+        line.analysisDate(),
+        line.analysisDateSource());
   }
 
   private static BudgetEntryView fromExclusion(SpendingExclusion exclusion) {
@@ -192,7 +195,9 @@ public class BudgetEntriesService {
         null,
         null,
         null,
-        exclusion.reasonCode());
+        exclusion.reasonCode(),
+        exclusion.occurredOn(),
+        AnalysisDateSource.POSTED);
   }
 
   private static ConflictException changed() {

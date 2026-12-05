@@ -24,7 +24,9 @@ describe('BudgetEntriesDrawer', () => {
           invoiceId: null,
           itemId: null,
           paymentId: null,
-          occurredOn: '2026-11-02',
+          occurredOn: '2026-10-28',
+          analysisDate: '2026-11-05',
+          analysisDateSource: 'INVOICE_DUE' as const,
           description: 'Compra 100',
           origin: 'MANUAL',
           sourceCategoryId: 'cat-food',
@@ -48,6 +50,8 @@ describe('BudgetEntriesDrawer', () => {
           itemId: null,
           paymentId: null,
           occurredOn: '2026-11-04',
+          analysisDate: '2026-11-04',
+          analysisDateSource: 'POSTED' as const,
           description: 'Estorno 20',
           origin: 'MANUAL',
           sourceCategoryId: 'cat-other',
@@ -82,6 +86,9 @@ describe('BudgetEntriesDrawer', () => {
     )
 
     expect(await screen.findByText('Compra 100')).toBeInTheDocument()
+    // F19: a compra de cartão mostra a data da compra e a fatura em que conta.
+    expect(screen.getByText(/28\/10\/2026 · Fatura vence 05\/11/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Fatura vence/)).toHaveLength(1)
     expect(screen.getByText('+R$ 100,00')).toBeInTheDocument()
     expect(screen.getByText('−R$ 20,00')).toBeInTheDocument()
     expect(screen.getByText('Detalhes')).toBeInTheDocument()
@@ -126,6 +133,8 @@ describe('BudgetEntriesDrawer', () => {
           itemId: null,
           paymentId: null,
           occurredOn: '2026-11-02',
+          analysisDate: '2026-11-02',
+          analysisDateSource: 'POSTED' as const,
           description: 'Compra 100',
           origin: 'MANUAL',
           sourceCategoryId: 'cat-food',
@@ -149,6 +158,8 @@ describe('BudgetEntriesDrawer', () => {
           itemId: null,
           paymentId: null,
           occurredOn: '2026-11-04',
+          analysisDate: '2026-11-04',
+          analysisDateSource: 'POSTED' as const,
           description: 'Estorno 20',
           origin: 'MANUAL',
           sourceCategoryId: 'cat-other',
@@ -204,6 +215,8 @@ describe('BudgetEntriesDrawer', () => {
       itemId: null,
       paymentId: null,
       occurredOn: '2026-11-02',
+      analysisDate: '2026-11-02',
+      analysisDateSource: 'POSTED' as const,
       description: 'Compra 100',
       origin: 'MANUAL',
       sourceCategoryId: 'cat-food',
@@ -259,6 +272,8 @@ describe('BudgetEntriesDrawer', () => {
           itemId: null,
           paymentId: null,
           occurredOn: '2026-11-05',
+          analysisDate: '2026-11-05',
+          analysisDateSource: 'POSTED' as const,
           description: 'Compra pendente',
           origin: 'MANUAL',
           sourceCategoryId: 'cat-food',
@@ -319,5 +334,56 @@ describe('BudgetEntriesDrawer', () => {
         'Consulte outro mês para ver compras, pois ainda não houve gastos neste período.',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('abre a fatura do banco sem detalhamento', async () => {
+    vi.spyOn(budgetsApi, 'entries').mockResolvedValue({
+      items: [
+        {
+          lineId: 'line-bill',
+          sourceType: 'OFFICIAL_BILL',
+          sourceId: 'bill-1',
+          transactionId: null,
+          invoiceId: 'bill-1',
+          itemId: null,
+          paymentId: null,
+          occurredOn: '2027-02-05',
+          analysisDate: '2027-02-05',
+          analysisDateSource: 'OFFICIAL_DUE' as const,
+          description: 'Fatura do banco',
+          origin: 'IMPORTED',
+          sourceCategoryId: null,
+          allocatedCategoryId: '00000000-0000-0000-0000-00000000ca7d',
+          originalAmount: '-300.00',
+          originalCurrency: 'BRL',
+          contribution: '300.00',
+          purchaseId: null,
+          received: null,
+          acceptedAgainstPurchase: null,
+          appliedToMonth: null,
+          unappliedAmount: null,
+          reasonCode: null,
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
+    })
+
+    renderWithProviders(
+      <BudgetEntriesDrawer
+        open
+        month="2027-02"
+        revision="rev-1"
+        scope="GENERAL"
+        view="CONTRIBUTIONS"
+        targetName="Mês inteiro"
+        onClose={vi.fn()}
+        onReload={vi.fn()}
+      />,
+    )
+
+    const link = await screen.findByRole('link', { name: 'Abrir fatura do banco Fatura do banco' })
+    expect(link.getAttribute('href')).toContain('/invoices/bill-1')
+    expect(screen.getByText(/Fatura do banco · vence 05\/02/)).toBeInTheDocument()
   })
 })

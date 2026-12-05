@@ -93,4 +93,31 @@ public interface InvoiceItemRepository extends JpaRepository<InvoiceItem, UUID> 
       @Param("from") LocalDate from,
       @Param("toExclusive") LocalDate toExclusive,
       @Param("accountId") UUID accountId);
+
+  /** Parcelas vinculadas a transação nas faturas informadas (ADR-0016). */
+  @Query(
+      """
+      select i from InvoiceItem i
+      where i.userId = :userId
+        and i.invoiceId in :invoiceIds
+        and i.transactionId is not null
+        and i.totalInstallments > 1
+        and i.removedAt is null
+      order by i.occurredOn asc, i.createdAt asc, i.id asc
+      """)
+  List<InvoiceItem> findLinkedInstallmentsByInvoiceIds(
+      @Param("userId") UUID userId, @Param("invoiceIds") Collection<UUID> invoiceIds);
+
+  /** Itens sem transação nas faturas informadas (ADR-0016). */
+  @Query(
+      """
+      select i from InvoiceItem i
+      where i.userId = :userId
+        and i.invoiceId in :invoiceIds
+        and i.transactionId is null
+        and i.removedAt is null
+      order by i.invoiceId asc, i.occurredOn asc, i.createdAt asc, i.id asc
+      """)
+  List<InvoiceItem> findUnlinkedByInvoiceIds(
+      @Param("userId") UUID userId, @Param("invoiceIds") Collection<UUID> invoiceIds);
 }

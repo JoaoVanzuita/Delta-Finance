@@ -1,9 +1,15 @@
 package com.deltafinance.budgets.application;
 
+import com.deltafinance.reporting.application.AnalysisDateSource;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** Item de composição ou exclusão do orçamento. */
+/**
+ * Item de composição ou exclusão do orçamento.
+ *
+ * <p>{@code occurredOn} é a data da compra ou do lançamento; {@code analysisDate} coloca o item no
+ * mês (ADR-0016). Exclusões usam a própria data.
+ */
 public record BudgetEntryView(
     String lineId,
     String sourceType,
@@ -25,4 +31,6 @@ public record BudgetEntryView(
     String acceptedAgainstPurchase,
     String appliedToMonth,
     String unappliedAmount,
-    String reasonCode) {}
+    String reasonCode,
+    LocalDate analysisDate,
+    AnalysisDateSource analysisDateSource) {}

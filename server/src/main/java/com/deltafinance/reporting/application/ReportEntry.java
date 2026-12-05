@@ -28,7 +28,58 @@ public record ReportEntry(
     String type,
     Direction direction,
     BigDecimal purchaseExcess,
-    BigDecimal periodExcess) {
+    BigDecimal periodExcess,
+    LocalDate analysisDate,
+    AnalysisDateSource analysisDateSource) {
+
+  /** Sem data de análise explícita, a entrada conta na própria data (ADR-0016). */
+  public ReportEntry {
+    if (analysisDate == null) {
+      analysisDate = occurredOn;
+      analysisDateSource = AnalysisDateSource.POSTED;
+    } else if (analysisDateSource == null) {
+      analysisDateSource = AnalysisDateSource.POSTED;
+    }
+  }
+
+  /** Entrada com excedentes e data de análise igual à data do lançamento. */
+  public ReportEntry(
+      UUID id,
+      String source,
+      UUID sourceId,
+      String origin,
+      LocalDate occurredOn,
+      BigDecimal amount,
+      String description,
+      UUID categoryId,
+      UUID accountId,
+      UUID invoiceId,
+      UUID transactionId,
+      UUID relatedTransactionId,
+      String type,
+      Direction direction,
+      BigDecimal purchaseExcess,
+      BigDecimal periodExcess) {
+    this(
+        id,
+        source,
+        sourceId,
+        origin,
+        occurredOn,
+        amount,
+        description,
+        categoryId,
+        accountId,
+        invoiceId,
+        transactionId,
+        relatedTransactionId,
+        type,
+        direction,
+        purchaseExcess,
+        periodExcess,
+        null,
+        null);
+  }
 
   /**
    * Compatibilidade para entradas que não carregam excedente de teto.
@@ -68,7 +119,32 @@ public record ReportEntry(
         type,
         direction,
         null,
+        null,
+        null,
         null);
+  }
+
+  /** Mesma entrada contada na data de análise informada. */
+  public ReportEntry withAnalysisDate(LocalDate date, AnalysisDateSource dateSource) {
+    return new ReportEntry(
+        id,
+        source,
+        sourceId,
+        origin,
+        occurredOn,
+        amount,
+        description,
+        categoryId,
+        accountId,
+        invoiceId,
+        transactionId,
+        relatedTransactionId,
+        type,
+        direction,
+        purchaseExcess,
+        periodExcess,
+        date,
+        dateSource);
   }
 
   public BigDecimal purchaseExcessOrZero() {

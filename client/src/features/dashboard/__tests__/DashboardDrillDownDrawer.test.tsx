@@ -12,6 +12,8 @@ const ENTRY = {
   sourceId: 'tx-1',
   origin: 'MANUAL',
   occurredOn: '2026-11-02',
+  analysisDate: '2026-11-02',
+  analysisDateSource: 'POSTED',
   amount: '-100.00',
   description: 'Compra 100',
   categoryId: 'cat-food',
@@ -70,5 +72,38 @@ describe('DashboardDrillDownDrawer', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('Compra 100')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Carregar mais' })).not.toBeInTheDocument()
+  })
+
+  it('mostra a fatura em que a compra de cartão conta, só para cartão', () => {
+    const card = {
+      ...ENTRY,
+      id: 'line-card',
+      lineId: 'line-card',
+      description: 'Compra no cartão',
+      occurredOn: '2026-10-28',
+      analysisDate: '2026-11-05',
+      analysisDateSource: 'INVOICE_DUE',
+    } as unknown as ReportEntry
+    renderWithProviders(
+      <DashboardDrillDownDrawer
+        open
+        onClose={vi.fn()}
+        title="Composição do mês"
+        entries={[ENTRY, card]}
+        accountNames={new Map([['account-1', 'Conta']])}
+        categoryNames={new Map([['cat-food', 'Alimentação']])}
+        isLoading={false}
+        isError={false}
+        changed={false}
+        isFetchingNextPage={false}
+        hasMore={false}
+        onLoadMore={vi.fn()}
+        onRetry={vi.fn()}
+        onReload={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(/28\/10\/2026 .* Fatura vence 05\/11/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Fatura vence/)).toHaveLength(1)
   })
 })

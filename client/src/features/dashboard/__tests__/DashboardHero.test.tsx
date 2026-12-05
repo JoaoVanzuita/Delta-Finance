@@ -42,6 +42,7 @@ function summary(overrides: Partial<DashboardSummary> = {}): DashboardSummary {
     investmentTrackingAvailable: true,
     balanceQuality: BASE_QUALITY,
     nextInvoice: null,
+    openInvoices: [],
     ...overrides,
   }
 }

@@ -3302,6 +3302,8 @@ export interface components {
             expenseQuality?: components["schemas"]["DashboardExpenseQuality"];
             /** @description Próxima fatura não paga com saldo em aberto e vencimento em até 7 dias corridos ou já vencida; nula quando não aplicável. */
             nextInvoice: components["schemas"]["DashboardInvoiceAttention"] | null;
+            /** @description Fatura aberta de cada cartão do recorte, fora dos totais do período (ADR-0016), ordenada pelo vencimento mais próximo. Vazia quando não há fatura aberta com total. */
+            openInvoices: components["schemas"]["DashboardOpenInvoice"][];
         };
         DashboardExpenseQuality: {
             /** @enum {string} */
@@ -3337,6 +3339,19 @@ export interface components {
             freshnessState: "CURRENT" | "POSSIBLY_OUTDATED" | "UNKNOWN";
             /** @description Código estável do motivo de frescor; nulo quando atual. */
             freshnessReason: string | null;
+        };
+        DashboardOpenInvoice: {
+            /** Format: uuid */
+            invoiceId: string;
+            /** Format: uuid */
+            cardAccountId: string;
+            /** @description Nome de exibição do cartão, ou a instituição. */
+            cardLabel: string;
+            /** @description Total acumulado da fatura, decimal com 2 casas. */
+            total: string;
+            currency: string;
+            /** Format: date */
+            dueDate: string;
         };
         DashboardInvoiceAttention: {
             /** Format: uuid */
@@ -3387,7 +3402,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            source: "TRANSACTION" | "INVOICE_ITEM";
+            source: "TRANSACTION" | "INVOICE_ITEM" | "OFFICIAL_BILL";
             /** Format: uuid */
             sourceId: string;
             /**
@@ -3411,7 +3426,7 @@ export interface components {
             type?: string;
             lineId?: string;
             /** @enum {string} */
-            sourceType?: "TRANSACTION" | "INVOICE_ITEM" | "INVOICE_PAYMENT";
+            sourceType?: "TRANSACTION" | "INVOICE_ITEM" | "INVOICE_PAYMENT" | "OFFICIAL_BILL";
             /** @description Valor assinado na perspectiva do gasto; positivo na compra e negativo no abatimento. */
             contribution?: string | null;
             originalAmount?: string | null;
@@ -3431,7 +3446,18 @@ export interface components {
             appliedToMonth?: string | null;
             unappliedAmount?: string | null;
             reasonCode?: string | null;
+            /**
+             * Format: date
+             * @description Data que coloca a linha no período. Para compras de cartão é o vencimento da fatura (real ou previsto); para os demais lançamentos, a própria data (ADR-0016). `occurredOn` continua sendo a data da compra ou do lançamento.
+             */
+            analysisDate: string;
+            analysisDateSource: components["schemas"]["AnalysisDateSource"];
         };
+        /**
+         * @description Origem da data de análise. POSTED, data do lançamento; INVOICE_DUE, vencimento da fatura; PREDICTED_DUE, vencimento previsto pelo ciclo para compra ainda sem fatura; ESTIMATED_PURCHASE, data da compra em cartão sem ciclo; OFFICIAL_DUE, vencimento da fatura oficial do banco sem compras locais.
+         * @enum {string}
+         */
+        AnalysisDateSource: "POSTED" | "INVOICE_DUE" | "PREDICTED_DUE" | "ESTIMATED_PURCHASE" | "OFFICIAL_DUE";
         ReportEntryPage: {
             items: components["schemas"]["ReportEntry"][];
             nextCursor?: string;
@@ -4112,7 +4138,7 @@ export interface components {
         BudgetEntry: {
             lineId: string;
             /** @enum {string} */
-            sourceType: "TRANSACTION" | "INVOICE_ITEM" | "INVOICE_PAYMENT";
+            sourceType: "TRANSACTION" | "INVOICE_ITEM" | "INVOICE_PAYMENT" | "OFFICIAL_BILL";
             /** Format: uuid */
             sourceId: string;
             /** Format: uuid */
@@ -4141,6 +4167,12 @@ export interface components {
             appliedToMonth?: string | null;
             unappliedAmount?: string | null;
             reasonCode?: string | null;
+            /**
+             * Format: date
+             * @description Data que coloca o item no mês (ADR-0016); exclusões usam a própria data.
+             */
+            analysisDate: string;
+            analysisDateSource: components["schemas"]["AnalysisDateSource"];
         };
     };
     responses: {

@@ -156,8 +156,10 @@ class FinalDashboardIT extends PostgresTestBase {
     assertThat(week.path("periodStart").asString()).isEqualTo("2026-12-28");
     assertThat(week.path("periodEnd").asString()).isEqualTo("2027-01-03");
     assertThat(week.path("income").asString()).isEqualTo("1000.00");
-    assertThat(week.path("expenses").asString()).isEqualTo("370.00");
-    assertThat(week.path("periodResult").asString()).isEqualTo("630.00");
+    // F19 (FR-001, ADR-0016): a compra de 29/12 e os juros pertencem à fatura que vence em
+    // 15/01/2027; contam no vencimento, fora desta semana e de 2026.
+    assertThat(week.path("expenses").asString()).isEqualTo("150.00");
+    assertThat(week.path("periodResult").asString()).isEqualTo("850.00");
     assertThat(week.path("pendingCount").asInt()).isEqualTo(1);
     assertThat(week.path("pendingExpenses").asString()).isEqualTo("25.00");
     assertThat(week.has("cashFlow")).isFalse();
@@ -170,7 +172,7 @@ class FinalDashboardIT extends PostgresTestBase {
 
     JsonNode year = summary("from=2026-01-01&to=2026-12-31");
     assertThat(year.path("income").asString()).isEqualTo("1000.00");
-    assertThat(year.path("expenses").asString()).isEqualTo("320.00");
+    assertThat(year.path("expenses").asString()).isEqualTo("100.00");
     assertThat(year.path("pendingCount").asInt()).isZero();
 
     JsonNode categories = categories("from=2026-01-01&to=2026-12-31");
@@ -178,7 +180,7 @@ class FinalDashboardIT extends PostgresTestBase {
     for (JsonNode category : categories) {
       categoryTotal = categoryTotal.add(new BigDecimal(category.path("amount").asString()));
     }
-    assertThat(categoryTotal.setScale(2)).isEqualByComparingTo("320.00");
+    assertThat(categoryTotal.setScale(2)).isEqualByComparingTo("100.00");
 
     JsonNode entries = entries("from=2026-01-01&to=2026-12-31");
     BigDecimal entrySum = BigDecimal.ZERO;
@@ -191,7 +193,20 @@ class FinalDashboardIT extends PostgresTestBase {
         assertThat(entry.path("transactionId").isNull()).isTrue();
       }
     }
-    assertThat(entrySum.setScale(2)).isEqualByComparingTo("680.00");
+    assertThat(entrySum.setScale(2)).isEqualByComparingTo("900.00");
+    assertThat(interestWithoutTransaction).isFalse();
+
+    JsonNode january = summary("from=2027-01-01&to=2027-01-31");
+    assertThat(january.path("expenses").asString()).isEqualTo("270.00");
+    JsonNode januaryEntries = entries("from=2027-01-01&to=2027-01-31");
+    for (JsonNode entry : januaryEntries.path("items")) {
+      if ("Juros sem transação".equals(entry.path("description").asString())) {
+        interestWithoutTransaction = true;
+        assertThat(entry.path("source").asString()).isEqualTo("INVOICE_ITEM");
+        assertThat(entry.path("transactionId").isNull()).isTrue();
+        assertThat(entry.path("analysisDate").asString()).isEqualTo("2027-01-15");
+      }
+    }
     assertThat(interestWithoutTransaction).isTrue();
 
     JsonNode singleDay = summary("from=2026-12-31&to=2026-12-31");

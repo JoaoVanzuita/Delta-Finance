@@ -9,8 +9,12 @@ import com.deltafinance.shared.time.Clock;
 import com.deltafinance.transactions.domain.Transaction;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import org.springframework.stereotype.Service;
 
 /**
@@ -47,6 +51,23 @@ public class CardCycleService {
 
   public Optional<CardCycle> cycleFor(UUID userId, UUID cardAccountId, LocalDate date) {
     return profileFor(userId, cardAccountId).map(profile -> cycleFor(profile, date));
+  }
+
+  /**
+   * Vencimento previsto por data de compra para cada cartão com ciclo (ADR-0016).
+   *
+   * <p>Cartões sem ciclo ficam fora do mapa. Carrega cada perfil uma vez para que a leitura de
+   * relatórios não consulte o perfil por lançamento.
+   */
+  public Map<UUID, UnaryOperator<LocalDate>> dueDatePredictors(
+      UUID userId, Collection<UUID> cardAccountIds) {
+    Map<UUID, UnaryOperator<LocalDate>> result = new HashMap<>();
+    for (UUID cardAccountId : cardAccountIds) {
+      profileFor(userId, cardAccountId)
+          .ifPresent(
+              profile -> result.put(cardAccountId, date -> cycleFor(profile, date).dueDate()));
+    }
+    return result;
   }
 
   public CardCycle cycleFor(CardProfile profile, LocalDate date) {

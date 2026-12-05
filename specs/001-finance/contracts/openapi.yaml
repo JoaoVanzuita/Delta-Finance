@@ -7418,6 +7418,7 @@ components:
         - expenses
         - balanceQuality
         - nextInvoice
+        - openInvoices
       properties:
         periodStart:
           type: string
@@ -7489,6 +7490,13 @@ components:
           oneOf:
             - $ref: "#/components/schemas/DashboardInvoiceAttention"
             - type: "null"
+        openInvoices:
+          type: array
+          description:
+            Fatura aberta de cada cartão do recorte, fora dos totais do período (ADR-0016),
+            ordenada pelo vencimento mais próximo. Vazia quando não há fatura aberta com total.
+          items:
+            $ref: "#/components/schemas/DashboardOpenInvoice"
       description:
         Resumo do dashboard em períodos calendário America/Sao_Paulo. currentBalance soma apenas
         contas BANK, CASH e WALLET; cartões são exibidos separadamente em cardOutstandingBalance.
@@ -7584,6 +7592,27 @@ components:
         Cobertura e frescor do saldo em contas incluído no filtro atual.
         Cobertura parcial/desconhecida não transforma o saldo em zero nem em total completo;
         frescor vencido não transforma o total conhecido em parcial.
+    DashboardOpenInvoice:
+      type: object
+      required: [invoiceId, cardAccountId, cardLabel, total, currency, dueDate]
+      properties:
+        invoiceId:
+          type: string
+          format: uuid
+        cardAccountId:
+          type: string
+          format: uuid
+        cardLabel:
+          type: string
+          description: Nome de exibição do cartão, ou a instituição.
+        total:
+          type: string
+          description: Total acumulado da fatura, decimal com 2 casas.
+        currency:
+          type: string
+        dueDate:
+          type: string
+          format: date
     DashboardInvoiceAttention:
       type: object
       required:
@@ -7675,6 +7704,8 @@ components:
         - sourceId
         - origin
         - occurredOn
+        - analysisDate
+        - analysisDateSource
         - amount
         - description
       properties:
@@ -7686,6 +7717,7 @@ components:
           enum:
             - TRANSACTION
             - INVOICE_ITEM
+            - OFFICIAL_BILL
         sourceId:
           type: string
           format: uuid
@@ -7725,6 +7757,7 @@ components:
             - TRANSACTION
             - INVOICE_ITEM
             - INVOICE_PAYMENT
+            - OFFICIAL_BILL
         contribution:
           type: [string, "null"]
           description: Valor assinado na perspectiva do gasto; positivo na compra e negativo no abatimento.
@@ -7757,6 +7790,28 @@ components:
           type: [string, "null"]
         reasonCode:
           type: [string, "null"]
+        analysisDate:
+          type: string
+          format: date
+          description:
+            Data que coloca a linha no período. Para compras de cartão é o vencimento da
+            fatura (real ou previsto); para os demais lançamentos, a própria data (ADR-0016).
+            `occurredOn` continua sendo a data da compra ou do lançamento.
+        analysisDateSource:
+          $ref: "#/components/schemas/AnalysisDateSource"
+    AnalysisDateSource:
+      type: string
+      description:
+        Origem da data de análise. POSTED, data do lançamento; INVOICE_DUE, vencimento da
+        fatura; PREDICTED_DUE, vencimento previsto pelo ciclo para compra ainda sem fatura;
+        ESTIMATED_PURCHASE, data da compra em cartão sem ciclo; OFFICIAL_DUE, vencimento da
+        fatura oficial do banco sem compras locais.
+      enum:
+        - POSTED
+        - INVOICE_DUE
+        - PREDICTED_DUE
+        - ESTIMATED_PURCHASE
+        - OFFICIAL_DUE
     ReportEntryPage:
       type: object
       required:
@@ -9389,6 +9444,8 @@ components:
         - sourceType
         - sourceId
         - occurredOn
+        - analysisDate
+        - analysisDateSource
         - originalAmount
         - originalCurrency
       properties:
@@ -9396,7 +9453,7 @@ components:
           type: string
         sourceType:
           type: string
-          enum: [TRANSACTION, INVOICE_ITEM, INVOICE_PAYMENT]
+          enum: [TRANSACTION, INVOICE_ITEM, INVOICE_PAYMENT, OFFICIAL_BILL]
         sourceId:
           type: string
           format: uuid
@@ -9444,3 +9501,9 @@ components:
           type: [string, "null"]
         reasonCode:
           type: [string, "null"]
+        analysisDate:
+          type: string
+          format: date
+          description: Data que coloca o item no mês (ADR-0016); exclusões usam a própria data.
+        analysisDateSource:
+          $ref: "#/components/schemas/AnalysisDateSource"

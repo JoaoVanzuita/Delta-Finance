@@ -8,6 +8,7 @@ import com.deltafinance.invoices.domain.InvoicePayment;
 import com.deltafinance.invoices.domain.InvoicePaymentRepository;
 import com.deltafinance.invoices.domain.InvoiceRepository;
 import com.deltafinance.invoices.domain.InvoiceStatus;
+import com.deltafinance.invoices.domain.ProviderBillRepository;
 import com.deltafinance.invoices.domain.ReportingEffect;
 import com.deltafinance.shared.crypto.EncryptedValueReader;
 import com.deltafinance.shared.money.Money;
@@ -41,12 +42,18 @@ public class InvoiceReportingService {
   private final InvoiceRepository invoiceRepository;
   private final InvoicePaymentRepository paymentRepository;
   private final EncryptedValueReader encryptedValueReader;
+  private final ProviderBillRepository billRepository;
+  private final ProviderBillService providerBillService;
 
   public InvoiceReportingService(
       InvoiceItemRepository itemRepository,
       InvoiceRepository invoiceRepository,
       InvoicePaymentRepository paymentRepository,
-      EncryptedValueReader encryptedValueReader) {
+      EncryptedValueReader encryptedValueReader,
+      ProviderBillRepository billRepository,
+      ProviderBillService providerBillService) {
+    this.billRepository = billRepository;
+    this.providerBillService = providerBillService;
     this.itemRepository = itemRepository;
     this.invoiceRepository = invoiceRepository;
     this.paymentRepository = paymentRepository;
@@ -106,8 +113,44 @@ public class InvoiceReportingService {
   /** Itens sem transação no intervalo {@code [from, toExclusive)}, opcionalmente de um cartão. */
   public List<InvoiceReportItem> unlinkedItems(
       UUID userId, LocalDate from, LocalDate toExclusive, UUID accountId) {
-    List<InvoiceItem> candidates =
-        itemRepository.findUnlinkedForReporting(userId, from, toExclusive, accountId);
+    return unlinkedReportItems(
+        userId, itemRepository.findUnlinkedForReporting(userId, from, toExclusive, accountId));
+  }
+
+  /** Fatura com o cartão e o vencimento que definem o mês das suas compras (ADR-0016). */
+  public record DueInvoice(UUID invoiceId, UUID cardAccountId, LocalDate dueDate) {}
+
+  /** Vencimento de todas as faturas locais do titular, por id. */
+  public Map<UUID, DueInvoice> invoiceDueDates(UUID userId) {
+    Map<UUID, DueInvoice> result = new HashMap<>();
+    for (Invoice invoice : invoiceRepository.findByUserIdOrderByDueDateAsc(userId)) {
+      result.put(
+          invoice.getId(),
+          new DueInvoice(invoice.getId(), invoice.getCardAccountId(), invoice.getDueDate()));
+    }
+    return result;
+  }
+
+  /** Itens sem transação das faturas informadas, com o total corrente antes de cada item. */
+  public List<InvoiceReportItem> unlinkedItemsForInvoices(
+      UUID userId, Collection<UUID> invoiceIds) {
+    if (invoiceIds == null || invoiceIds.isEmpty()) {
+      return List.of();
+    }
+    return unlinkedReportItems(userId, itemRepository.findUnlinkedByInvoiceIds(userId, invoiceIds));
+  }
+
+  /** Parcelas vinculadas a transação das faturas informadas. */
+  public List<InvoiceReportItem> installmentItemsForInvoices(
+      UUID userId, Collection<UUID> invoiceIds) {
+    if (invoiceIds == null || invoiceIds.isEmpty()) {
+      return List.of();
+    }
+    return installmentReportItems(
+        userId, itemRepository.findLinkedInstallmentsByInvoiceIds(userId, invoiceIds));
+  }
+
+  private List<InvoiceReportItem> unlinkedReportItems(UUID userId, List<InvoiceItem> candidates) {
     if (candidates.isEmpty()) {
       return List.of();
     }
@@ -139,6 +182,54 @@ public class InvoiceReportingService {
                   running));
         }
         running = applyToInvoiceTotal(running, item, amount);
+      }
+    }
+    return result;
+  }
+
+  /** Fatura oficial do banco sem fatura local, com o ciclo informado (ADR-0012, ADR-0016). */
+  public record OfficialOnlyBill(
+      UUID billId,
+      UUID cardAccountId,
+      LocalDate cycleStart,
+      LocalDate closingDate,
+      LocalDate dueDate,
+      BigDecimal total) {}
+
+  /**
+   * Bills oficiais sem fatura local que vencem no intervalo, nos cartões informados.
+   *
+   * <p>Uma consulta verifica se há Bill vencendo no período; só então as Bills de cada cartão são
+   * pareadas com as faturas locais.
+   */
+  public List<OfficialOnlyBill> officialOnlyBills(
+      UUID userId, Collection<UUID> cardAccountIds, LocalDate from, LocalDate toExclusive) {
+    if (cardAccountIds == null || cardAccountIds.isEmpty()) {
+      return List.of();
+    }
+    List<OfficialOnlyBill> result = new ArrayList<>();
+    for (UUID cardAccountId :
+        billRepository.findCardsWithBillDueBetween(userId, from, toExclusive)) {
+      if (!cardAccountIds.contains(cardAccountId)) {
+        continue;
+      }
+      List<Invoice> invoices =
+          invoiceRepository.findByUserIdAndCardAccountIdOrderByCycleStartDesc(
+              userId, cardAccountId);
+      for (InvoiceView bill : providerBillService.orphanInvoices(userId, cardAccountId, invoices)) {
+        if (bill.dueDate() == null
+            || bill.dueDate().isBefore(from)
+            || !bill.dueDate().isBefore(toExclusive)) {
+          continue;
+        }
+        result.add(
+            new OfficialOnlyBill(
+                bill.id(),
+                cardAccountId,
+                bill.cycleStart(),
+                bill.cycleEnd(),
+                bill.dueDate(),
+                new BigDecimal(bill.total())));
       }
     }
     return result;
@@ -177,8 +268,13 @@ public class InvoiceReportingService {
   /** Parcelas vinculadas a transação no intervalo, para substituir o valor total da compra. */
   public List<InvoiceReportItem> installmentItems(
       UUID userId, LocalDate from, LocalDate toExclusive, UUID accountId) {
-    List<InvoiceItem> candidates =
-        itemRepository.findLinkedInstallmentsForReporting(userId, from, toExclusive, accountId);
+    return installmentReportItems(
+        userId,
+        itemRepository.findLinkedInstallmentsForReporting(userId, from, toExclusive, accountId));
+  }
+
+  private List<InvoiceReportItem> installmentReportItems(
+      UUID userId, List<InvoiceItem> candidates) {
     if (candidates.isEmpty()) {
       return List.of();
     }

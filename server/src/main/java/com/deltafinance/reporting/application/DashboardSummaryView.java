@@ -2,6 +2,7 @@ package com.deltafinance.reporting.application;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 /** Resumo do dashboard, com resultado do período separado do saldo atual consolidado. */
 public record DashboardSummaryView(
@@ -24,4 +25,5 @@ public record DashboardSummaryView(
     boolean investmentTrackingAvailable,
     DashboardBalanceQualityView balanceQuality,
     DashboardExpenseQualityView expenseQuality,
-    DashboardInvoiceAttentionView nextInvoice) {}
+    DashboardInvoiceAttentionView nextInvoice,
+    List<DashboardOpenInvoiceView> openInvoices) {}

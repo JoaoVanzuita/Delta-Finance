@@ -4,15 +4,19 @@ import com.deltafinance.accounts.application.AccountView;
 import com.deltafinance.categories.application.CategoryTaxonomy;
 import com.deltafinance.categories.domain.CategoryKind;
 import com.deltafinance.investments.application.InvestmentContributionService;
+import com.deltafinance.invoices.application.CardCycleService;
 import com.deltafinance.invoices.application.InvoiceReportingService;
+import com.deltafinance.invoices.application.InvoiceReportingService.DueInvoice;
 import com.deltafinance.invoices.application.InvoiceReportingService.InvoicePaymentReport;
 import com.deltafinance.invoices.application.InvoiceReportingService.InvoiceReportItem;
+import com.deltafinance.reporting.application.AnalysisDateResolver.AnalysisDate;
 import com.deltafinance.reporting.application.ReportEntry.Direction;
 import com.deltafinance.shared.errors.NotFoundException;
 import com.deltafinance.shared.errors.ValidationException;
 import com.deltafinance.shared.money.Money;
 import com.deltafinance.transactions.application.TransactionQueryService;
 import com.deltafinance.transactions.application.TransactionView;
+import com.deltafinance.transactions.domain.TransactionSource;
 import com.deltafinance.transactions.domain.TransactionStatus;
 import com.deltafinance.transactions.domain.TransactionType;
 import java.math.BigDecimal;
@@ -25,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import org.springframework.stereotype.Component;
 
 /** Monta as entradas do drill-down e dos totais, incluindo faturas e estornos. */
@@ -34,20 +39,37 @@ class ReportEntryAssembler {
   private static final List<TransactionStatus> EFFECTIVE_STATUSES =
       List.of(TransactionStatus.POSTED, TransactionStatus.RECONCILED);
 
+  /**
+   * Quanto antes do período uma compra de cartão sem fatura ainda pode contar nele (ADR-0016).
+   *
+   * <p>Cobre um ciclo de até 31 dias somado a até 69 dias entre fechamento e vencimento.
+   */
+  static final int UNALLOCATED_CARD_LOOKBACK_DAYS = 100;
+
   private final TransactionQueryService transactionQueryService;
   private final InvoiceReportingService invoiceReportingService;
   private final InvestmentContributionService investmentContributionService;
+  private final CardCycleService cardCycleService;
 
   ReportEntryAssembler(
       TransactionQueryService transactionQueryService,
       InvoiceReportingService invoiceReportingService,
-      InvestmentContributionService investmentContributionService) {
+      InvestmentContributionService investmentContributionService,
+      CardCycleService cardCycleService) {
     this.transactionQueryService = transactionQueryService;
     this.invoiceReportingService = invoiceReportingService;
     this.investmentContributionService = investmentContributionService;
+    this.cardCycleService = cardCycleService;
   }
 
-  private BigDecimal remainingReduction(UUID userId, UUID originalId, LocalDate from) {
+  /**
+   * Abatimento ainda disponível para a compra original no início do período.
+   *
+   * <p>Os créditos anteriores são os que contam antes de {@code from} pela data de análise; um
+   * estorno lançado no período, mas em fatura que vence depois, não reduz o teto do mês corrente.
+   */
+  private BigDecimal remainingReduction(
+      UUID userId, UUID originalId, ResolvedReportQuery resolved, AnalysisCalendar calendar) {
     TransactionView original;
     try {
       original = transactionQueryService.get(userId, originalId);
@@ -57,8 +79,10 @@ class ReportEntryAssembler {
     BigDecimal originalAmount = MoneyAggregator.parse(original.amount()).abs();
     BigDecimal prior =
         transactionQueryService
-            .listLinkedReductionsBefore(userId, originalId, from, EFFECTIVE_STATUSES)
+            .listLinkedReductionsBefore(
+                userId, originalId, resolved.toExclusive(), EFFECTIVE_STATUSES)
             .stream()
+            .filter(view -> calendar.of(view).date().isBefore(resolved.from()))
             .map(view -> MoneyAggregator.parse(view.amount()).abs())
             .reduce(MoneyAggregator.zero(), MoneyAggregator::sum);
     return originalAmount.subtract(prior).max(MoneyAggregator.zero());
@@ -75,12 +99,15 @@ class ReportEntryAssembler {
         creditCardAccounts.add(account.id());
       }
     }
+    AnalysisCalendar calendar = calendar(userId, resolved, creditCardAccounts);
     Set<UUID> installmentTransactionIds = invoiceReportingService.installmentTransactionIds(userId);
     Set<UUID> investmentFlowTransactions = investmentFlowTransactions(userId, resolved);
     Set<UUID> paymentSourceTransactions = new HashSet<>();
+    // A janela de cartões alcança lançamentos anteriores ao período; o pagamento correspondente
+    // também precisa ser reconhecido para não virar despesa ou abatimento.
     for (InvoicePaymentReport payment :
         invoiceReportingService.paymentsForReporting(
-            userId, resolved.from(), resolved.toExclusive(), singleAccountId(resolved))) {
+            userId, calendar.candidatesFrom(), resolved.toExclusive(), singleAccountId(resolved))) {
       if ("CONFIRMED".equals(payment.status()) && payment.sourceTransactionId() != null) {
         paymentSourceTransactions.add(payment.sourceTransactionId());
       }
@@ -92,15 +119,18 @@ class ReportEntryAssembler {
             : resolved.categoryId();
 
     for (TransactionView transaction :
-        transactionQueryService.listForReporting(
+        candidates(
             userId,
-            resolved.from(),
-            resolved.toExclusive(),
-            singleAccountId(resolved),
+            resolved,
+            calendar,
             effectiveCategoryId,
             resolved.type(),
             resolved.origin(),
             EFFECTIVE_STATUSES)) {
+      AnalysisDate analysisDate = calendar.of(transaction);
+      if (!calendar.inPeriod(analysisDate.date())) {
+        continue;
+      }
       if (!isTransactionIncluded(transaction, resolved)) {
         continue;
       }
@@ -143,7 +173,7 @@ class ReportEntryAssembler {
         reportAmount = amount.abs();
         BigDecimal remaining = remainingReductions.get(relatedId);
         if (remaining == null && !remainingReductions.containsKey(relatedId)) {
-          remaining = remainingReduction(userId, relatedId, resolved.from());
+          remaining = remainingReduction(userId, relatedId, resolved, calendar);
           if (remaining != null) {
             remainingReductions.put(relatedId, remaining);
           }
@@ -189,11 +219,14 @@ class ReportEntryAssembler {
               transaction.type(),
               direction,
               purchaseExcess,
-              null));
+              null,
+              analysisDate.date(),
+              analysisDate.source()));
     }
 
     entries.addAll(
-        installmentEntries(userId, resolved, effectiveCategoryId, installmentTransactionIds));
+        installmentEntries(
+            userId, resolved, calendar, effectiveCategoryId, installmentTransactionIds));
 
     boolean includesExpenseIncrease =
         resolved.type() == null || resolved.type() == TransactionType.DEBIT;
@@ -202,8 +235,7 @@ class ReportEntryAssembler {
             || resolved.type() == TransactionType.REFUND
             || resolved.type() == TransactionType.CHARGEBACK;
     List<InvoiceReportItem> invoiceItems =
-        invoiceReportingService.unlinkedItems(
-            userId, resolved.from(), resolved.toExclusive(), singleAccountId(resolved));
+        invoiceReportingService.unlinkedItemsForInvoices(userId, calendar.invoicesDueInPeriod());
     for (InvoiceReportItem item : invoiceItems) {
       if (resolved.categoryId() != null
           && !ReportQueryResolver.UNCATEGORIZED_ID.equals(resolved.categoryId())) {
@@ -228,7 +260,8 @@ class ReportEntryAssembler {
         if (!includesExpenseIncrease) {
           continue;
         }
-        entries.add(invoiceEntry(item, origin, item.amount().negate(), Direction.EXPENSE));
+        entries.add(
+            invoiceEntry(item, origin, item.amount().negate(), Direction.EXPENSE, calendar));
       } else if ("EXPENSE_DECREASE".equals(item.reportingEffect())) {
         if (includesExpenseDecrease) {
           decreases.add(item);
@@ -236,10 +269,15 @@ class ReportEntryAssembler {
       }
     }
 
+    if (includesExpenseIncrease) {
+      entries.addAll(officialOnlyBillEntries(userId, resolved, calendar));
+    }
+
     Map<UUID, BigDecimal> grossExpensesByAccount =
         decreases.isEmpty()
             ? Map.of()
-            : grossCardExpenses(userId, resolved, invoiceItems, installmentTransactionIds);
+            : grossCardExpenses(
+                userId, resolved, calendar, invoiceItems, installmentTransactionIds);
     for (InvoiceReportItem item : decreases) {
       BigDecimal cardExpenses =
           grossExpensesByAccount.getOrDefault(item.cardAccountId(), BigDecimal.ZERO);
@@ -256,7 +294,8 @@ class ReportEntryAssembler {
               item,
               normalizedInvoiceOrigin(item.source()),
               effective,
-              Direction.EXPENSE_REDUCTION));
+              Direction.EXPENSE_REDUCTION,
+              calendar));
     }
 
     String direction = resolved.direction();
@@ -507,7 +546,9 @@ class ReportEntryAssembler {
               entry.type(),
               entry.direction(),
               entry.purchaseExcess(),
-              periodExcess));
+              periodExcess,
+              entry.analysisDate(),
+              entry.analysisDateSource()));
     }
     entries.removeIf(
         entry ->
@@ -520,20 +561,14 @@ class ReportEntryAssembler {
   private Map<UUID, BigDecimal> grossCardExpenses(
       UUID userId,
       ResolvedReportQuery resolved,
+      AnalysisCalendar calendar,
       List<InvoiceReportItem> invoiceItems,
       Set<UUID> installmentTransactionIds) {
     Map<UUID, BigDecimal> gross = new HashMap<>();
     for (TransactionView transaction :
-        transactionQueryService.listForReporting(
-            userId,
-            resolved.from(),
-            resolved.toExclusive(),
-            singleAccountId(resolved),
-            null,
-            null,
-            null,
-            EFFECTIVE_STATUSES)) {
-      if (!accountIncluded(resolved, transaction.accountId())
+        candidates(userId, resolved, calendar, null, null, null, EFFECTIVE_STATUSES)) {
+      if (!calendar.inPeriod(calendar.of(transaction).date())
+          || !accountIncluded(resolved, transaction.accountId())
           || !"BRL".equalsIgnoreCase(transaction.currency())
           || "TRANSFER".equals(transaction.type())
           || (transaction.categoryId() != null
@@ -556,9 +591,10 @@ class ReportEntryAssembler {
     }
     if (!installmentTransactionIds.isEmpty()) {
       for (InvoiceReportItem item :
-          invoiceReportingService.installmentItems(
-              userId, resolved.from(), resolved.toExclusive(), singleAccountId(resolved))) {
-        if (isCreditAccount(resolved, item.cardAccountId())) {
+          invoiceReportingService.installmentItemsForInvoices(
+              userId, calendar.invoicesDueInPeriod())) {
+        if (accountIncluded(resolved, item.cardAccountId())
+            && isCreditAccount(resolved, item.cardAccountId())) {
           gross.merge(item.cardAccountId(), item.amount(), BigDecimal::add);
         }
       }
@@ -587,14 +623,14 @@ class ReportEntryAssembler {
   private List<ReportEntry> installmentEntries(
       UUID userId,
       ResolvedReportQuery resolved,
+      AnalysisCalendar calendar,
       UUID effectiveCategoryId,
       Set<UUID> installmentTransactionIds) {
     if (installmentTransactionIds.isEmpty()) {
       return List.of();
     }
     List<InvoiceReportItem> items =
-        invoiceReportingService.installmentItems(
-            userId, resolved.from(), resolved.toExclusive(), singleAccountId(resolved));
+        invoiceReportingService.installmentItemsForInvoices(userId, calendar.invoicesDueInPeriod());
     if (items.isEmpty()) {
       return List.of();
     }
@@ -663,13 +699,21 @@ class ReportEntryAssembler {
               parent.id(),
               parent.id(),
               parent.type(),
-              direction));
+              direction,
+              null,
+              null,
+              calendar.dueDateOf(item.invoiceId()),
+              AnalysisDateSource.INVOICE_DUE));
     }
     return result;
   }
 
   private ReportEntry invoiceEntry(
-      InvoiceReportItem item, String origin, BigDecimal amount, Direction direction) {
+      InvoiceReportItem item,
+      String origin,
+      BigDecimal amount,
+      Direction direction,
+      AnalysisCalendar calendar) {
     return new ReportEntry(
         item.itemId(),
         "INVOICE_ITEM",
@@ -684,7 +728,198 @@ class ReportEntryAssembler {
         null,
         item.transactionId(),
         item.kind(),
-        direction);
+        direction,
+        null,
+        null,
+        calendar.dueDateOf(item.invoiceId()),
+        AnalysisDateSource.INVOICE_DUE);
+  }
+
+  /**
+   * Fatura oficial do banco sem fatura local e sem compras registradas no ciclo (ADR-0016, R4).
+   *
+   * <p>Entra pelo total no vencimento, no grupo "Cartão sem detalhamento". Havendo qualquer compra
+   * efetiva do cartão no ciclo da Bill, o total oficial não conta, para não duplicar o consumo.
+   */
+  private List<ReportEntry> officialOnlyBillEntries(
+      UUID userId, ResolvedReportQuery resolved, AnalysisCalendar calendar) {
+    if (calendar.cards().isEmpty()
+        || (resolved.categoryId() != null
+            && !SpendingCategories.CARD_UNDETAILED_ID.equals(resolved.categoryId()))
+        || (resolved.origin() != null && !"IMPORTED".equals(resolved.origin().name()))) {
+      return List.of();
+    }
+    List<ReportEntry> result = new ArrayList<>();
+    for (InvoiceReportingService.OfficialOnlyBill bill :
+        invoiceReportingService.officialOnlyBills(
+            userId, calendar.cards(), resolved.from(), resolved.toExclusive())) {
+      if (!accountIncluded(resolved, bill.cardAccountId())
+          || !accountCurrencyIsBrl(resolved, bill.cardAccountId())
+          || bill.total().signum() <= 0
+          || !MoneyAggregator.withinRange(
+              bill.total(), resolved.minAmount(), resolved.maxAmount())) {
+        continue;
+      }
+      boolean hasPurchasesInCycle =
+          bill.cycleStart() != null
+              && bill.closingDate() != null
+              && !transactionQueryService
+                  .listForReporting(
+                      userId,
+                      bill.cycleStart(),
+                      bill.closingDate().plusDays(1),
+                      bill.cardAccountId(),
+                      null,
+                      null,
+                      null,
+                      EFFECTIVE_STATUSES)
+                  .isEmpty();
+      if (hasPurchasesInCycle) {
+        continue;
+      }
+      result.add(
+          new ReportEntry(
+              bill.billId(),
+              "OFFICIAL_BILL",
+              bill.billId(),
+              "IMPORTED",
+              bill.dueDate(),
+              bill.total().negate(),
+              "Fatura do banco",
+              SpendingCategories.CARD_UNDETAILED_ID,
+              bill.cardAccountId(),
+              bill.billId(),
+              null,
+              null,
+              "DEBIT",
+              Direction.EXPENSE,
+              null,
+              null,
+              bill.dueDate(),
+              AnalysisDateSource.OFFICIAL_DUE));
+    }
+    return result;
+  }
+
+  /**
+   * Candidatos de uma leitura: lançamentos do período e, para cartões, compras das faturas que
+   * vencem no período e compras sem fatura recentes. O chamador filtra pela data de análise.
+   */
+  private List<TransactionView> candidates(
+      UUID userId,
+      ResolvedReportQuery resolved,
+      AnalysisCalendar calendar,
+      UUID categoryId,
+      TransactionType type,
+      TransactionSource source,
+      List<TransactionStatus> statuses) {
+    if (calendar.cards().isEmpty()) {
+      return transactionQueryService.listForReporting(
+          userId,
+          resolved.from(),
+          resolved.toExclusive(),
+          singleAccountId(resolved),
+          categoryId,
+          type,
+          source,
+          statuses);
+    }
+    return transactionQueryService.listForAnalysis(
+        userId,
+        resolved.from(),
+        resolved.toExclusive(),
+        calendar.invoicesDueInPeriod(),
+        calendar.cards(),
+        calendar.candidatesFrom(),
+        singleAccountId(resolved),
+        categoryId,
+        type,
+        source,
+        statuses);
+  }
+
+  private AnalysisCalendar calendar(
+      UUID userId, ResolvedReportQuery resolved, Set<UUID> creditCardAccounts) {
+    if (creditCardAccounts.isEmpty()) {
+      return new AnalysisCalendar(userId, resolved, Set.of(), Map.of());
+    }
+    return new AnalysisCalendar(
+        userId,
+        resolved,
+        Set.copyOf(creditCardAccounts),
+        invoiceReportingService.invoiceDueDates(userId));
+  }
+
+  /**
+   * Datas de análise de uma leitura (ADR-0016).
+   *
+   * <p>Compras de cartão contam no vencimento da fatura; sem fatura, no vencimento previsto pelo
+   * ciclo; sem ciclo, na data da compra. Os ciclos são carregados sob demanda, uma vez por cartão.
+   */
+  private final class AnalysisCalendar {
+    private final UUID userId;
+    private final ResolvedReportQuery resolved;
+    private final Set<UUID> cards;
+    private final Map<UUID, DueInvoice> invoices;
+    private final Set<UUID> invoicesDueInPeriod = new HashSet<>();
+    private final Map<UUID, UnaryOperator<LocalDate>> predictors = new HashMap<>();
+
+    private AnalysisCalendar(
+        UUID userId,
+        ResolvedReportQuery resolved,
+        Set<UUID> cards,
+        Map<UUID, DueInvoice> invoices) {
+      this.userId = userId;
+      this.resolved = resolved;
+      this.cards = cards;
+      this.invoices = invoices;
+      for (DueInvoice invoice : invoices.values()) {
+        if (invoice.dueDate() != null && inPeriod(invoice.dueDate())) {
+          invoicesDueInPeriod.add(invoice.invoiceId());
+        }
+      }
+    }
+
+    Set<UUID> cards() {
+      return cards;
+    }
+
+    Set<UUID> invoicesDueInPeriod() {
+      return invoicesDueInPeriod;
+    }
+
+    LocalDate candidatesFrom() {
+      return resolved.from().minusDays(UNALLOCATED_CARD_LOOKBACK_DAYS);
+    }
+
+    boolean inPeriod(LocalDate date) {
+      return !date.isBefore(resolved.from()) && date.isBefore(resolved.toExclusive());
+    }
+
+    LocalDate dueDateOf(UUID invoiceId) {
+      DueInvoice invoice = invoices.get(invoiceId);
+      return invoice == null ? null : invoice.dueDate();
+    }
+
+    AnalysisDate of(TransactionView transaction) {
+      boolean card = cards.contains(transaction.accountId());
+      if (!card) {
+        return AnalysisDateResolver.resolve(false, null, null, transaction.postedOn());
+      }
+      LocalDate due = transaction.invoiceId() == null ? null : dueDateOf(transaction.invoiceId());
+      LocalDate predicted = null;
+      if (due == null) {
+        UnaryOperator<LocalDate> predictor =
+            predictors.computeIfAbsent(
+                transaction.accountId(),
+                cardId ->
+                    cardCycleService
+                        .dueDatePredictors(userId, List.of(cardId))
+                        .getOrDefault(cardId, date -> null));
+        predicted = predictor.apply(transaction.postedOn());
+      }
+      return AnalysisDateResolver.resolve(true, due, predicted, transaction.postedOn());
+    }
   }
 
   /** Só consulta o perímetro de investimento quando há conta marcada; evita varredura inútil. */

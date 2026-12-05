@@ -9,7 +9,8 @@ import java.util.UUID;
  *
  * <p>{@code contribution} é assinada na perspectiva do gasto: compra positiva e abatimento
  * negativo. {@code sourceCategoryId} é a categoria da compra/origem; {@code allocatedCategoryId} é
- * o destino depois do rateio.
+ * o destino depois do rateio. {@code occurredOn} é a data da compra ou do lançamento; {@code
+ * analysisDate} é a data que coloca a linha no período (ADR-0016).
  */
 public record SpendingLine(
     String lineId,
@@ -32,4 +33,6 @@ public record SpendingLine(
     BigDecimal acceptedAgainstPurchase,
     BigDecimal appliedToMonth,
     BigDecimal unappliedAmount,
-    String reasonCode) {}
+    String reasonCode,
+    LocalDate analysisDate,
+    AnalysisDateSource analysisDateSource) {}

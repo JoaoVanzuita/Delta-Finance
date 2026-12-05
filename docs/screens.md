@@ -110,7 +110,9 @@ receitas` e `Transferências externas (saídas)` × `(entradas)`. A categoria
 - **Componentes:**
   - `DashboardHero`: saldo em contas como número-âncora, legenda do que entra no
     saldo, referência + frescor juntos (VIS-004), cobertura separada com ações
-    próprias, composição compacta do resultado e dívida de cartões secundária.
+    próprias, composição compacta do resultado e dívida de cartões secundária,
+    seguida de `DashboardOpenInvoices` ("Fatura aberta do {cartão}: valor · vence
+    dd/MM", com link para a fatura; nada quando não há fatura aberta).
     Quando não há conta de caixa elegível, mostra ausência explícita em vez de
     `R$ 0,00`; aportes de investimento não aparecem na primeira dobra.
   - `DashboardFilters`: período/intervalo visíveis; filtros avançados em `Drawer`;

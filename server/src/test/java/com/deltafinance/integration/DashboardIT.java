@@ -256,9 +256,12 @@ class DashboardIT extends PostgresTestBase {
 
     JsonNode summary = summary(alice, "from=2026-10-01&to=2026-10-31&period=MONTH");
     assertThat(summary.path("income").asString()).isEqualTo("1000.00");
-    // O crédito de 50 entrou depois do fechamento e vira crédito para o próximo ciclo. No
-    // relatório ele continua reduzindo a despesa de outubro, como a série e o drill-down já faziam.
-    assertThat(summary.path("expenses").asString()).isEqualTo("560.00");
+    // F19 (FR-001, ADR-0016): o crédito de 50 entrou depois do fechamento de 05/10 e pertence à
+    // fatura que vence em 15/11. Ele abate no mês do vencimento dessa fatura, não em outubro.
+    assertThat(summary.path("expenses").asString()).isEqualTo("610.00");
+    JsonNode november = summary(alice, "from=2026-11-01&to=2026-11-30&period=MONTH");
+    assertThat(november.path("income").asString()).isEqualTo("0.00");
+    assertThat(november.path("expenses").asString()).isEqualTo("0.00");
     // O crédito entrou depois do fechamento: vira crédito para o próximo ciclo, não reduz a
     // fatura já fechada.
     assertThat(summary.path("cardOutstandingBalance").asString()).isEqualTo("310.00");

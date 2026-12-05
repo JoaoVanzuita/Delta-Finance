@@ -452,7 +452,8 @@ Consolidação financeira com totais, categorias, série temporal e drill-down.
   (`pendingCount`/`pendingIncome`/`pendingExpenses`), `pendingInternalMatches`,
   `lastSuccessfulSyncAt`, `balanceQuality` (cobertura/frescor independentes das
   conexões que compõem o saldo filtrado) e `nextInvoice` (fatura não paga com
-  saldo em aberto e vencimento em até 7 dias/vencida). O indicador de
+  saldo em aberto e vencimento em até 7 dias/vencida) e `openInvoices` (fatura
+  aberta corrente de cada cartão do recorte, fora dos totais). O indicador de
   investimentos continua no contrato (`investmentContributions`,
   `investmentWithdrawals`, `netInvestmentContributions`,
   `investmentTrackingAvailable`), mas não aparece na primeira dobra do Dashboard.
@@ -473,7 +474,7 @@ Consolidação financeira com totais, categorias, série temporal e drill-down.
   exibidos somente quando a aba Evolução está ativa. Categorias e série são lazy
   por aba; abrir drawer não refaz o resumo.
 - **Drill-down** (`GET /api/v1/reports/entries`): projeção `ReportEntry`
-  (`TRANSACTION`/`INVOICE_ITEM`) com a mesma regra dos totais; a soma da lista é
+  (`TRANSACTION`/`INVOICE_ITEM`/`OFFICIAL_BILL`) com a mesma regra dos totais; a soma da lista é
   idêntica ao indicador. Aceita `direction=EXPENSE|INCOME` para que o detalhe de
   uma categoria bidirecional mostre apenas o lado do gráfico.
 - **Regras financeiras** (`ReportingService`): apenas `POSTED`/`RECONCILED`;
@@ -484,6 +485,12 @@ Consolidação financeira com totais, categorias, série temporal e drill-down.
   despesa são globais: o excesso de uma categoria é transportado para as demais e
   o total nunca fica negativo, de modo que resumo, categorias, série e drill-down
   fecham no mesmo valor.
+- **Cartão pela data da fatura** ([ADR-0016](adr/0016-cartao-pela-data-da-fatura.md)):
+  compras de cartão contam no mês de vencimento da fatura (`analysisDate`); sem
+  fatura, no vencimento previsto pelo ciclo ou, sem ciclo, na data da compra
+  marcada como estimada. A composição mostra a data da compra e a fatura em que
+  ela conta. Fatura só oficial, sem compras locais no ciclo, entra pelo total em
+  "Cartão sem detalhamento", grupo que não aceita limite de orçamento.
 - **`MoneyAggregator`** e **`DrillDownService`**: agregação em string decimal e
   drill-down paginado.
 

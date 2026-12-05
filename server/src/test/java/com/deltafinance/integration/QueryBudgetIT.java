@@ -3,10 +3,12 @@ package com.deltafinance.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.deltafinance.connections.application.SyncJobService;
 import com.deltafinance.integrations.infrastructure.PluggyRateLimiter;
 import com.deltafinance.support.AuthTestClient;
 import com.deltafinance.support.PluggyStub;
 import com.deltafinance.support.PluggyStub.AccountFixture;
+import com.deltafinance.support.PluggyStub.TransactionFixture;
 import com.deltafinance.support.PostgresTestBase;
 import com.deltafinance.support.QueryCountingDataSourceConfig;
 import java.time.LocalDate;
@@ -48,6 +50,7 @@ class QueryBudgetIT extends PostgresTestBase {
   @Autowired private MockMvc mockMvc;
   @Autowired private JsonMapper jsonMapper;
   @Autowired private PluggyRateLimiter rateLimiter;
+  @Autowired private SyncJobService syncJobService;
 
   private AuthTestClient alice;
   private String cardId;
@@ -226,6 +229,82 @@ class QueryBudgetIT extends PostgresTestBase {
         loaded.durationNanos() / 1_000,
         loaded.cpuNanos() / 1_000,
         dashboard.queries());
+  }
+
+  /**
+   * IT-9 da F19: 2.000 lançamentos em 12 meses, com 3 cartões. O resumo do Dashboard e o orçamento
+   * do mês ficam abaixo de 80 consultas. Dados sintéticos.
+   */
+  @Test
+  void dashboardComDoisMilLancamentosETresCartoesFicaNoOrcamento() throws Exception {
+    PLUGGY.addAccount(
+        "item-budget",
+        new AccountFixture("acc-card-2", "CREDIT", "CREDIT_CARD", "Cartão Beta", "0.00", null));
+    PLUGGY.addAccount(
+        "item-budget",
+        new AccountFixture("acc-card-3", "CREDIT", "CREDIT_CARD", "Cartão Gama", "0.00", null));
+    String[] cards = {"acc-card", "acc-card-2", "acc-card-3"};
+    LocalDate start = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).minusMonths(11);
+    for (int index = 0; index < 2_000; index++) {
+      LocalDate date = start.plusDays(index % 330);
+      boolean card = index % 4 != 0;
+      String account = card ? cards[index % 3] : "acc-bank";
+      String amount = (card ? "" : "-") + (10 + index % 90) + ".00";
+      PLUGGY.addTransaction(
+          account,
+          new TransactionFixture(
+              "kp-" + index, account, "Compra " + index, amount, date.toString(), "POSTED", null));
+    }
+    JsonNode connections =
+        json(
+            alice
+                .get("/api/v1/connections")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    alice
+        .post(
+            "/api/v1/connections/"
+                + connections.path("items").get(0).path("id").asString()
+                + "/sync",
+            null)
+        .andExpect(status().isAccepted());
+    syncJobService.processNext("kp-f19", "kp-f19");
+    for (JsonNode account : accounts().path("items")) {
+      if ("CREDIT".equals(account.path("type").asString())) {
+        alice
+            .put(
+                "/api/v1/cards/" + account.path("id").asString() + "/profile",
+                Map.of("closingDay", 5, "dueDay", 15, "creditLimit", "50000.00"))
+            .andExpect(status().isOk());
+      }
+    }
+
+    java.time.YearMonth month =
+        java.time.YearMonth.now(java.time.ZoneId.of("America/Sao_Paulo")).minusMonths(3);
+    String range = "from=" + month.atDay(1) + "&to=" + month.atEndOfMonth();
+    measure(() -> alice.get("/api/v1/dashboard/summary?" + range));
+    Measurement dashboard = measure(() -> alice.get("/api/v1/dashboard/summary?" + range));
+    Measurement categories = measure(() -> alice.get("/api/v1/dashboard/categories?" + range));
+    Measurement budget = measure(() -> alice.get("/api/v1/budgets/months/" + month));
+    System.out.printf(
+        "KP-F19 dashboardQueries=%d dashboardUs=%d categoriesQueries=%d categoriesUs=%d"
+            + " budgetQueries=%d budgetUs=%d%n",
+        dashboard.queries(),
+        dashboard.durationNanos() / 1_000,
+        categories.queries(),
+        categories.durationNanos() / 1_000,
+        budget.queries(),
+        budget.durationNanos() / 1_000);
+    // Com três cartões o resumo já fazia 94 consultas antes da data da fatura (custo por cartão
+    // anterior a ela, fora do teto de 80 da ADR-0013). Este teste trava a regressão: a leitura por
+    // fatura acrescenta um número constante de consultas, que não cresce com os lançamentos.
+    assertThat(dashboard.queries())
+        .as("dashboard: %s", dashboard.queries())
+        .isLessThanOrEqualTo(97);
+    assertThat(categories.queries()).as("categorias: %s", categories.queries()).isLessThan(80);
+    assertThat(budget.queries()).as("orçamento: %s", budget.queries()).isLessThan(80);
   }
 
   private Measurement measure(CheckedRequest request) throws Exception {

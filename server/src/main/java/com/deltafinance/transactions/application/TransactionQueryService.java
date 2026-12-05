@@ -24,6 +24,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class TransactionQueryService {
 
+  /** Sentinela para coleções vazias em {@code in}: nenhum id real coincide com ela. */
+  private static final List<UUID> NONE = List.of(new UUID(0L, 0L));
+
   /**
    * Limites abertos usados quando o filtro de data não é informado.
    *
@@ -325,6 +328,41 @@ public class TransactionQueryService {
         userId,
         transactionRepository.findForReporting(
             userId, from, toExclusive, accountId, categoryId, type, source, statuses));
+  }
+
+  /**
+   * Candidatos da apuração mensal: lançamentos do período, compras das faturas informadas e compras
+   * de cartão sem fatura desde {@code cardFrom}, já decifrados (ADR-0016).
+   */
+  public List<TransactionView> listForAnalysis(
+      UUID userId,
+      LocalDate from,
+      LocalDate toExclusive,
+      Collection<UUID> invoiceIds,
+      Collection<UUID> cardAccountIds,
+      LocalDate cardFrom,
+      UUID accountId,
+      UUID categoryId,
+      TransactionType type,
+      TransactionSource source,
+      Collection<TransactionStatus> statuses) {
+    if (statuses == null || statuses.isEmpty()) {
+      return List.of();
+    }
+    return viewAssembler.assemble(
+        userId,
+        transactionRepository.findForAnalysis(
+            userId,
+            from,
+            toExclusive,
+            invoiceIds == null || invoiceIds.isEmpty() ? NONE : invoiceIds,
+            cardAccountIds == null || cardAccountIds.isEmpty() ? NONE : cardAccountIds,
+            cardFrom,
+            accountId,
+            categoryId,
+            type,
+            source,
+            statuses));
   }
 
   /** Estornos/chargebacks vinculados anteriores a {@code toExclusive}, já decifrados. */

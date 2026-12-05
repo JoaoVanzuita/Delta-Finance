@@ -44,6 +44,16 @@ const SUMMARY = {
     freshnessReason: 'REFERENCE_MISSING',
   },
   nextInvoice: null,
+  openInvoices: [
+    {
+      invoiceId: 'inv-open',
+      cardAccountId: 'acc-card',
+      cardLabel: 'Cartão Alfa',
+      total: '830.00',
+      currency: 'BRL',
+      dueDate: '2026-11-05',
+    },
+  ],
 }
 
 async function installStub(page: Page) {

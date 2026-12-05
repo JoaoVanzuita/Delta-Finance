@@ -32,6 +32,7 @@ class ReportQueryResolver {
 
   public static final UUID UNCATEGORIZED_ID = SpendingCategories.UNCATEGORIZED_ID;
   public static final String UNCATEGORIZED_NAME = SpendingCategories.UNCATEGORIZED_NAME;
+  public static final UUID CARD_UNDETAILED_ID = SpendingCategories.CARD_UNDETAILED_ID;
 
   private static final int MAX_RANGE_DAYS = 366;
   private static final DateTimeFormatter DAY_LABEL =

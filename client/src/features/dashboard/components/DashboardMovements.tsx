@@ -10,6 +10,7 @@ import { MoneyText } from '@/features/dashboard/visibility'
 import { formatDate } from '@/lib/format'
 
 import { entryHref } from '../entry-link'
+import { analysisDateLabel } from '@/lib/analysisDate'
 
 interface DashboardMovementsProps {
   readonly entries: readonly ReportEntry[]
@@ -24,6 +25,7 @@ interface DashboardMovementsProps {
 const sourceLabels: Record<string, string> = {
   TRANSACTION: 'Transação',
   INVOICE_ITEM: 'Item de fatura',
+  OFFICIAL_BILL: 'Fatura do banco',
 }
 
 /**
@@ -131,6 +133,7 @@ export function DashboardMovements({
                       {accountName ? ` · ${accountName}` : ''}
                       {' · '}
                       {formatDate(entry.occurredOn)}
+                      {analysisNote(entry)}
                     </p>
                   </div>
                   <div className="hidden shrink-0 sm:block">
@@ -161,4 +164,13 @@ export function DashboardMovements({
       ) : null}
     </section>
   )
+}
+
+/** Texto secundário com o mês da linha quando ele não é a data do lançamento (ADR-0016). */
+function analysisNote(entry: {
+  analysisDate?: string | null
+  analysisDateSource?: Parameters<typeof analysisDateLabel>[0]
+}): string {
+  const label = analysisDateLabel(entry.analysisDateSource, entry.analysisDate)
+  return label ? ` · ${label}` : ''
 }

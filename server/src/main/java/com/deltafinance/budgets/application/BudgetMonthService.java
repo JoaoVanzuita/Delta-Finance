@@ -124,7 +124,11 @@ public class BudgetMonthService {
     sorted.sort(
         Comparator.comparing(
             (UUID id) ->
-                categories.containsKey(id) ? categories.get(id).name() : "Categoria sem nome",
+                categories.containsKey(id)
+                    ? categories.get(id).name()
+                    : SpendingCategories.CARD_UNDETAILED_ID.equals(id)
+                        ? SpendingCategories.CARD_UNDETAILED_NAME
+                        : "Categoria sem nome",
             String.CASE_INSENSITIVE_ORDER));
     for (UUID id : sorted) {
       CategoryView category = categories.get(id);
@@ -136,7 +140,10 @@ public class BudgetMonthService {
       if (quality.coverage().equals("UNKNOWN")) {
         spent = null;
       }
-      String name = category == null ? "Categoria sem nome" : category.name();
+      String name =
+          SpendingCategories.CARD_UNDETAILED_ID.equals(id)
+              ? SpendingCategories.CARD_UNDETAILED_NAME
+              : category == null ? "Categoria sem nome" : category.name();
       groups.add(
           group(
               "CATEGORY",

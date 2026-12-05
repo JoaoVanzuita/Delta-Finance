@@ -6,6 +6,7 @@ import { MoneyText } from '@/features/dashboard/visibility'
 import { cn } from '@/lib/cn'
 
 import { BalanceStatus } from './DashboardStates'
+import { DashboardOpenInvoices } from './DashboardOpenInvoices'
 
 interface DashboardHeroProps {
   readonly summary: DashboardSummary
@@ -178,6 +179,7 @@ export function DashboardHero({
           Acompanhar cartões
         </Link>
       </div>
+      <DashboardOpenInvoices invoices={summary.openInvoices ?? []} />
     </section>
   )
 }

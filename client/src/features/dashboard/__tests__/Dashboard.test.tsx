@@ -43,6 +43,7 @@ const SUMMARY = {
   investmentTrackingAvailable: true,
   balanceQuality: { ...BASE_QUALITY },
   nextInvoice: null,
+  openInvoices: [],
 } as const
 
 const CATEGORIES = [
