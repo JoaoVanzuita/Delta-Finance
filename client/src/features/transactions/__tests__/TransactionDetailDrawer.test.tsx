@@ -186,6 +186,55 @@ describe('detalhe da transação', () => {
     })
   })
 
+  it('mostra o vínculo automático e desfaz pelo “Não é”', async () => {
+    document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
+    const matched = {
+      ...TRANSACTION,
+      matching: {
+        kind: 'TRANSFER',
+        origin: 'AUTO',
+        matchId: 'match-1',
+        actions: ['UNDO'],
+        reviewOptions: [],
+      },
+    } satisfies Transaction
+    const mock = vi.fn((url: string, init: RequestInit) => {
+      if (url.includes('/category-history')) return jsonResponse(HISTORY)
+      if (url.endsWith('/internal-matches/match-1/undo') && init.method === 'POST') {
+        return jsonResponse({ ...matched, matching: null })
+      }
+      if (url.includes('/categories')) {
+        return jsonResponse({
+          items: [{ id: 'cat-1', name: 'Casa', kind: 'EXPENSE', active: true }],
+        })
+      }
+      if (url.endsWith('/transactions/tx-1')) return jsonResponse(matched)
+      return jsonResponse({}, 404)
+    })
+    vi.stubGlobal('fetch', mock)
+    const user = userEvent.setup()
+    renderWithProviders(
+      <TransactionDetailDrawer
+        open
+        transaction={matched}
+        onClose={vi.fn()}
+        onCorrect={vi.fn()}
+        accountName="Conta Casa"
+        categoryName="Casa"
+      />,
+    )
+
+    expect(await screen.findByText('Entre suas contas')).toBeInTheDocument()
+    expect(screen.getByText('Reconhecida automaticamente')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Não é' }))
+    await waitFor(() => {
+      expect(mock).toHaveBeenCalledWith(
+        '/api/v1/internal-matches/match-1/undo',
+        expect.objectContaining({ method: 'POST' }),
+      )
+    })
+  })
+
   it('oferece aplicar a semelhantes e criar regra a partir da correção', async () => {
     stub()
     const onApplySimilar = vi.fn()

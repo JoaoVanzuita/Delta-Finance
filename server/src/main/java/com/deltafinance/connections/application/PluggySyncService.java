@@ -19,7 +19,6 @@ import com.deltafinance.integrations.infrastructure.PluggyDataClient;
 import com.deltafinance.integrations.infrastructure.PluggyModels;
 import com.deltafinance.integrations.infrastructure.PluggyUnauthorizedException;
 import com.deltafinance.investments.application.InvestmentImportService;
-import com.deltafinance.reconciliation.application.InternalMatchService;
 import com.deltafinance.shared.audit.AuditEventType;
 import com.deltafinance.shared.audit.AuditService;
 import com.deltafinance.shared.crypto.CryptoContext;
@@ -29,6 +28,7 @@ import com.deltafinance.shared.sync.SyncCancellationRegistry;
 import com.deltafinance.shared.sync.SyncCancelledException;
 import com.deltafinance.shared.time.Clock;
 import com.deltafinance.transactions.application.ImportStats;
+import com.deltafinance.transactions.application.ReconciliationAutomationPort;
 import com.deltafinance.transactions.application.TransactionImportService;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -65,7 +65,7 @@ public class PluggySyncService {
   private final EncryptedValueReader encryptedValueReader;
   private final SyncMetrics metrics;
   private final AuditService auditService;
-  private final InternalMatchService internalMatchService;
+  private final ReconciliationAutomationPort reconciliationAutomation;
   private final SyncProperties properties;
   private final SyncCancellationRegistry cancellationRegistry;
   private final Clock clock;
@@ -86,7 +86,7 @@ public class PluggySyncService {
       EncryptedValueReader encryptedValueReader,
       SyncMetrics metrics,
       AuditService auditService,
-      InternalMatchService internalMatchService,
+      ReconciliationAutomationPort reconciliationAutomation,
       SyncProperties properties,
       SyncCancellationRegistry cancellationRegistry,
       Clock clock) {
@@ -105,7 +105,7 @@ public class PluggySyncService {
     this.encryptedValueReader = encryptedValueReader;
     this.metrics = metrics;
     this.auditService = auditService;
-    this.internalMatchService = internalMatchService;
+    this.reconciliationAutomation = reconciliationAutomation;
     this.properties = properties;
     this.cancellationRegistry = cancellationRegistry;
     this.clock = clock;
@@ -260,7 +260,7 @@ public class PluggySyncService {
       metrics.recordRun(run);
       // Mantém o dashboard e a tela de reconciliação coerentes sem exigir visita à tela.
       try {
-        internalMatchService.suggest(integration.getUserId());
+        reconciliationAutomation.afterFinancialChange(integration.getUserId());
       } catch (RuntimeException suggestionFailure) {
         LOG.warn(
             "Falha ao gerar sugestões de movimento interno connectionId={}: {}",

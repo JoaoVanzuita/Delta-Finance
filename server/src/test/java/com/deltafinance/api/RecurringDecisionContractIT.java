@@ -13,10 +13,18 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
 
 /** Candidatos, prévia, confirmação, ignorar e desfazer: contrato e isolamento. */
 class RecurringDecisionContractIT extends RecurringTestBase {
+
+  @DynamicPropertySource
+  static void manualMatchingOnly(DynamicPropertyRegistry registry) {
+    // A suíte caracteriza a revisão manual da F07.
+    registry.add("delta.matching.auto-confirm", () -> "false");
+  }
 
   private String account;
   private String occurrence;

@@ -1367,14 +1367,16 @@ class ExportDatasetCatalog {
                 "kind",
                 "debitTransactionId",
                 "creditTransactionId",
+                "invoiceId",
                 "score",
                 "criteriaVersion",
                 "status",
+                "origin",
                 "reason",
                 "decidedAt",
                 "createdAt"),
-            "select id, kind, debit_transaction_id, credit_transaction_id, score,"
-                + " criteria_version, status, reason, decided_at, created_at from internal_match"
+            "select id, kind, debit_transaction_id, credit_transaction_id, invoice_id, score,"
+                + " criteria_version, status, origin, reason, decided_at, created_at from internal_match"
                 + " where user_id = ? order by created_at, id",
             rs -> {
               Map<String, Object> row = new LinkedHashMap<>();
@@ -1382,9 +1384,11 @@ class ExportDatasetCatalog {
               row.put("kind", rs.getString("kind"));
               row.put("debitTransactionId", uuid(rs, "debit_transaction_id"));
               row.put("creditTransactionId", uuid(rs, "credit_transaction_id"));
+              row.put("invoiceId", uuid(rs, "invoice_id"));
               row.put("score", rs.getBigDecimal("score").toPlainString());
               row.put("criteriaVersion", rs.getString("criteria_version"));
               row.put("status", rs.getString("status"));
+              row.put("origin", rs.getString("origin"));
               row.put("reason", rs.getString("reason"));
               row.put("decidedAt", instant(rs, "decided_at"));
               row.put("createdAt", instant(rs, "created_at"));

@@ -9,7 +9,8 @@ import java.util.UUID;
  *
  * <p>Campos de proveniência são aditivos. {@code externalIdMasked} contém apenas os últimos quatro
  * caracteres do ID externo; o valor integral nunca é retornado. {@code suggested*} é somente
- * leitura e não é aplicado.
+ * leitura e não é aplicado. {@code matching} descreve o vínculo revisável e as ações permitidas,
+ * sempre calculados no servidor.
  */
 public record TransactionView(
     UUID id,
@@ -48,4 +49,86 @@ public record TransactionView(
     String suggestionReason,
     UUID suggestionRuleId,
     Integer suggestionRuleVersion,
-    LocalDate invoiceDueDate) {}
+    LocalDate invoiceDueDate,
+    TransactionMatchingView matching) {
+
+  /** Compatibilidade para os construtores anteriores à F13. */
+  public TransactionView(
+      UUID id,
+      UUID accountId,
+      UUID categoryId,
+      String categoryName,
+      String source,
+      String type,
+      String status,
+      LocalDate postedOn,
+      String amount,
+      String currency,
+      String description,
+      List<String> editedFields,
+      String reconciliationState,
+      String notes,
+      String adjustmentReason,
+      UUID relatedTransactionId,
+      UUID counterpartTransactionId,
+      UUID invoiceId,
+      String categorySource,
+      UUID categoryRuleId,
+      String categoryRuleName,
+      Integer categoryRuleVersion,
+      Integer categoryRulePriority,
+      String categoryRuleMatcherKind,
+      String categoryRuleMatcherValue,
+      Integer categoryRuleCurrentVersion,
+      String providerCategory,
+      String descriptionSource,
+      String amountSource,
+      String sourceCurrency,
+      String externalIdMasked,
+      UUID suggestedCategoryId,
+      String suggestedCategoryName,
+      String suggestionReason,
+      UUID suggestionRuleId,
+      Integer suggestionRuleVersion,
+      LocalDate invoiceDueDate) {
+    this(
+        id,
+        accountId,
+        categoryId,
+        categoryName,
+        source,
+        type,
+        status,
+        postedOn,
+        amount,
+        currency,
+        description,
+        editedFields,
+        reconciliationState,
+        notes,
+        adjustmentReason,
+        relatedTransactionId,
+        counterpartTransactionId,
+        invoiceId,
+        categorySource,
+        categoryRuleId,
+        categoryRuleName,
+        categoryRuleVersion,
+        categoryRulePriority,
+        categoryRuleMatcherKind,
+        categoryRuleMatcherValue,
+        categoryRuleCurrentVersion,
+        providerCategory,
+        descriptionSource,
+        amountSource,
+        sourceCurrency,
+        externalIdMasked,
+        suggestedCategoryId,
+        suggestedCategoryName,
+        suggestionReason,
+        suggestionRuleId,
+        suggestionRuleVersion,
+        invoiceDueDate,
+        null);
+  }
+}

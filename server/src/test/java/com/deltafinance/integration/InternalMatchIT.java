@@ -323,13 +323,11 @@ class InternalMatchIT extends PostgresTestBase {
     assertThat(summary.path("expenses").asString()).isEqualTo("0.00");
     assertThat(summary("from=2026-11-01&to=2026-11-30").path("expenses").asString())
         .isEqualTo("100.00");
-    assertThat(summary.path("pendingInternalMatches").asInt()).isEqualTo(1);
+    assertThat(summary.path("pendingInternalMatches").asInt()).isZero();
 
-    JsonNode match = internalMatches("PENDING").path("items").get(0);
+    JsonNode match = internalMatches("CONFIRMED").path("items").get(0);
     assertThat(match.path("kind").asString()).isEqualTo("CARD_PAYMENT");
-    alice
-        .post("/api/v1/internal-matches/" + match.path("id").asString() + "/confirm", null)
-        .andExpect(status().isOk());
+    assertThat(match.path("origin").asString()).isEqualTo("AUTO");
 
     JsonNode after = summary("from=2026-10-01&to=2026-10-31");
     assertThat(after.path("expenses").asString()).isEqualTo("0.00");
@@ -389,15 +387,12 @@ class InternalMatchIT extends PostgresTestBase {
             null));
     sync();
 
-    JsonNode match = internalMatches("PENDING").path("items").get(0);
+    JsonNode match = internalMatches("CONFIRMED").path("items").get(0);
     assertThat(match.path("kind").asString()).isEqualTo("CARD_PAYMENT");
-    alice
-        .post("/api/v1/internal-matches/" + match.path("id").asString() + "/confirm", null)
-        .andExpect(status().isOk());
-    assertThat(internalMatches("CONFIRMED").path("items")).hasSize(1);
+    assertThat(match.path("origin").asString()).isEqualTo("AUTO");
 
-    // A origem passa a reportar o mesmo lançamento como compra: a correspondência confirmada
-    // deixa de fazer sentido e deve ser reaberta em vez de continuar excluindo as pernas.
+    // A origem passa a reportar o mesmo lançamento como compra: a correspondência automática
+    // deixa de fazer sentido e é invalidada em vez de continuar excluindo as pernas.
     PLUGGY.setTransactions(
         "card-alice",
         java.util.List.of(
@@ -412,6 +407,7 @@ class InternalMatchIT extends PostgresTestBase {
     sync();
 
     assertThat(internalMatches("CONFIRMED").path("items")).isEmpty();
+    assertThat(internalMatches("INVALIDATED").path("items")).hasSize(1);
     JsonNode card = findTransactionByDescription(transactions(alice), "Pagamento recebido");
     assertThat(card.path("amount").asString()).isEqualTo("-150.00");
     assertThat(card.path("reconciliationState").asString()).isEqualTo("NONE");
@@ -451,13 +447,11 @@ class InternalMatchIT extends PostgresTestBase {
             null));
     sync();
 
-    JsonNode match = internalMatches("PENDING").path("items").get(0);
-    alice
-        .post("/api/v1/internal-matches/" + match.path("id").asString() + "/confirm", null)
-        .andExpect(status().isOk());
     assertThat(internalMatches("CONFIRMED").path("items")).hasSize(1);
+    assertThat(internalMatches("CONFIRMED").path("items").get(0).path("origin").asString())
+        .isEqualTo("AUTO");
 
-    // A perna do cartão muda de valor para fora da tolerância: o par confirmado deve ser reaberto.
+    // A perna do cartão muda de valor para fora da tolerância: o par automático é invalidado.
     PLUGGY.setTransactions(
         "card-alice",
         java.util.List.of(
@@ -472,6 +466,7 @@ class InternalMatchIT extends PostgresTestBase {
     sync();
 
     assertThat(internalMatches("CONFIRMED").path("items")).isEmpty();
+    assertThat(internalMatches("INVALIDATED").path("items")).hasSize(1);
     JsonNode card = findTransactionByDescription(transactions(alice), "Pagamento recebido");
     assertThat(card.path("reconciliationState").asString()).isEqualTo("NONE");
   }
@@ -652,6 +647,8 @@ class InternalMatchIT extends PostgresTestBase {
     UUID userId =
         jdbcTemplate.queryForObject(
             "select id from app_user where username_normalized = ?", UUID.class, ALICE);
+    // A criação manual já produziu propostas do servidor; o teste controla os pares manualmente.
+    jdbcTemplate.update("delete from internal_match where user_id = ?", userId);
     UUID firstMatch = UUID.randomUUID();
     UUID secondMatch = UUID.randomUUID();
     insertPendingMatch(firstMatch, userId, debit, creditOne);
@@ -794,6 +791,242 @@ class InternalMatchIT extends PostgresTestBase {
     JsonNode summary = summary("from=2026-10-01&to=2026-10-31");
     assertThat(summary.path("expenses").asString()).isEqualTo("10.00");
     assertThat(summary.path("income").asString()).isEqualTo("0.00");
+  }
+
+  @Test
+  void reconheceAutomaticamenteTransferenciaExataUnicaEDesfazerPersiste() throws Exception {
+    connectBank("item-alice-two", "Banco Alfa dois", "acc-alice-two", "Conta Alfa dois");
+    PLUGGY.addTransaction(
+        "acc-alice",
+        new TransactionFixture(
+            "tx-auto-out",
+            "acc-alice",
+            "Saída para conta",
+            "-200.00",
+            "2026-11-30",
+            "POSTED",
+            null));
+    PLUGGY.addTransaction(
+        "acc-alice-two",
+        new TransactionFixture(
+            "tx-auto-in",
+            "acc-alice-two",
+            "Entrada da conta",
+            "200.00",
+            "2026-12-02",
+            "POSTED",
+            null));
+    sync();
+    syncInstitution("Banco Alfa dois");
+
+    JsonNode confirmed = internalMatches("CONFIRMED");
+    assertThat(confirmed.path("items")).hasSize(1);
+    JsonNode match = confirmed.path("items").get(0);
+    assertThat(match.path("kind").asString()).isEqualTo("TRANSFER");
+    assertThat(match.path("origin").asString()).isEqualTo("AUTO");
+    assertThat(match.path("differenceDays").asInt()).isEqualTo(2);
+    assertThat(match.path("actions").toString()).contains("UNDO");
+    assertThat(internalMatches("PENDING").path("items")).isEmpty();
+
+    JsonNode out = findTransactionByDescription(transactions(alice), "Saída para conta");
+    JsonNode in = findTransactionByDescription(transactions(alice), "Entrada da conta");
+    assertThat(out.path("matching").path("kind").asString()).isEqualTo("TRANSFER");
+    assertThat(in.path("matching").path("origin").asString()).isEqualTo("AUTO");
+
+    alice
+        .post("/api/v1/internal-matches/" + match.path("id").asString() + "/undo", null)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("REJECTED"))
+        .andExpect(jsonPath("$.origin").value("AUTO"));
+    // Repetir a intenção devolve o mesmo resultado.
+    alice
+        .post("/api/v1/internal-matches/" + match.path("id").asString() + "/undo", null)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("REJECTED"));
+
+    syncInstitution("Banco Alfa dois");
+    assertThat(internalMatches("CONFIRMED").path("items")).isEmpty();
+    assertThat(internalMatches("PENDING").path("items")).isEmpty();
+    assertThat(internalMatches("REJECTED").path("items")).hasSize(1);
+    assertThat(
+            findTransactionByDescription(transactions(alice), "Saída para conta")
+                .path("reconciliationState")
+                .asString())
+        .isEqualTo("NONE");
+  }
+
+  @Test
+  void naoConfirmaEmpateBilateralNemFronteiraDeTresDias() throws Exception {
+    connectBank("item-alice-two", "Banco Alfa dois", "acc-alice-two", "Conta Alfa dois");
+    PLUGGY.addTransaction(
+        "acc-alice",
+        new TransactionFixture(
+            "tx-tie-out", "acc-alice", "Saída ambígua", "-150.00", "2026-10-22", "POSTED", null));
+    PLUGGY.addTransaction(
+        "acc-alice-two",
+        new TransactionFixture(
+            "tx-tie-in-1", "acc-alice-two", "Entrada um", "150.00", "2026-10-22", "POSTED", null));
+    PLUGGY.addTransaction(
+        "acc-alice-two",
+        new TransactionFixture(
+            "tx-tie-in-2",
+            "acc-alice-two",
+            "Entrada dois",
+            "150.00",
+            "2026-10-23",
+            "POSTED",
+            null));
+    sync();
+    syncInstitution("Banco Alfa dois");
+
+    assertThat(internalMatches("CONFIRMED").path("items")).isEmpty();
+    JsonNode page = transactions(alice);
+    assertThat(
+            findTransactionByDescription(page, "Saída ambígua")
+                .path("matching")
+                .path("actions")
+                .toString())
+        .contains("CONFIRM");
+    assertThat(page.path("toConfirmCount").asInt()).isEqualTo(1);
+
+    // Fronteira: três dias já não comprovam transferência exata.
+    PLUGGY.reset();
+    PLUGGY.registerClient(ALICE_CLIENT, "secret-alice");
+    PLUGGY.addItem("item-alice", "Banco Alfa", "UPDATED");
+    PLUGGY.addAccount(
+        "item-alice",
+        new AccountFixture("acc-alice", "BANK", "CHECKING_ACCOUNT", "Conta Alfa", "1000.00", null));
+    PLUGGY.addAccount(
+        "item-alice",
+        new AccountFixture(
+            "acc-alice-two", "BANK", "CHECKING_ACCOUNT", "Conta Alfa dois", "0.00", null));
+    PLUGGY.addTransaction(
+        "acc-alice",
+        new TransactionFixture(
+            "tx-edge-out", "acc-alice", "Saída limítrofe", "-90.00", "2026-10-22", "POSTED", null));
+    PLUGGY.addTransaction(
+        "acc-alice-two",
+        new TransactionFixture(
+            "tx-edge-in",
+            "acc-alice-two",
+            "Entrada limítrofe",
+            "90.00",
+            "2026-10-25",
+            "POSTED",
+            null));
+    sync();
+    assertThat(internalMatches("CONFIRMED").path("items")).isEmpty();
+  }
+
+  @Test
+  void reabreAutomaticoQuandoValorMudaUmCentavo() throws Exception {
+    connectBank("item-alice-two", "Banco Alfa dois", "acc-alice-two", "Conta Alfa dois");
+    PLUGGY.addTransaction(
+        "acc-alice",
+        new TransactionFixture(
+            "tx-cent-out", "acc-alice", "Saída exata", "-80.00", "2026-10-22", "POSTED", null));
+    PLUGGY.addTransaction(
+        "acc-alice-two",
+        new TransactionFixture(
+            "tx-cent-in", "acc-alice-two", "Entrada exata", "80.00", "2026-10-22", "POSTED", null));
+    sync();
+    syncInstitution("Banco Alfa dois");
+    assertThat(internalMatches("CONFIRMED").path("items")).hasSize(1);
+
+    PLUGGY.setTransactions(
+        "acc-alice-two",
+        java.util.List.of(
+            new TransactionFixture(
+                "tx-cent-in",
+                "acc-alice-two",
+                "Entrada exata",
+                "80.01",
+                "2026-10-22",
+                "POSTED",
+                null)));
+    syncInstitution("Banco Alfa dois");
+
+    assertThat(internalMatches("CONFIRMED").path("items")).isEmpty();
+    assertThat(internalMatches("INVALIDATED").path("items")).hasSize(1);
+    assertThat(internalMatches("INVALIDATED").path("items").get(0).path("reason").asString())
+        .contains("VALUE_CHANGED");
+  }
+
+  private void connectBank(String itemId, String institution, String accountId, String alias)
+      throws Exception {
+    PLUGGY.addItem(itemId, institution, "UPDATED");
+    PLUGGY.addAccount(
+        itemId, new AccountFixture(accountId, "BANK", "CHECKING_ACCOUNT", alias, "0.00", null));
+    alice.post("/api/v1/connections", Map.of("itemId", itemId)).andExpect(status().isCreated());
+  }
+
+  private void syncInstitution(String institution) throws Exception {
+    String id = null;
+    for (JsonNode connection :
+        json(alice
+                .get("/api/v1/connections")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("items")) {
+      if (institution.equals(connection.path("institutionName").asString())) {
+        id = connection.path("id").asString();
+      }
+    }
+    assertThat(id).as("conexão " + institution).isNotNull();
+    alice.post("/api/v1/connections/" + id + "/sync", null).andExpect(status().isAccepted());
+    syncJobService.processNext("internal-match-it", "internal-match-it");
+  }
+
+  @Test
+  void escolhaManualComContraparteConfirmaUserESemContraparteCategoriza() throws Exception {
+    String wallet = createAccount("CASH", "Carteira manual");
+    String debit = createTransaction("DEBIT", bankAccountId, "-60.00", "2026-10-22");
+    String credit = createTransaction("CREDIT", wallet, "60.00", "2026-10-22");
+
+    JsonNode outcome =
+        json(
+            alice
+                .post(
+                    "/api/v1/internal-matches",
+                    Map.of("transactionId", debit, "counterpartTransactionId", credit))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(outcome.path("outcome").asString()).isEqualTo("MATCHED");
+    JsonNode confirmed = internalMatches("CONFIRMED");
+    assertThat(confirmed.path("items")).hasSize(1);
+    assertThat(confirmed.path("items").get(0).path("origin").asString()).isEqualTo("USER");
+
+    // A escolha unilateral aplica a categoria canônica e não cria contrapartida nem saldo.
+    alice
+        .post("/api/v1/categories", Map.of("name", "Transferências F13", "kind", "TRANSFER"))
+        .andExpect(status().isCreated());
+    String single = createTransaction("DEBIT", bankAccountId, "-25.00", "2026-10-23");
+    int before = jdbcTemplate.queryForObject("select count(*) from transaction", Integer.class);
+    JsonNode categorized =
+        json(
+            alice
+                .post("/api/v1/internal-matches", Map.of("transactionId", single))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(categorized.path("outcome").asString()).isEqualTo("CATEGORIZED");
+    assertThat(jdbcTemplate.queryForObject("select count(*) from transaction", Integer.class))
+        .isEqualTo(before);
+    JsonNode detail =
+        json(
+            alice
+                .get("/api/v1/transactions/" + single)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(detail.path("categorySource").asString()).isEqualTo("USER_OVERRIDE");
+    assertThat(detail.path("type").asString()).isEqualTo("DEBIT");
   }
 
   private void insertPendingMatch(

@@ -567,7 +567,17 @@ O semeador recria `perf.dashboard`; nunca use em produção. Registre apenas
 latências e contagens, sem dados financeiros. Se o dashboard exceder 2 s,
 verifique volume do período, quantidade de candidatos descriptografados e
 índices por `user_id`/data; não reduza a janela de reconciliação para mascarar o
-problema.
+problema. O reconhecimento automático é O(n²) somente dentro da janela civil por
+titular e não dispara na leitura da fila: se `toConfirmCount` ou a importação
+piorarem, confira candidatos por importação e o sinal `BankProcessingCompletedEvent`.
+
+A flag `DELTA_MATCHING_AUTO_CONFIRM` (padrão `true`) suspende apenas novas
+decisões automáticas. Com `false`, consulta, decisão manual, desfazer e
+revalidação continuam operantes. A migração `V035` adiciona origem, alvo fatura e
+`INVALIDATED`; faça backup antes do deploy e preserve o histórico de auditoria. O
+procedimento de restauração é o mesmo do runbook de migração: parar a aplicação,
+restaurar o snapshot anterior, subir a versão com Flyway e conferir
+`flyway_schema_history` e os vínculos `CONFIRMED` migrados para `USER`.
 
 **Resultado de 2026-10-24** (stack local, 5 usuários sintéticos com 10.000
 transações no usuário de performance, 3 VUs por 30 s para dashboard e 1–4 VUs por

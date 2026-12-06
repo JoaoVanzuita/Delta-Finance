@@ -36,6 +36,11 @@ export function OccurrenceRow({
         <Badge variant={occurrence.state === 'MATCHED' ? 'income' : 'neutral'}>
           {OCCURRENCE_STATES[occurrence.state]}
         </Badge>
+        {occurrence.state === 'MATCHED' && occurrence.matchOrigin ? (
+          <Badge variant={occurrence.matchOrigin === 'AUTO' ? 'info' : 'neutral'}>
+            {occurrence.matchOrigin === 'AUTO' ? 'Associada automaticamente' : 'Associação sua'}
+          </Badge>
+        ) : null}
         <Button
           type="button"
           variant="secondary"

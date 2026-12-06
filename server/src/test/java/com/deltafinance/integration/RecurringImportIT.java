@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
 
 /** Importação real: chegada tardia, correções, remoção, recuperação e preservação do vínculo. */
@@ -18,6 +20,13 @@ class RecurringImportIT extends RecurringPluggyBase {
 
   private static final String ACCOUNT = "acc-import";
   private static final String MANUAL = "mode=MANUAL&from=2027-05-01&to=2027-05-31";
+
+  @DynamicPropertySource
+  static void autoConfirmDisabled(DynamicPropertyRegistry registry) {
+    // Esta suíte caracteriza a revisão manual da F07; o reconhecimento automático tem suíte
+    // própria para não misturar os dois contratos.
+    registry.add("delta.matching.auto-confirm", () -> "false");
+  }
 
   @Autowired private RecurringMaintenance maintenance;
   @Autowired private org.springframework.transaction.PlatformTransactionManager transactionManager;

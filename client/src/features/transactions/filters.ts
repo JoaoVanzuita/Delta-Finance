@@ -17,6 +17,7 @@ export interface TransactionFilterState {
   readonly to?: string
   readonly minAmount?: string
   readonly maxAmount?: string
+  readonly toConfirm?: string
 }
 
 export function filtersFromSearchParams(params: URLSearchParams): TransactionFilterState {
@@ -39,6 +40,7 @@ export function filtersFromSearchParams(params: URLSearchParams): TransactionFil
     to: params.get('to') ?? undefined,
     minAmount: params.get('minAmount') || undefined,
     maxAmount: params.get('maxAmount') || undefined,
+    toConfirm: params.get('toConfirm') === 'true' ? 'true' : undefined,
   }
 }
 
@@ -62,6 +64,7 @@ export function effectiveTransactionFilters(filters: TransactionFilterState) {
     ...(reference.mode === 'month' ? monthBounds(reference.month) : { from, to }),
     q: filters.q?.trim() || undefined,
     prefix: filters.prefix !== 'false',
+    toConfirm: filters.toConfirm === 'true',
     uncategorized: filters.uncategorized === 'true',
     minAmount: filters.minAmount ? normalizeAmountInput(filters.minAmount) : undefined,
     maxAmount: filters.maxAmount ? normalizeAmountInput(filters.maxAmount) : undefined,

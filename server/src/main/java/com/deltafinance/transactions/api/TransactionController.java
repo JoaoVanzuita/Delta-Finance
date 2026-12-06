@@ -12,6 +12,7 @@ import com.deltafinance.transactions.application.SearchQueryParser;
 import com.deltafinance.transactions.application.TransactionQueryService;
 import com.deltafinance.transactions.application.TransactionSearchQueryService;
 import com.deltafinance.transactions.application.TransactionView;
+import com.deltafinance.transactions.application.TransferCandidatePort;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -31,6 +32,7 @@ public class TransactionController {
   private final TransactionSearchQueryService searchQueryService;
   private final SearchQueryParser searchQueryParser;
   private final CategoryHistoryService categoryHistoryService;
+  private final java.util.List<TransferCandidatePort> transferCandidatePorts;
   private final AuthenticatedUser authenticatedUser;
 
   public TransactionController(
@@ -38,11 +40,13 @@ public class TransactionController {
       TransactionSearchQueryService searchQueryService,
       SearchQueryParser searchQueryParser,
       CategoryHistoryService categoryHistoryService,
+      java.util.List<TransferCandidatePort> transferCandidatePorts,
       AuthenticatedUser authenticatedUser) {
     this.queryService = queryService;
     this.searchQueryService = searchQueryService;
     this.searchQueryParser = searchQueryParser;
     this.categoryHistoryService = categoryHistoryService;
+    this.transferCandidatePorts = transferCandidatePorts;
     this.authenticatedUser = authenticatedUser;
   }
 
@@ -62,7 +66,8 @@ public class TransactionController {
       @RequestParam(required = false) String q,
       @RequestParam(required = false) Boolean prefix,
       @RequestParam(defaultValue = "false") boolean uncategorized,
-      @RequestParam(required = false) String currency) {
+      @RequestParam(required = false) String currency,
+      @RequestParam(defaultValue = "false") boolean toConfirm) {
     UUID userId = authenticatedUser.requireId();
     PageRequest pageRequest = PageRequest.of(limit, cursor);
     String validCurrency = searchQueryParser.validateFilters(uncategorized, categoryId, currency);
@@ -89,7 +94,8 @@ public class TransactionController {
               to,
               validCurrency,
               minAmount,
-              maxAmount);
+              maxAmount,
+              toConfirm);
       Long total =
           queryService.count(
               userId,
@@ -104,8 +110,27 @@ public class TransactionController {
               validCurrency,
               minAmount,
               maxAmount);
+      long reviewable =
+          queryService.countReviewable(
+              userId,
+              accountId,
+              categoryId,
+              uncategorized,
+              status,
+              type,
+              origin,
+              from,
+              to,
+              validCurrency,
+              minAmount,
+              maxAmount);
       return new TransactionPageResponse(
-          page.items().stream().toList(), page.nextCursor(), page.hasMore(), total, null);
+          page.items().stream().toList(),
+          page.nextCursor(),
+          page.hasMore(),
+          toConfirm ? reviewable : total,
+          null,
+          reviewable);
     }
 
     searchQueryParser.validateAmountRange(minAmount, maxAmount);
@@ -127,9 +152,39 @@ public class TransactionController {
                 to,
                 validCurrency,
                 minAmount,
-                maxAmount));
+                maxAmount),
+            toConfirm);
+    long reviewable =
+        queryService.countReviewable(
+            userId,
+            accountId,
+            categoryId,
+            uncategorized,
+            status,
+            type,
+            origin,
+            from,
+            to,
+            validCurrency,
+            minAmount,
+            maxAmount);
     return new TransactionPageResponse(
-        result.items(), result.nextCursor(), result.hasMore(), result.total(), result.coverage());
+        result.items(),
+        result.nextCursor(),
+        result.hasMore(),
+        toConfirm ? reviewable : result.total(),
+        result.coverage(),
+        reviewable);
+  }
+
+  @GetMapping("/{id}/transfer-candidates")
+  public java.util.Map<String, Object> transferCandidates(@PathVariable UUID id) {
+    UUID userId = authenticatedUser.requireId();
+    java.util.List<TransferCandidatePort.TransferCandidate> items = new java.util.ArrayList<>();
+    for (TransferCandidatePort port : transferCandidatePorts) {
+      items.addAll(port.candidates(userId, id));
+    }
+    return java.util.Map.of("items", items);
   }
 
   @GetMapping("/{id}")

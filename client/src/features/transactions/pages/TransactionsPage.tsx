@@ -195,6 +195,8 @@ export function TransactionsPage() {
     groups.set(transaction.postedOn, current)
   }
 
+  const toConfirmActive = filters.toConfirm === 'true'
+  const toConfirmCount = firstPage?.toConfirmCount ?? 0
   const activeFilters = filterCount(filters)
   const searchActive = Boolean(filters.q?.trim())
   const hasAnyFilter = hasActiveFilters(filters)
@@ -372,6 +374,28 @@ export function TransactionsPage() {
         ) : (
           <FilterChip label={periodLabel} onRemove={() => selectMonth(reference.month)} />
         )}
+        {toConfirmActive || toConfirmCount > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={toConfirmActive}
+              onClick={() =>
+                applyFilters({ ...filters, toConfirm: toConfirmActive ? undefined : 'true' })
+              }
+              className={cn(
+                'inline-flex min-h-9 items-center gap-2 rounded-pill border px-3 text-caption font-semibold transition-colors',
+                toConfirmActive
+                  ? 'border-primary bg-primary text-on-primary'
+                  : 'border-line-strong bg-surface text-ink hover:bg-surface-muted',
+              )}
+            >
+              A confirmar ({toConfirmCount})
+            </button>
+            {toConfirmActive && toConfirmCount === 0 ? (
+              <span className="text-caption text-ink-muted">Tudo em dia neste recorte.</span>
+            ) : null}
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center gap-2">
           <label className="min-w-0 flex-1 text-body-sm">
             <span className="sr-only">{searchInputLabel}</span>
@@ -504,6 +528,9 @@ export function TransactionsPage() {
 
         {activeFilters > 0 ? (
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+            {toConfirmActive ? (
+              <FilterChip label="A confirmar" onRemove={() => removeFilter('toConfirm')} />
+            ) : null}
             {filters.q ? (
               <FilterChip label={`Busca: ${filters.q}`} onRemove={() => removeFilter('q')} />
             ) : null}
@@ -623,18 +650,22 @@ export function TransactionsPage() {
               ? 'Fatura sem compras individuais'
               : searchActive
                 ? 'Nenhum resultado para esta busca'
-                : hasAnyFilter
-                  ? 'Nenhuma transação com estes filtros'
-                  : 'Nenhuma transação neste mês'}
+                : toConfirmActive
+                  ? 'Tudo em dia'
+                  : hasAnyFilter
+                    ? 'Nenhuma transação com estes filtros'
+                    : 'Nenhuma transação neste mês'}
           </h2>
           <p className="mt-1 max-w-prose text-body-sm text-ink-muted">
             {cardUndetailedActive
               ? 'O total da fatura do banco aparece na barra de totais acima e não há compras individuais para listar.'
               : searchActive
                 ? emptySearchMessage
-                : hasAnyFilter
-                  ? 'Nenhuma movimentação corresponde aos filtros.'
-                  : 'Escolha outro mês para consultar suas transações.'}
+                : toConfirmActive
+                  ? 'Não há transferências ou pagamentos de fatura aguardando decisão neste recorte.'
+                  : hasAnyFilter
+                    ? 'Nenhuma movimentação corresponde aos filtros.'
+                    : 'Escolha outro mês para consultar suas transações.'}
           </p>
           {hasAnyFilter ? (
             <Button

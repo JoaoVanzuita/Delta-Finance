@@ -26,6 +26,7 @@ export interface TransactionFilters {
   readonly to?: string
   readonly minAmount?: string
   readonly maxAmount?: string
+  readonly toConfirm?: boolean
 }
 
 function transactionQuery(filters: TransactionFilters): string {
@@ -45,6 +46,7 @@ function transactionQuery(filters: TransactionFilters): string {
   if (filters.to) params.set('to', filters.to)
   if (filters.minAmount) params.set('minAmount', filters.minAmount)
   if (filters.maxAmount) params.set('maxAmount', filters.maxAmount)
+  if (filters.toConfirm) params.set('toConfirm', 'true')
   const query = params.toString()
   return query ? `?${query}` : ''
 }
@@ -55,6 +57,10 @@ export const transactionsApi = {
   summary: (filters: TransactionFilters = {}) =>
     api.get<TransactionSummary>(`/transactions/summary${transactionQuery(filters)}`),
   transaction: (id: string) => api.get<Transaction>(`/transactions/${id}`),
+  transferCandidates: (id: string) =>
+    api.get<{ items: components['schemas']['TransferCandidate'][] }>(
+      `/transactions/${id}/transfer-candidates`,
+    ),
   categoryHistory: (id: string, cursor?: string) =>
     api.get<CategoryHistoryPage>(
       `/transactions/${id}/category-history${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,

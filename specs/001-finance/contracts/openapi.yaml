@@ -950,6 +950,12 @@ paths:
           schema:
             type: string
             pattern: "^[A-Za-z]{3}$"
+        - name: toConfirm
+          in: query
+          description: Com true, retorna apenas lançamentos com decisão pendente no recorte.
+          schema:
+            type: boolean
+            default: false
       responses:
         "200":
           description: Página de transações.
@@ -1060,6 +1066,12 @@ paths:
           schema:
             type: string
             pattern: "^[A-Za-z]{3}$"
+        - name: toConfirm
+          in: query
+          description: Aplica o recorte de lançamentos revisáveis antes da projeção.
+          schema:
+            type: boolean
+            default: false
       responses:
         "200":
           description: Totais do recorte. Spending-Revision identifica a projeção usada.
@@ -1166,6 +1178,31 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
       operationId: deleteTransactionsId
+  /transactions/{id}/transfer-candidates:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    get:
+      tags:
+        - Transactions
+      summary: Contrapartes possíveis para uma transferência ou pagamento
+      description: Leitura pura limitada ao titular; uma coleção vazia é válida.
+      responses:
+        "200":
+          description: Alternativas do lançamento.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TransferCandidate"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      operationId: getTransactionsIdTransferCandidates
   /transactions/{id}/category-history:
     parameters:
       - $ref: "#/components/parameters/PathId"
@@ -1858,6 +1895,7 @@ paths:
               - PENDING
               - CONFIRMED
               - REJECTED
+              - INVALIDATED
             default: PENDING
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
@@ -1875,6 +1913,62 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
       operationId: getInternalMatches
+    post:
+      tags:
+        - Reconciliation
+      summary: Registra uma transferência própria escolhida no detalhe
+      description: Sem contraparte, aplica a categoria canônica de transferência; com
+        contraparte, confirma a escolha USER. Exige Idempotency-Key.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualMatchRequest"
+      responses:
+        "200":
+          description: Resultado da escolha manual.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualMatchOutcome"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+      operationId: postInternalMatches
+  /internal-matches/{id}/undo:
+    post:
+      tags:
+        - Reconciliation
+      summary: Desfaz um reconhecimento automático
+      description: Rejeita o par, veta a mesma liquidação e reverte apenas os efeitos
+        derivados. Repetir a intenção devolve o resultado já obtido.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Correspondência rejeitada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalMatch"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      operationId: postInternalMatchesIdUndo
   /internal-matches/{id}/confirm:
     post:
       tags:
@@ -4451,6 +4545,19 @@ components:
           type: integer
         inAgenda:
           type: boolean
+        match:
+          oneOf:
+            - $ref: "#/components/schemas/RecurringMatchIdentity"
+            - type: "null"
+        matchOrigin:
+          type:
+            - string
+            - "null"
+          enum:
+            - AUTO
+            - SUGGESTED
+            - MANUAL
+            - null
       additionalProperties: false
     RecurringCoverage:
       type: object
@@ -6412,6 +6519,84 @@ components:
             - "null"
           format: date
           description: Vencimento da fatura da compra de cartão; é a data em que ela conta.
+        matching:
+          oneOf:
+            - $ref: "#/components/schemas/TransactionMatching"
+            - type: "null"
+          description: Vínculo revisável e ações permitidas, calculados no servidor.
+    TransactionMatching:
+      type: object
+      required:
+        - kind
+        - actions
+      properties:
+        kind:
+          type: string
+          enum:
+            - TRANSFER
+            - CARD_PAYMENT
+            - RECURRING
+        origin:
+          type:
+            - string
+            - "null"
+          enum:
+            - AUTO
+            - USER
+            - SUGGESTED
+            - MANUAL
+            - null
+        matchId:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - CONFIRM
+              - REJECT
+              - UNDO
+        reviewOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/TransactionReviewOption"
+    TransactionReviewOption:
+      type: object
+      properties:
+        kind:
+          type: string
+        origin:
+          type: string
+        matchId:
+          type: string
+          format: uuid
+        occurrenceId:
+          type: string
+          format: uuid
+        transactionId:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          format: uuid
+        accountName:
+          type: string
+        date:
+          type: string
+          format: date
+        amount:
+          type: string
+        currency:
+          type: string
+        label:
+          type: string
     TransactionPage:
       type: object
       required:
@@ -6437,6 +6622,44 @@ components:
             - $ref: "#/components/schemas/SearchCoverage"
             - type: "null"
           description: Cobertura do índice; nula fora de busca.
+        toConfirmCount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Lançamentos revisáveis no mesmo recorte, contados antes da paginação.
+    TransferCandidate:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum:
+            - TRANSFER
+            - CARD_PAYMENT
+        transactionId:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          format: uuid
+        accountName:
+          type: string
+        date:
+          type: string
+          format: date
+        amount:
+          type: string
+        currency:
+          type: string
+        matchId:
+          type: string
+          format: uuid
+        label:
+          type: string
     SearchCoverage:
       type: object
       required:
@@ -7652,8 +7875,10 @@ components:
           type: string
           format: uuid
         creditTransactionId:
-          type: string
-          format: uuid
+          oneOf:
+            - type: string
+              format: uuid
+            - type: "null"
         score:
           type: number
         status:
@@ -7662,6 +7887,26 @@ components:
             - PENDING
             - CONFIRMED
             - REJECTED
+            - INVALIDATED
+        origin:
+          type:
+            - string
+            - "null"
+          enum:
+            - AUTO
+            - USER
+            - null
+        invoiceId:
+          type: string
+          format: uuid
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - CONFIRM
+              - REJECT
+              - UNDO
         reason:
           type: string
         decidedAt:
@@ -7717,6 +7962,37 @@ components:
           type: string
         status:
           type: string
+    ManualMatchRequest:
+      type: object
+      required:
+        - transactionId
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        counterpartTransactionId:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Ausente representa a escolha explícita de carteira não conectada.
+    ManualMatchOutcome:
+      type: object
+      required:
+        - outcome
+        - transactionId
+      properties:
+        outcome:
+          type: string
+          enum:
+            - MATCHED
+            - CATEGORIZED
+        transactionId:
+          type: string
+          format: uuid
+        matchId:
+          type: string
+          format: uuid
     InternalMatchPage:
       type: object
       required:
@@ -7781,6 +8057,11 @@ components:
         pendingInternalMatches:
           type: integer
           description: Quantidade de movimentos internos aguardando confirmação do usuário.
+        toConfirmCount:
+          type: integer
+          minimum: 0
+          description: Lançamentos revisáveis no período e na conta do card; no recorte
+            múltiplo, todas as contas do período.
         lastSuccessfulSyncAt:
           type: string
           format: date-time

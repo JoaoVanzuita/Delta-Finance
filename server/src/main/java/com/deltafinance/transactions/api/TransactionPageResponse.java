@@ -9,4 +9,5 @@ public record TransactionPageResponse(
     String nextCursor,
     boolean hasMore,
     Long total,
-    SearchCoverage coverage) {}
+    SearchCoverage coverage,
+    long toConfirmCount) {}

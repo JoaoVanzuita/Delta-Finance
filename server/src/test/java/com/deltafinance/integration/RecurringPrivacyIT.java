@@ -10,11 +10,19 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 
 /** Descarte do extrato, revogação do replay, remoção manual e isolamento. */
 class RecurringPrivacyIT extends RecurringPluggyBase {
+
+  @DynamicPropertySource
+  static void manualMatchingOnly(DynamicPropertyRegistry registry) {
+    // A suíte caracteriza a revisão manual da F07.
+    registry.add("delta.matching.auto-confirm", () -> "false");
+  }
 
   private static final String ACCOUNT = "acc-privado";
   private static final String SECRET_TEXT = "Descrição sintética sigilosa";

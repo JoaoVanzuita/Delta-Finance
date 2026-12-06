@@ -8,10 +8,18 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
 
 /** Revisão material gravada pelos produtores, inclusive quando o fato volta ao original. */
 class RecurringRevisionIT extends RecurringTestBase {
+
+  @DynamicPropertySource
+  static void manualMatchingOnly(DynamicPropertyRegistry registry) {
+    // A suíte caracteriza a revisão manual da F07.
+    registry.add("delta.matching.auto-confirm", () -> "false");
+  }
 
   private String bank;
   private String debit;

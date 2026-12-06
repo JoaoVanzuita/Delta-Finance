@@ -36,18 +36,21 @@ public class TransactionViewAssembler {
   private final LocalCategorizationService localCategorization;
   private final CategorizationRuleRepository ruleRepository;
   private final TransactionRepository transactionRepository;
+  private final TransactionMatchingService matchingService;
 
   public TransactionViewAssembler(
       CategoryRepository categoryRepository,
       EncryptedValueReader encryptedValueReader,
       LocalCategorizationService localCategorization,
       CategorizationRuleRepository ruleRepository,
-      TransactionRepository transactionRepository) {
+      TransactionRepository transactionRepository,
+      TransactionMatchingService matchingService) {
     this.categoryRepository = categoryRepository;
     this.encryptedValueReader = encryptedValueReader;
     this.localCategorization = localCategorization;
     this.ruleRepository = ruleRepository;
     this.transactionRepository = transactionRepository;
+    this.matchingService = matchingService;
   }
 
   public List<TransactionView> assemble(UUID userId, List<Transaction> transactions) {
@@ -56,8 +59,13 @@ public class TransactionViewAssembler {
     }
     Map<UUID, String> categoryNames = loadCategoryNames(userId, transactions);
     Map<UUID, LocalDate> dueDates = loadDueDates(userId, transactions);
+    Map<UUID, TransactionMatchingView> matching =
+        matchingService.matchingFor(userId, transactions.stream().map(Transaction::getId).toList());
     return transactions.stream()
-        .map(transaction -> toView(transaction, categoryNames, dueDates, false))
+        .map(
+            transaction ->
+                toView(
+                    transaction, categoryNames, dueDates, matching.get(transaction.getId()), false))
         .toList();
   }
 
@@ -71,14 +79,21 @@ public class TransactionViewAssembler {
     }
     Map<UUID, String> categoryNames = loadCategoryNames(userId, transactions);
     return transactions.stream()
-        .map(transaction -> toView(transaction, categoryNames, Map.of(), false))
+        .map(transaction -> toView(transaction, categoryNames, Map.of(), null, false))
         .toList();
   }
 
   public TransactionView assembleOne(Transaction transaction) {
     Map<UUID, String> names = loadCategoryNames(transaction.getUserId(), List.of(transaction));
     Map<UUID, LocalDate> dueDates = loadDueDates(transaction.getUserId(), List.of(transaction));
-    return toView(transaction, names, dueDates, true);
+    return toView(
+        transaction,
+        names,
+        dueDates,
+        matchingService
+            .matchingFor(transaction.getUserId(), List.of(transaction.getId()))
+            .get(transaction.getId()),
+        true);
   }
 
   private String loadCategoryName(UUID userId, UUID categoryId) {
@@ -134,6 +149,7 @@ public class TransactionViewAssembler {
       Transaction transaction,
       Map<UUID, String> categoryNames,
       Map<UUID, LocalDate> dueDates,
+      TransactionMatchingView matching,
       boolean withSuggestion) {
     UUID userId = transaction.getUserId();
     UUID id = transaction.getId();
@@ -253,7 +269,8 @@ public class TransactionViewAssembler {
             : "Regra " + (suggestionRuleName == null ? "" : suggestionRuleName),
         suggestion == null ? null : suggestion.getId(),
         suggestion == null ? null : suggestion.getDefinitionVersion(),
-        transaction.getInvoiceId() == null ? null : dueDates.get(transaction.getInvoiceId()));
+        transaction.getInvoiceId() == null ? null : dueDates.get(transaction.getInvoiceId()),
+        matching);
   }
 
   /** Apenas os últimos 4 caracteres; o ID integral nunca sai da API. */

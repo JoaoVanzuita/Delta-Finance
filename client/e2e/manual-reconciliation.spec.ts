@@ -171,7 +171,7 @@ test('cria conta manual e lançamento sem integração bancária', async ({ page
   await expect(page.getByText('Lançamento registrado.')).toBeVisible()
 })
 
-test('reconciliação exige confirmação explícita', async ({ page }) => {
+test('favorito da reconciliação abre a lista A confirmar', async ({ page }) => {
   const state = await installStub(page)
   state.transactions = [
     {
@@ -184,58 +184,18 @@ test('reconciliação exige confirmação explícita', async ({ page }) => {
       amount: '-100.00',
       currency: 'BRL',
       description: 'Transferência para poupança',
-    },
-    {
-      id: 'tx-credit',
-      accountId: 'acc-other',
-      source: 'MANUAL',
-      type: 'CREDIT',
-      status: 'POSTED',
-      postedOn: '2026-10-22',
-      amount: '100.00',
-      currency: 'BRL',
-      description: 'Entrada da poupança',
-    },
-  ]
-  state.matches = [
-    {
-      id: 'match-1',
-      kind: 'TRANSFER',
-      debitTransactionId: 'tx-debit',
-      creditTransactionId: 'tx-credit',
-      debit: {
-        id: 'tx-debit',
-        description: 'Transferência para poupança',
-        accountId: 'acc-manual',
-        accountName: 'Carteira',
-        postedOn: '2026-10-22',
-        amount: '-100.00',
-        currency: 'BRL',
-        status: 'POSTED',
+      matching: {
+        kind: 'TRANSFER',
+        origin: null,
+        matchId: 'match-1',
+        actions: ['CONFIRM', 'REJECT'],
+        reviewOptions: [],
       },
-      credit: {
-        id: 'tx-credit',
-        description: 'Entrada da poupança',
-        accountId: 'acc-other',
-        accountName: 'Poupança',
-        postedOn: '2026-10-22',
-        amount: '100.00',
-        currency: 'BRL',
-        status: 'POSTED',
-      },
-      differenceAmount: '0.00',
-      differenceDays: 0,
-      score: 100,
-      status: 'PENDING',
-      criteriaVersion: 'v2',
-      reason: 'Valor dentro da tolerância; contas distintas.',
     },
   ]
 
   await page.goto('/reconciliation')
-  await expect(page.getByRole('heading', { name: 'Confirmar transferências' })).toBeVisible()
-  await expect(page.getByText('Transferência entre contas')).toBeVisible()
-  await page.getByRole('button', { name: 'Confirmar correspondência' }).click()
-
-  await expect(page.getByText(/Nenhuma sugestão pendente/)).toBeVisible()
+  await expect(page).toHaveURL(/\/transactions\?toConfirm=true/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Transações' })).toBeVisible()
+  await expect(page.getByText('Transferência para poupança')).toBeVisible()
 })

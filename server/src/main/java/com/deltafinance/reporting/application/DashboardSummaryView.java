@@ -17,6 +17,7 @@ public record DashboardSummaryView(
     String pendingIncome,
     String pendingExpenses,
     long pendingInternalMatches,
+    long toConfirmCount,
     Instant lastSuccessfulSyncAt,
     String cardOutstandingBalance,
     String investmentContributions,

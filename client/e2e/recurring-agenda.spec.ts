@@ -106,3 +106,45 @@ test('agenda e resumo usam o mês da URL após troca e recarga', async ({ page }
   await page.reload()
   await expect(page.getByRole('button', { name: /Escolher mês, março de 2024/ })).toBeVisible()
 })
+
+test('agenda identifica a associação automática da conta fixa', async ({ page }) => {
+  await openRecurring(page)
+  await page.route('**/api/v1/recurring/occurrences?*', async (route) => {
+    const url = new URL(route.request().url())
+    if (!url.pathname.endsWith('/occurrences')) return route.fallback()
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        items: [
+          {
+            id: 'occ-auto',
+            ruleId: 'rule-auto',
+            name: 'Internet',
+            state: 'MATCHED',
+            expectedOn: '2027-05-05',
+            amountMode: 'FIXED',
+            amount: '100.00',
+            currency: 'BRL',
+            direction: 'EXPENSE',
+            accountId: 'acc-bank',
+            account: { id: 'acc-bank', name: 'Conta principal' },
+            category: null,
+            version: 2,
+            inAgenda: true,
+            match: { matchId: 'match-auto', version: 1, transactionId: 'tx-auto' },
+            matchOrigin: 'AUTO',
+          },
+        ],
+        nextCursor: null,
+        today: '2027-05-04',
+        zone: 'America/Sao_Paulo',
+        generatedThrough: '2027-08-01',
+        coverage: { complete: true, gapFrom: null, gapTo: null },
+      }),
+    })
+  })
+  await page.reload()
+  const row = page.getByRole('article', { name: 'Internet, 05/05/2027' })
+  await expect(row.getByText('Associada automaticamente')).toBeVisible()
+})

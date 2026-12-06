@@ -54,7 +54,8 @@ public class TransactionSummaryController {
       @RequestParam(required = false) String q,
       @RequestParam(required = false) Boolean prefix,
       @RequestParam(defaultValue = "false") boolean uncategorized,
-      @RequestParam(required = false) String currency) {
+      @RequestParam(required = false) String currency,
+      @RequestParam(defaultValue = "false") boolean toConfirm) {
     UUID userId = authenticatedUser.requireId();
     String validCurrency = searchQueryParser.validateFilters(uncategorized, categoryId, currency);
     searchQueryParser.validateAmountRange(minAmount, maxAmount);
@@ -83,7 +84,8 @@ public class TransactionSummaryController {
                 to,
                 validCurrency,
                 minAmount,
-                maxAmount));
+                maxAmount),
+            toConfirm);
     return ResponseEntity.ok()
         .header("Spending-Revision", result.revision())
         .body(result.summary());

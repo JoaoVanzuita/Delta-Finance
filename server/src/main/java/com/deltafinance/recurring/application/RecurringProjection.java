@@ -124,7 +124,14 @@ class RecurringProjection {
         references.account(occurrence.accountId()),
         references.category(occurrence.categoryId()),
         occurrence.version(),
-        occurrence.availability() == com.deltafinance.recurring.domain.Availability.ACTIVE);
+        occurrence.availability() == com.deltafinance.recurring.domain.Availability.ACTIVE,
+        occurrence.activeMatch() == null
+            ? null
+            : new com.deltafinance.recurring.application.RecurringViews.MatchIdentity(
+                occurrence.activeMatch().id(),
+                occurrence.activeMatch().version(),
+                occurrence.activeMatch().transactionId()),
+        occurrence.activeMatch() == null ? null : occurrence.activeMatch().origin().name());
   }
 
   private static List<BigDecimal> with(

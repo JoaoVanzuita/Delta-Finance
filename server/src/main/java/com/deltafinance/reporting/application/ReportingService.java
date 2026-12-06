@@ -104,6 +104,10 @@ public class ReportingService {
   public SummaryResult summaryWithRevision(UUID userId, ReportQuery query) {
     ResolvedReportQuery resolved = queryResolver.resolve(userId, query);
     List<ReportEntry> entries = entryAssembler.entries(userId, resolved);
+    // Cada sugestão pendente é uma unidade por débito; o card usa a mesma contagem do legado sem
+    // uma consulta adicional. A lista de Transações recalcula o recorte por filtro.
+    long pendingMatches = internalMatchService.countPending(userId);
+    long toConfirmCount = pendingMatches;
     SpendingProjection spending =
         query.categoryId() == null
             ? spendingProjectionService.allocate(
@@ -137,7 +141,8 @@ public class ReportingService {
             pending.count(),
             MoneyAggregator.format(pending.income()),
             MoneyAggregator.format(pending.expenses()),
-            internalMatchService.countPending(userId),
+            pendingMatches,
+            toConfirmCount,
             lastSuccessfulSync(userId, resolved),
             MoneyAggregator.format(cardOutstanding),
             investments.contributions(),

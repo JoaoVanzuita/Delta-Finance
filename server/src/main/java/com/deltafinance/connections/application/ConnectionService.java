@@ -22,7 +22,6 @@ import com.deltafinance.integrations.infrastructure.PluggyModels;
 import com.deltafinance.integrations.infrastructure.PluggyProperties;
 import com.deltafinance.integrations.infrastructure.PluggyUnauthorizedException;
 import com.deltafinance.investments.application.InvestmentImportService;
-import com.deltafinance.reconciliation.application.InternalMatchService;
 import com.deltafinance.shared.audit.AuditEventType;
 import com.deltafinance.shared.audit.AuditService;
 import com.deltafinance.shared.crypto.CryptoContext;
@@ -36,6 +35,7 @@ import com.deltafinance.shared.errors.ValidationException;
 import com.deltafinance.shared.sync.SyncCancelledException;
 import com.deltafinance.shared.time.Clock;
 import com.deltafinance.transactions.application.ImportStats;
+import com.deltafinance.transactions.application.ReconciliationAutomationPort;
 import com.deltafinance.transactions.application.TransactionImportService;
 import java.time.Instant;
 import java.util.List;
@@ -76,7 +76,7 @@ public class ConnectionService {
   private final SyncJobService syncJobService;
   private final SyncRunRepository syncRunRepository;
   private final SyncStateService stateService;
-  private final InternalMatchService internalMatchService;
+  private final ReconciliationAutomationPort reconciliationAutomation;
   private final ConnectionQualityService qualityService;
   private final ConnectionCoverageService coverageService;
   private final ConnectionQualityRecorder qualityRecorder;
@@ -102,7 +102,7 @@ public class ConnectionService {
       SyncJobService syncJobService,
       SyncRunRepository syncRunRepository,
       SyncStateService stateService,
-      InternalMatchService internalMatchService,
+      ReconciliationAutomationPort reconciliationAutomation,
       ConnectionQualityService qualityService,
       ConnectionCoverageService coverageService,
       ConnectionQualityRecorder qualityRecorder,
@@ -127,7 +127,7 @@ public class ConnectionService {
     this.syncJobService = syncJobService;
     this.syncRunRepository = syncRunRepository;
     this.stateService = stateService;
-    this.internalMatchService = internalMatchService;
+    this.reconciliationAutomation = reconciliationAutomation;
     this.qualityService = qualityService;
     this.coverageService = coverageService;
     this.qualityRecorder = qualityRecorder;
@@ -265,7 +265,7 @@ public class ConnectionService {
       integration.recordSyncSuccess(finishedAt);
       integrationService.save(integration);
       try {
-        internalMatchService.suggest(userId);
+        reconciliationAutomation.afterFinancialChange(userId);
       } catch (RuntimeException ignored) {
         // A importação continua válida mesmo se a geração de sugestões falhar.
       }

@@ -102,7 +102,7 @@ export function DashboardAttention({
   const pendingCount = summary.pendingCount ?? 0
   const pendingIncome = summary.pendingIncome ?? '0.00'
   const pendingExpenses = summary.pendingExpenses ?? '0.00'
-  const matches = summary.pendingInternalMatches ?? 0
+  const matches = summary.toConfirmCount ?? summary.pendingInternalMatches ?? 0
   const invoice = summary.nextInvoice
   const items: AttentionItem[] = []
 
@@ -128,12 +128,12 @@ export function DashboardAttention({
     items.push({
       key: 'internal-matches',
       tone: 'info',
-      title: 'Movimentos internos aguardando confirmação',
+      title: 'Lançamentos para confirmar',
       count: matches,
       description:
-        'Transferências entre contas próprias e pagamentos de fatura em todas as contas; não entram no resultado do mês até a confirmação.',
-      actionLabel: 'Confirmar transferências',
-      actionTo: '/reconciliation',
+        'Transferências entre contas próprias e pagamentos de fatura neste recorte ainda dependem da sua decisão.',
+      actionLabel: 'Revisar lançamentos',
+      actionTo: withToConfirm(transactionHref),
     })
   }
 
@@ -268,4 +268,11 @@ export function DashboardAttention({
       </ul>
     </section>
   )
+}
+
+function withToConfirm(href: string): string {
+  const [path, query = ''] = href.split('?')
+  const params = new URLSearchParams(query)
+  params.set('toConfirm', 'true')
+  return `${path}?${params.toString()}`
 }

@@ -136,7 +136,12 @@ public class RecurringCandidateQuery {
 
   static MatchOrigin mode(String mode) {
     try {
-      return MatchOrigin.valueOf(Objects.requireNonNullElse(mode, ""));
+      MatchOrigin origin = MatchOrigin.valueOf(Objects.requireNonNullElse(mode, ""));
+      if (origin == MatchOrigin.AUTO) {
+        // AUTO só nasce de uma decisão do servidor; nunca é um modo de entrada pública.
+        throw new IllegalArgumentException("AUTO é somente leitura.");
+      }
+      return origin;
     } catch (IllegalArgumentException exception) {
       throw new ValidationException("mode", "Escolha SUGGESTED ou MANUAL.");
     }

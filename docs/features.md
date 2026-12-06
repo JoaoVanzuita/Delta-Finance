@@ -452,23 +452,36 @@ Ciclos, itens, parcelas, pagamentos e conciliação com a Bill oficial do proved
 
 ## 12. Reconciliação de movimentos internos
 
-**Módulo backend:** `reconciliation` · **Frontend:** `features/reconciliation`
+**Módulo backend:** `reconciliation` · **Frontend:** `features/transactions` (detalhe e filtro “A confirmar”)
 
-Detecção assistida de transferências entre contas próprias e pagamentos de
-fatura, com confirmação explícita do usuário.
+Reconhecimento automático de transferências e pagamentos de fatura, com
+revisão e desfazer onde o titular consulta o lançamento.
 
-- **Sugestões** (`GET /api/v1/internal-matches?status=`): critérios
-  determinísticos (contas diferentes, mesma moeda, sinais opostos, tolerância
-  `max(R$0,01, 0,5%)`, janela ±3 dias transferência / ±7 dias pagamento, score
-  50/30/20, limiar 80, `criteriaVersion`). Os mesmos critérios são reaplicados
-  aos pares confirmados; valor, data ou moeda que deixem de atender reabrem a
-  decisão.
-- **Confirmação/rejeição** (`POST /api/v1/internal-matches/{id}/confirm|reject`):
-  confirmar marca ambos os lados como `MATCHED` e publica
-  `InternalMatchConfirmedEvent`; somente confirmados saem de receitas/despesas.
-- Transferência manual já nasce como `internal_match` confirmado (score 100).
+- **Reconhecimento AUTO** (`delta.matching.auto-confirm=true`): ao concluir a
+  importação, confirma somente pares exatos e únicos — valores absolutos iguais,
+  moeda conhecida e idêntica, sentidos opostos, ±2 dias entre contas e ±7 dias
+  no pagamento de fatura. A decisão é bilateral: o débito e o alvo precisam ter
+  exatamente um candidato. Pagamento pode ser comprovado pelo crédito do cartão
+  ou pelo total da fatura fechada (`invoice_id`).
+- **Sugestões e dúvidas**: divergências e empates continuam como propostas; a
+  lista de Transações expõe `toConfirm` e `toConfirmCount` por lançamento
+  revisável, antes da paginação, inclusive na busca HMAC e no resumo.
+- **Desfazer** (`POST /api/v1/internal-matches/{id}/undo`): rejeita o par
+  automático, veta a identidade em importações futuras e reverte apenas os
+  efeitos derivados. Repetir a intenção devolve o resultado obtido.
+- **Revalidação**: AUTO que deixa de atender ao critério vira `INVALIDATED` com
+  motivo sanitizado; vínculos legados preservam a política anterior. Um segundo
+  candidato igualmente elegível invalida a certeza e reabre a revisão.
+- **Escolha manual** (`POST /api/v1/internal-matches`): com contraparte confirma
+  USER; sem contraparte aplica a categoria Transferências com `USER_OVERRIDE`,
+  sem criar conta, par ou saldo.
+- **Recorrência**: ocorrências FIXED com um único lançamento exato na mesma
+  conta, moeda e sentido, dentro de ±3 dias, são associadas com origem `AUTO` e
+  ator SYSTEM. Estimadas, valores em aberto e empates continuam na revisão. O
+  desfazer encerra como `UNDONE` e veta o par.
 
-**Telas:** [Reconciliação](screens.md#reconciliação).
+**Telas:** [Confirmação na transação](screens.md#confirmação-na-transação). A rota
+antiga `/reconciliation` redireciona para `/transactions?toConfirm=true`.
 
 ---
 

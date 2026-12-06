@@ -56,7 +56,9 @@ public final class RecurringViews {
       Reference account,
       Reference category,
       long version,
-      boolean inAgenda) {}
+      boolean inAgenda,
+      MatchIdentity match,
+      String matchOrigin) {}
 
   public record Coverage(boolean complete, LocalDate gapFrom, LocalDate gapTo) {}
 

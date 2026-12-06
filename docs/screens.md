@@ -371,18 +371,25 @@
 
 ## Confirmar transferências
 
-### Confirmar transferências (`/reconciliation`)
+### Confirmação na transação (`/transactions?toConfirm=true`)
 
-- **Arquivo:** `features/reconciliation/pages/ReconciliationPage.tsx` · protegida.
-- **Propósito:** comparar as duas pernas de transferências internas e pagamentos
-  de fatura, mostrando saída, entrada, conta, data, valor, diferença e ações.
-- **Regras de confirmação:** liberada apenas quando as duas transações existem e
-  estão na mesma moeda; confirmação explícita. Score, critérios e motivo técnico
-  ficam em disclosure secundário.
-- **API:** `GET /api/v1/internal-matches?status=PENDING&limit=50`,
-  `GET /api/v1/transactions?limit=100`, `GET /api/v1/accounts`,
-  `POST /api/v1/internal-matches/{id}/confirm|reject`.
-- **Estados:** skeleton; erro; vazio; dados insuficientes; ação em andamento.
+- **Arquivo:** `features/transactions/pages/TransactionsPage.tsx` e
+  `TransactionDetailDrawer.tsx` · protegida.
+- **Propósito:** encontrar dúvidas no próprio recorte de Transações, comparar
+  contrapartes e decidir no detalhe. O chip “A confirmar (N)” usa
+  `toConfirmCount` antes da paginação.
+- **Rótulos:** “Entre suas contas”, “Pagamento de fatura”, “Conta fixa”,
+  “Automática” e “Sua escolha”. Nenhuma pontuação ou critério técnico aparece.
+- **Ações:** “Não é” desfaz AUTO; confirmar/rejeitar sugestões; “É transferência
+  minha” compara contrapartes reais ou aplica a categoria Transferências para
+  carteira não conectada.
+- **API:** `GET /api/v1/transactions?toConfirm=true`,
+  `GET /api/v1/transactions/{id}/transfer-candidates`,
+  `POST /api/v1/internal-matches`, `POST /api/v1/internal-matches/{id}/undo`.
+- **Compatibilidade:** `/reconciliation` redireciona com `replace` para
+  `/transactions?toConfirm=true`, preservando favoritos e o botão voltar.
+- **Estados:** skeleton; erro de leitura com reconsulta; conflito; vazio “Tudo em
+  dia”; ação em andamento; foco devolvido ao fechar.
 - **Funcionalidade:** [Reconciliação](features.md#12-reconciliação-de-movimentos-internos).
 
 ---
@@ -760,7 +767,7 @@ subrotas. A navegação global não inclui Configurações.
 | Transações (`/transactions`)                              | Transações                           |
 | Novo lançamento (`/transactions/new`)                     | Transações                           |
 | Categorias (`/categories`)                                | Categorias                           |
-| Confirmar transferências (`/reconciliation`)              | Transações                           |
+| Confirmar transferências (`/reconciliation`)              | Redireciona a Transações (A confirmar) |
 | Faturas (`/cards/:accountId/invoices`)                    | Faturas                              |
 | Detalhe da fatura (`/invoices/:id`)                       | Faturas                              |
 | Configurações (`/settings`)                               | Índice das cinco seções              |

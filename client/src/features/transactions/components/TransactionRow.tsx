@@ -42,6 +42,8 @@ export function TransactionRow({
     : null
   const technicalStatus =
     transaction.status === 'PENDING' || transaction.status === 'SOURCE_REMOVED'
+  const matchingLabel = transaction.matching ? matchKindLabel(transaction.matching.kind) : null
+  const matchingAutomatic = transaction.matching?.origin === 'AUTO'
   return (
     <li className="flex items-center gap-2 px-2 py-1.5 sm:px-3">
       {onSelectChange ? (
@@ -87,8 +89,21 @@ export function TransactionRow({
                 <span>{invoiceDue}</span>
               </>
             ) : null}
+            {matchingLabel ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-medium text-info">{matchingLabel}</span>
+              </>
+            ) : null}
           </span>
         </span>
+        {transaction.matching ? (
+          <span className="shrink-0">
+            <Badge variant={matchingAutomatic ? 'info' : 'neutral'}>
+              {matchingAutomatic ? 'Automática' : 'Sua escolha'}
+            </Badge>
+          </span>
+        ) : null}
         {technicalStatus ? (
           <span className="shrink-0">
             <Badge variant={transaction.status === 'PENDING' ? 'warning' : 'neutral'}>
@@ -159,4 +174,17 @@ export function TransactionRow({
       </Popover>
     </li>
   )
+}
+
+function matchKindLabel(kind: string): string {
+  switch (kind) {
+    case 'TRANSFER':
+      return 'Entre suas contas'
+    case 'CARD_PAYMENT':
+      return 'Pagamento de fatura'
+    case 'RECURRING':
+      return 'Conta fixa'
+    default:
+      return 'Movimento interno'
+  }
 }

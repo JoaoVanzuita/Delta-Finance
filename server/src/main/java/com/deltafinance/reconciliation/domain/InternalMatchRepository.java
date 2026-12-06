@@ -21,6 +21,32 @@ public interface InternalMatchRepository extends JpaRepository<InternalMatch, UU
   boolean existsByUserIdAndKindAndDebitTransactionIdAndCreditTransactionId(
       UUID userId, InternalMatchKind kind, UUID debitTransactionId, UUID creditTransactionId);
 
+  boolean existsByUserIdAndKindAndDebitTransactionIdAndInvoiceId(
+      UUID userId, InternalMatchKind kind, UUID debitTransactionId, UUID invoiceId);
+
+  List<InternalMatch> findByUserIdAndStatusInOrderByCreatedAtDesc(
+      UUID userId, List<InternalMatchStatus> statuses);
+
+  List<InternalMatch> findByUserIdAndDebitTransactionIdOrderByCreatedAtDesc(
+      UUID userId, UUID debitTransactionId);
+
+  List<InternalMatch> findByUserIdAndCreditTransactionIdOrderByCreatedAtDesc(
+      UUID userId, UUID creditTransactionId);
+
+  /** Vínculos que oferecem decisão ao titular: sugestões e alvos ainda elegíveis. */
+  @Query(
+      """
+      select m from InternalMatch m
+       where m.userId = :userId
+         and m.status in :statuses
+         and (m.creditTransactionId in :transactionIds
+              or m.debitTransactionId in :transactionIds)
+      """)
+  List<InternalMatch> findByUserIdAndStatusesAndLegIn(
+      @Param("userId") UUID userId,
+      @Param("statuses") List<InternalMatchStatus> statuses,
+      @Param("transactionIds") List<UUID> transactionIds);
+
   /** Pares confirmados que usam qualquer uma das pernas informadas. */
   @Query(
       """

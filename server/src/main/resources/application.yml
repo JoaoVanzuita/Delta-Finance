@@ -102,6 +102,10 @@ springdoc:
     enabled: false
 
 delta:
+  matching:
+    # Confirma somente pares exatos e únicos ao concluir a importação. Desligar não impede
+    # consulta, decisão manual, desfazer nem revalidação de vínculos existentes.
+    auto-confirm: ${DELTA_MATCHING_AUTO_CONFIRM:true}
   deployment:
     # tls (padrão) ou lan-http. Em lan-http, o cookie de sessão usa
     # delta_session sem Secure e o HSTS não é enviado.

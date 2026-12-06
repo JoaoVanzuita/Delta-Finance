@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Drawer } from '@/components/ui/drawer'
 import { Alert } from '@/components/ui/alert'
 import { CategoryQuickEdit } from '@/features/transactions/components/CategoryQuickEdit'
+import { TransactionMatchingPanel } from '@/features/transactions/components/TransactionMatchingPanel'
 import { transactionsApi, type Transaction } from '@/lib/api/finance'
 import { ApiError } from '@/lib/api/problem'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
@@ -204,6 +205,11 @@ export function TransactionDetailDrawer({
               ) : null}
             </div>
           </section>
+
+          <TransactionMatchingPanel
+            transaction={display}
+            onChanged={() => void detailQuery.refetch()}
+          />
 
           <dl className="grid gap-x-4 gap-y-2 rounded-card border border-line bg-surface-muted p-4 text-body-sm sm:grid-cols-[160px_1fr]">
             <dt className="text-ink-muted">Conta</dt>

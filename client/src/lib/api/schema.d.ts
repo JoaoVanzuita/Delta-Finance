@@ -535,6 +535,28 @@ export interface paths {
         patch: operations["patchTransactionsId"];
         trace?: never;
     };
+    "/transactions/{id}/transfer-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Contrapartes possíveis para uma transferência ou pagamento
+         * @description Leitura pura limitada ao titular; uma coleção vazia é válida.
+         */
+        get: operations["getTransactionsIdTransferCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/transactions/{id}/category-history": {
         parameters: {
             query?: never;
@@ -939,7 +961,31 @@ export interface paths {
         /** Lista sugestões de movimentos internos */
         get: operations["getInternalMatches"];
         put?: never;
-        post?: never;
+        /**
+         * Registra uma transferência própria escolhida no detalhe
+         * @description Sem contraparte, aplica a categoria canônica de transferência; com contraparte, confirma a escolha USER. Exige Idempotency-Key.
+         */
+        post: operations["postInternalMatches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal-matches/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Desfaz um reconhecimento automático
+         * @description Rejeita o par, veta a mesma liquidação e reverte apenas os efeitos derivados. Repetir a intenção devolve o resultado já obtido.
+         */
+        post: operations["postInternalMatchesIdUndo"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1996,6 +2042,9 @@ export interface components {
             category: components["schemas"]["RecurringReference"] | null;
             version: number;
             inAgenda: boolean;
+            match?: components["schemas"]["RecurringMatchIdentity"] | null;
+            /** @enum {string|null} */
+            matchOrigin?: "AUTO" | "SUGGESTED" | "MANUAL" | null;
         };
         RecurringCoverage: {
             complete: boolean;
@@ -2767,6 +2816,40 @@ export interface components {
              * @description Vencimento da fatura da compra de cartão; é a data em que ela conta.
              */
             invoiceDueDate?: string | null;
+            /** @description Vínculo revisável e ações permitidas, calculados no servidor. */
+            matching?: components["schemas"]["TransactionMatching"] | null;
+        };
+        TransactionMatching: {
+            /** @enum {string} */
+            kind: "TRANSFER" | "CARD_PAYMENT" | "RECURRING";
+            /** @enum {string|null} */
+            origin?: "AUTO" | "USER" | "SUGGESTED" | "MANUAL" | null;
+            /** Format: uuid */
+            matchId?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            actions: ("CONFIRM" | "REJECT" | "UNDO")[];
+            reviewOptions?: components["schemas"]["TransactionReviewOption"][];
+        };
+        TransactionReviewOption: {
+            kind?: string;
+            origin?: string;
+            /** Format: uuid */
+            matchId?: string;
+            /** Format: uuid */
+            occurrenceId?: string;
+            /** Format: uuid */
+            transactionId?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            /** Format: uuid */
+            accountId?: string;
+            accountName?: string;
+            /** Format: date */
+            date?: string;
+            amount?: string;
+            currency?: string;
+            label?: string;
         };
         TransactionPage: {
             items: components["schemas"]["Transaction"][];
@@ -2779,6 +2862,29 @@ export interface components {
             total?: number | null;
             /** @description Cobertura do índice; nula fora de busca. */
             coverage?: components["schemas"]["SearchCoverage"] | null;
+            /**
+             * Format: int64
+             * @description Lançamentos revisáveis no mesmo recorte, contados antes da paginação.
+             */
+            toConfirmCount?: number;
+        };
+        TransferCandidate: {
+            /** @enum {string} */
+            kind: "TRANSFER" | "CARD_PAYMENT";
+            /** Format: uuid */
+            transactionId?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            /** Format: uuid */
+            accountId?: string;
+            accountName?: string;
+            /** Format: date */
+            date?: string;
+            amount?: string;
+            currency?: string;
+            /** Format: uuid */
+            matchId?: string;
+            label?: string;
         };
         SearchCoverage: {
             /**
@@ -3321,11 +3427,15 @@ export interface components {
             kind: "TRANSFER" | "CARD_PAYMENT";
             /** Format: uuid */
             debitTransactionId: string;
-            /** Format: uuid */
-            creditTransactionId: string;
+            creditTransactionId: string | null;
             score: number;
             /** @enum {string} */
-            status: "PENDING" | "CONFIRMED" | "REJECTED";
+            status: "PENDING" | "CONFIRMED" | "REJECTED" | "INVALIDATED";
+            /** @enum {string|null} */
+            origin?: "AUTO" | "USER" | null;
+            /** Format: uuid */
+            invoiceId?: string;
+            actions?: ("CONFIRM" | "REJECT" | "UNDO")[];
             reason?: string;
             /** Format: date-time */
             decidedAt?: string;
@@ -3352,6 +3462,23 @@ export interface components {
             amount: string;
             currency: string;
             status: string;
+        };
+        ManualMatchRequest: {
+            /** Format: uuid */
+            transactionId: string;
+            /**
+             * Format: uuid
+             * @description Ausente representa a escolha explícita de carteira não conectada.
+             */
+            counterpartTransactionId?: string | null;
+        };
+        ManualMatchOutcome: {
+            /** @enum {string} */
+            outcome: "MATCHED" | "CATEGORIZED";
+            /** Format: uuid */
+            transactionId: string;
+            /** Format: uuid */
+            matchId?: string;
         };
         InternalMatchPage: {
             items: components["schemas"]["InternalMatch"][];
@@ -3385,6 +3512,8 @@ export interface components {
             pendingExpenses?: string;
             /** @description Quantidade de movimentos internos aguardando confirmação do usuário. */
             pendingInternalMatches?: number;
+            /** @description Lançamentos revisáveis no período e na conta do card; no recorte múltiplo, todas as contas do período. */
+            toConfirmCount?: number;
             /**
              * Format: date-time
              * @description Sincronização bem-sucedida mais recente entre as conexões com contas/cartões incluídos no filtro; nulo quando nenhuma se aplica.
@@ -5282,6 +5411,8 @@ export interface operations {
                 uncategorized?: boolean;
                 /** @description Moeda ISO-4217; não converte nem soma valores. */
                 currency?: string;
+                /** @description Com true, retorna apenas lançamentos com decisão pendente no recorte. */
+                toConfirm?: boolean;
             };
             header?: never;
             path?: never;
@@ -5378,6 +5509,8 @@ export interface operations {
                 uncategorized?: boolean;
                 /** @description Moeda ISO-4217; não converte nem soma valores. */
                 currency?: string;
+                /** @description Aplica o recorte de lançamentos revisáveis antes da projeção. */
+                toConfirm?: boolean;
             };
             header?: never;
             path?: never;
@@ -5514,6 +5647,31 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getTransactionsIdTransferCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Alternativas do lançamento. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["TransferCandidate"][];
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     getTransactionsIdCategoryHistory: {
@@ -6293,7 +6451,7 @@ export interface operations {
     getInternalMatches: {
         parameters: {
             query?: {
-                status?: "PENDING" | "CONFIRMED" | "REJECTED";
+                status?: "PENDING" | "CONFIRMED" | "REJECTED" | "INVALIDATED";
                 limit?: components["parameters"]["Limit"];
                 cursor?: components["parameters"]["Cursor"];
             };
@@ -6321,6 +6479,63 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    postInternalMatches: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualMatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Resultado da escolha manual. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualMatchOutcome"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    postInternalMatchesIdUndo: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Correspondência rejeitada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalMatch"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     postInternalMatchesIdConfirm: {

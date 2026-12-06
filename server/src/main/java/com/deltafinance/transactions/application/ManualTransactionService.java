@@ -53,6 +53,7 @@ public class ManualTransactionService {
   private final CryptoService cryptoService;
   private final TransactionSearchIndexService searchIndexService;
   private final CategoryNatureGuard categoryNatureGuard;
+  private final ReconciliationAutomationPort reconciliationAutomation;
   private final AuditService auditService;
   private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
@@ -67,6 +68,7 @@ public class ManualTransactionService {
       CryptoService cryptoService,
       TransactionSearchIndexService searchIndexService,
       CategoryNatureGuard categoryNatureGuard,
+      ReconciliationAutomationPort reconciliationAutomation,
       AuditService auditService,
       ApplicationEventPublisher eventPublisher,
       Clock clock) {
@@ -79,6 +81,7 @@ public class ManualTransactionService {
     this.cryptoService = cryptoService;
     this.searchIndexService = searchIndexService;
     this.categoryNatureGuard = categoryNatureGuard;
+    this.reconciliationAutomation = reconciliationAutomation;
     this.auditService = auditService;
     this.eventPublisher = eventPublisher;
     this.clock = clock;
@@ -145,6 +148,9 @@ public class ManualTransactionService {
         "transaction",
         transaction.getId(),
         Map.of("type", type.name(), "source", TransactionSource.MANUAL.name()));
+    // A criação manual também pode completar um movimento interno; a sugestão nasce aqui, nunca
+    // na leitura da fila.
+    reconciliationAutomation.afterFinancialChange(userId);
     return queryService.get(userId, transaction.getId());
   }
 

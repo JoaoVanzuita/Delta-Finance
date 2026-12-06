@@ -10,6 +10,7 @@ import com.deltafinance.shared.errors.ValidationException;
 import com.deltafinance.shared.time.Clock;
 import com.deltafinance.transactions.application.SearchCoverage;
 import com.deltafinance.transactions.application.SearchCriteria;
+import com.deltafinance.transactions.application.TransactionMatchingService;
 import com.deltafinance.transactions.application.TransactionQueryService;
 import com.deltafinance.transactions.application.TransactionSearchQueryService;
 import com.deltafinance.transactions.config.SearchProperties;
@@ -51,6 +52,7 @@ public class TransactionSummaryService {
   private final ReportCategoryAggregator categoryAggregator;
   private final TransactionSearchQueryService searchQueryService;
   private final TransactionQueryService transactionQueryService;
+  private final TransactionMatchingService matchingService;
   private final SearchProperties searchProperties;
   private final Clock clock;
 
@@ -61,6 +63,7 @@ public class TransactionSummaryService {
       ReportCategoryAggregator categoryAggregator,
       TransactionSearchQueryService searchQueryService,
       TransactionQueryService transactionQueryService,
+      TransactionMatchingService matchingService,
       SearchProperties searchProperties,
       Clock clock) {
     this.queryResolver = queryResolver;
@@ -69,6 +72,7 @@ public class TransactionSummaryService {
     this.categoryAggregator = categoryAggregator;
     this.searchQueryService = searchQueryService;
     this.transactionQueryService = transactionQueryService;
+    this.matchingService = matchingService;
     this.searchProperties = searchProperties;
     this.clock = clock;
   }
@@ -78,6 +82,11 @@ public class TransactionSummaryService {
 
   /** {@code criteria.terms()} vazio significa lista sem busca textual. */
   public SummaryResult summary(UUID userId, SearchCriteria criteria) {
+    return summary(userId, criteria, false);
+  }
+
+  /** Com {@code toConfirm}, aplica o mesmo recorte de lançamentos revisáveis antes da projeção. */
+  public SummaryResult summary(UUID userId, SearchCriteria criteria, boolean toConfirm) {
     Period period = period(criteria);
     UUID category =
         criteria.uncategorized() ? SpendingCategories.UNCATEGORIZED_ID : criteria.categoryId();
@@ -95,6 +104,22 @@ public class TransactionSummaryService {
 
     List<ReportEntry> entries = entryAssembler.entries(userId, resolved);
     List<SpendingExclusion> exclusions = entryAssembler.exclusions(userId, resolved);
+    if (toConfirm) {
+      Set<UUID> reviewable = matchingService.reviewableTransactionIds(userId);
+      entries =
+          entries.stream()
+              .filter(
+                  entry ->
+                      entry.transactionId() != null && reviewable.contains(entry.transactionId()))
+              .toList();
+      exclusions =
+          exclusions.stream()
+              .filter(
+                  exclusion ->
+                      exclusion.transactionId() != null
+                          && reviewable.contains(exclusion.transactionId()))
+              .toList();
+    }
     if (criteria.terms().isEmpty()
         && entries.size() + exclusions.size() > searchProperties.getMaxAmountScan()) {
       throw tooLarge();

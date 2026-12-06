@@ -66,6 +66,8 @@ class TransactionSummaryServiceTest {
             new ReportCategoryAggregator(),
             search,
             transactions,
+            new com.deltafinance.transactions.application.TransactionMatchingService(
+                java.util.List.of()),
             properties,
             Clock.fixed(Instant.parse("2026-11-22T12:00:00Z"), ZoneId.of("America/Sao_Paulo")));
     when(resolver.resolve(any(), any()))

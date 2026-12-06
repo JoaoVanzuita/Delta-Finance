@@ -1,4 +1,4 @@
-import { createBrowserRouter, type RouteObject } from 'react-router'
+import { Navigate, createBrowserRouter, type RouteObject } from 'react-router'
 
 import { PublicLayout } from '@/components/layout/PublicLayout'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
@@ -24,7 +24,6 @@ import {
   ManualEntryPage,
   PreferencesPage,
   PrivacySettingsPage,
-  ReconciliationPage,
   SettingsPage,
   TransactionsPage,
   WealthPage,
@@ -107,7 +106,10 @@ export const routes: RouteObject[] = [
               { path: 'account', element: <AccountSettingsPage /> },
             ],
           },
-          { path: 'reconciliation', element: <ReconciliationPage /> },
+          {
+            path: 'reconciliation',
+            element: <Navigate to="/transactions?toConfirm=true" replace />,
+          },
         ],
       },
       { path: '*', element: <NotFoundRoute /> },

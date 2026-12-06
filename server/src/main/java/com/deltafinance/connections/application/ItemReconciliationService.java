@@ -17,7 +17,6 @@ import com.deltafinance.integrations.infrastructure.PluggyException;
 import com.deltafinance.integrations.infrastructure.PluggyModels;
 import com.deltafinance.integrations.infrastructure.PluggyUnauthorizedException;
 import com.deltafinance.investments.application.InvestmentImportService;
-import com.deltafinance.reconciliation.application.InternalMatchService;
 import com.deltafinance.shared.audit.AuditEventType;
 import com.deltafinance.shared.audit.AuditService;
 import com.deltafinance.shared.crypto.CryptoContext;
@@ -29,6 +28,7 @@ import com.deltafinance.shared.errors.NotFoundException;
 import com.deltafinance.shared.sync.SyncCancelledException;
 import com.deltafinance.shared.time.Clock;
 import com.deltafinance.transactions.application.ImportStats;
+import com.deltafinance.transactions.application.ReconciliationAutomationPort;
 import com.deltafinance.transactions.application.TransactionImportService;
 import java.time.Instant;
 import java.util.Map;
@@ -60,7 +60,7 @@ public class ItemReconciliationService {
   private final AuditService auditService;
   private final SyncRunRepository syncRunRepository;
   private final SyncStateService stateService;
-  private final InternalMatchService internalMatchService;
+  private final ReconciliationAutomationPort reconciliationAutomation;
   private final ConnectionCoverageService coverageService;
   private final ConnectionQualityRecorder qualityRecorder;
   private final com.deltafinance.investments.application.InvestmentCoverageService
@@ -80,7 +80,7 @@ public class ItemReconciliationService {
       AuditService auditService,
       SyncRunRepository syncRunRepository,
       SyncStateService stateService,
-      InternalMatchService internalMatchService,
+      ReconciliationAutomationPort reconciliationAutomation,
       ConnectionCoverageService coverageService,
       ConnectionQualityRecorder qualityRecorder,
       com.deltafinance.investments.application.InvestmentCoverageService investmentCoverage,
@@ -97,7 +97,7 @@ public class ItemReconciliationService {
     this.auditService = auditService;
     this.syncRunRepository = syncRunRepository;
     this.stateService = stateService;
-    this.internalMatchService = internalMatchService;
+    this.reconciliationAutomation = reconciliationAutomation;
     this.coverageService = coverageService;
     this.qualityRecorder = qualityRecorder;
     this.investmentCoverage = investmentCoverage;
@@ -209,7 +209,7 @@ public class ItemReconciliationService {
       integration.recordSyncSuccess(finishedAt);
       integrationService.save(integration);
       try {
-        internalMatchService.suggest(userId);
+        reconciliationAutomation.afterFinancialChange(userId);
       } catch (RuntimeException ignored) {
         // A reconexão continua válida mesmo se a geração de sugestões falhar.
       }

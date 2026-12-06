@@ -11,10 +11,18 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
 
 /** Vigência de edição, pausa, retomada e encerramento, preservando decisões. */
 class RecurringLifecycleIT extends RecurringTestBase {
+
+  @DynamicPropertySource
+  static void manualMatchingOnly(DynamicPropertyRegistry registry) {
+    // A suíte caracteriza a revisão manual da F07.
+    registry.add("delta.matching.auto-confirm", () -> "false");
+  }
 
   @Autowired private RecurringMaintenance maintenance;
 

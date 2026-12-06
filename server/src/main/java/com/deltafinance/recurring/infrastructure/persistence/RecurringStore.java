@@ -576,6 +576,17 @@ public class RecurringStore {
         occurrenceId);
   }
 
+  /** Pares vetados para nova automação: ignorados pelo titular ou desfeitos de vínculo AUTO. */
+  public List<UUID> vetoedAutoTransactionIds(UUID userId, UUID occurrenceId) {
+    return jdbc.queryForList(
+        "select transaction_id from recurring_match where user_id = ? and occurrence_id = ?"
+            + " and transaction_id is not null"
+            + " and (state = 'IGNORED' or (state = 'UNDONE' and origin = 'AUTO'))",
+        UUID.class,
+        userId,
+        occurrenceId);
+  }
+
   /** Vínculos de qualquer estado que citam os lançamentos. */
   public List<RecurringMatch> matchesByTransactions(UUID userId, Collection<UUID> transactionIds) {
     return matches(

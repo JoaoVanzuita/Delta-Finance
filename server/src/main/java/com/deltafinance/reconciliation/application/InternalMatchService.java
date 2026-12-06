@@ -53,6 +53,12 @@ public class InternalMatchService {
   /** Versão explícita dos critérios usados nas sugestões. */
   public static final String CRITERIA_VERSION = "v2";
 
+  /** Critério exato do reconhecimento automático. */
+  public static final String AUTO_CRITERIA_VERSION = "v1-auto";
+
+  private static final int TRANSFER_WINDOW_DAYS = 2;
+  private static final int CARD_PAYMENT_WINDOW_DAYS = 7;
+
   private static final BigDecimal MIN_TOLERANCE = new BigDecimal("0.01");
   private static final BigDecimal TOLERANCE_RATE = new BigDecimal("0.005");
   private static final BigDecimal THRESHOLD = new BigDecimal("80");
@@ -92,6 +98,7 @@ public class InternalMatchService {
   private final CategoryRepository categoryRepository;
   private final EncryptedValueReader encryptedValueReader;
   private final AuditService auditService;
+  private final InvoiceEvidencePort invoiceEvidencePort;
   private final Clock clock;
 
   public InternalMatchService(
@@ -101,6 +108,7 @@ public class InternalMatchService {
       CategoryRepository categoryRepository,
       EncryptedValueReader encryptedValueReader,
       AuditService auditService,
+      InvoiceEvidencePort invoiceEvidencePort,
       Clock clock) {
     this.transactionRepository = transactionRepository;
     this.accountRepository = accountRepository;
@@ -108,15 +116,13 @@ public class InternalMatchService {
     this.categoryRepository = categoryRepository;
     this.encryptedValueReader = encryptedValueReader;
     this.auditService = auditService;
+    this.invoiceEvidencePort = invoiceEvidencePort;
     this.clock = clock;
   }
 
   public CursorPage<InternalMatchView> list(
       UUID userId, String statusValue, int limit, String cursor) {
     InternalMatchStatus status = parseStatus(statusValue);
-    if (status == InternalMatchStatus.PENDING) {
-      suggest(userId);
-    }
     List<InternalMatch> all =
         matchRepository.findByUserIdAndStatusOrderByScoreDescCreatedAtAsc(userId, status);
     int pageSize = Math.min(100, Math.max(1, limit));
@@ -315,6 +321,347 @@ public class InternalMatchService {
     return matchRepository.countByUserIdAndStatus(userId, InternalMatchStatus.PENDING);
   }
 
+  /**
+   * Contrapartes plausíveis de um lançamento para a comparação no detalhe.
+   *
+   * <p>Usa a mesma tolerância das sugestões e devolve tanto lançamentos reais quanto faturas
+   * fechadas. Não grava nada; {@code matchId} só aparece quando o par já é uma sugestão pendente.
+   */
+  public List<com.deltafinance.transactions.application.TransferCandidatePort.TransferCandidate>
+      candidatesFor(UUID userId, UUID transactionId) {
+    Transaction anchor =
+        transactionRepository
+            .findByIdAndUserId(transactionId, userId)
+            .orElseThrow(com.deltafinance.shared.errors.NotFoundException::new);
+    BigDecimal anchorAmount = effectiveAmount(anchor);
+    if (anchorAmount == null || anchorAmount.signum() == 0) {
+      return List.of();
+    }
+    boolean debitSide = anchorAmount.signum() < 0;
+    LocalDate limit = clock.today().minusDays(LOOKBACK_DAYS);
+    List<Transaction> transactions =
+        transactionRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
+            .filter(
+                transaction ->
+                    transaction.getPostedOn() != null
+                        && !transaction.getPostedOn().isBefore(limit)
+                        && (transaction.getStatus() == TransactionStatus.POSTED
+                            || transaction.getStatus() == TransactionStatus.RECONCILED))
+            .toList();
+    Map<UUID, FinancialAccount> accounts = new HashMap<>();
+    for (FinancialAccount account : accountRepository.findByUserIdOrderByCreatedAtAsc(userId)) {
+      accounts.put(account.getId(), account);
+    }
+    List<InternalMatch> existing = matchRepository.findByUserIdOrderByCreatedAtDesc(userId);
+    Set<String> vetoedPairs = new HashSet<>();
+    Map<String, InternalMatch> pending = new HashMap<>();
+    Set<UUID> matchedLegs = new HashSet<>();
+    for (InternalMatch match : existing) {
+      if (match.getStatus() == InternalMatchStatus.REJECTED) {
+        vetoedPairs.add(pairKey(match.getDebitTransactionId(), match.getCreditTransactionId()));
+      }
+      if (match.getStatus() == InternalMatchStatus.CONFIRMED) {
+        matchedLegs.add(match.getDebitTransactionId());
+        if (match.getCreditTransactionId() != null) {
+          matchedLegs.add(match.getCreditTransactionId());
+        }
+      }
+      if (match.getStatus() == InternalMatchStatus.PENDING) {
+        pending.put(pairKey(match.getDebitTransactionId(), match.getCreditTransactionId()), match);
+      }
+    }
+    List<com.deltafinance.transactions.application.TransferCandidatePort.TransferCandidate> result =
+        new ArrayList<>();
+    for (Transaction other : transactions) {
+      if (other.getId().equals(anchor.getId())
+          || other.getAccountId().equals(anchor.getAccountId())
+          || matchedLegs.contains(other.getId())
+          || matchedLegs.contains(anchor.getId())) {
+        continue;
+      }
+      BigDecimal otherAmount = effectiveAmount(other);
+      if (otherAmount == null
+          || (debitSide ? otherAmount.signum() <= 0 : otherAmount.signum() >= 0)) {
+        continue;
+      }
+      Transaction debit = debitSide ? anchor : other;
+      Transaction credit = debitSide ? other : anchor;
+      FinancialAccount debitAccount = accounts.get(debit.getAccountId());
+      FinancialAccount creditAccount = accounts.get(credit.getAccountId());
+      PairEvaluation evaluation =
+          evaluatePair(
+              debit,
+              credit,
+              debitAccount,
+              creditAccount,
+              effectiveAmount(debit),
+              effectiveAmount(credit));
+      if (evaluation == null) {
+        continue;
+      }
+      String key = pairKey(debit.getId(), credit.getId());
+      if (vetoedPairs.contains(key)) {
+        continue;
+      }
+      InternalMatch match = pending.get(key);
+      result.add(
+          new com.deltafinance.transactions.application.TransferCandidatePort.TransferCandidate(
+              evaluation.kind().name(),
+              other.getId(),
+              null,
+              other.getAccountId(),
+              accountName(accounts.get(other.getAccountId())),
+              other.getPostedOn(),
+              Money.plain(otherAmount.abs()),
+              other.getCurrency(),
+              match == null ? null : match.getId(),
+              evaluation.kind() == InternalMatchKind.TRANSFER
+                  ? "Transferência entre contas"
+                  : "Pagamento de fatura"));
+    }
+    if (debitSide && anchor.getCurrency() != null && !anchor.getCurrency().isBlank()) {
+      for (InvoiceEvidencePort.InvoiceTarget target :
+          invoiceEvidencePort.closedTargets(
+              userId,
+              anchor.getCurrency(),
+              anchorAmount.abs(),
+              anchor.getPostedOn().minusDays(CARD_PAYMENT_WINDOW_DAYS),
+              anchor.getPostedOn().plusDays(CARD_PAYMENT_WINDOW_DAYS))) {
+        if (target.cardAccountId().equals(anchor.getAccountId())) {
+          continue;
+        }
+        result.add(
+            new com.deltafinance.transactions.application.TransferCandidatePort.TransferCandidate(
+                InternalMatchKind.CARD_PAYMENT.name(),
+                null,
+                target.invoiceId(),
+                target.cardAccountId(),
+                accountName(accounts.get(target.cardAccountId())),
+                target.dueDate(),
+                Money.plain(target.total()),
+                target.currency(),
+                null,
+                "Pagamento de fatura"));
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Candidatos exatos e inequívocos para confirmação automática.
+   *
+   * <p>Compara os dois sentidos antes de escolher qualquer par: só publica uma decisão quando o
+   * débito e o alvo têm exatamente um candidato elegível. Valores iguais, moeda conhecida e igual,
+   * sentidos opostos, janelas civis inclusivas e fonte importada compõem o critério. Vínculos já
+   * confirmados, vetos do titular e fatura já liquidada por outra evidência ficam de fora.
+   */
+  public List<ExactCandidate> exactCandidates(UUID userId) {
+    LocalDate limit = clock.today().minusDays(LOOKBACK_DAYS);
+    List<Transaction> transactions =
+        transactionRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
+            .filter(
+                transaction ->
+                    transaction.getPostedOn() != null
+                        && !transaction.getPostedOn().isBefore(limit)
+                        && (transaction.getStatus() == TransactionStatus.POSTED
+                            || transaction.getStatus() == TransactionStatus.RECONCILED))
+            .toList();
+    if (transactions.size() < 2) {
+      return List.of();
+    }
+    Map<UUID, FinancialAccount> accounts = new HashMap<>();
+    for (FinancialAccount account : accountRepository.findByUserIdOrderByCreatedAtAsc(userId)) {
+      accounts.put(account.getId(), account);
+    }
+    Map<UUID, BigDecimal> amounts = new HashMap<>();
+    for (Transaction transaction : transactions) {
+      amounts.put(transaction.getId(), effectiveAmount(transaction));
+    }
+    List<InternalMatch> existing = matchRepository.findByUserIdOrderByCreatedAtDesc(userId);
+    Set<UUID> matchedLegs = new HashSet<>();
+    Set<UUID> matchedInvoices = new HashSet<>();
+    for (InternalMatch match : existing) {
+      if (match.getStatus() != InternalMatchStatus.CONFIRMED) {
+        continue;
+      }
+      matchedLegs.add(match.getDebitTransactionId());
+      if (match.getCreditTransactionId() != null) {
+        matchedLegs.add(match.getCreditTransactionId());
+      }
+      if (match.getInvoiceId() != null) {
+        matchedInvoices.add(match.getInvoiceId());
+      }
+    }
+    Set<UUID> credits = new HashSet<>();
+    for (Transaction transaction : transactions) {
+      if (amounts.get(transaction.getId()).signum() > 0) {
+        credits.add(transaction.getId());
+      }
+    }
+    Set<UUID> cardPayments = invoiceEvidencePort.cardPaymentTransactionIds(userId, credits);
+
+    List<Edge> edges = new ArrayList<>();
+    List<Transaction> debits =
+        transactions.stream()
+            .filter(
+                transaction -> {
+                  BigDecimal amount = amounts.get(transaction.getId());
+                  FinancialAccount account = accounts.get(transaction.getAccountId());
+                  return amount.signum() < 0
+                      && account != null
+                      && account.getType() != AccountType.CREDIT;
+                })
+            .toList();
+    for (Transaction debit : debits) {
+      BigDecimal debitAmount = amounts.get(debit.getId()).abs();
+      FinancialAccount debitAccount = accounts.get(debit.getAccountId());
+      for (Transaction credit : transactions) {
+        BigDecimal creditAmount = amounts.get(credit.getId());
+        if (creditAmount.signum() <= 0
+            || debit.getId().equals(credit.getId())
+            || debit.getAccountId().equals(credit.getAccountId())
+            || matchedLegs.contains(debit.getId())
+            || matchedLegs.contains(credit.getId())
+            || debit.getSource() != com.deltafinance.transactions.domain.TransactionSource.IMPORTED
+            || credit.getSource()
+                != com.deltafinance.transactions.domain.TransactionSource.IMPORTED) {
+          continue;
+        }
+        FinancialAccount creditAccount = accounts.get(credit.getAccountId());
+        InternalMatchKind kind = kindOf(debitAccount, creditAccount);
+        if (kind == null
+            || !knownSameCurrency(debit, credit)
+            || debitAmount.compareTo(creditAmount) != 0) {
+          continue;
+        }
+        long dayDiff = dayDistance(debit, credit);
+        int window =
+            kind == InternalMatchKind.TRANSFER ? TRANSFER_WINDOW_DAYS : CARD_PAYMENT_WINDOW_DAYS;
+        if (dayDiff > window || vetoed(existing, kind, debit.getId(), credit.getId(), null)) {
+          continue;
+        }
+        if (kind == InternalMatchKind.CARD_PAYMENT
+            && !cardPayments.contains(credit.getId())
+            && creditAccount.getType() != AccountType.CREDIT) {
+          // Um crédito comum em conta corrente é transferência; o tipo já foi decidido acima.
+          continue;
+        }
+        edges.add(new Edge(kind, debit.getId(), credit.getId(), null, dayDiff));
+      }
+      if (matchedLegs.contains(debit.getId())
+          || debit.getSource() != com.deltafinance.transactions.domain.TransactionSource.IMPORTED
+          || debit.getCurrency() == null
+          || debit.getCurrency().isBlank()) {
+        continue;
+      }
+      List<InvoiceEvidencePort.InvoiceTarget> targets =
+          invoiceEvidencePort.closedTargets(
+              userId,
+              debit.getCurrency(),
+              debitAmount,
+              debit.getPostedOn().minusDays(CARD_PAYMENT_WINDOW_DAYS),
+              debit.getPostedOn().plusDays(CARD_PAYMENT_WINDOW_DAYS));
+      for (InvoiceEvidencePort.InvoiceTarget target : targets) {
+        if (matchedInvoices.contains(target.invoiceId())
+            || target.cardAccountId().equals(debit.getAccountId())
+            || target.total().compareTo(debitAmount) != 0
+            || !target.currency().equalsIgnoreCase(debit.getCurrency())
+            || vetoed(
+                existing,
+                InternalMatchKind.CARD_PAYMENT,
+                debit.getId(),
+                null,
+                target.invoiceId())) {
+          continue;
+        }
+        edges.add(
+            new Edge(
+                InternalMatchKind.CARD_PAYMENT,
+                debit.getId(),
+                null,
+                target.invoiceId(),
+                Math.abs(ChronoUnit.DAYS.between(debit.getPostedOn(), target.dueDate()))));
+      }
+    }
+    Map<UUID, Integer> debitDegree = new HashMap<>();
+    Map<UUID, Integer> creditDegree = new HashMap<>();
+    Map<UUID, Integer> invoiceDegree = new HashMap<>();
+    for (Edge edge : edges) {
+      debitDegree.merge(edge.debitId(), 1, Integer::sum);
+      if (edge.creditId() != null) {
+        creditDegree.merge(edge.creditId(), 1, Integer::sum);
+      }
+      if (edge.invoiceId() != null) {
+        invoiceDegree.merge(edge.invoiceId(), 1, Integer::sum);
+      }
+    }
+    List<ExactCandidate> result = new ArrayList<>();
+    for (Edge edge : edges) {
+      if (debitDegree.get(edge.debitId()) != 1) {
+        continue;
+      }
+      if (edge.creditId() != null && creditDegree.get(edge.creditId()) != 1) {
+        continue;
+      }
+      if (edge.invoiceId() != null && invoiceDegree.get(edge.invoiceId()) != 1) {
+        continue;
+      }
+      result.add(
+          new ExactCandidate(
+              edge.kind(),
+              edge.debitId(),
+              edge.creditId(),
+              edge.invoiceId(),
+              BigDecimal.valueOf(100).setScale(2),
+              AUTO_CRITERIA_VERSION,
+              edge.kind() == InternalMatchKind.TRANSFER
+                  ? "Transferência exata e única entre contas do titular."
+                  : "Pagamento de fatura exato e único."));
+    }
+    return result;
+  }
+
+  private static boolean knownSameCurrency(Transaction debit, Transaction credit) {
+    return debit.getCurrency() != null
+        && !debit.getCurrency().isBlank()
+        && credit.getCurrency() != null
+        && !credit.getCurrency().isBlank()
+        && debit.getCurrency().equalsIgnoreCase(credit.getCurrency());
+  }
+
+  private static long dayDistance(Transaction debit, Transaction credit) {
+    return Math.abs(ChronoUnit.DAYS.between(debit.getPostedOn(), credit.getPostedOn()));
+  }
+
+  private static boolean vetoed(
+      List<InternalMatch> existing,
+      InternalMatchKind kind,
+      UUID debitId,
+      UUID creditId,
+      UUID invoiceId) {
+    for (InternalMatch match : existing) {
+      if (match.getStatus() != InternalMatchStatus.REJECTED
+          || match.getKind() != kind
+          || !match.getDebitTransactionId().equals(debitId)) {
+        continue;
+      }
+      if (kind == InternalMatchKind.TRANSFER
+          && creditId != null
+          && creditId.equals(match.getCreditTransactionId())) {
+        return true;
+      }
+      // Um veto de pagamento bloqueia a automação do mesmo débito mesmo quando a evidência muda
+      // de fatura para crédito, ou vice-versa.
+      if (kind == InternalMatchKind.CARD_PAYMENT
+          && (invoiceId == null
+              || match.getInvoiceId() == null
+              || invoiceId.equals(match.getInvoiceId()))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Gera sugestões PENDING ainda inexistentes, de forma idempotente. */
   @Transactional
   public int suggest(UUID userId) {
@@ -332,10 +679,12 @@ public class InternalMatchService {
     for (FinancialAccount account : accountRepository.findByUserIdOrderByCreatedAtAsc(userId)) {
       accounts.put(account.getId(), account);
     }
-    // Um ajuste de sinal/valor na importação pode invalidar uma correspondência confirmada
-    // (por exemplo, pagamento de cartão que passou a ter o mesmo sinal dos demais débitos).
-    // Reabre esses pares antes de calcular candidatos para que a decisão seja refeita.
-    reopenInvalidConfirmedMatches(userId, accounts);
+    revalidateAfterImport(userId);
+    // As sugestões são propostas sem efeito financeiro e podem ser recalculadas quando chega um
+    // fato novo. Reconstruí-las mantém o empate determinístico e evita duplicidade por identidade.
+    matchRepository.deleteAllInBatch(
+        matchRepository.findByUserIdAndStatusOrderByScoreDescCreatedAtAsc(
+            userId, InternalMatchStatus.PENDING));
     if (transactions.size() < 2) {
       return 0;
     }
@@ -351,10 +700,15 @@ public class InternalMatchService {
     Set<String> knownPairs = new HashSet<>();
     Set<UUID> usedTransactions = new HashSet<>();
     for (InternalMatch match : existing) {
+      // A identidade invalidada continua reservada: a automação pode reabilitá-la, mas uma nova
+      // linha com o mesmo par violaria a unicidade.
       knownPairs.add(pairKey(match.getDebitTransactionId(), match.getCreditTransactionId()));
-      if (match.getStatus() != InternalMatchStatus.REJECTED) {
+      if (match.getStatus() == InternalMatchStatus.PENDING
+          || match.getStatus() == InternalMatchStatus.CONFIRMED) {
         usedTransactions.add(match.getDebitTransactionId());
-        usedTransactions.add(match.getCreditTransactionId());
+        if (match.getCreditTransactionId() != null) {
+          usedTransactions.add(match.getCreditTransactionId());
+        }
       }
     }
 
@@ -623,18 +977,25 @@ public class InternalMatchService {
   }
 
   /**
-   * Revalida correspondências automáticas confirmadas após uma atualização dos dados importados
-   * (sinal, valor ou tipo das pernas).
+   * Revalida vínculos confirmados após uma atualização dos dados importados.
    *
-   * <p>Pares que deixaram de fazer sentido são removidos e as transações voltam a {@code NONE};
-   * pares válidos recuperam {@code MATCHED} caso a transação tenha sido restaurada após uma remoção
-   * temporária na origem. Assim a exclusão dos totais continua ligada a uma correspondência
-   * confirmada, nunca apenas ao estado da transação.
+   * <p>Decisões automáticas que deixaram de atender ao critério exato são marcadas {@code
+   * INVALIDATED}, preservando a identidade, a origem e o motivo sanitizado para auditoria. Vínculos
+   * legados ou humanos conservam a política anterior e são removidos quando deixam de ser
+   * compatíveis. Em ambos os casos as transações voltam a {@code NONE} e pares válidos recuperam
+   * {@code MATCHED} quando a origem foi restaurada após uma remoção temporária.
    */
-  private void reopenInvalidConfirmedMatches(UUID userId, Map<UUID, FinancialAccount> accounts) {
+  public void revalidateAfterImport(UUID userId) {
+    Map<UUID, FinancialAccount> accounts = new HashMap<>();
+    for (FinancialAccount account : accountRepository.findByUserIdOrderByCreatedAtAsc(userId)) {
+      accounts.put(account.getId(), account);
+    }
     for (InternalMatch match : matchRepository.findByUserIdOrderByCreatedAtDesc(userId)) {
-      if (match.getStatus() != InternalMatchStatus.CONFIRMED
-          || !CRITERIA_VERSION.equals(match.getCriteriaVersion())) {
+      if (match.getStatus() != InternalMatchStatus.CONFIRMED) {
+        continue;
+      }
+      boolean automatic = match.isAutomatic();
+      if (!automatic && !CRITERIA_VERSION.equals(match.getCriteriaVersion())) {
         continue;
       }
       Transaction debit =
@@ -642,23 +1003,39 @@ public class InternalMatchService {
               .findByIdAndUserId(match.getDebitTransactionId(), userId)
               .orElse(null);
       Transaction credit =
-          transactionRepository
-              .findByIdAndUserId(match.getCreditTransactionId(), userId)
-              .orElse(null);
-      boolean invalid = debit == null || credit == null;
-      String reasonCode = invalid ? "LEG_MISSING" : null;
-      if (!invalid) {
-        FinancialAccount debitAccount = accounts.get(debit.getAccountId());
-        FinancialAccount creditAccount = accounts.get(credit.getAccountId());
-        BigDecimal debitAmount = effectiveAmount(debit);
-        BigDecimal creditAmount = effectiveAmount(credit);
-        invalid =
-            evaluatePair(debit, credit, debitAccount, creditAccount, debitAmount, creditAmount)
-                == null;
-        if (invalid) {
-          reasonCode =
-              revalidationFailureCode(
-                  debit, credit, debitAccount, creditAccount, debitAmount, creditAmount);
+          match.getCreditTransactionId() == null
+              ? null
+              : transactionRepository
+                  .findByIdAndUserId(match.getCreditTransactionId(), userId)
+                  .orElse(null);
+      boolean invalid;
+      String reasonCode;
+      if (match.getCreditTransactionId() == null) {
+        invalid = debit == null || !invoiceTargetValid(userId, match, debit);
+        reasonCode = invalid ? (debit == null ? "LEG_MISSING" : "INVOICE_TARGET_CHANGED") : null;
+      } else {
+        invalid = debit == null || credit == null;
+        reasonCode = invalid ? "LEG_MISSING" : null;
+        if (!invalid) {
+          FinancialAccount debitAccount = accounts.get(debit.getAccountId());
+          FinancialAccount creditAccount = accounts.get(credit.getAccountId());
+          BigDecimal debitAmount = effectiveAmount(debit);
+          BigDecimal creditAmount = effectiveAmount(credit);
+          invalid =
+              automatic
+                  ? !exactPairValid(
+                      debit, credit, debitAccount, creditAccount, debitAmount, creditAmount)
+                  : evaluatePair(
+                          debit, credit, debitAccount, creditAccount, debitAmount, creditAmount)
+                      == null;
+          if (invalid) {
+            reasonCode =
+                automatic
+                    ? automaticFailureReason(
+                        debit, credit, debitAccount, creditAccount, debitAmount, creditAmount)
+                    : revalidationFailureCode(
+                        debit, credit, debitAccount, creditAccount, debitAmount, creditAmount);
+          }
         }
       }
       if (!invalid) {
@@ -666,18 +1043,109 @@ public class InternalMatchService {
         ensureMatchedState(credit);
         continue;
       }
-      // A reavaliação por sincronização é auditada antes de remover o par: não há reversão
-      // silenciosa e o metadata contém apenas o código sanitizado do motivo, nunca descrição/valor.
       auditService.record(
           userId,
           AuditEventType.INTERNAL_MATCH_REOPENED,
           "internal_match",
           match.getId(),
-          Map.of("reasonCode", reasonCode));
-      matchRepository.delete(match);
+          Map.of("reasonCode", reasonCode, "origin", automatic ? "AUTO" : "USER"));
+      if (automatic) {
+        match.invalidate(clock.now(), reasonCode);
+        matchRepository.save(match);
+      } else {
+        matchRepository.delete(match);
+      }
       clearMatchedState(debit);
       clearMatchedState(credit);
     }
+  }
+
+  private static String automaticFailureReason(
+      Transaction debit,
+      Transaction credit,
+      FinancialAccount debitAccount,
+      FinancialAccount creditAccount,
+      BigDecimal debitAmount,
+      BigDecimal creditAmount) {
+    if (debitAccount == null || creditAccount == null) {
+      return "ACCOUNT_UNAVAILABLE";
+    }
+    if (debit.getAccountId().equals(credit.getAccountId())) {
+      return "SAME_ACCOUNT";
+    }
+    if (!knownSameCurrency(debit, credit)) {
+      return "CURRENCY_MISMATCH";
+    }
+    if (debit.getSource() != com.deltafinance.transactions.domain.TransactionSource.IMPORTED
+        || credit.getSource() != com.deltafinance.transactions.domain.TransactionSource.IMPORTED) {
+      return "SOURCE_CHANGED";
+    }
+    if (debitAmount == null || creditAmount == null) {
+      return "AMOUNT_UNAVAILABLE";
+    }
+    if (debitAmount.signum() >= 0 || creditAmount.signum() <= 0) {
+      return "SIGN_MISMATCH";
+    }
+    InternalMatchKind kind = kindOf(debitAccount, creditAccount);
+    if (kind == null) {
+      return "KIND_INCOMPATIBLE";
+    }
+    int window =
+        kind == InternalMatchKind.TRANSFER ? TRANSFER_WINDOW_DAYS : CARD_PAYMENT_WINDOW_DAYS;
+    if (dayDistance(debit, credit) > window) {
+      return "DATE_OUT_OF_WINDOW";
+    }
+    if (debitAmount.abs().compareTo(creditAmount) != 0) {
+      return "VALUE_CHANGED";
+    }
+    return "CRITERIA_MISMATCH";
+  }
+
+  private boolean invoiceTargetValid(UUID userId, InternalMatch match, Transaction debit) {
+    InvoiceEvidencePort.InvoiceTarget target =
+        invoiceEvidencePort.target(userId, match.getInvoiceId()).orElse(null);
+    if (target == null
+        || debit.getPostedOn() == null
+        || debit.getCurrency() == null
+        || debit.getCurrency().isBlank()) {
+      return false;
+    }
+    BigDecimal amount = effectiveAmount(debit).abs();
+    return target.currency().equalsIgnoreCase(debit.getCurrency())
+        && target.total().compareTo(amount) == 0
+        && !target.cardAccountId().equals(debit.getAccountId())
+        && Math.abs(ChronoUnit.DAYS.between(debit.getPostedOn(), target.dueDate()))
+            <= CARD_PAYMENT_WINDOW_DAYS;
+  }
+
+  private static boolean exactPairValid(
+      Transaction debit,
+      Transaction credit,
+      FinancialAccount debitAccount,
+      FinancialAccount creditAccount,
+      BigDecimal debitAmount,
+      BigDecimal creditAmount) {
+    if (debitAccount == null
+        || creditAccount == null
+        || debit.getAccountId().equals(credit.getAccountId())
+        || debitAccount.getType() == AccountType.CREDIT
+        || !knownSameCurrency(debit, credit)
+        || debit.getSource() != com.deltafinance.transactions.domain.TransactionSource.IMPORTED
+        || credit.getSource() != com.deltafinance.transactions.domain.TransactionSource.IMPORTED
+        || debitAmount == null
+        || creditAmount == null) {
+      return false;
+    }
+    InternalMatchKind kind = kindOf(debitAccount, creditAccount);
+    if (kind == null
+        || debitAmount.signum() >= 0
+        || creditAmount.signum() <= 0
+        || debitAmount.abs().compareTo(creditAmount) != 0) {
+      return false;
+    }
+    int window =
+        kind == InternalMatchKind.TRANSFER ? TRANSFER_WINDOW_DAYS : CARD_PAYMENT_WINDOW_DAYS;
+    return dayDistance(debit, credit) <= window;
   }
 
   private void ensureMatchedState(Transaction transaction) {
@@ -762,6 +1230,18 @@ public class InternalMatchService {
         .withoutPadding()
         .encodeToString((match.getScore() + "|" + match.getId()).getBytes(StandardCharsets.UTF_8));
   }
+
+  private record Edge(
+      InternalMatchKind kind, UUID debitId, UUID creditId, UUID invoiceId, long dayDistance) {}
+
+  public record ExactCandidate(
+      InternalMatchKind kind,
+      UUID debitId,
+      UUID creditId,
+      UUID invoiceId,
+      BigDecimal score,
+      String criteriaVersion,
+      String reason) {}
 
   private record Candidate(
       InternalMatchKind kind,

@@ -43,16 +43,19 @@ public class TransactionQueryService {
 
   private final TransactionRepository transactionRepository;
   private final TransactionViewAssembler viewAssembler;
+  private final TransactionMatchingService matchingService;
   private final EncryptedValueReader encryptedValueReader;
   private final OwnershipGuard ownershipGuard;
 
   public TransactionQueryService(
       TransactionRepository transactionRepository,
       TransactionViewAssembler viewAssembler,
+      TransactionMatchingService matchingService,
       EncryptedValueReader encryptedValueReader,
       OwnershipGuard ownershipGuard) {
     this.transactionRepository = transactionRepository;
     this.viewAssembler = viewAssembler;
+    this.matchingService = matchingService;
     this.encryptedValueReader = encryptedValueReader;
     this.ownershipGuard = ownershipGuard;
   }
@@ -71,6 +74,54 @@ public class TransactionQueryService {
       String currency,
       BigDecimal minAmount,
       BigDecimal maxAmount) {
+    return list(
+        userId,
+        pageRequest,
+        accountId,
+        categoryId,
+        uncategorized,
+        status,
+        type,
+        source,
+        from,
+        to,
+        currency,
+        minAmount,
+        maxAmount,
+        false);
+  }
+
+  public CursorPage<TransactionView> list(
+      UUID userId,
+      PageRequest pageRequest,
+      UUID accountId,
+      UUID categoryId,
+      boolean uncategorized,
+      String status,
+      String type,
+      String source,
+      LocalDate from,
+      LocalDate to,
+      String currency,
+      BigDecimal minAmount,
+      BigDecimal maxAmount,
+      boolean toConfirm) {
+    if (toConfirm) {
+      return listReviewable(
+          userId,
+          pageRequest,
+          accountId,
+          categoryId,
+          uncategorized,
+          status,
+          type,
+          source,
+          from,
+          to,
+          currency,
+          minAmount,
+          maxAmount);
+    }
     validateAmountRange(minAmount, maxAmount);
     Cursor cursor = decode(pageRequest.cursor());
     TransactionStatus parsedStatus = parse(TransactionStatus.class, status, "status");
@@ -255,6 +306,125 @@ public class TransactionQueryService {
       scan = new Cursor(last.getPostedOn(), last.getId());
     }
     return matches;
+  }
+
+  /** Contagem de casos revisáveis do recorte, antes da paginação. */
+  public long countReviewable(
+      UUID userId,
+      UUID accountId,
+      UUID categoryId,
+      boolean uncategorized,
+      String status,
+      String type,
+      String source,
+      LocalDate from,
+      LocalDate to,
+      String currency,
+      BigDecimal minAmount,
+      BigDecimal maxAmount) {
+    return reviewableTransactions(
+            userId,
+            accountId,
+            categoryId,
+            uncategorized,
+            status,
+            type,
+            source,
+            from,
+            to,
+            currency,
+            minAmount,
+            maxAmount)
+        .size();
+  }
+
+  private CursorPage<TransactionView> listReviewable(
+      UUID userId,
+      PageRequest pageRequest,
+      UUID accountId,
+      UUID categoryId,
+      boolean uncategorized,
+      String status,
+      String type,
+      String source,
+      LocalDate from,
+      LocalDate to,
+      String currency,
+      BigDecimal minAmount,
+      BigDecimal maxAmount) {
+    List<Transaction> all =
+        reviewableTransactions(
+            userId,
+            accountId,
+            categoryId,
+            uncategorized,
+            status,
+            type,
+            source,
+            from,
+            to,
+            currency,
+            minAmount,
+            maxAmount);
+    Cursor cursor = decode(pageRequest.cursor());
+    List<Transaction> rows =
+        all.stream()
+            .filter(
+                transaction ->
+                    cursor == null
+                        || transaction.getPostedOn().isBefore(cursor.postedOn())
+                        || (transaction.getPostedOn().equals(cursor.postedOn())
+                            && transaction.getId().toString().compareTo(cursor.id().toString())
+                                < 0))
+            .limit(pageRequest.limit() + 1L)
+            .toList();
+    return toPage(userId, rows, pageRequest.limit());
+  }
+
+  private List<Transaction> reviewableTransactions(
+      UUID userId,
+      UUID accountId,
+      UUID categoryId,
+      boolean uncategorized,
+      String status,
+      String type,
+      String source,
+      LocalDate from,
+      LocalDate to,
+      String currency,
+      BigDecimal minAmount,
+      BigDecimal maxAmount) {
+    validateAmountRange(minAmount, maxAmount);
+    Set<UUID> ids = matchingService.reviewableTransactionIds(userId);
+    if (ids.isEmpty()) {
+      return List.of();
+    }
+    TransactionStatus parsedStatus = parse(TransactionStatus.class, status, "status");
+    TransactionType parsedType = parse(TransactionType.class, type, "type");
+    TransactionSource parsedSource = parse(TransactionSource.class, source, "origin");
+    List<Transaction> rows = transactionRepository.findByUserIdAndIdIn(userId, ids);
+    return rows.stream()
+        .filter(
+            transaction ->
+                (accountId == null || accountId.equals(transaction.getAccountId()))
+                    && (categoryId == null || categoryId.equals(transaction.getCategoryId()))
+                    && (!uncategorized || transaction.getCategoryId() == null)
+                    && (parsedStatus == null || parsedStatus == transaction.getStatus())
+                    && (parsedType == null || parsedType == transaction.getType())
+                    && (parsedSource == null || parsedSource == transaction.getSource())
+                    && (from == null || !transaction.getPostedOn().isBefore(from))
+                    && (to == null || !transaction.getPostedOn().isAfter(to))
+                    && (currency == null
+                        || currency.isBlank()
+                        || currency.equalsIgnoreCase(transaction.getCurrency()))
+                    && withinRange(effectiveAmount(transaction), minAmount, maxAmount))
+        .sorted(
+            java.util.Comparator.comparing(Transaction::getPostedOn)
+                .reversed()
+                .thenComparing(
+                    transaction -> transaction.getId().toString(),
+                    java.util.Comparator.reverseOrder()))
+        .toList();
   }
 
   private CursorPage<TransactionView> toPage(UUID userId, List<Transaction> rows, int limit) {

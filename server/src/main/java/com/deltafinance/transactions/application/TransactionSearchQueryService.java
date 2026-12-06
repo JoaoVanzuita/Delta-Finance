@@ -52,6 +52,7 @@ public class TransactionSearchQueryService {
   private final EncryptedValueReader encryptedValueReader;
   private final SearchRateLimiter rateLimiter;
   private final SearchProperties properties;
+  private final TransactionMatchingService matchingService;
 
   public TransactionSearchQueryService(
       JdbcTemplate jdbcTemplate,
@@ -61,7 +62,8 @@ public class TransactionSearchQueryService {
       IndexHmacService hmacService,
       EncryptedValueReader encryptedValueReader,
       SearchRateLimiter rateLimiter,
-      SearchProperties properties) {
+      SearchProperties properties,
+      TransactionMatchingService matchingService) {
     this.jdbcTemplate = jdbcTemplate;
     this.transactionRepository = transactionRepository;
     this.viewAssembler = viewAssembler;
@@ -70,6 +72,7 @@ public class TransactionSearchQueryService {
     this.encryptedValueReader = encryptedValueReader;
     this.rateLimiter = rateLimiter;
     this.properties = properties;
+    this.matchingService = matchingService;
   }
 
   public record SearchResult(
@@ -80,11 +83,22 @@ public class TransactionSearchQueryService {
       SearchCoverage coverage) {}
 
   public SearchResult search(UUID userId, PageRequest pageRequest, SearchCriteria criteria) {
+    return search(userId, pageRequest, criteria, false);
+  }
+
+  public SearchResult search(
+      UUID userId, PageRequest pageRequest, SearchCriteria criteria, boolean toConfirm) {
     if (criteria.terms().isEmpty()) {
       throw new ValidationException("q", "Informe um termo de busca.");
     }
+    java.util.Set<UUID> reviewable =
+        toConfirm ? matchingService.reviewableTransactionIds(userId) : null;
+    if (reviewable != null && reviewable.isEmpty()) {
+      SearchCoverage coverage = admit(userId);
+      return new SearchResult(List.of(), null, false, 0, coverage);
+    }
     SearchCoverage coverage = admit(userId);
-    FilterSql filter = buildFilter(userId, criteria);
+    FilterSql filter = buildFilter(userId, criteria, reviewable);
     boolean amountRange = criteria.minAmount() != null || criteria.maxAmount() != null;
     if (amountRange) {
       return searchWithAmountRange(userId, pageRequest, criteria, filter, coverage);
@@ -240,10 +254,25 @@ public class TransactionSearchQueryService {
   }
 
   private FilterSql buildFilter(UUID userId, SearchCriteria criteria) {
+    return buildFilter(userId, criteria, null);
+  }
+
+  private FilterSql buildFilter(
+      UUID userId, SearchCriteria criteria, java.util.Collection<UUID> reviewable) {
     StringBuilder sql =
         new StringBuilder("select t.id, t.posted_on from transaction t where t.user_id = ?");
     List<Object> args = new ArrayList<>();
     args.add(userId);
+    if (reviewable != null) {
+      if (reviewable.isEmpty()) {
+        sql.append(" and false");
+      } else {
+        sql.append(" and t.id in (");
+        sql.append(String.join(",", java.util.Collections.nCopies(reviewable.size(), "?")));
+        sql.append(")");
+        args.addAll(reviewable);
+      }
+    }
     if (criteria.accountId() != null) {
       sql.append(" and t.account_id = ?");
       args.add(criteria.accountId());
