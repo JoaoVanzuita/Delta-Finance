@@ -45,6 +45,21 @@ for (const width of [375, 1280]) {
   })
 }
 
+test('a lista abre o cartão no mês selecionado e preserva a URL', async ({ page }) => {
+  await installMockApi(page)
+  await page.goto('/accounts?month=2026-11')
+
+  const card = page.getByRole('article').filter({ hasText: 'Cartão Alfa' })
+  const openCard = card.getByRole('link', { name: 'Abrir cartão' })
+  await expect(openCard).toHaveAttribute('href', '/cards/acc-card?month=2026-11')
+  await openCard.click()
+
+  await expect(page).toHaveURL(/\/cards\/acc-card\?month=2026-11$/)
+  await expect(page.getByRole('button', { name: /Escolher mês, novembro de 2026/ })).toBeVisible()
+  await expect(page.getByText(/ciclos vencem neste mês/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Cartão Alfa' })).toBeVisible()
+})
+
 test('preserva limite parcial legado, trata detalhe indisponível e expiração', async ({ page }) => {
   await installMockApi(page)
   const list = page.waitForRequest((request) => {

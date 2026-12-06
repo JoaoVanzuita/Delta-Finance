@@ -19,8 +19,6 @@ import {
   DashboardPage,
   GoalsPage,
   IntegrationSetupPage,
-  InvoiceDetailPage,
-  InvoicesPage,
   InvestmentsPage,
   ManualAccountPage,
   ManualEntryPage,
@@ -33,6 +31,7 @@ import {
 } from './lazy-pages'
 import { RootLayout } from './RootLayout'
 import { RouteError } from './RouteError'
+import { CardInvoicesRedirect, InvoiceLegacyRedirect } from './legacy-redirects'
 import { CardsRedirect, InvestmentsLayout, PlanningLayout } from './section-layouts'
 
 /**
@@ -74,8 +73,9 @@ export const routes: RouteObject[] = [
           { path: 'accounts/:id/edit', element: <ManualAccountPage /> },
           { path: 'cards', element: <CardsRedirect /> },
           { path: 'cards/:accountId', element: <CardDetailPage /> },
-          { path: 'cards/:accountId/invoices', element: <InvoicesPage /> },
-          { path: 'invoices/:id', element: <InvoiceDetailPage /> },
+          // URLs antigas continuam válidas como adaptadores para a página mensal (F18 remove).
+          { path: 'cards/:accountId/invoices', element: <CardInvoicesRedirect /> },
+          { path: 'invoices/:id', element: <InvoiceLegacyRedirect /> },
           {
             element: <PlanningLayout />,
             children: [

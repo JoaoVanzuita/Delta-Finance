@@ -193,14 +193,16 @@ describe('painel de cartões', () => {
     )
     expect(within(card as HTMLElement).getByText('VISA · PLATINUM · •••• 1234')).toBeInTheDocument()
     expect(within(card as HTMLElement).getByText('R$ 4.820,00')).toBeInTheDocument()
-    expect(within(card as HTMLElement).getByRole('link', { name: 'Abrir cartão' })).toHaveAttribute(
-      'href',
-      '/cards/card-1',
-    )
-    expect(within(card as HTMLElement).getByRole('link', { name: 'Faturas' })).toHaveAttribute(
-      'href',
-      '/cards/card-1/invoices',
-    )
+    expect(
+      within(card as HTMLElement)
+        .getByRole('link', { name: 'Abrir cartão' })
+        .getAttribute('href'),
+    ).toMatch(/^\/cards\/card-1\?month=\d{4}-\d{2}$/)
+    expect(
+      within(card as HTMLElement)
+        .getByRole('link', { name: 'Faturas' })
+        .getAttribute('href'),
+    ).toMatch(/^\/cards\/card-1\/invoices\?month=\d{4}-\d{2}$/)
 
     expect(screen.getByText('Ciclo não configurado')).toBeInTheDocument()
     expect(screen.getByText(/2 compras sem fatura/)).toBeInTheDocument()

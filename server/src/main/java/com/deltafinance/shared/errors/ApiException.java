@@ -1,8 +1,9 @@
 package com.deltafinance.shared.errors;
 
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 
-/** Exceção de aplicação que carrega status HTTP e código estável. */
+/** Exceção de aplicação que carrega status HTTP, código estável e extensões tipadas. */
 public class ApiException extends RuntimeException {
 
   private final HttpStatus status;
@@ -26,5 +27,10 @@ public class ApiException extends RuntimeException {
 
   public String code() {
     return code;
+  }
+
+  /** Extensões adicionais do ProblemDetail; vazio por padrão. */
+  public Map<String, Object> properties() {
+    return Map.of();
   }
 }

@@ -1046,6 +1046,85 @@ export async function installMockApi(
       return json(route, 200, { ...(db.internalMatches[0] ?? {}), status: 'REJECTED' })
     }
 
+    // Faturas: consulta mensal por vencimento (F12).
+    if (path.startsWith('/cards/') && path.includes('/invoices/by-month/') && method === 'GET') {
+      const parts = path.split('/')
+      const accountId = parts[2] ?? ''
+      const month = parts[5] ?? ''
+      const invoiceId = new URL(route.request().url()).searchParams.get('invoiceId')
+      const cardInvoices = db.invoices.filter(
+        (invoice) => invoice.cardAccountId === accountId && invoice.dueDate,
+      )
+      const sameMonth = cardInvoices
+        .filter((invoice) => invoice.dueDate.slice(0, 7) === month)
+        .sort(
+          (left, right) =>
+            left.dueDate.localeCompare(right.dueDate) ||
+            left.cycleStart.localeCompare(right.cycleStart) ||
+            left.id.localeCompare(right.id),
+        )
+      if (sameMonth.length === 0) {
+        let nearest: (typeof cardInvoices)[number] | undefined
+        let best = Number.POSITIVE_INFINITY
+        for (const candidate of cardInvoices) {
+          const [year = 0, number = 0] = candidate.dueDate.slice(0, 7).split('-').map(Number)
+          const [targetYear = 0, targetNumber = 0] = month.split('-').map(Number)
+          const distance = Math.abs((year - targetYear) * 12 + (number - targetNumber))
+          const previous = `${year}-${number}` < month
+          if (
+            distance < best ||
+            (distance === best &&
+              previous &&
+              nearest !== undefined &&
+              !(nearest.dueDate.slice(0, 7) < month))
+          ) {
+            best = distance
+            nearest = candidate
+          }
+        }
+        return route.fulfill({
+          status: 404,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            type: 'urn:delta-finance:error:invoice_month_not_found',
+            title: 'Not Found',
+            status: 404,
+            code: 'INVOICE_MONTH_NOT_FOUND',
+            detail: 'Sem fatura neste mês.',
+            ...(nearest
+              ? {
+                  nearestInvoice: {
+                    id: nearest.id,
+                    dueDate: nearest.dueDate,
+                    cycleStart: nearest.cycleStart,
+                  },
+                }
+              : {}),
+          }),
+        })
+      }
+      const selected = invoiceId ? sameMonth.find((item) => item.id === invoiceId) : sameMonth[0]
+      if (!selected) return notFound(route)
+      const items = selected.items ?? []
+      const purchasesTotal = items
+        .filter((item) => item.kind === 'PURCHASE' || item.kind === 'INSTALLMENT')
+        .reduce((total, item) => total + Number(item.amount), 0)
+        .toFixed(2)
+      return json(route, 200, {
+        ...selected,
+        items,
+        payments: selected.payments ?? [],
+        paymentPairs: selected.paymentPairs ?? [],
+        sameMonthInvoices: sameMonth.map((invoice) => ({
+          id: invoice.id,
+          dueDate: invoice.dueDate,
+          cycleStart: invoice.cycleStart,
+        })),
+        purchasesTotal: (selected as { officialOnly?: boolean }).officialOnly
+          ? null
+          : purchasesTotal,
+      })
+    }
     // Faturas.
     if (path.startsWith('/cards/') && path.endsWith('/invoices') && method === 'GET') {
       const accountId = path.split('/')[2]

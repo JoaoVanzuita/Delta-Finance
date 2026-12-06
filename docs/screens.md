@@ -239,20 +239,43 @@
 ### Detalhe do cartão (`/cards/:accountId`)
 
 - **Arquivo:** `features/cards/pages/CardDetailPage.tsx` · protegida.
-- **Propósito:** página do cartão em abas `Resumo`, `Faturas`, `Transações` e
-  `Configurações`, preservadas em `?tab=`.
-- **Resumo:** saldo devedor, limite, disponível, utilizado, próximo vencimento,
-  crédito acumulado, compras não alocadas e fatura atual/última.
-- **Faturas:** fatura atual somente `OPEN`; histórico separado; link para a página
-  completa de faturas.
-- **Transações:** últimas transações do cartão.
-- **Configurações:** identificação e ciclo (`CardCycleSettings`).
+- **Propósito:** cartão e fatura do mês em uma única página. O mês da URL
+  (`?month=AAAA-MM`) é o **mês de vencimento**; sem mês válido, aplica o padrão
+  da F09. `?invoiceId=` seleciona um ciclo quando dois vencem no mesmo mês.
+- **Cabeçalho e resumo:** nome e proveniência, limite total, utilizado (com
+  qualificação de estimativa), disponível e saldo devedor. O seletor mensal é o
+  mesmo `MonthStepper` das demais telas.
+- **Fatura do mês:** situação, vencimento, total da fatura, total de compras
+  (bruto e autoritativo), pago, saldo devedor e crédito aplicado. O item conserva
+  a data original da compra, parcelas, sinais e efeitos. A ação de pagamento usa
+  o ID da fatura selecionada, mantém a chave de idempotência e relê as consultas.
+- **Mês vazio:** mantém cabeçalho e seletor e oferece a fatura disponível mais
+  próxima (menor afastamento em meses civis; anterior no empate). A URL só muda
+  por ação do titular; sem histórico, orienta a primeira fatura.
+- **Ciclos coincidentes:** exibe as referências do mês e grava `invoiceId` na
+  URL, limpando destaques e alvo de pagamento anteriores.
+- **Compras sem fatura:** seção recolhida com contagens do overview do cartão e
+  amostra paginada de movimentos, link para Transações e créditos não alocados.
+- **Ajustes:** engrenagem abre uma gaveta com identificação (`DisplayNameEditor`)
+  e `CardCycleSettings`. Ciclo oficial completo dispensa as datas; salvar apenas
+  o limite conserva a origem. Fechar a gaveta devolve o foco à engrenagem.
+- **URLs antigas:** `?tab=transactions` mostra os movimentos do cartão;
+  `?tab=settings` abre a gaveta; `?tab=summary` e `?tab=invoices` caem na página
+  mensal.
 - **API:** `GET /api/v1/accounts/{id}`, `GET /api/v1/cards/overview`,
-  `GET /api/v1/cards/{accountId}/invoices`,
-  `GET /api/v1/transactions?accountId=&limit=100`.
+  `GET /api/v1/cards/{accountId}/invoices/by-month/{month}`,
+  `GET /api/v1/transactions?accountId=&limit=100` (sob demanda).
 - **Multi-moeda:** todos os valores usam `account.currency`.
 - **Funcionalidades:** [Cartões](features.md#8-cartões-de-crédito),
   [Faturas](features.md#11-faturas-de-cartão).
+
+### Faturas do cartão (URL legada)
+
+- **Rota:** `/cards/:accountId/invoices` · adaptador em
+  `app/legacy-redirects.tsx`.
+- **Propósito:** preservar favoritos e links antigos. Redireciona com `replace`
+  para `/cards/:accountId?month=...`, traduzindo `tab=settings` para a gaveta e
+  `tab=transactions` para a consulta de movimentos. A rota será removida na F18.
 
 ---
 
@@ -366,10 +389,12 @@
 
 ## Faturas
 
-### Faturas do cartão (`/cards/:accountId/invoices`)
+### Faturas do cartão — componente legado
 
-- **Arquivo:** `features/invoices/pages/InvoicesPage.tsx` · protegida.
-- **Propósito:** faturas do cartão em abas `Fatura atual`, `Histórico`,
+- **Arquivo:** `features/invoices/pages/InvoicesPage.tsx` · mantido para
+  compatibilidade de código; a rota `/cards/:accountId/invoices` agora é um
+  adaptador para a página mensal do cartão.
+- **Propósito original:** faturas do cartão em abas `Fatura atual`, `Histórico`,
   `Compras pendentes` e `Configurações`, preservadas em `?tab=`.
 - **Fatura atual:** somente `OPEN`; resumo de total, pago, saldo devedor,
   pendentes, mínimo e crédito aplicado.
@@ -388,7 +413,11 @@
 
 ### Detalhe da fatura (`/invoices/:id`)
 
-- **Arquivo:** `features/invoices/pages/InvoiceDetailPage.tsx` · protegida.
+- **Arquivo:** `features/invoices/pages/InvoiceDetailPage.tsx` · protegida;
+  a rota `/invoices/:id` resolve o detalhe autorizado e redireciona com `replace`
+  para `/cards/:accountId?month=<vencimento>&invoiceId=<id>`, preservando
+  `itemId`, `paymentId` e `returnTo` interno de `/budgets`. 404 não redireciona
+  para cartão arbitrário; falha transitória permite repetir.
 - **Propósito:** detalhe de uma fatura — status, conciliação com a Bill oficial,
   compras pendentes, itens e pagamentos.
 - **Hierarquia:** `PageHeader` fornece o único `h1` (“Detalhe da fatura” ou

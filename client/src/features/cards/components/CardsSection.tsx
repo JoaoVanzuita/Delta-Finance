@@ -20,6 +20,7 @@ import {
 } from '@/lib/format'
 import { CARD_STATUS_LABELS, INVOICE_STATUS_LABELS } from '@/lib/labels'
 import { queryKeys } from '@/lib/query-keys'
+import { useMonthParam } from '@/lib/month/useMonthParam'
 import { cn } from '@/lib/cn'
 import { ApiError } from '@/lib/api/problem'
 import { ConnectInstitutionLink } from '@/features/integration/components/ConnectInstitutionLink'
@@ -161,8 +162,10 @@ export function CardsSection() {
 }
 
 function CardTile({ card }: { readonly card: CardOverviewItem }) {
+  const { month } = useMonthParam('monthly')
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [paymentNotice, setPaymentNotice] = useState<string | null>(null)
+  const cardMonthHref = `/cards/${card.accountId}?month=${encodeURIComponent(month)}`
   const utilization = card.utilization == null ? null : Number(card.utilization)
   const hasOverdueInvoice = card.nextDueInvoice?.status === 'OVERDUE'
   const current = invoiceIsCurrent(card.currentInvoice) ? card.currentInvoice : null
@@ -215,7 +218,7 @@ function CardTile({ card }: { readonly card: CardOverviewItem }) {
             Sem fechamento e vencimento, as compras ficam não alocadas e não geram faturas.
           </p>
           <Link
-            to={`/cards/${card.accountId}/invoices?tab=settings`}
+            to={`${cardMonthHref}&tab=settings`}
             className="inline-flex min-h-11 items-center rounded-control border border-line bg-surface px-3 text-caption font-semibold text-ink hover:bg-surface-muted"
           >
             Configurar ciclo
@@ -360,10 +363,7 @@ function CardTile({ card }: { readonly card: CardOverviewItem }) {
       ) : null}
 
       <div className="mt-auto flex flex-wrap gap-2">
-        <Link
-          to={`/cards/${card.accountId}`}
-          className={cn(buttonVariants({ variant: 'primary', size: 'sm' }))}
-        >
+        <Link to={cardMonthHref} className={cn(buttonVariants({ variant: 'primary', size: 'sm' }))}>
           Abrir cartão
         </Link>
         {payableInvoice ? (
@@ -385,7 +385,7 @@ function CardTile({ card }: { readonly card: CardOverviewItem }) {
           </Link>
         ) : null}
         <Link
-          to={`/cards/${card.accountId}/invoices`}
+          to={`/cards/${card.accountId}/invoices?month=${encodeURIComponent(month)}`}
           className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }))}
         >
           Faturas

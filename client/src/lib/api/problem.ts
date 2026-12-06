@@ -10,6 +10,13 @@ export interface ProblemFieldError {
   readonly message: string
 }
 
+/** Referência de fatura usada na extensão do Problem de mês vazio. */
+export interface InvoiceReferenceLike {
+  readonly id: string
+  readonly dueDate: string
+  readonly cycleStart: string
+}
+
 export interface ProblemDetails {
   readonly type: string
   readonly title: string
@@ -19,6 +26,27 @@ export interface ProblemDetails {
   readonly code?: string
   readonly requestId?: string
   readonly errors?: readonly ProblemFieldError[]
+  readonly nearestInvoice?: InvoiceReferenceLike
+}
+
+export const INVOICE_MONTH_NOT_FOUND = 'INVOICE_MONTH_NOT_FOUND'
+
+/**
+ * Fatura vizinha oferecida por um mês vazio. O servidor só a envia após validar
+ * a posse do cartão; o cliente ainda valida a forma antes de exibir.
+ */
+export function nearestInvoiceOf(error: ApiError): InvoiceReferenceLike | undefined {
+  const value = error.problem?.nearestInvoice
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    typeof value.id !== 'string' ||
+    typeof value.dueDate !== 'string' ||
+    typeof value.cycleStart !== 'string'
+  ) {
+    return undefined
+  }
+  return value
 }
 
 export const NETWORK_ERROR = 'NETWORK_ERROR'

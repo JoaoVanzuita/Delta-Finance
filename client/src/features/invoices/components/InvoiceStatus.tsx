@@ -51,25 +51,25 @@ export function InvoiceStatus({ invoice, creditBalance, currency = 'BRL' }: Invo
       </div>
 
       <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-card border border-line bg-surface-muted p-3">
+        <div className="min-w-0 rounded-card border border-line bg-surface-muted p-3">
           <dt className="text-xs text-ink-muted">Total</dt>
           <dd className="numeric mt-1 text-sm font-semibold text-ink">
             {formatMoney(invoice.total, currency)}
           </dd>
         </div>
-        <div className="rounded-card border border-line bg-surface-muted p-3">
+        <div className="min-w-0 rounded-card border border-line bg-surface-muted p-3">
           <dt className="text-xs text-ink-muted">Pago</dt>
           <dd className="numeric mt-1 text-sm font-semibold text-ink">
             {formatMoney(invoice.paymentsTotal, currency)}
           </dd>
         </div>
-        <div className="rounded-card border border-line bg-surface-muted p-3">
+        <div className="min-w-0 rounded-card border border-line bg-surface-muted p-3">
           <dt className="text-xs text-ink-muted">Restante</dt>
           <dd className="numeric mt-1 text-sm font-semibold text-ink">
             {formatMoney(invoice.outstanding, currency)}
           </dd>
         </div>
-        <div className="rounded-card border border-line bg-surface-muted p-3">
+        <div className="min-w-0 rounded-card border border-line bg-surface-muted p-3">
           <dt className="text-xs text-ink-muted">Crédito aplicado</dt>
           <dd className="numeric mt-1 text-sm font-semibold text-ink">
             {formatMoney(invoice.appliedCredit, currency)}

@@ -58,7 +58,16 @@ public class CardProfileService {
             .orElseGet(
                 () ->
                     new CardProfile(userId, accountId, closingDay, dueDay, CardProfileSource.USER));
-    profile.updateCycle(closingDay, dueDay);
+    // Editar somente o limite não pode rebaixar um ciclo oficial completo para configuração manual.
+    boolean officialCyclePreserved =
+        profile.getSource() == CardProfileSource.PROVIDER
+            && profile.getClosingDay() != null
+            && profile.getDueDay() != null
+            && profile.getClosingDay() == closingDay
+            && profile.getDueDay() == dueDay;
+    if (!officialCyclePreserved) {
+      profile.updateCycle(closingDay, dueDay);
+    }
 
     if (request.creditLimit() != null && !request.creditLimit().isBlank()) {
       BigDecimal limit = parseLimit(request.creditLimit());

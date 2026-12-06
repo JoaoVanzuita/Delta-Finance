@@ -392,6 +392,15 @@ Ciclos, itens, parcelas, pagamentos e conciliação com a Bill oficial do proved
 
 - **Faturas por cartão** (`GET /api/v1/cards/{accountId}/invoices`) e **detalhe**
   (`GET /api/v1/invoices/{id}`).
+- **Consulta por mês de vencimento**
+  (`GET /api/v1/cards/{accountId}/invoices/by-month/{month}`): somente leitura,
+  resolve faturas locais e exclusivamente oficiais do titular pelo vencimento,
+  aceita `invoiceId` opcional para desambiguar ciclos coincidentes, devolve
+  `sameMonthInvoices` ordenadas por vencimento, início do ciclo e ID e calcula
+  `purchasesTotal` (itens `PURCHASE`/`INSTALLMENT`, uma vez por item). Mês vazio
+  responde `INVOICE_MONTH_NOT_FOUND` com `nearestInvoice` só após validar a posse;
+  cartão alheio ou `invoiceId` fora do recorte responde `NOT_FOUND` sem sugestão.
+  A leitura não cria fatura, não aplica crédito e não reprocessa compras.
 - **Geração** (`InvoiceGenerationService`): organiza compras por ciclo; apenas
   transações `POSTED`/`RECONCILED` viram itens; compras parceladas geram parcelas
   por ciclo; pagamentos de fatura são reconhecidos como `InvoicePayment`, não como
@@ -430,8 +439,13 @@ Ciclos, itens, parcelas, pagamentos e conciliação com a Bill oficial do proved
   janela genérica de sete dias.
 - **`CardCycleService`** e **`InstallmentService`**: cálculo de ciclo local e
   chave de plano de parcelamento.
+- **Proveniência do ciclo ao editar o limite** (`CardProfileService`): quando o
+  provedor informa fechamento e vencimento completos, salvar apenas o limite
+  mantém dias e origem `PROVIDER`; alterar os dias converte a configuração para
+  `USER`.
 
-**Telas:** [Faturas do cartão](screens.md#faturas-do-cartão),
+**Telas:** [Detalhe do cartão](screens.md#detalhe-do-cartão),
+[Faturas do cartão (URL legada)](screens.md#faturas-do-cartão-url-legada),
 [Detalhe da fatura](screens.md#detalhe-da-fatura).
 
 ---

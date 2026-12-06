@@ -45,6 +45,8 @@ export const queryKeys = {
 
   invoices: ['invoices'] as const,
   invoicesByCard: (accountId: string) => ['invoices', accountId] as const,
+  cardMonthInvoice: (accountId: string, month: string, invoiceId?: string) =>
+    ['invoices', accountId, 'month', month, invoiceId ?? ''] as const,
   invoice: (id: string) => ['invoice', id] as const,
   invoicePrefix: ['invoice'] as const,
   invoiceItemCorrections: (itemId: string) => ['invoiceItemCorrections', itemId] as const,

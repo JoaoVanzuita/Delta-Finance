@@ -8,10 +8,12 @@ import com.deltafinance.invoices.domain.InvoiceStatus;
 import com.deltafinance.shared.crypto.EncryptedValueReader;
 import com.deltafinance.shared.errors.NotFoundException;
 import com.deltafinance.shared.errors.ValidationException;
+import com.deltafinance.shared.money.Money;
 import com.deltafinance.shared.pagination.CursorPage;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
@@ -33,6 +35,8 @@ public class InvoiceQueryService {
   private final InvoicePaymentPairService paymentPairService;
   private final ProviderBillService providerBillService;
   private final EncryptedValueReader encryptedValueReader;
+  private final CardCycleService cardCycleService;
+  private final InvoiceCycleLookup invoiceCycleLookup;
 
   public InvoiceQueryService(
       InvoiceRepository invoiceRepository,
@@ -42,7 +46,9 @@ public class InvoiceQueryService {
       InvoicePaymentService paymentService,
       InvoicePaymentPairService paymentPairService,
       ProviderBillService providerBillService,
-      EncryptedValueReader encryptedValueReader) {
+      EncryptedValueReader encryptedValueReader,
+      CardCycleService cardCycleService,
+      InvoiceCycleLookup invoiceCycleLookup) {
     this.invoiceRepository = invoiceRepository;
     this.itemRepository = itemRepository;
     this.paymentRepository = paymentRepository;
@@ -51,6 +57,8 @@ public class InvoiceQueryService {
     this.paymentPairService = paymentPairService;
     this.providerBillService = providerBillService;
     this.encryptedValueReader = encryptedValueReader;
+    this.cardCycleService = cardCycleService;
+    this.invoiceCycleLookup = invoiceCycleLookup;
   }
 
   public CursorPage<InvoiceView> list(UUID userId, UUID cardAccountId, String cursor, int limit) {
@@ -115,6 +123,58 @@ public class InvoiceQueryService {
         items,
         payments,
         paymentPairService.pairs(userId, invoiceId));
+  }
+
+  /**
+   * Consulta somente leitura da fatura pelo mês civil de vencimento.
+   *
+   * <p>Valida a posse e o tipo do cartão antes de revelar qualquer recorte, escolhe a primeira
+   * fatura na ordenação estável quando não há {@code invoiceId}, e diferencia mês vazio de cartão
+   * alheio/inexistente. Nenhuma fatura é criada, nenhum crédito é aplicado e nenhum estado muda.
+   */
+  public InvoiceMonthDetailView monthDetail(
+      UUID userId, UUID cardAccountId, YearMonth month, UUID invoiceId) {
+    cardCycleService.requireCard(userId, cardAccountId);
+    List<InvoiceView> history = viewsWithOfficialOnly(userId, cardAccountId);
+    List<InvoiceView> sameMonth = invoiceCycleLookup.sameMonth(history, month);
+    InvoiceView selected;
+    if (invoiceId != null) {
+      selected =
+          sameMonth.stream()
+              .filter(candidate -> candidate.id().equals(invoiceId))
+              .findFirst()
+              .orElseThrow(NotFoundException::new);
+    } else if (sameMonth.isEmpty()) {
+      InvoiceView nearest = invoiceCycleLookup.nearest(history, month);
+      throw new InvoiceMonthNotFoundException(
+          nearest == null ? null : InvoiceReferenceView.from(nearest));
+    } else {
+      selected = sameMonth.getFirst();
+    }
+    InvoiceDetailView detail = detail(userId, selected.id());
+    return new InvoiceMonthDetailView(
+        detail,
+        sameMonth.stream().map(InvoiceReferenceView::from).toList(),
+        purchasesTotal(detail));
+  }
+
+  /**
+   * Total bruto das compras do ciclo: apenas itens efetivos PURCHASE e INSTALLMENT, uma vez por
+   * item. Créditos, estornos, ajustes, tributos, juros e pagamentos não entram. Fatura
+   * exclusivamente oficial ou com lacuna de compras não tem total inferível.
+   */
+  private static String purchasesTotal(InvoiceDetailView detail) {
+    InvoiceView invoice = detail.invoice();
+    if (invoice.officialOnly() || invoice.missingPurchases()) {
+      return null;
+    }
+    BigDecimal total = BigDecimal.ZERO;
+    for (InvoiceItemView item : detail.items()) {
+      if ("PURCHASE".equals(item.kind()) || "INSTALLMENT".equals(item.kind())) {
+        total = total.add(new BigDecimal(item.amount()));
+      }
+    }
+    return Money.plain(total);
   }
 
   public InvoiceView get(UUID userId, UUID invoiceId) {

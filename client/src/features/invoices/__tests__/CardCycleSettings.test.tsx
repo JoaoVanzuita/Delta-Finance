@@ -124,6 +124,73 @@ describe('configuração do ciclo do cartão', () => {
     expect(screen.getByLabelText('Limite (R$)')).toHaveValue('3200.00')
   })
 
+  it('dispensa a configuração de datas quando o ciclo oficial está completo', async () => {
+    const fetchMock = vi.fn((url: string, init: RequestInit) => {
+      if (url.includes('/cards/acc-1/profile') && init.method === 'PUT') {
+        return jsonResponse({
+          accountId: 'acc-1',
+          closingDay: 10,
+          dueDay: 20,
+          creditLimit: '3000.00',
+          creditBalance: '0.00',
+          cycleSource: 'PROVIDER',
+        })
+      }
+      return jsonResponse({}, 404)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+
+    renderWithProviders(
+      <CardCycleSettings
+        accountId="acc-1"
+        profile={{
+          accountId: 'acc-1',
+          closingDay: 10,
+          dueDay: 20,
+          creditLimit: '2500.00',
+          creditBalance: '0.00',
+          creditLimitSource: 'PROVIDER',
+          cycleSource: 'PROVIDER',
+        }}
+      />,
+    )
+
+    expect(screen.queryByLabelText('Dia de fechamento')).not.toBeInTheDocument()
+    expect(screen.getByText(/informados pela instituição/)).toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText('Limite (R$)'))
+    await user.type(screen.getByLabelText('Limite (R$)'), '3000,00')
+    await user.click(screen.getByRole('button', { name: 'Salvar limite' }))
+
+    const putCall = fetchMock.mock.calls.find(([, init]) => init.method === 'PUT')
+    expect(JSON.parse(String(putCall?.[1].body))).toMatchObject({
+      closingDay: 10,
+      dueDay: 20,
+      creditLimit: '3000.00',
+    })
+  })
+
+  it('mostra os dias editáveis quando o ciclo é manual', () => {
+    renderWithProviders(
+      <CardCycleSettings
+        accountId="acc-1"
+        profile={{
+          accountId: 'acc-1',
+          closingDay: 10,
+          dueDay: 20,
+          creditLimit: '2500.00',
+          creditBalance: '0.00',
+          cycleSource: 'USER',
+        }}
+      />,
+    )
+
+    expect(screen.getByLabelText('Dia de fechamento')).toHaveValue(10)
+    expect(screen.getByLabelText('Dia de vencimento')).toHaveValue(20)
+    expect(screen.getByRole('button', { name: 'Salvar ciclo' })).toBeInTheDocument()
+  })
+
   it('não sobrescreve edição do usuário em refetch com o mesmo perfil', async () => {
     const user = userEvent.setup()
     const profile = {

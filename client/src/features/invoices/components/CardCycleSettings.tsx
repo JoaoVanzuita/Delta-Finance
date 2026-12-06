@@ -30,6 +30,9 @@ export function CardCycleSettings({
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const hydratedProfile = useRef<string | null>(null)
+  // O ciclo oficial completo dispensa configuração: só o limite permanece editável.
+  const officialCycle =
+    profile?.cycleSource === 'PROVIDER' && profile.closingDay != null && profile.dueDay != null
 
   /**
    * Hidrata quando o perfil chega depois da montagem (ex.: consulta do cartão em
@@ -137,26 +140,36 @@ export function CardCycleSettings({
         className="space-y-4"
       >
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field id="card-closing-day" label="Dia de fechamento">
-            <Input
-              id="card-closing-day"
-              type="number"
-              min={1}
-              max={31}
-              value={closingDay}
-              onChange={(event) => setClosingDay(event.target.value)}
-            />
-          </Field>
-          <Field id="card-due-day" label="Dia de vencimento">
-            <Input
-              id="card-due-day"
-              type="number"
-              min={1}
-              max={31}
-              value={dueDay}
-              onChange={(event) => setDueDay(event.target.value)}
-            />
-          </Field>
+          {officialCycle ? (
+            <p className="rounded-card border border-line bg-surface-muted p-3 text-body-sm text-ink sm:col-span-2">
+              Fechamento e vencimento informados pela instituição: dia{' '}
+              <strong>{profile?.closingDay}</strong> e dia <strong>{profile?.dueDay}</strong>. As
+              datas dispensam configuração e permanecem oficiais ao salvar apenas o limite.
+            </p>
+          ) : (
+            <>
+              <Field id="card-closing-day" label="Dia de fechamento">
+                <Input
+                  id="card-closing-day"
+                  type="number"
+                  min={1}
+                  max={31}
+                  value={closingDay}
+                  onChange={(event) => setClosingDay(event.target.value)}
+                />
+              </Field>
+              <Field id="card-due-day" label="Dia de vencimento">
+                <Input
+                  id="card-due-day"
+                  type="number"
+                  min={1}
+                  max={31}
+                  value={dueDay}
+                  onChange={(event) => setDueDay(event.target.value)}
+                />
+              </Field>
+            </>
+          )}
           <Field id="card-credit-limit" label={`Limite (${currency === 'BRL' ? 'R$' : currency})`}>
             <Input
               id="card-credit-limit"
@@ -170,7 +183,7 @@ export function CardCycleSettings({
         </div>
 
         <Button type="submit" loading={save.isPending} loadingLabel="Salvando…">
-          Salvar ciclo
+          {officialCycle ? 'Salvar limite' : 'Salvar ciclo'}
         </Button>
       </form>
     </section>

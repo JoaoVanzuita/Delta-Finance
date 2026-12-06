@@ -136,7 +136,7 @@ test('contas excluídas identificam instituição, referência e falha isolada',
 
 test('cartão e fatura abrem o mesmo diálogo de pagamento', async ({ page }) => {
   await installMockApi(page)
-  await page.goto('/cards/acc-card')
+  await page.goto('/cards/acc-card?month=2026-11&invoiceId=inv-open')
   await page.waitForLoadState('networkidle')
 
   const card = page.getByRole('main')
@@ -162,7 +162,7 @@ test('pagamento integral pelo resumo do cartão atualiza o diálogo e os dois re
 }) => {
   const db = seedDb()
   await installMockApi(page, db)
-  await page.goto('/cards/acc-card')
+  await page.goto('/cards/acc-card?month=2026-11&invoiceId=inv-open')
   await page.waitForLoadState('networkidle')
 
   await page.getByRole('main').getByRole('button', { name: 'Registrar pagamento' }).first().click()
@@ -188,11 +188,12 @@ test('pagamento integral pelo resumo do cartão atualiza o diálogo e os dois re
   await expect(page.getByText('R$ 220,00').first()).toBeVisible()
   await expect(page.getByText('R$ 0,00').first()).toBeVisible()
 
-  await page.goto('/cards/acc-card')
+  await page.goto('/cards/acc-card?month=2026-11&invoiceId=inv-open')
   await page.waitForLoadState('networkidle')
-  const strip = page.getByRole('link', { name: /Fatura atual/ }).first()
-  await expect(strip).toContainText('R$ 220,00')
-  await expect(strip).toContainText('R$ 0,00')
+  await expect(page.getByText('Pago', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Restante', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('R$ 220,00').first()).toBeVisible()
+  await expect(page.getByText('R$ 0,00').first()).toBeVisible()
 })
 
 test('metas preservam alvo, progresso e alocações planejadas', async ({ page }) => {

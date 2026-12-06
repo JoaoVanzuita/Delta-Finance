@@ -1570,6 +1570,64 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
       operationId: getCardsAccountIdInvoices
+  /cards/{accountId}/invoices/by-month/{month}:
+    get:
+      tags:
+        - Invoices
+      summary: Consulta a fatura do cartão pelo mês de vencimento
+      description: >
+        Resolve a fatura de um cartão pelo mês civil de vencimento do titular
+        autenticado. Considera faturas locais e faturas exclusivamente oficiais,
+        preserva os vínculos da fatura do banco e não cria, aplica crédito nem
+        reprocessa compras. Um mês sem fatura devolve INVOICE_MONTH_NOT_FOUND com
+        a fatura vizinha opcional; um invoiceId que não pertence ao recorte
+        devolve NOT_FOUND sem sugestão.
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: month
+          in: path
+          required: true
+          description: Mês civil de vencimento no formato estrito YYYY-MM.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+            example: "2026-12"
+        - name: invoiceId
+          in: query
+          required: false
+          description: Desambigua ciclos do mesmo mês ou retoma a fatura de um favorito.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Fatura do mês com referências do recorte e total de compras.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceMonthDetail"
+        "400":
+          description: Parâmetro malformado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Recurso inexistente ou alheio, ou mês sem fatura com vizinha opcional.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/InvoiceMonthProblem"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+      operationId: getCardsAccountIdInvoicesByMonthMonth
   /invoices/{id}:
     get:
       tags:
@@ -7234,6 +7292,47 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/InvoicePaymentPair"
+    InvoiceReference:
+      type: object
+      required:
+        - id
+        - dueDate
+        - cycleStart
+      properties:
+        id:
+          type: string
+          format: uuid
+        dueDate:
+          type: string
+          format: date
+        cycleStart:
+          type: string
+          format: date
+    InvoiceMonthDetail:
+      allOf:
+        - $ref: "#/components/schemas/InvoiceDetail"
+        - type: object
+          required:
+            - sameMonthInvoices
+            - purchasesTotal
+          properties:
+            sameMonthInvoices:
+              type: array
+              description: Referências das faturas do mesmo cartão e mês, inclusive a selecionada, ordenadas por vencimento, início do ciclo e ID.
+              items:
+                $ref: "#/components/schemas/InvoiceReference"
+            purchasesTotal:
+              type: [string, "null"]
+              description: Soma bruta dos itens efetivos PURCHASE e INSTALLMENT do ciclo, uma vez por item. Nulo em fatura exclusivamente oficial ou com lacuna de compras; nunca inferido pelo cliente.
+    InvoiceMonthProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            nearestInvoice:
+              allOf:
+                - $ref: "#/components/schemas/InvoiceReference"
+              description: Fatura disponível mais próxima do cartão autorizado, presente apenas em INVOICE_MONTH_NOT_FOUND com histórico.
     InvoicePage:
       type: object
       required:

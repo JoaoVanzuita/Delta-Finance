@@ -51,6 +51,7 @@ public class GlobalExceptionHandler {
               exception.getMessage(),
               request.getRequestURI());
     }
+    exception.properties().forEach(problem::setProperty);
 
     ResponseEntity.BodyBuilder builder = ResponseEntity.status(exception.status());
     if (exception instanceof TooManyRequestsException tooManyRequests) {

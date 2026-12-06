@@ -12,7 +12,12 @@ import com.deltafinance.invoices.application.InvoiceView;
 import com.deltafinance.security.AuthenticatedUser;
 import com.deltafinance.shared.pagination.CursorPage;
 import jakarta.validation.Valid;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -61,6 +66,32 @@ public class InvoiceController {
         queryService.list(authenticatedUser.requireId(), accountId, cursor, limit);
     return new InvoicePageResponse(
         page.items().stream().toList(), page.nextCursor(), page.hasMore());
+  }
+
+  @GetMapping("/cards/{accountId}/invoices/by-month/{month}")
+  public InvoiceMonthDetailResponse monthDetail(
+      @PathVariable UUID accountId,
+      @PathVariable String month,
+      @RequestParam(required = false) UUID invoiceId) {
+    return InvoiceMonthDetailResponse.from(
+        queryService.monthDetail(
+            authenticatedUser.requireId(), accountId, parseMonth(month), invoiceId));
+  }
+
+  private static YearMonth parseMonth(String value) {
+    try {
+      YearMonth parsed =
+          YearMonth.parse(
+              value,
+              DateTimeFormatter.ofPattern("uuuu-MM", Locale.ROOT)
+                  .withResolverStyle(ResolverStyle.STRICT));
+      if (parsed.getYear() < 1) {
+        throw new IllegalArgumentException("Ano fora do intervalo permitido.");
+      }
+      return parsed;
+    } catch (DateTimeParseException exception) {
+      throw new IllegalArgumentException("Mês inválido.", exception);
+    }
   }
 
   @GetMapping("/invoices/{id}")

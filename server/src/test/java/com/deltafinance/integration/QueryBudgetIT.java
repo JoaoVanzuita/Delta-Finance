@@ -117,6 +117,32 @@ class QueryBudgetIT extends PostgresTestBase {
   }
 
   @Test
+  void consultaMensalNaoCresceComOHistoricoDoCartao() throws Exception {
+    JsonNode invoice = invoices().path("items").get(0);
+    String month = invoice.path("dueDate").asString().substring(0, 7);
+    String path = "/api/v1/cards/" + cardId + "/invoices/by-month/" + month;
+
+    long shortHistory = countQueries(() -> alice.get(path));
+
+    for (int index = 1; index <= 24; index++) {
+      Map<String, Object> request = new LinkedHashMap<>();
+      request.put("accountId", cardId);
+      request.put("type", "DEBIT");
+      request.put("postedOn", LocalDate.now().minusMonths(index).withDayOfMonth(3).toString());
+      request.put("amount", "10.00");
+      request.put("description", "Histórico mensal " + index);
+      alice.post("/api/v1/transactions", request).andExpect(status().isCreated());
+    }
+
+    long longHistory = countQueries(() -> alice.get(path));
+    // A leitura é constante: não faz uma consulta por mês nem por lançamento visível.
+    assertThat(longHistory)
+        .as("consulta mensal curta=%s longa=%s", shortHistory, longHistory)
+        .isEqualTo(shortHistory)
+        .isLessThan(120);
+  }
+
+  @Test
   void buscaDe50ResultadosNaoFazN1DeCategoria() throws Exception {
     String cash =
         json(alice

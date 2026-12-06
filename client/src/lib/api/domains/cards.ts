@@ -5,6 +5,8 @@ import { api } from '../client'
 export type Invoice = components['schemas']['Invoice']
 export type InvoicePage = components['schemas']['InvoicePage']
 export type InvoiceDetail = components['schemas']['InvoiceDetail']
+export type InvoiceMonthDetail = components['schemas']['InvoiceMonthDetail']
+export type InvoiceReference = components['schemas']['InvoiceReference']
 export type InvoiceItem = components['schemas']['InvoiceItem']
 export type InvoiceItemInput = components['schemas']['InvoiceItemRequest']
 export type InvoiceItemCorrection = components['schemas']['InvoiceItemCorrection']
@@ -28,6 +30,12 @@ export const cardsApi = {
   invoices: (accountId: string, cursor?: string) => {
     const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
     return api.get<InvoicePage>(`/cards/${accountId}/invoices${query}`)
+  },
+  monthInvoice: (accountId: string, month: string, invoiceId?: string) => {
+    const query = invoiceId ? `?invoiceId=${encodeURIComponent(invoiceId)}` : ''
+    return api.get<InvoiceMonthDetail>(
+      `/cards/${accountId}/invoices/by-month/${encodeURIComponent(month)}${query}`,
+    )
   },
   invoice: (id: string) => api.get<InvoiceDetail>(`/invoices/${id}`),
   addInvoiceItem: (invoiceId: string, input: InvoiceItemInput) =>

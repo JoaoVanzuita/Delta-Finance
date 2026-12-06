@@ -206,6 +206,38 @@ class CardCycleImportIT extends PostgresTestBase {
     assertThat(officialOnly).isEqualTo(2);
   }
 
+  @Test
+  void editarSomenteLimiteConservaCicloOficialCompleto() throws Exception {
+    alice
+        .put(
+            "/api/v1/cards/" + cardWithCycleId + "/profile",
+            Map.of("closingDay", 10, "dueDay", 20, "creditLimit", "6000.00"))
+        .andExpect(status().isOk());
+
+    JsonNode preserved = cardProfile(cardWithCycleId);
+    assertThat(preserved.path("creditLimit").asString()).isEqualTo("6000.00");
+    assertThat(preserved.path("creditLimitSource").asString()).isEqualTo("USER");
+    assertThat(preserved.path("cycleSource").asString()).isEqualTo("PROVIDER");
+    assertThat(preserved.path("closingDay").asInt()).isEqualTo(10);
+    assertThat(preserved.path("dueDay").asInt()).isEqualTo(20);
+
+    alice
+        .put(
+            "/api/v1/cards/" + cardWithCycleId + "/profile",
+            Map.of("closingDay", 7, "dueDay", 17, "creditLimit", "6000.00"))
+        .andExpect(status().isOk());
+    assertThat(cardProfile(cardWithCycleId).path("cycleSource").asString()).isEqualTo("USER");
+  }
+
+  private JsonNode cardProfile(String accountId) throws Exception {
+    for (JsonNode account : accounts().path("items")) {
+      if (accountId.equals(account.path("id").asString())) {
+        return account.path("cardProfile");
+      }
+    }
+    throw new AssertionError("Cartão não encontrado no overview: " + accountId);
+  }
+
   private JsonNode accounts() throws Exception {
     return json(
         alice

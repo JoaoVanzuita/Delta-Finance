@@ -144,6 +144,118 @@ async function installStub(page: Page): Promise<State> {
         body: JSON.stringify(USER),
       })
     }
+    if (path === '/cards/overview') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          totalOutstanding: '100.00',
+          totalLimit: '5000.00',
+          totalUsed: '0.00',
+          nextDueDate: '2026-11-15',
+          items: [
+            {
+              accountId: 'card-1',
+              alias: 'Cartão Alfa',
+              institutionName: 'Banco Alfa',
+              status: 'ACTIVE',
+              currency: 'BRL',
+              hasCycle: true,
+              closingDay: 5,
+              dueDay: 15,
+              creditLimit: '5000.00',
+              creditBalance: '0.00',
+              availableCreditLimit: '4650.00',
+              brand: 'VISA',
+              level: 'PLATINUM',
+              last4: '1234',
+              usedAmount: '0.00',
+              usedAmountEstimated: false,
+              creditLimitSource: 'PROVIDER',
+              cycleSource: 'PROVIDER',
+              outstanding: '100.00',
+              invoicedOutstanding: '100.00',
+              providerDifference: '0.00',
+              utilization: '0.00',
+              unallocatedCount: 0,
+              unallocatedPurchaseCount: 0,
+              unallocatedCreditCount: 0,
+              currentInvoice: state.openInvoice,
+              latestInvoice: state.invoice,
+              nextDueInvoice: state.openInvoice,
+            },
+          ],
+        }),
+      })
+    }
+    if (path.startsWith('/cards/card-1/invoices/by-month/')) {
+      const month = path.split('/')[5] ?? ''
+      const all = [state.openInvoice, state.invoice, state.paidInvoice]
+      const same = all
+        .filter((invoice) => String(invoice.dueDate ?? '').slice(0, 7) === month)
+        .sort(
+          (left, right) =>
+            String(left.dueDate).localeCompare(String(right.dueDate)) ||
+            String(left.cycleStart).localeCompare(String(right.cycleStart)) ||
+            String(left.id).localeCompare(String(right.id)),
+        )
+      if (same.length === 0) {
+        const history = all.filter((invoice) => invoice.dueDate)
+        const nearest = [...history].sort((left, right) =>
+          String(left.dueDate).localeCompare(String(right.dueDate)),
+        )[0]
+        return route.fulfill({
+          status: 404,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            type: 'urn:delta-finance:error:invoice_month_not_found',
+            title: 'Not Found',
+            status: 404,
+            code: 'INVOICE_MONTH_NOT_FOUND',
+            detail: 'Sem fatura neste mês.',
+            ...(nearest
+              ? {
+                  nearestInvoice: {
+                    id: nearest.id,
+                    dueDate: nearest.dueDate,
+                    cycleStart: nearest.cycleStart,
+                  },
+                }
+              : {}),
+          }),
+        })
+      }
+      const invoiceId = url.searchParams.get('invoiceId')
+      const selected = invoiceId ? same.find((item) => item.id === invoiceId) : same[0]
+      if (!selected) {
+        return route.fulfill({
+          status: 404,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({ code: 'NOT_FOUND', detail: 'Não encontrado.' }),
+        })
+      }
+      const items = (selected.items as Array<{ kind: string; amount: string }>) ?? []
+      const purchasesTotal = items
+        .filter((item) => item.kind === 'PURCHASE' || item.kind === 'INSTALLMENT')
+        .reduce((total, item) => total + Number(item.amount), 0)
+        .toFixed(2)
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...selected,
+          items,
+          payments: selected.payments ?? [],
+          paymentPairs: selected.paymentPairs ?? [],
+          sameMonthInvoices: same.map((invoice) => ({
+            id: invoice.id,
+            dueDate: invoice.dueDate,
+            cycleStart: invoice.cycleStart,
+          })),
+          purchasesTotal: selected.officialOnly ? null : purchasesTotal,
+        }),
+      })
+    }
     if (path === '/accounts') {
       return route.fulfill({
         status: 200,
@@ -370,25 +482,18 @@ test('mostra compras pendentes na fatura aberta', async ({ page }) => {
 test('configura ciclo, adiciona item manual e registra pagamento', async ({ page }) => {
   await installStub(page)
 
-  await page.goto('/cards/card-1/invoices')
-  await expect(page.getByRole('heading', { name: /Faturas/ })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Fatura atual' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Abrir fatura atual' })).toHaveAttribute(
-    'href',
-    '/invoices/invoice-open',
-  )
-
-  await page.getByRole('tab', { name: 'Compras pendentes' }).click()
+  await page.goto('/cards/card-1?month=2026-11&invoiceId=invoice-open')
+  await expect(page.getByRole('heading', { level: 1, name: 'Cartão Alfa' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Fatura/ })).toBeVisible()
   await expect(page.getByText('Compra pendente')).toBeVisible()
 
-  await page.getByRole('tab', { name: 'Configurações' }).click()
-  await page.getByRole('button', { name: 'Salvar ciclo' }).click()
-  await expect(
-    page.getByRole('tabpanel', { name: 'Configurações' }).getByText('Ciclo do cartão atualizado.'),
-  ).toBeVisible()
+  await page.getByRole('button', { name: 'Ajustes do cartão' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Salvar ciclo' }).click()
+  await expect(page.getByText('Ciclo do cartão atualizado.')).toBeVisible()
+  await page.getByRole('button', { name: 'Fechar' }).click()
 
-  await page.getByRole('tab', { name: 'Histórico' }).click()
-  await page.getByRole('link', { name: /2026/ }).first().click()
+  // Seleciona o ciclo anterior pela referência de vencimento/ciclo.
+  await page.getByRole('button', { name: /Vence 15\/11\/2026 · ciclo de 06\/09\/2026/ }).click()
   await expect(page.getByText('Compra importada')).toBeVisible()
 
   await page.getByRole('button', { name: 'Adicionar item' }).click()
@@ -512,11 +617,10 @@ test('pagamento parcial iniciado pelo resumo de faturas atualiza os dois resumos
   page,
 }) => {
   const state = await installStub(page)
-  await page.goto('/cards/card-1/invoices')
+  await page.goto('/cards/card-1?month=2026-11&invoiceId=invoice-1')
   await page.waitForLoadState('networkidle')
 
-  // A fatura aberta está zerada; o compromisso com restante é o ciclo anterior.
-  await page.getByRole('button', { name: /Registrar pagamento do ciclo vencido/ }).click()
+  await page.getByRole('button', { name: 'Registrar pagamento' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText(/06\/09\/2026 a 05\/10\/2026/)).toBeVisible()
   await dialog.getByLabel('Conta de pagamento').selectOption('acc-bank')
@@ -527,9 +631,8 @@ test('pagamento parcial iniciado pelo resumo de faturas atualiza os dois resumos
   await expect(page.getByText(/Pagamento registrado\. Restante: R\$\s*60,00/)).toBeVisible()
   expect(state.invoice.paymentsTotal).toBe('40.00')
   expect(state.invoice.outstanding).toBe('60.00')
-  await expect(page.getByText(/Fatura pendente:.*R\$\s*60,00/)).toBeVisible()
 
-  await page.goto('/invoices/invoice-1')
+  await page.goto('/cards/card-1?month=2026-11&invoiceId=invoice-1')
   await page.waitForLoadState('networkidle')
   await expect(page.getByText('R$ 40,00').first()).toBeVisible()
   await expect(page.getByText('R$ 60,00').first()).toBeVisible()
@@ -537,10 +640,10 @@ test('pagamento parcial iniciado pelo resumo de faturas atualiza os dois resumos
 
 test('pagamento integral pelo resumo de faturas encerra o compromisso', async ({ page }) => {
   const state = await installStub(page)
-  await page.goto('/cards/card-1/invoices')
+  await page.goto('/cards/card-1?month=2026-11&invoiceId=invoice-1')
   await page.waitForLoadState('networkidle')
 
-  await page.getByRole('button', { name: /Registrar pagamento do ciclo vencido/ }).click()
+  await page.getByRole('button', { name: 'Registrar pagamento' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Conta de pagamento').selectOption('acc-bank')
   await dialog.getByRole('button', { name: 'Registrar pagamento' }).click()
@@ -549,7 +652,7 @@ test('pagamento integral pelo resumo de faturas encerra o compromisso', async ({
   await expect(page.getByText(/Pagamento registrado\. Restante: R\$\s*0,00/)).toBeVisible()
   expect(state.invoice.outstanding).toBe('0.00')
   expect(state.invoice.status).toBe('PAID')
-  await expect(page.getByText(/Fatura pendente/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Registrar pagamento' })).toHaveCount(0)
 })
 
 test('pagamento parcial pela fatura mantém um registro e os mesmos valores no resumo', async ({
@@ -573,13 +676,7 @@ test('pagamento parcial pela fatura mantém um registro e os mesmos valores no r
   await expect(page.getByText('Pago', { exact: true })).toBeVisible()
   await expect(page.getByText('Restante', { exact: true })).toBeVisible()
 
-  await page.goto('/cards/card-1/invoices?tab=history')
-  await page.waitForLoadState('networkidle')
-  const historyCard = page.locator('a[href="/invoices/invoice-1"]').first()
-  await expect(historyCard).toContainText('R$ 40,00')
-  await expect(historyCard).toContainText('R$ 60,00')
-
-  await historyCard.click()
+  await page.goto('/cards/card-1?month=2026-11&invoiceId=invoice-1')
   await page.waitForLoadState('networkidle')
   await expect(page.getByText(/Pagamento registrado|Restante/).first()).toBeVisible()
   await expect(page.getByText('R$ 40,00').first()).toBeVisible()
@@ -712,13 +809,13 @@ test('concilia Bill divergente de fatura paga com motivo e preserva a quitação
   await dialog.getByRole('button', { name: 'Registrar ajuste' }).click()
 
   await expect(page.getByText('Conciliada')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1, name: 'Fatura paga' })).toBeVisible()
+  await expect(page.getByText('Paga', { exact: true }).first()).toBeVisible()
   expect((state.paidInvoice.providerBill as Record<string, unknown>).reconciled).toBe(true)
 
   await page.reload()
   await page.waitForLoadState('networkidle')
   await expect(page.getByText('Conciliada')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1, name: 'Fatura paga' })).toBeVisible()
+  await expect(page.getByText('Paga', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('R$ 320,00').first()).toBeVisible()
 })
 
@@ -901,7 +998,7 @@ test('preserva a fatura do banco anterior quando a consulta oficial seguinte fal
   await expect(page.getByText('Última consulta oficial falhou')).toBeVisible()
   await expect(page.getByText(/fatura do banco importada em/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Fatura do banco' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Fatura paga' })).toBeVisible()
+  await expect(page.getByText('Paga', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('Total da instituição R$ 20,00 maior.')).toBeVisible()
   await expect(page.getByText(/Restante/).first()).toBeVisible()
 
@@ -910,7 +1007,7 @@ test('preserva a fatura do banco anterior quando a consulta oficial seguinte fal
   await page.getByRole('button', { name: 'Tentar novamente' }).click()
   await expect(page.getByText('Última consulta oficial falhou')).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Fatura do banco' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Fatura paga' })).toBeVisible()
+  await expect(page.getByText('Paga', { exact: true }).first()).toBeVisible()
 })
 
 test('distingue a primeira leitura oficial falha da Bill ausente com conexão saudável', async ({
@@ -948,7 +1045,7 @@ test('distingue a primeira leitura oficial falha da Bill ausente com conexão sa
   await page.waitForLoadState('networkidle')
   await expect(page.getByText('Última consulta oficial falhou')).toBeVisible()
   await expect(page.getByText(/Fatura do banco ainda não informada/)).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Fatura paga' })).toBeVisible()
+  await expect(page.getByText('Paga', { exact: true }).first()).toBeVisible()
   await expect(page.getByText(/Restante/).first()).toBeVisible()
 
   cardBillImportStatus = 'IMPORTED'
@@ -987,4 +1084,33 @@ test('trata Bill ausente com conexão saudável como ausência legítima', async
   await page.waitForLoadState('networkidle')
   await expect(page.getByText(/Fatura do banco ainda não informada/)).toBeVisible()
   await expect(page.getByText('Fatura do banco indisponível')).toHaveCount(0)
+})
+
+test('favorito antigo de fatura preserva mês, item e retorno ao orçamento', async ({ page }) => {
+  await installStub(page)
+  await page.goto('/invoices/invoice-1?itemId=item-1&returnTo=/budgets%3Fmonth%3D2026-10')
+
+  await expect(page).toHaveURL(
+    /\/cards\/card-1\?month=2026-11&invoiceId=invoice-1&itemId=item-1&returnTo=%2Fbudgets%3Fmonth%3D2026-10/,
+  )
+  await expect(page.getByRole('heading', { level: 1, name: 'Cartão Alfa' })).toBeVisible()
+  const highlighted = page.locator('#invoice-item-item-1')
+  await expect(highlighted).toHaveAttribute('aria-current', 'true')
+  await expect(highlighted).toBeFocused()
+  await expect(page.getByRole('link', { name: 'Voltar à composição' })).toHaveAttribute(
+    'href',
+    '/budgets?month=2026-10',
+  )
+})
+
+test('fechar a engrenagem devolve o foco ao acionador', async ({ page }) => {
+  await installStub(page)
+  await page.goto('/cards/card-1?month=2026-11&invoiceId=invoice-open')
+
+  const gear = page.getByRole('button', { name: 'Ajustes do cartão' })
+  await gear.click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('button', { name: 'Fechar' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(gear).toBeFocused()
 })

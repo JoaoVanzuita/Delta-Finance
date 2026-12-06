@@ -27,7 +27,25 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Visão geral separada dos cartões de crédito, com totais e pendências de ciclo (T197). */
 @AutoConfigureMockMvc
+@org.springframework.context.annotation.Import(CardOverviewIT.FixedClock.class)
 class CardOverviewIT extends PostgresTestBase {
+
+  /**
+   * Congela o calendário no ciclo iniciado em 06/11/2026.
+   *
+   * <p>O cenário de fatura vencida anterior + ciclo atual zerado depende dessa janela: a compra
+   * pendente de 20/11 pertence ao ciclo corrente e a fatura de 15/10 já venceu.
+   */
+  @org.springframework.boot.test.context.TestConfiguration
+  static class FixedClock {
+    @org.springframework.context.annotation.Bean
+    @org.springframework.context.annotation.Primary
+    com.deltafinance.shared.time.Clock fixedClock() {
+      return com.deltafinance.shared.time.Clock.fixed(
+          java.time.Instant.parse("2026-11-25T12:00:00Z"),
+          java.time.ZoneId.of("America/Sao_Paulo"));
+    }
+  }
 
   private static final PluggyStub PLUGGY = new PluggyStub();
   private static final String ALICE = "alice.cartoes";
@@ -133,7 +151,16 @@ class CardOverviewIT extends PostgresTestBase {
     JsonNode local = item(overview(), cardWithCycleId);
     assertThat(local.path("creditLimit").asString()).isEqualTo("6000.00");
     assertThat(local.path("creditLimitSource").asString()).isEqualTo("USER");
-    assertThat(local.path("cycleSource").asString()).isEqualTo("USER");
+    // Editar somente o limite conserva o ciclo oficial completo informado pelo provedor.
+    assertThat(local.path("cycleSource").asString()).isEqualTo("PROVIDER");
+
+    // Alterar os dias do ciclo transforma a configuração em manual.
+    alice
+        .put(
+            "/api/v1/cards/" + cardWithCycleId + "/profile",
+            Map.of("closingDay", 7, "dueDay", 17, "creditLimit", "6000.00"))
+        .andExpect(status().isOk());
+    assertThat(item(overview(), cardWithCycleId).path("cycleSource").asString()).isEqualTo("USER");
 
     JsonNode withoutCycle = item(overview(), cardWithoutCycleId);
     assertThat(withoutCycle.path("creditLimitSource").isNull()).isTrue();

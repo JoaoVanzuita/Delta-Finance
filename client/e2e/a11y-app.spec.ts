@@ -236,7 +236,7 @@ for (const theme of THEMES) {
   test(`expansão de parcelas por teclado mantém foco e axe (${theme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme })
     await installMockApi(page)
-    await page.goto('/cards/acc-card')
+    await page.goto('/cards/acc-card?month=2026-11&invoiceId=inv-open')
     await page.waitForLoadState('networkidle')
 
     const summary = page.locator('summary').filter({ hasText: 'Parcelas futuras' })
@@ -288,29 +288,19 @@ for (const theme of THEMES) {
       .getByRole('link', { name: 'Abrir cartão' })
     await card.focus()
     await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/cards\/acc-card$/)
+    await expect(page).toHaveURL(/\/cards\/acc-card\?month=/)
     await expect(page.locator('#conteudo')).toBeFocused()
     await expect(page.getByRole('heading', { level: 1, name: 'Cartão Alfa' })).toBeVisible()
-
-    const invoices = page.getByRole('link', { name: 'Faturas' })
-    await invoices.focus()
-    await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/cards\/acc-card\/invoices$/)
-    await expect(page.locator('#conteudo')).toBeFocused()
-    await expect(page.getByRole('heading', { level: 1, name: /Faturas/ })).toBeVisible()
-
-    const invoice = page.getByRole('link', { name: 'Abrir fatura atual' })
-    await invoice.focus()
-    await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/invoices\/inv-open$/)
-    await expect(page.locator('#conteudo')).toBeFocused()
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   })
 
   test(`foco retorna ao conteúdo em conta, cartão e fatura (${theme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme })
     await installMockApi(page)
-    for (const path of ['/accounts', '/cards/acc-card', '/invoices/inv-open']) {
+    for (const path of [
+      '/accounts',
+      '/cards/acc-card?month=2026-11',
+      '/cards/acc-card?month=2026-11&invoiceId=inv-open',
+    ]) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)

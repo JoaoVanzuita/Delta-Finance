@@ -10,7 +10,12 @@ import com.deltafinance.shared.crypto.CryptoService;
 import com.deltafinance.transactions.domain.Transaction;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -94,6 +99,57 @@ class InvoiceCycleLookup {
   public Invoice invoiceForCycle(
       UUID userId, UUID cardAccountId, CardCycleService.CardCycle cycle) {
     return findOrCreateInvoice(userId, cardAccountId, cycle);
+  }
+
+  /** Ordenação estável do contrato mensal: vencimento, início do ciclo e ID. */
+  static Comparator<InvoiceView> monthOrder() {
+    return Comparator.comparing(
+            InvoiceView::dueDate, Comparator.nullsLast(Comparator.naturalOrder()))
+        .thenComparing(InvoiceView::cycleStart, Comparator.nullsLast(Comparator.naturalOrder()))
+        .thenComparing(InvoiceView::id);
+  }
+
+  /** Faturas (locais ou oficiais) cujo vencimento cai no mês civil pedido. */
+  List<InvoiceView> sameMonth(List<InvoiceView> history, YearMonth month) {
+    return history.stream()
+        .filter(view -> view.dueDate() != null && YearMonth.from(view.dueDate()).equals(month))
+        .sorted(monthOrder())
+        .toList();
+  }
+
+  /**
+   * Fatura vizinha de um mês vazio: menor afastamento em meses civis, preferindo a anterior no
+   * empate e aplicando a mesma ordenação dentro do mês escolhido. Leitura pura, sem criar faturas.
+   */
+  InvoiceView nearest(List<InvoiceView> history, YearMonth target) {
+    Map<YearMonth, List<InvoiceView>> byMonth = new TreeMap<>();
+    for (InvoiceView view : history) {
+      if (view.dueDate() == null) {
+        continue;
+      }
+      byMonth
+          .computeIfAbsent(YearMonth.from(view.dueDate()), ignored -> new java.util.ArrayList<>())
+          .add(view);
+    }
+    if (byMonth.isEmpty()) {
+      return null;
+    }
+    YearMonth best = null;
+    long bestDistance = Long.MAX_VALUE;
+    for (YearMonth month : byMonth.keySet()) {
+      long distance = Math.abs(ChronoUnit.MONTHS.between(target, month));
+      boolean before = month.isBefore(target);
+      boolean better =
+          best == null
+              || distance < bestDistance
+              // Em empate, o mês anterior prevalece sobre o seguinte.
+              || (distance == bestDistance && before && !best.isBefore(target));
+      if (better) {
+        best = month;
+        bestDistance = distance;
+      }
+    }
+    return byMonth.get(best).stream().sorted(monthOrder()).findFirst().orElse(null);
   }
 
   private Invoice findOrCreateInvoice(

@@ -779,6 +779,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cards/{accountId}/invoices/by-month/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulta a fatura do cartão pelo mês de vencimento
+         * @description Resolve a fatura de um cartão pelo mês civil de vencimento do titular autenticado. Considera faturas locais e faturas exclusivamente oficiais, preserva os vínculos da fatura do banco e não cria, aplica crédito nem reprocessa compras. Um mês sem fatura devolve INVOICE_MONTH_NOT_FOUND com a fatura vizinha opcional; um invoiceId que não pertence ao recorte devolve NOT_FOUND sem sugestão.
+         */
+        get: operations["getCardsAccountIdInvoicesByMonthMonth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices/{id}": {
         parameters: {
             query?: never;
@@ -3150,6 +3170,24 @@ export interface components {
             items?: components["schemas"]["InvoiceItem"][];
             payments?: components["schemas"]["InvoicePayment"][];
             paymentPairs?: components["schemas"]["InvoicePaymentPair"][];
+        };
+        InvoiceReference: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            dueDate: string;
+            /** Format: date */
+            cycleStart: string;
+        };
+        InvoiceMonthDetail: components["schemas"]["InvoiceDetail"] & {
+            /** @description Referências das faturas do mesmo cartão e mês, inclusive a selecionada, ordenadas por vencimento, início do ciclo e ID. */
+            sameMonthInvoices: components["schemas"]["InvoiceReference"][];
+            /** @description Soma bruta dos itens efetivos PURCHASE e INSTALLMENT do ciclo, uma vez por item. Nulo em fatura exclusivamente oficial ou com lacuna de compras; nunca inferido pelo cliente. */
+            purchasesTotal: string | null;
+        };
+        InvoiceMonthProblem: components["schemas"]["Problem"] & {
+            /** @description Fatura disponível mais próxima do cartão autorizado, presente apenas em INVOICE_MONTH_NOT_FOUND com histórico. */
+            nearestInvoice?: components["schemas"]["InvoiceReference"];
         };
         InvoicePage: {
             items: components["schemas"]["Invoice"][];
@@ -5959,6 +5997,53 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    getCardsAccountIdInvoicesByMonthMonth: {
+        parameters: {
+            query?: {
+                /** @description Desambigua ciclos do mesmo mês ou retoma a fatura de um favorito. */
+                invoiceId?: string;
+            };
+            header?: never;
+            path: {
+                accountId: string;
+                /** @description Mês civil de vencimento no formato estrito YYYY-MM. */
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fatura do mês com referências do recorte e total de compras. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceMonthDetail"];
+                };
+            };
+            /** @description Parâmetro malformado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Recurso inexistente ou alheio, ou mês sem fatura com vizinha opcional. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvoiceMonthProblem"];
+                };
+            };
+            422: components["responses"]["UnprocessableEntity"];
         };
     };
     getInvoicesId: {

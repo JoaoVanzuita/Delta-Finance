@@ -15,6 +15,14 @@ public interface ProviderBillRepository extends JpaRepository<ProviderBill, UUID
   List<ProviderBill> findByUserIdAndCardAccountIdOrderByDueDateDesc(
       UUID userId, UUID cardAccountId);
 
+  /** Bills oficiais do cartão que vencem no intervalo, com ordenação estável. */
+  List<ProviderBill>
+      findByUserIdAndCardAccountIdAndDueDateGreaterThanEqualAndDueDateLessThanOrderByDueDateAscIdAsc(
+          UUID userId,
+          UUID cardAccountId,
+          java.time.LocalDate from,
+          java.time.LocalDate toExclusive);
+
   /** Cartões com Bill oficial vencendo no intervalo {@code [from, toExclusive)} (ADR-0016). */
   @org.springframework.data.jpa.repository.Query(
       """

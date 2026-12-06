@@ -26,4 +26,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
   /** Faturas que vencem no intervalo {@code [from, toExclusive)} (ADR-0016). */
   List<Invoice> findByUserIdAndDueDateGreaterThanEqualAndDueDateLessThanOrderByDueDateAsc(
       UUID userId, LocalDate from, LocalDate toExclusive);
+
+  /** Candidatas do cartão que vencem no intervalo, com ordenação estável do contrato mensal. */
+  List<Invoice>
+      findByUserIdAndCardAccountIdAndDueDateGreaterThanEqualAndDueDateLessThanOrderByDueDateAscCycleStartAscIdAsc(
+          UUID userId, UUID cardAccountId, LocalDate from, LocalDate toExclusive);
 }
