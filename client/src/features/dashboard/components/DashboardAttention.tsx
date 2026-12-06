@@ -8,7 +8,7 @@ import type { DashboardSummary } from '@/features/dashboard/api'
 import { MoneyText } from '@/features/dashboard/visibility'
 import type { Connection, SyncStatus } from '@/lib/api/finance'
 import { cn } from '@/lib/cn'
-import { formatDate, formatDateTime, plural } from '@/lib/format'
+import { formatDate, plural } from '@/lib/format'
 
 interface DashboardAttentionProps {
   readonly summary: DashboardSummary
@@ -64,19 +64,6 @@ function actionMessage(connection: Connection): string {
   return DEFAULT_ACTION_MESSAGE
 }
 
-function latestTimestamp(values: ReadonlyArray<string | null | undefined>): string | undefined {
-  let latest: string | undefined
-  let latestValue = -Infinity
-  for (const value of values) {
-    if (!value) continue
-    const parsed = Date.parse(value)
-    if (!Number.isFinite(parsed) || parsed <= latestValue) continue
-    latestValue = parsed
-    latest = value
-  }
-  return latest
-}
-
 function invoiceDueLabel(daysUntilDue: number): string {
   if (daysUntilDue < 0) {
     return `Vencida há ${plural(Math.abs(daysUntilDue), 'dia', 'dias')}.`
@@ -103,7 +90,6 @@ export function DashboardAttention({
   transactionHref = '/transactions',
 }: DashboardAttentionProps) {
   const connections = syncStatus?.connections ?? []
-  const integrations = syncStatus?.integrations ?? []
   const quality = summary.balanceQuality
   const actionConnections = connections.filter((connection) =>
     ACTION_STATUSES.has(connection.status),
@@ -113,12 +99,6 @@ export function DashboardAttention({
       !ACTION_STATUSES.has(connection.status) &&
       Boolean(connection.lastErrorCode && TEMPORARY_CODES.has(connection.lastErrorCode)),
   )
-  const lastSync = latestTimestamp([
-    ...connections.map((connection) => connection.lastSyncAt),
-    ...integrations.map((integration) => integration.lastSuccessfulSyncAt),
-    summary.lastSuccessfulSyncAt,
-  ])
-
   const pendingCount = summary.pendingCount ?? 0
   const pendingIncome = summary.pendingIncome ?? '0.00'
   const pendingExpenses = summary.pendingExpenses ?? '0.00'
@@ -150,7 +130,8 @@ export function DashboardAttention({
       tone: 'info',
       title: 'Movimentos internos aguardando confirmação',
       count: matches,
-      description: 'Transferências entre contas próprias e pagamentos de fatura.',
+      description:
+        'Transferências entre contas próprias e pagamentos de fatura em todas as contas; não entram no resultado do mês até a confirmação.',
       actionLabel: 'Revisar reconciliação',
       actionTo: '/reconciliation',
     })
@@ -201,16 +182,6 @@ export function DashboardAttention({
       actionLabel: 'Ver conexões',
       actionTo: '/settings/integration',
     })
-  } else if (['PARTIAL', 'UNKNOWN', 'ERROR'].includes(quality.coverageState)) {
-    items.push({
-      key: 'coverage',
-      tone: 'info',
-      title: 'Cobertura do saldo incompleta',
-      description:
-        'Parte dos saldos pode estar ausente ou não informada. O valor mostrado não é um total completo; os saldos já importados continuam disponíveis.',
-      actionLabel: 'Revisar cobertura',
-      actionTo: '/settings/integration',
-    })
   }
 
   if (syncError) {
@@ -228,10 +199,7 @@ export function DashboardAttention({
   if (items.length === 0) {
     return (
       <p role="status" className="text-caption text-ink-muted">
-        Tudo em dia ·{' '}
-        {syncLoading
-          ? 'verificando sincronização…'
-          : `última sincronização: ${lastSync ? formatDateTime(lastSync) : 'ainda não registrada'}.`}
+        {syncLoading ? 'Verificando pendências…' : 'Tudo em dia.'}
       </p>
     )
   }

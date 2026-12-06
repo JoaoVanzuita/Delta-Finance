@@ -8,7 +8,7 @@ const destinations = [
   ['Planejamento', 'Orçamento', '/budgets'],
   ['Planejamento', 'Previsões', '/recurring'],
   ['Contas e cartões', 'Cartões', '/cards'],
-  ['Início', 'Dashboard', '/dashboard'],
+  ['Início', 'Início', '/dashboard'],
 ] as const
 
 for (const width of [375, 1280]) {

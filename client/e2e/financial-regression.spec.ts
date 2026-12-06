@@ -277,9 +277,12 @@ test('total por categoria, Dashboard, Orçamento e composição consultam a mesm
 
   await page.goto(`/transactions?month=2026-10&categoryId=${category}`)
   await expect(page.getByRole('region', { name: 'Totais do filtro' })).toContainText(/R\$\s*880,50/)
-  await page.getByRole('link', { name: 'Dashboard' }).click()
-  await page.getByRole('tab', { name: 'Despesas' }).click()
-  await expect(page.getByText(/R\$\s*880,50/).first()).toBeVisible()
+  await page.getByRole('link', { name: 'Início' }).click()
+  await page.getByRole('button', { name: 'Ver análise' }).click()
+  const analysis = page.getByRole('dialog', { name: 'Análise do período' })
+  await analysis.getByRole('tab', { name: 'Despesas' }).click()
+  await expect(analysis.getByText(/R\$\s*880,50/).first()).toBeVisible()
+  await analysis.getByRole('button', { name: 'Voltar ao resumo' }).click()
 
   await page.getByRole('link', { name: 'Orçamento' }).click()
   await expect(page.getByText(/R\$\s*880,50/).first()).toBeVisible()

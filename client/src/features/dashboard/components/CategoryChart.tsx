@@ -88,7 +88,7 @@ export function CategoryChart({
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-5 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:items-center">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:items-center">
         <figure className="mx-auto w-full max-w-[15rem]">
           <div
             role="img"
@@ -208,11 +208,14 @@ function CategoryRow({
     >
       <span className={`size-2.5 shrink-0 rounded-full ${visual.dotClass}`} aria-hidden="true" />
       <visual.icon aria-hidden="true" className={`size-4 shrink-0 ${visual.textClass}`} />
-      <span className="min-w-0 flex-1 truncate text-body-sm font-medium text-ink">
+      <span className="min-w-0 flex-1 text-body-sm font-medium text-ink [overflow-wrap:anywhere]">
         {slice.name}
       </span>
-      <MoneyText value={slice.amount} className="numeric text-body-sm font-semibold text-ink" />
-      <span className="w-12 text-right text-caption text-ink-muted">
+      <MoneyText
+        value={slice.amount}
+        className="numeric shrink-0 text-body-sm font-semibold text-ink"
+      />
+      <span className="w-12 shrink-0 text-right text-caption text-ink-muted">
         {formatPercent(share(slice.amount, totalNumber), { maximumFractionDigits: 1 })}
       </span>
     </button>

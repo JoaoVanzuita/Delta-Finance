@@ -384,6 +384,112 @@ class DashboardIT extends PostgresTestBase {
   }
 
   @Test
+  void serieMensalExplicitaBateComResumoEMantemSerieLegada() throws Exception {
+    String from = "2026-05-01";
+    String to = "2026-10-31";
+    JsonNode series =
+        json(
+            alice
+                .get(
+                    "/api/v1/dashboard/timeseries?period=MONTH&bucket=MONTH&from="
+                        + from
+                        + "&to="
+                        + to)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(series).hasSize(6);
+    assertThat(series.get(0).path("start").asString()).isEqualTo("2026-05-01");
+    assertThat(series.get(5).path("start").asString()).isEqualTo("2026-10-01");
+    for (JsonNode bucket : series) {
+      String monthStart = bucket.path("start").asString();
+      String monthEnd = bucket.path("end").asString();
+      JsonNode summary =
+          summary(
+              alice,
+              "period=MONTH&from="
+                  + monthStart
+                  + "&to="
+                  + java.time.LocalDate.parse(monthEnd).minusDays(1));
+      assertThat(bucket.path("income").asString())
+          .as("receita de %s", monthStart)
+          .isEqualTo(summary.path("income").asString());
+      assertThat(bucket.path("expenses").asString())
+          .as("despesa de %s", monthStart)
+          .isEqualTo(summary.path("expenses").asString());
+      assertThat(bucket.path("result").asString())
+          .as("resultado de %s", monthStart)
+          .isEqualTo(summary.path("periodResult").asString());
+      assertThat(bucket.path("expenseCoverage").asString())
+          .as("cobertura de %s", monthStart)
+          .isEqualTo(summary.path("expenseQuality").path("coverage").asString());
+    }
+    // Meses sem fatos continuam presentes e zerados, com cobertura explícita.
+    assertThat(series.get(0).path("expenses").asString()).isEqualTo("0.00");
+    assertThat(series.get(0).path("expenseCoverage").asString()).isNotBlank();
+
+    JsonNode legacy =
+        json(
+            alice
+                .get("/api/v1/dashboard/timeseries?period=MONTH&from=" + from + "&to=" + to)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(legacy).hasSize(184);
+    assertThat(legacy.get(0).path("expenseCoverage").isNull()).isTrue();
+
+    String feira =
+        findCategory(
+                json(
+                    alice
+                        .get("/api/v1/dashboard/categories?from=2026-10-01&to=2026-10-31")
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString()),
+                "Feira")
+            .path("categoryId")
+            .asString();
+    JsonNode filteredSeries =
+        json(
+            alice
+                .get(
+                    "/api/v1/dashboard/timeseries?period=MONTH&bucket=MONTH&categoryId="
+                        + feira
+                        + "&from="
+                        + from
+                        + "&to="
+                        + to)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    JsonNode filteredSummary = summary(alice, "period=MONTH&categoryId=" + feira + "&to=" + to);
+    JsonNode october = filteredSeries.get(filteredSeries.size() - 1);
+    assertThat(october.path("expenses").asString())
+        .isEqualTo(filteredSummary.path("expenses").asString());
+  }
+
+  @Test
+  void serieMensalExplicitaRejeitaCombinacoesInvalidas() throws Exception {
+    for (String query :
+        List.of(
+            "period=MONTH&bucket=YEAR&from=2026-05-01&to=2026-10-31",
+            "period=WEEK&bucket=MONTH&from=2026-05-01&to=2026-10-31",
+            "period=MONTH&bucket=MONTH&from=2026-05-02&to=2026-10-31",
+            "period=MONTH&bucket=MONTH&from=2026-05-01&to=2026-10-30",
+            "period=MONTH&bucket=MONTH&from=2026-05-01",
+            "period=MONTH&bucket=MONTH&to=2026-10-31")) {
+      alice
+          .get("/api/v1/dashboard/timeseries?" + query)
+          .andExpect(status().isUnprocessableEntity())
+          .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+  }
+
+  @Test
   void filtroAceitaMultiplasContasECartoes() throws Exception {
     JsonNode cashAndBank =
         summary(

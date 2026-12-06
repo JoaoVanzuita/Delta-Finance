@@ -95,6 +95,41 @@ describe('DashboardPrimaryChart', () => {
     expect(row.className).toContain('bg-primary-soft')
   })
 
+  it('não trunca nomes longos de categoria na lista do modal', () => {
+    const longName = 'Assinaturas e serviços recorrentes de longa duração'
+    renderWithProviders(
+      <ValueVisibilityProvider namespace="chart-long-name-test">
+        <DashboardPrimaryChart
+          view="expense"
+          onViewChange={vi.fn()}
+          buckets={BUCKETS}
+          categories={[
+            {
+              categoryId: 'cat-long',
+              categoryName: longName,
+              amount: '1234.56',
+              transactionCount: 1,
+            },
+          ]}
+          incomeCategories={INCOME}
+          timeseries={OK}
+          expenseCategories={OK}
+          incomeCategoriesState={OK}
+          onDrillDownBucket={vi.fn()}
+          onDrillDownCategory={vi.fn()}
+          onShowAllCategories={vi.fn()}
+        />
+      </ValueVisibilityProvider>,
+      { route: '/dashboard' },
+    )
+
+    const name = screen
+      .getAllByText(longName)
+      .find((element) => element.className.includes('[overflow-wrap:anywhere]'))
+    expect(name).toBeVisible()
+    expect(name?.className).not.toContain('truncate')
+  })
+
   it('não repete o total no donut nem no cabeçalho de categorias', async () => {
     const user = userEvent.setup()
     renderChart()

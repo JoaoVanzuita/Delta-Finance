@@ -11,6 +11,7 @@ import com.deltafinance.invoices.application.InvoiceQueryService;
 import com.deltafinance.invoices.application.InvoiceView;
 import com.deltafinance.reconciliation.application.InternalMatchService;
 import com.deltafinance.reporting.application.ReportEntry.Direction;
+import com.deltafinance.shared.errors.ValidationException;
 import com.deltafinance.shared.time.Clock;
 import com.deltafinance.transactions.application.TransactionQueryService;
 import com.deltafinance.transactions.application.TransactionView;
@@ -19,13 +20,17 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -49,6 +54,8 @@ public class ReportingService {
   private static final Set<String> BALANCE_TYPES = Set.of("BANK", "CASH", "WALLET");
   private static final Duration FRESHNESS_LIMIT = Duration.ofHours(24);
   private static final int INVOICE_HORIZON_DAYS = 7;
+  private static final DateTimeFormatter MONTH_LABEL =
+      DateTimeFormatter.ofPattern("MMM/yyyy", Locale.forLanguageTag("pt-BR"));
 
   private final TransactionQueryService transactionQueryService;
   private final CardDebtService cardDebtService;
@@ -112,8 +119,9 @@ public class ReportingService {
         investmentContributionService.contributions(userId, resolved.from(), resolved.to(), null);
     DashboardBalanceQualityView balanceQuality =
         balanceQuality(userId, resolved, balance.referenceAt());
+    ExpenseQualityContext expenseContext = expenseQualityContext(userId, resolved);
     DashboardExpenseQualityView expenseQuality =
-        expenseQuality(userId, resolved, !spending.lines().isEmpty());
+        expenseQuality(expenseContext, !spending.lines().isEmpty());
     DashboardInvoiceAttentionView nextInvoice = nextInvoice(userId, resolved);
     List<DashboardOpenInvoiceView> openInvoices = openInvoices(userId, resolved);
 
@@ -202,6 +210,21 @@ public class ReportingService {
   }
 
   public List<DashboardBucketView> timeseries(UUID userId, ReportQuery query) {
+    return timeseries(userId, query, null);
+  }
+
+  /**
+   * Série temporal. Sem {@code bucket}, preserva a granularidade legada; com {@code bucket=MONTH},
+   * devolve um ponto por mês civil completo usando a mesma projeção e a mesma qualidade do resumo.
+   */
+  public List<DashboardBucketView> timeseries(UUID userId, ReportQuery query, String bucket) {
+    if (bucket == null || bucket.isBlank()) {
+      return legacyTimeseries(userId, query);
+    }
+    return monthlyTimeseries(userId, query, bucket);
+  }
+
+  private List<DashboardBucketView> legacyTimeseries(UUID userId, ReportQuery query) {
     ResolvedReportQuery resolved = queryResolver.resolve(userId, query);
     List<ReportEntry> entries = entryAssembler.entries(userId, resolved);
     List<Bucket> buckets = queryResolver.buckets(resolved);
@@ -261,6 +284,88 @@ public class ReportingService {
                     MoneyAggregator.format(net.expenses),
                     MoneyAggregator.format(net.income.subtract(net.expenses))))
         .toList();
+  }
+
+  private List<DashboardBucketView> monthlyTimeseries(
+      UUID userId, ReportQuery query, String bucket) {
+    validateMonthlyBucket(query, bucket);
+    ResolvedReportQuery window = queryResolver.resolve(userId, query.withoutCategory());
+    List<ReportEntry> entries = entryAssembler.monthlyEntries(userId, window);
+    Map<YearMonth, List<ReportEntry>> byMonth = new LinkedHashMap<>();
+    for (ReportEntry entry : entries) {
+      byMonth
+          .computeIfAbsent(YearMonth.from(entry.analysisDate()), ignored -> new ArrayList<>())
+          .add(entry);
+    }
+    ExpenseQualityContext expenseContext = expenseQualityContext(userId, window);
+    YearMonth last = YearMonth.from(window.to());
+    List<DashboardBucketView> series = new ArrayList<>();
+    for (YearMonth month = YearMonth.from(window.from());
+        !month.isAfter(last);
+        month = month.plusMonths(1)) {
+      List<ReportEntry> monthEntries = byMonth.getOrDefault(month, List.of());
+      SpendingProjection spending =
+          spendingProjectionService.allocate(window, monthEntries, List.of());
+      List<SpendingLine> lines =
+          query.categoryId() == null
+              ? spending.lines()
+              : spending.lines().stream()
+                  .filter(line -> query.categoryId().equals(line.allocatedCategoryId()))
+                  .toList();
+      BigDecimal expenses =
+          lines.stream()
+              .map(SpendingLine::contribution)
+              .reduce(MoneyAggregator.zero(), MoneyAggregator::sum);
+      BigDecimal income = incomeOf(monthEntries, query.categoryId());
+      DashboardExpenseQualityView quality = expenseQuality(expenseContext, !lines.isEmpty());
+      series.add(
+          new DashboardBucketView(
+              month.format(MONTH_LABEL),
+              month.atDay(1),
+              month.plusMonths(1).atDay(1),
+              MoneyAggregator.format(income),
+              MoneyAggregator.format(expenses),
+              MoneyAggregator.format(income.subtract(expenses)),
+              quality.coverage()));
+    }
+    return series;
+  }
+
+  static void validateMonthlyBucket(ReportQuery query, String bucket) {
+    if (!"MONTH".equalsIgnoreCase(bucket.trim())) {
+      throw new ValidationException("bucket", "Valor inválido para bucket. Use MONTH.");
+    }
+    if (query.period() == null || !"MONTH".equalsIgnoreCase(query.period().trim())) {
+      throw new ValidationException("period", "O modo mensal explícito exige period=MONTH.");
+    }
+    if (query.from() == null) {
+      throw new ValidationException("from", "Informe o primeiro dia do mês inicial.");
+    }
+    if (query.to() == null) {
+      throw new ValidationException("to", "Informe o último dia do mês final.");
+    }
+    if (!query.from().equals(query.from().withDayOfMonth(1))) {
+      throw new ValidationException("from", "O modo mensal exige o primeiro dia de um mês civil.");
+    }
+    if (!query.to().equals(query.to().withDayOfMonth(query.to().lengthOfMonth()))) {
+      throw new ValidationException("to", "O modo mensal exige o último dia de um mês civil.");
+    }
+  }
+
+  private static BigDecimal incomeOf(List<ReportEntry> entries, UUID categoryId) {
+    BigDecimal income = BigDecimal.ZERO;
+    for (ReportEntry entry : entries) {
+      if (entry.direction() != Direction.INCOME) {
+        continue;
+      }
+      UUID entryCategory =
+          entry.categoryId() == null ? ReportQueryResolver.UNCATEGORIZED_ID : entry.categoryId();
+      if (categoryId != null && !categoryId.equals(entryCategory)) {
+        continue;
+      }
+      income = income.add(entry.amount());
+    }
+    return income.max(BigDecimal.ZERO);
   }
 
   /** Revisão opaca da projeção de despesas que produziu o indicador. */
@@ -450,10 +555,9 @@ public class ReportingService {
   }
 
   /** Cobertura das despesas: fontes manuais completas e conexões relevantes ao período. */
-  private DashboardExpenseQualityView expenseQuality(
-      UUID userId, ResolvedReportQuery resolved, boolean hasExpenseFacts) {
+  private ExpenseQualityContext expenseQualityContext(UUID userId, ResolvedReportQuery resolved) {
     if (resolved.accounts().isEmpty()) {
-      return new DashboardExpenseQualityView("UNKNOWN", "UNKNOWN", "NO_ACCOUNTS", 0);
+      return ExpenseQualityContext.withoutAccounts();
     }
     Set<UUID> connectionIds = new LinkedHashSet<>();
     int manualAccounts = 0;
@@ -465,11 +569,11 @@ public class ReportingService {
         connectionIds.add(connectionId);
       }
     }
+    if (connectionIds.isEmpty()) {
+      return ExpenseQualityContext.withoutConnections(manualAccounts);
+    }
     Map<UUID, ConnectionQualitySummary> summaries =
         connectionQualityService.summariesFor(userId, connectionIds);
-    if (connectionIds.isEmpty()) {
-      return new DashboardExpenseQualityView("COMPLETE", "NOT_APPLICABLE", null, manualAccounts);
-    }
     int complete = 0;
     int partial = 0;
     int unknown = 0;
@@ -491,18 +595,46 @@ public class ReportingService {
         possiblyOutdated = true;
       }
     }
+    return new ExpenseQualityContext(
+        false,
+        false,
+        complete,
+        partial,
+        unknown,
+        possiblyOutdated,
+        summaries.isEmpty(),
+        manualAccounts);
+  }
+
+  private static DashboardExpenseQualityView expenseQuality(
+      ExpenseQualityContext context, boolean hasExpenseFacts) {
+    if (context.noAccounts()) {
+      return new DashboardExpenseQualityView("UNKNOWN", "UNKNOWN", "NO_ACCOUNTS", 0);
+    }
+    if (context.noConnections()) {
+      return new DashboardExpenseQualityView(
+          "COMPLETE", "NOT_APPLICABLE", null, context.manualAccounts());
+    }
     String coverage =
-        partial > 0 || (unknown > 0 && hasExpenseFacts)
+        context.partial() > 0 || (context.unknown() > 0 && hasExpenseFacts)
             ? "PARTIAL"
-            : unknown > 0 ? "UNKNOWN" : "COMPLETE";
+            : context.unknown() > 0 ? "UNKNOWN" : "COMPLETE";
     String freshness =
-        possiblyOutdated ? "POSSIBLY_OUTDATED" : summaries.isEmpty() ? "UNKNOWN" : "CURRENT";
+        context.possiblyOutdated()
+            ? "POSSIBLY_OUTDATED"
+            : context.summariesEmpty() ? "UNKNOWN" : "CURRENT";
     String reason =
         "UNKNOWN".equals(coverage)
             ? "NO_PROVEN_COVERAGE"
             : "PARTIAL".equals(coverage) ? "COVERAGE_PARTIAL" : null;
     return new DashboardExpenseQualityView(
-        coverage, freshness, reason, complete + partial + unknown + (manualAccounts > 0 ? 1 : 0));
+        coverage,
+        freshness,
+        reason,
+        context.complete()
+            + context.partial()
+            + context.unknown()
+            + (context.manualAccounts() > 0 ? 1 : 0));
   }
 
   /** Fatura aberta de cada cartão incluído no recorte, pelo vencimento mais próximo (ADR-0016). */
@@ -659,6 +791,25 @@ public class ReportingService {
   private record Pending(int count, BigDecimal income, BigDecimal expenses) {}
 
   private record Balance(BigDecimal amount, Instant referenceAt) {}
+
+  private record ExpenseQualityContext(
+      boolean noAccounts,
+      boolean noConnections,
+      int complete,
+      int partial,
+      int unknown,
+      boolean possiblyOutdated,
+      boolean summariesEmpty,
+      int manualAccounts) {
+
+    static ExpenseQualityContext withoutAccounts() {
+      return new ExpenseQualityContext(true, false, 0, 0, 0, false, false, 0);
+    }
+
+    static ExpenseQualityContext withoutConnections(int manualAccounts) {
+      return new ExpenseQualityContext(false, true, 0, 0, 0, false, false, manualAccounts);
+    }
+  }
 
   public record SummaryResult(DashboardSummaryView summary, String revision) {}
 

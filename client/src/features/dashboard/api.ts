@@ -16,6 +16,8 @@ export const UNCATEGORIZED_CATEGORY_ID = '00000000-0000-0000-0000-000000000000'
 
 export interface DashboardFilters {
   readonly period?: DashboardPeriod
+  /** Granularidade explícita da série mensal do Início. */
+  readonly bucket?: 'MONTH'
   readonly from?: string
   readonly to?: string
   readonly accountIds?: readonly string[]
@@ -31,6 +33,7 @@ export interface DashboardFilters {
 function queryString(filters: DashboardFilters, extra: Record<string, string> = {}): string {
   const params = new URLSearchParams()
   if (filters.period) params.set('period', filters.period)
+  if (filters.bucket) params.set('bucket', filters.bucket)
   if (filters.from) params.set('from', filters.from)
   if (filters.to) params.set('to', filters.to)
   for (const accountId of filters.accountIds ?? []) params.append('accountId', accountId)

@@ -295,7 +295,7 @@ test('navegação principal funciona apenas com teclado e expõe a página atual
   await page.goto('/dashboard')
   await page.waitForLoadState('networkidle')
 
-  const current = page.getByRole('link', { name: 'Dashboard', exact: true })
+  const current = page.getByRole('link', { name: 'Início', exact: true })
   await expect(current).toHaveAttribute('aria-current', 'page')
 
   await page.getByRole('link', { name: 'Privacidade', exact: true }).focus()

@@ -36,6 +36,15 @@ describe('filtros de transações', () => {
     expect(params.toString()).not.toContain('categoryId')
   })
 
+  it('preserva o grupo virtual de fatura sem detalhamento', () => {
+    const params = searchParamsFromFilters({
+      month: '2026-11',
+      categoryId: '00000000-0000-0000-0000-00000000ca7d',
+    })
+    expect(params.toString()).toContain('categoryId=00000000-0000-0000-0000-00000000ca7d')
+    expect(filtersFromSearchParams(params).categoryId).toBe('00000000-0000-0000-0000-00000000ca7d')
+  })
+
   it('prefixo só aparece na URL quando desativado', () => {
     expect(searchParamsFromFilters({ q: 'mercado' }).toString()).not.toContain('prefix')
     expect(searchParamsFromFilters({ prefix: 'false' }).toString()).toContain('prefix=false')

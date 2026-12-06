@@ -291,10 +291,10 @@ describe('dashboard', () => {
     stubApi()
     renderPage()
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
     expect(screen.queryByText('Valores em BRL')).not.toBeInTheDocument()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Saldo em contas' })).toBeVisible()
-    expect(screen.getByRole('heading', { level: 3, name: 'Resultado do período' })).toBeVisible()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Saldo e cartões' })).toBeVisible()
+    expect(screen.getByRole('heading', { level: 2, name: 'Resultado do mês' })).toBeVisible()
 
     expect(screen.getAllByText(/R\$\s*1\.100,00/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/R\$\s*390,00/).length).toBeGreaterThan(0)
@@ -306,18 +306,26 @@ describe('dashboard', () => {
     expect(screen.queryByRole('heading', { name: 'Despesas' })).not.toBeInTheDocument()
     expect(screen.queryByText('Aportes no período')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Ver aportes' })).not.toBeInTheDocument()
-    expect(screen.getByText(/Resultado do período/)).toBeInTheDocument()
+    expect(screen.getByText(/Entrou/)).toBeInTheDocument()
+    expect(screen.getByText(/Saiu/)).toBeInTheDocument()
+    expect(screen.getByText(/Sobrou/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Acompanhar cartões' })).toHaveAttribute(
       'href',
       '/cards',
     )
-    expect(document.querySelectorAll('[data-dashboard-block]').length).toBeLessThanOrEqual(4)
+    expect(document.querySelectorAll('[data-dashboard-block]').length).toBeLessThanOrEqual(6)
   })
 
-  it('mostra referência e frescor juntos (VIS-004) e cobertura como estado distinto', async () => {
+  it('mostra parcialidade e frescor em selos compactos, sem legenda técnica', async () => {
     stubApi({
       summary: {
         ...SUMMARY,
+        expenseQuality: {
+          coverage: 'PARTIAL',
+          freshness: 'CURRENT',
+          reason: 'COVERAGE_PARTIAL',
+          sourceCount: 1,
+        },
         balanceQuality: {
           ...BASE_QUALITY,
           coverageState: 'PARTIAL',
@@ -328,18 +336,17 @@ describe('dashboard', () => {
           freshnessReason: 'REFERENCE_STALE',
         },
       },
+      syncStatus: {
+        ...SYNC_STATUS,
+        connections: [{ ...CONNECTION, lastSyncAt: new Date().toISOString() }],
+      },
     })
     renderPage()
 
-    const referenceLine = (await screen.findByText(/Referência dos saldos/)).closest('p')
-    expect(referenceLine).not.toBeNull()
-    expect(within(referenceLine as HTMLElement).getByText('Desatualizado')).toBeVisible()
-    const hero = screen
-      .getByRole('heading', { level: 2, name: 'Saldo em contas' })
-      .closest('section') as HTMLElement
-    expect(within(hero).getByText('Cobertura parcial')).toBeVisible()
-    expect(within(hero).getByRole('link', { name: 'Revisar cobertura' })).toBeVisible()
-    expect(within(hero).getByRole('link', { name: 'Verificar dados na origem' })).toBeVisible()
+    expect(await screen.findByText('Dados possivelmente desatualizados')).toBeVisible()
+    expect(screen.getByText('Dados parciais')).toBeVisible()
+    expect(screen.queryByText(/Referência dos saldos/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Cobertura parcial')).not.toBeInTheDocument()
     expect(screen.queryByText(/saldo total/i)).not.toBeInTheDocument()
   })
 
@@ -357,11 +364,14 @@ describe('dashboard', () => {
           freshnessReason: 'REFERENCE_MISSING',
         },
       },
+      syncStatus: {
+        ...SYNC_STATUS,
+        connections: [{ ...CONNECTION, lastSyncAt: new Date().toISOString() }],
+      },
     })
     const { unmount } = renderPage('/dashboard?month=2026-10')
 
-    expect(await screen.findByText('Cobertura desconhecida')).toBeVisible()
-    expect(screen.getByText('Atualização do banco não confirmada')).toBeVisible()
+    expect(await screen.findByText('Atualização desconhecida')).toBeVisible()
     expect(screen.queryByText(/saldo total/i)).not.toBeInTheDocument()
     unmount()
 
@@ -378,10 +388,14 @@ describe('dashboard', () => {
           freshnessReason: 'PROVIDER_SYNC_OUTDATED',
         },
       },
+      syncStatus: {
+        ...SYNC_STATUS,
+        connections: [{ ...CONNECTION, lastSyncAt: new Date().toISOString() }],
+      },
     })
     renderPage()
     expect(screen.queryByText('Cobertura completa')).not.toBeInTheDocument()
-    expect(await screen.findByText('Desatualizado')).toBeVisible()
+    expect(await screen.findByText('Dados possivelmente desatualizados')).toBeVisible()
     expect(screen.queryByRole('link', { name: 'Revisar cobertura' })).not.toBeInTheDocument()
   })
 
@@ -445,6 +459,7 @@ describe('dashboard', () => {
     const user = userEvent.setup()
     renderPage()
 
+    await user.click(await screen.findByRole('button', { name: 'Ver análise' }))
     expect(
       await screen.findByRole('img', { name: /Evolução de receitas, despesas, resultado/i }),
     ).toBeVisible()
@@ -474,6 +489,7 @@ describe('dashboard', () => {
     const user = userEvent.setup()
     renderPage()
 
+    await user.click(await screen.findByRole('button', { name: 'Ver análise' }))
     await user.click(await screen.findByRole('tab', { name: 'Despesas' }))
     const callsBefore = summaryCalls(fetchMock)
     await user.click(await screen.findByRole('button', { name: /Feira/ }))
@@ -481,8 +497,9 @@ describe('dashboard', () => {
     await waitFor(() => {
       expect(screen.getByRole('dialog', { name: 'Categoria: Feira' })).toBeInTheDocument()
     })
-    expect(within(screen.getByRole('dialog')).getByText(/das despesas/)).toBeVisible()
-    expect(within(screen.getByRole('dialog')).getByText('Feira da semana')).toBeVisible()
+    const categoryDialog = screen.getByRole('dialog', { name: 'Categoria: Feira' })
+    expect(within(categoryDialog).getByText(/das despesas/)).toBeVisible()
+    expect(within(categoryDialog).getByText('Feira da semana')).toBeVisible()
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('categoryId=cat-1'))).toBe(
       true,
     )
@@ -541,6 +558,7 @@ describe('dashboard', () => {
     const user = userEvent.setup()
     renderPage()
 
+    await user.click(await screen.findByRole('button', { name: 'Ver análise' }))
     await user.click(await screen.findByRole('tab', { name: 'Despesas' }))
     await user.click(await screen.findByRole('button', { name: /Feira/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Categoria: Feira' })
@@ -588,6 +606,7 @@ describe('dashboard', () => {
     const user = userEvent.setup()
     renderPage()
 
+    await user.click(await screen.findByRole('button', { name: 'Ver análise' }))
     await user.click(await screen.findByRole('tab', { name: 'Despesas' }))
     await user.click(await screen.findByRole('button', { name: /Feira/ }))
     expect(
@@ -596,7 +615,11 @@ describe('dashboard', () => {
     await user.click(screen.getByRole('button', { name: 'Abrir composição atualizada' }))
 
     await waitFor(() => expect(summaryCalls(fetchMock)).toBeGreaterThanOrEqual(2))
-    expect(await within(screen.getByRole('dialog')).findByText('Compra 50')).toBeVisible()
+    expect(
+      await within(screen.getByRole('dialog', { name: 'Categoria: Feira' })).findByText(
+        'Compra 50',
+      ),
+    ).toBeVisible()
     expect(
       screen.queryByText('Os lançamentos mudaram. Abra a composição atualizada.'),
     ).not.toBeInTheDocument()
@@ -607,7 +630,7 @@ describe('dashboard', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await screen.findByRole('heading', { level: 2, name: 'Saldo em contas' })
+    await screen.findByRole('heading', { level: 2, name: 'Saldo e cartões' })
 
     await user.click(screen.getByRole('button', { name: /Mais filtros/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Filtros do dashboard' })
@@ -626,9 +649,7 @@ describe('dashboard', () => {
     })
 
     expect(await screen.findByText('Conta: Carteira')).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'Saldo em contas selecionadas' }),
-    ).toBeVisible()
+    expect(screen.getByRole('heading', { level: 2, name: 'Saldo e cartões' })).toBeVisible()
     await waitFor(() => {
       const calls = fetchMock.mock.calls.filter(([url]) =>
         String(url).includes('/dashboard/summary'),
@@ -686,7 +707,7 @@ describe('dashboard', () => {
     expect(
       await screen.findByRole('heading', { name: 'Nenhuma movimentação no período' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Sem movimentações no período.', { exact: false })).toBeVisible()
+    expect(await screen.findByText('Sem movimentações neste mês')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Ver setembro de 2026' })).toBeInTheDocument()
     unmount()
 
@@ -702,8 +723,9 @@ describe('dashboard', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await screen.findByRole('heading', { level: 2, name: 'Saldo em contas' })
-    await user.click(screen.getByRole('tab', { name: 'Despesas' }))
+    await screen.findByRole('heading', { level: 2, name: 'Saldo e cartões' })
+    await user.click(await screen.findByRole('button', { name: 'Ver análise' }))
+    await user.click(await screen.findByRole('tab', { name: 'Despesas' }))
     expect(await screen.findByText('Distribuição de despesas indisponível')).toBeInTheDocument()
     expect(screen.getAllByText(/R\$\s*390,00/).length).toBeGreaterThan(0)
   })
@@ -747,7 +769,7 @@ describe('dashboard', () => {
     })
     renderPage()
 
-    expect(await screen.findByText(/Banco Beta/)).toBeInTheDocument()
+    expect((await screen.findAllByText(/Banco Beta/)).length).toBeGreaterThan(0)
     expect(screen.getByText(/autorização bancária expirou/i)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Revisar conexões' })).toHaveAttribute(
       'href',
@@ -778,7 +800,7 @@ describe('dashboard', () => {
     stubApi()
     renderPage()
 
-    await screen.findByRole('heading', { level: 2, name: 'Saldo em contas' })
+    await screen.findByRole('heading', { level: 2, name: 'Saldo e cartões' })
     await expectNoA11yViolations()
   })
 
@@ -811,7 +833,7 @@ describe('dashboard', () => {
 
     expect(await screen.findByText('Nenhuma conta ativa em BRL atende ao filtro')).toBeVisible()
     const hero = screen
-      .getByRole('heading', { level: 2, name: 'Saldo em contas' })
+      .getByRole('heading', { level: 2, name: 'Saldo e cartões' })
       .closest('section') as HTMLElement
     expect(within(hero).queryByText('R$ 0,00')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Criar conta manual' })).toHaveAttribute(
@@ -867,6 +889,12 @@ describe('dashboard', () => {
     stubApi({
       summary: {
         ...SUMMARY,
+        expenseQuality: {
+          coverage: 'PARTIAL',
+          freshness: 'CURRENT',
+          reason: 'COVERAGE_PARTIAL',
+          sourceCount: 1,
+        },
         balanceQuality: {
           ...BASE_QUALITY,
           coverageState: 'PARTIAL',
@@ -877,39 +905,26 @@ describe('dashboard', () => {
           freshnessReason: 'REFERENCE_STALE',
         },
       },
-    })
-    renderPage()
-
-    expect(await screen.findByText('Cobertura parcial')).toBeVisible()
-    expect(await screen.findByText('Desatualizado')).toBeVisible()
-    expect(screen.queryByText(/estados independentes/)).not.toBeInTheDocument()
-  })
-
-  it('limita a lista curta a seis movimentações', async () => {
-    stubApi({
-      entries: {
-        items: Array.from({ length: 8 }, (_, index) => ({
-          ...ENTRIES.items[0],
-          id: `entry-${index}`,
-          sourceId: `entry-${index}`,
-          description: `Movimento ${index}`,
-        })),
-        hasMore: true,
+      syncStatus: {
+        ...SYNC_STATUS,
+        connections: [{ ...CONNECTION, lastSyncAt: new Date().toISOString() }],
       },
     })
     renderPage()
 
-    const movements = (
-      await screen.findByRole('heading', { name: 'Últimas movimentações' })
-    ).closest('section') as HTMLElement
-    await waitFor(() => {
-      expect(
-        within(movements)
-          .getAllByRole('link')
-          .filter((link) => link.textContent?.includes('Movimento')),
-      ).toHaveLength(6)
-    })
-    expect(within(movements).getByRole('button', { name: 'Ver todas' })).toBeVisible()
+    expect(await screen.findByText('Dados parciais')).toBeVisible()
+    expect(await screen.findByText('Dados possivelmente desatualizados')).toBeVisible()
+    expect(screen.queryByText(/estados independentes/)).not.toBeInTheDocument()
+  })
+
+  it('retira as últimas movimentações da primeira dobra e abre o mês em Transações', async () => {
+    stubApi()
+    renderPage()
+
+    expect(screen.queryByRole('heading', { name: 'Últimas movimentações' })).not.toBeInTheDocument()
+    expect(
+      (await screen.findByRole('link', { name: /Ver transações do mês/ })).getAttribute('href'),
+    ).toMatch(/\/transactions\?month=/)
   })
 
   it('cai em erro explicável para intervalo inválido sem descartar conta válida', async () => {
@@ -942,7 +957,7 @@ describe('dashboard', () => {
     const fetchMock = stubApi()
     renderPage('/dashboard?period=INVALID&accountId=acc-1')
 
-    await screen.findByRole('heading', { level: 2, name: 'Saldo em contas selecionadas' })
+    await screen.findByRole('heading', { level: 2, name: 'Saldo e cartões' })
     await waitFor(() => {
       expect(
         fetchMock.mock.calls.some(
@@ -956,11 +971,11 @@ describe('dashboard', () => {
     expect(screen.getByTestId('location').textContent).toContain('accountId=acc-1')
   })
 
-  it('mantém no máximo quatro blocos primários nos estados principais', async () => {
+  it('mantém no máximo seis blocos primários nos estados principais', async () => {
     stubApi({ summary: { ...SUMMARY, pendingCount: 1, pendingExpenses: '30.00' } })
     const normal = renderPage()
-    await screen.findByRole('heading', { level: 2, name: 'Saldo em contas' })
-    expect(document.querySelectorAll('[data-dashboard-block]').length).toBe(4)
+    await screen.findByRole('heading', { level: 2, name: 'Saldo e cartões' })
+    expect(document.querySelectorAll('[data-dashboard-block]').length).toBeLessThanOrEqual(6)
     normal.unmount()
 
     stubApi({
@@ -982,7 +997,7 @@ describe('dashboard', () => {
     })
     const empty = renderPage()
     await screen.findByRole('heading', { name: 'Nenhuma movimentação no período' })
-    expect(document.querySelectorAll('[data-dashboard-block]').length).toBeLessThanOrEqual(4)
+    expect(document.querySelectorAll('[data-dashboard-block]').length).toBeLessThanOrEqual(5)
     empty.unmount()
 
     stubApi({ summaryStatus: 500 })
@@ -1024,7 +1039,7 @@ describe('dashboard', () => {
     expect(screen.getAllByRole('link', { name: 'Conectar instituição' })).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'Criar conta manual' })).toBeInTheDocument()
     expect(
-      screen.queryByRole('heading', { level: 2, name: /Saldo em contas/ }),
+      screen.queryByRole('heading', { level: 2, name: 'Saldo e cartões' }),
     ).not.toBeInTheDocument()
   })
 
@@ -1045,15 +1060,16 @@ describe('dashboard', () => {
     })
     renderPage()
 
-    const hero = (
-      await screen.findByRole('heading', { level: 2, name: 'Saldo em contas' })
+    const resultCard = (
+      await screen.findByRole('heading', { level: 2, name: 'Resultado do mês' })
     ).closest('section') as HTMLElement
-    expect(within(hero).getByText('Receitas')).toBeVisible()
-    expect(within(hero).queryByText('Despesas')).not.toBeInTheDocument()
-    expect(within(hero).queryByText('Resultado líquido')).not.toBeInTheDocument()
-    expect(within(hero).getByText(/Despesas e resultado dependem da cobertura/)).toBeVisible()
-    expect(within(hero).getByRole('link', { name: 'Abrir conexões' })).toBeVisible()
-    expect(screen.queryByText('Sem movimentações no período.')).not.toBeInTheDocument()
+    expect(within(resultCard).getByText('Entrou')).toBeVisible()
+    expect(within(resultCard).getAllByText('Indisponível')).toHaveLength(2)
+    expect(
+      within(resultCard).getByText(/Saiu e Sobrou dependem da cobertura das fontes/),
+    ).toBeVisible()
+    expect(within(resultCard).getByRole('link', { name: 'Revisar conexões' })).toBeVisible()
+    expect(screen.queryByText('Sem movimentações neste mês')).not.toBeInTheDocument()
   })
 
   it('PARTIAL de despesas qualifica os valores uma única vez', async () => {
@@ -1073,18 +1089,18 @@ describe('dashboard', () => {
     })
     renderPage()
 
-    const hero = (
-      await screen.findByRole('heading', { level: 2, name: 'Saldo em contas' })
+    const resultCard = (
+      await screen.findByRole('heading', { level: 2, name: 'Resultado do mês' })
     ).closest('section') as HTMLElement
-    expect(within(hero).getByText('Despesas')).toBeVisible()
-    expect(within(hero).getAllByText('Dados parciais')).toHaveLength(1)
+    expect(within(resultCard).getByText('Saiu')).toBeVisible()
+    expect(within(resultCard).getAllByText('Dados parciais')).toHaveLength(1)
   })
 
   it('não mostra o onboarding quando há contas carregadas', async () => {
     stubApi()
     renderPage()
 
-    await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
+    await screen.findByRole('heading', { level: 1, name: 'Início' })
     expect(
       screen.queryByRole('heading', { name: 'Comece conectando uma instituição' }),
     ).not.toBeInTheDocument()

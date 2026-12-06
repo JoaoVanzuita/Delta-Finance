@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TransactionsPage } from '@/features/transactions/pages/TransactionsPage'
+import { CARD_UNDETAILED_CATEGORY_ID, CARD_UNDETAILED_CATEGORY_NAME } from '@/lib/labels'
 import { renderWithProviders } from '@/test/render'
 
 const MANUAL = {
@@ -744,6 +745,47 @@ it('consulta as mesmas datas na lista e no resumo e volta ao mês anterior pelo 
   expect(screen.getByTestId('location')).not.toHaveTextContent('page=')
   await user.click(screen.getByRole('button', { name: 'voltar' }))
   expect(screen.getByTestId('location')).toHaveTextContent('month=2024-02')
+})
+
+it('explica a fatura sem compras individuais e mostra o total do grupo público', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      if (url.includes('/transactions/summary')) {
+        return jsonResponse({
+          currency: 'BRL',
+          income: '0.00',
+          expenses: '300.00',
+          result: '-300.00',
+          countedCount: 1,
+          excluded: [],
+          otherCurrencies: [],
+          coverage: { status: 'FULL' },
+          months: [],
+        })
+      }
+      if (url.includes('/transactions')) {
+        return jsonResponse({
+          items: [],
+          hasMore: false,
+          total: 0,
+          coverage: { status: 'FULL', indexedCount: 0, totalCount: 0 },
+        })
+      }
+      if (url.includes('/accounts')) return jsonResponse({ items: [] })
+      if (url.includes('/categories')) return jsonResponse({ items: [] })
+      return jsonResponse({}, 404)
+    }),
+  )
+
+  renderTransactions(`/transactions?month=2026-10&categoryId=${CARD_UNDETAILED_CATEGORY_ID}`)
+
+  expect(
+    await screen.findByRole('heading', { name: 'Fatura sem compras individuais' }),
+  ).toBeVisible()
+  expect(screen.getByText(/O total da fatura do banco aparece na barra de totais/)).toBeVisible()
+  expect(screen.getByText(`Categoria: ${CARD_UNDETAILED_CATEGORY_NAME}`)).toBeVisible()
+  expect((await screen.findAllByText(/R\$\s*300,00/)).length).toBeGreaterThan(0)
 })
 
 it('descarta busca pendente ao voltar para outra entrada com o mesmo termo', async () => {

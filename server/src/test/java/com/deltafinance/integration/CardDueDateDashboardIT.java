@@ -364,6 +364,32 @@ class CardDueDateDashboardIT extends PostgresTestBase {
             "Budget-Precondition",
             "create/" + UUID.randomUUID())
         .andExpect(status().is4xxClientError());
+
+    // F10: o grupo público também pode ser conferido no total e na lista de Transações.
+    JsonNode total =
+        json(
+            alice,
+            "/api/v1/transactions/summary?categoryId="
+                + undetailed
+                + "&from=2027-02-01&to=2027-02-28");
+    assertThat(total.path("expenses").asString()).isEqualTo("300.00");
+    assertThat(total.path("countedCount").asInt()).isEqualTo(1);
+    JsonNode list =
+        json(
+            alice,
+            "/api/v1/transactions?categoryId="
+                + undetailed
+                + "&from=2027-02-01&to=2027-02-28&limit=50");
+    assertThat(list.path("items")).isEmpty();
+    assertThat(list.path("total").asInt()).isZero();
+
+    // Categoria privada/desconhecida continua 404 no relatório do Dashboard.
+    alice
+        .get(
+            "/api/v1/dashboard/summary?categoryId="
+                + UUID.randomUUID()
+                + "&from=2027-02-01&to=2027-02-28")
+        .andExpect(status().isNotFound());
   }
 
   @Test

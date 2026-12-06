@@ -88,6 +88,7 @@ public class DashboardController {
   @GetMapping("/dashboard/timeseries")
   public List<DashboardBucketView> timeseries(
       @RequestParam(required = false) String period,
+      @RequestParam(required = false) String bucket,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
       @RequestParam(required = false) List<UUID> accountId,
@@ -100,7 +101,8 @@ public class DashboardController {
         reportingService.timeseries(
             authenticatedUser.requireId(),
             query(
-                period, from, to, accountId, categoryId, type, origin, minAmount, maxAmount, null));
+                period, from, to, accountId, categoryId, type, origin, minAmount, maxAmount, null),
+            bucket);
     return List.copyOf(views);
   }
 

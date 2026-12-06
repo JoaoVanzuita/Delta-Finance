@@ -458,11 +458,14 @@ fatura, com confirmação explícita do usuário.
 
 ---
 
-## 13. Dashboard e relatórios
+## 13. Início e relatórios
 
 **Módulo backend:** `reporting` · **Frontend:** `features/dashboard`
 
-Consolidação financeira com totais, categorias, série temporal e drill-down.
+A rota `/dashboard` é o destino **Início**. A primeira dobra responde “quanto
+entrou, saiu e sobrou” no mês, mostra os últimos seis meses, os gastos por
+categoria, o saldo e a dívida atuais e um selo compacto de atualização. A
+evolução, o donut e as distribuições ficam em “Ver análise”.
 
 - **Sumário** (`GET /api/v1/dashboard/summary`): `periodResult` (receitas −
   despesas), `income`, `expenses`, `currentBalance` (apenas contas ativas
@@ -489,9 +492,24 @@ Consolidação financeira com totais, categorias, série temporal e drill-down.
   conciliadas como movimento interno. Categorias usadas nos dois sentidos são
   rotuladas pelo gráfico (`Outros gastos`/`Outras receitas`,
   `Transferências externas (saídas)`/`(entradas)`), sem duplicar valores.
-- **Série temporal** (`GET /api/v1/dashboard/timeseries`): buckets por período,
-  exibidos somente quando a aba Evolução está ativa. Categorias e série são lazy
-  por aba; abrir drawer não refaz o resumo.
+- **Série temporal** (`GET /api/v1/dashboard/timeseries`): sem `bucket`, mantém
+  a granularidade legada (dias para WEEK/MONTH e meses para YEAR). Com
+  `bucket=MONTH`, exige `period=MONTH`, `from` no primeiro dia e `to` no último
+  dia de meses civis completos e devolve um ponto por mês com `expenseCoverage`
+  (`COMPLETE`, `PARTIAL`, `UNKNOWN`). O Início usa M−5 a M e cada ponto aplica a
+  mesma projeção e a mesma qualidade do resumo isolado. A evolução detalhada só
+  é consultada quando “Ver análise” está aberto.
+- **Lista de categorias**: a primeira dobra usa `GET /dashboard/categories`
+  (`direction=EXPENSE`) em lista ordenada com valor e barra horizontal. O clique
+  leva a Transações no mesmo mês e categoria; “Sem categoria” usa
+  `uncategorized=true` e “Cartão sem detalhamento” usa o UUID público
+  `00000000-0000-0000-0000-00000000ca7d`. Com mais de uma conta, a lista abre o
+  detalhe local identificado em vez de prometer um recorte que a URL não
+  reproduz.
+- **Prova de vazio**: quando o resumo é candidato a vazio, o Início consulta no
+  máximo uma entrada em `/reports/entries` (`limit=1`). Falha dessa prova não
+  afirma ausência de movimentações; pendências, aportes e retiradas também
+  impedem o rótulo “Sem movimentações”.
 - **Drill-down** (`GET /api/v1/reports/entries`): projeção `ReportEntry`
   (`TRANSACTION`/`INVOICE_ITEM`/`OFFICIAL_BILL`) com a mesma regra dos totais; a soma da lista é
   idêntica ao indicador. Aceita `direction=EXPENSE|INCOME` para que o detalhe de
@@ -514,10 +532,15 @@ Consolidação financeira com totais, categorias, série temporal e drill-down.
   com filtro que inclui a conta pagadora e não o cartão, o pagamento conta como
   despesa (`INVOICE_PAYMENT`). Em todas as contas, ou com o cartão no recorte,
   contam as compras. Os totais do filtro de Transações usam a mesma regra.
+- **Selo e privacidade**: o Início substitui referência/frescor/cobertura por um
+  selo local alimentado por `SyncStatus.overallQuality` e `balanceQuality`. A
+  máscara de valores cobre veredito, montantes, barras, gráficos do modal,
+  nomes acessíveis e anúncios; com valores ocultos a geometria das barras não
+  representa escala monetária.
 - **`MoneyAggregator`** e **`DrillDownService`**: agregação em string decimal e
   drill-down paginado.
 
-**Telas:** [Dashboard](screens.md#dashboard).
+**Telas:** [Início](screens.md#início).
 
 ---
 

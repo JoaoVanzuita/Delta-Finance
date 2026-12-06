@@ -3461,6 +3461,11 @@ export interface components {
             expenses: string;
             /** @description Receitas menos despesas no bucket. */
             result: string;
+            /**
+             * @description Cobertura das despesas do ponto. Obrigatória quando `bucket=MONTH` é solicitado; nula ou ausente na série legada sem `bucket`.
+             * @enum {string}
+             */
+            expenseCoverage?: "COMPLETE" | "PARTIAL" | "UNKNOWN";
         };
         ReportEntry: {
             /** Format: uuid */
@@ -6373,6 +6378,8 @@ export interface operations {
         parameters: {
             query?: {
                 period?: components["parameters"]["Period"];
+                /** @description Granularidade explícita. Quando `MONTH`, exige `period=MONTH`, `from` no primeiro dia e `to` no último dia de meses civis completos, dentro do intervalo máximo de 366 dias. Sem o parâmetro, a série mantém a granularidade legada (dias para WEEK/MONTH e meses para YEAR). */
+                bucket?: "MONTH";
                 from?: components["parameters"]["DateFrom"];
                 to?: components["parameters"]["DateTo"];
                 /** @description Repetível (accountId=a&accountId=b) ou separado por vírgula. Sem o parâmetro, todas as contas e cartões entram. */

@@ -1938,6 +1938,18 @@ paths:
       summary: Evolução temporal
       parameters:
         - $ref: "#/components/parameters/Period"
+        - name: bucket
+          in: query
+          required: false
+          description: >
+            Granularidade explícita. Quando `MONTH`, exige `period=MONTH`,
+            `from` no primeiro dia e `to` no último dia de meses civis completos,
+            dentro do intervalo máximo de 366 dias. Sem o parâmetro, a série mantém
+            a granularidade legada (dias para WEEK/MONTH e meses para YEAR).
+          schema:
+            type: string
+            enum:
+              - MONTH
         - $ref: "#/components/parameters/DateFrom"
         - $ref: "#/components/parameters/DateTo"
         - $ref: "#/components/parameters/AccountIds"
@@ -7908,6 +7920,15 @@ components:
         result:
           type: string
           description: Receitas menos despesas no bucket.
+        expenseCoverage:
+          type: string
+          enum:
+            - COMPLETE
+            - PARTIAL
+            - UNKNOWN
+          description: >
+            Cobertura das despesas do ponto. Obrigatória quando `bucket=MONTH` é
+            solicitado; nula ou ausente na série legada sem `bucket`.
       description: Bucket de agregação com intervalo [start, end) em America/Sao_Paulo.
     ReportEntry:
       type: object

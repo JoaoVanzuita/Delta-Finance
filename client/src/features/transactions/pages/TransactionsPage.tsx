@@ -37,6 +37,8 @@ import {
 } from '@/features/transactions/filters'
 import { formatDate, formatMoney, formatRelativeDate, plural } from '@/lib/format'
 import {
+  CARD_UNDETAILED_CATEGORY_ID,
+  CARD_UNDETAILED_CATEGORY_NAME,
   TRANSACTION_ORIGIN_LABELS,
   TRANSACTION_STATUS_LABELS,
   TRANSACTION_TYPE_LABELS,
@@ -173,6 +175,8 @@ export function TransactionsPage() {
     accounts.map((account) => [account.id, account.alias ?? account.institutionName ?? 'Conta']),
   )
   const categoryNames = new Map(categories.map((category) => [category.id, category.name] as const))
+  const cardUndetailedActive = filters.categoryId === CARD_UNDETAILED_CATEGORY_ID
+  categoryNames.set(CARD_UNDETAILED_CATEGORY_ID, CARD_UNDETAILED_CATEGORY_NAME)
   const pages = transactionsQuery.data?.pages ?? []
   const visiblePages = pages.slice(0, requestedPage)
   const hasCachedNextPage = requestedPage < pages.length
@@ -444,6 +448,9 @@ export function TransactionsPage() {
             >
               <option value="">Todas</option>
               <option value={UNCATEGORIZED_VALUE}>Sem categoria</option>
+              {cardUndetailedActive ? (
+                <option value={CARD_UNDETAILED_CATEGORY_ID}>{CARD_UNDETAILED_CATEGORY_NAME}</option>
+              ) : null}
               {categories
                 .filter((category) => category.active)
                 .map((category) => (
@@ -612,18 +619,22 @@ export function TransactionsPage() {
       {!filterError && transactionsQuery.isSuccess && ordered.length === 0 ? (
         <div className="rounded-card border border-dashed border-line-strong bg-surface p-6">
           <h2 className="text-section-title font-semibold text-ink">
-            {searchActive
-              ? 'Nenhum resultado para esta busca'
-              : hasAnyFilter
-                ? 'Nenhuma transação com estes filtros'
-                : 'Nenhuma transação neste mês'}
+            {cardUndetailedActive
+              ? 'Fatura sem compras individuais'
+              : searchActive
+                ? 'Nenhum resultado para esta busca'
+                : hasAnyFilter
+                  ? 'Nenhuma transação com estes filtros'
+                  : 'Nenhuma transação neste mês'}
           </h2>
           <p className="mt-1 max-w-prose text-body-sm text-ink-muted">
-            {searchActive
-              ? emptySearchMessage
-              : hasAnyFilter
-                ? 'Nenhuma movimentação corresponde aos filtros.'
-                : 'Escolha outro mês para consultar suas transações.'}
+            {cardUndetailedActive
+              ? 'O total da fatura do banco aparece na barra de totais acima e não há compras individuais para listar.'
+              : searchActive
+                ? emptySearchMessage
+                : hasAnyFilter
+                  ? 'Nenhuma movimentação corresponde aos filtros.'
+                  : 'Escolha outro mês para consultar suas transações.'}
           </p>
           {hasAnyFilter ? (
             <Button

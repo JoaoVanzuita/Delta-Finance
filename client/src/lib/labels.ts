@@ -1,5 +1,9 @@
 /** Rótulos de domínio compartilhados entre telas do mesmo recurso. */
 
+/** Grupo público da fatura oficial sem compras locais (ADR-0016). */
+export const CARD_UNDETAILED_CATEGORY_ID = '00000000-0000-0000-0000-00000000ca7d'
+export const CARD_UNDETAILED_CATEGORY_NAME = 'Cartão sem detalhamento'
+
 export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
   BANK: 'Conta bancária',
   CREDIT: 'Cartão de crédito',

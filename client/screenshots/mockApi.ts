@@ -386,6 +386,12 @@ function dashboardSummary(db: Db) {
           ? 'REFERENCE_STALE'
           : null,
     },
+    expenseQuality: {
+      coverage: partial ? 'PARTIAL' : 'COMPLETE',
+      freshness: 'CURRENT',
+      reason: partial ? 'COVERAGE_PARTIAL' : null,
+      sourceCount: connectionCount + (manualAccountCount > 0 ? 1 : 0),
+    },
     nextInvoice: emptyPeriod ? null : nextInvoiceFor(db),
   }
 }
@@ -1434,6 +1440,64 @@ export async function installMockApi(
     if (path === '/dashboard/timeseries') {
       if (db.transactions.length === 0) {
         return json(route, 200, [])
+      }
+      if (url.searchParams.get('bucket') === 'MONTH') {
+        return json(route, 200, [
+          {
+            label: 'mai/2026',
+            start: '2026-05-01',
+            end: '2026-06-01',
+            income: '0.00',
+            expenses: '0.00',
+            result: '0.00',
+            expenseCoverage: 'COMPLETE',
+          },
+          {
+            label: 'jun/2026',
+            start: '2026-06-01',
+            end: '2026-07-01',
+            income: '15000.00',
+            expenses: '3200.00',
+            result: '11800.00',
+            expenseCoverage: 'COMPLETE',
+          },
+          {
+            label: 'jul/2026',
+            start: '2026-07-01',
+            end: '2026-08-01',
+            income: '15000.00',
+            expenses: '4100.00',
+            result: '10900.00',
+            expenseCoverage: 'COMPLETE',
+          },
+          {
+            label: 'ago/2026',
+            start: '2026-08-01',
+            end: '2026-09-01',
+            income: '15000.00',
+            expenses: '3800.00',
+            result: '11200.00',
+            expenseCoverage: 'COMPLETE',
+          },
+          {
+            label: 'set/2026',
+            start: '2026-09-01',
+            end: '2026-10-01',
+            income: '15000.00',
+            expenses: '2900.00',
+            result: '12100.00',
+            expenseCoverage: 'COMPLETE',
+          },
+          {
+            label: 'out/2026',
+            start: '2026-10-01',
+            end: '2026-11-01',
+            income: '16200.00',
+            expenses: '3572.10',
+            result: '12627.90',
+            expenseCoverage: 'COMPLETE',
+          },
+        ])
       }
       return json(route, 200, [
         {

@@ -105,7 +105,7 @@ test('desktop mostra cinco grupos, quinze destinos e Configurações ao final', 
     'Planejamento',
     'Configurações',
   ]) {
-    await expect(nav.getByText(group, { exact: true })).toBeVisible()
+    await expect(nav.getByText(group, { exact: true }).first()).toBeVisible()
   }
   const monthly = ['/dashboard', '/transactions', '/budgets', '/recurring', '/cards']
   for (const destination of DESTINATIONS) {
@@ -115,7 +115,7 @@ test('desktop mostra cinco grupos, quinze destinos e Configurações ao final', 
     await expect(nav.locator(selector)).toHaveCount(1)
   }
   await expect(nav.getByRole('link', { name: /Reconciliação/ })).toContainText('2')
-  await expect(nav.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+  await expect(nav.getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page')
 
   // Configurações é o último grupo e os itens administrativos vêm depois dos de rotina.
   const labels = await nav.locator('p.overline').allTextContents()

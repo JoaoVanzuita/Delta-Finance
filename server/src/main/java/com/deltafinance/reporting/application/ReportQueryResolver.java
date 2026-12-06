@@ -106,6 +106,7 @@ class ReportQueryResolver {
     }
     if (query.categoryId() != null
         && !UNCATEGORIZED_ID.equals(query.categoryId())
+        && !CARD_UNDETAILED_ID.equals(query.categoryId())
         && !categoryNames.containsKey(query.categoryId())) {
       throw new NotFoundException();
     }

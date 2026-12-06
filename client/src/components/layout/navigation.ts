@@ -62,7 +62,7 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
   {
     label: 'Início',
     kind: 'routine',
-    items: [{ to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true }],
+    items: [{ to: '/dashboard', label: 'Início', icon: LayoutDashboard, end: true }],
   },
   {
     label: 'Movimentações',

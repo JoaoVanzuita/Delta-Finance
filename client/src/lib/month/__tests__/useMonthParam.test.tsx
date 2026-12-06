@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import { monthBounds, readMonthPeriod, useMonthParam } from '../useMonthParam'
+import { lastCivilMonths, monthBounds, readMonthPeriod, useMonthParam } from '../useMonthParam'
 import { shiftCivilMonth } from '@/lib/format'
 
 describe('mês civil no endereço', () => {
@@ -37,6 +37,19 @@ describe('mês civil no endereço', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('calcula os últimos seis meses civis e trunca no primeiro suportado', () => {
+    expect(lastCivilMonths('2026-03')).toEqual([
+      '2025-10',
+      '2025-11',
+      '2025-12',
+      '2026-01',
+      '2026-02',
+      '2026-03',
+    ])
+    expect(lastCivilMonths('0001-03')).toEqual(['0001-01', '0001-02', '0001-03'])
+    expect(lastCivilMonths('inválido')).toEqual([])
   })
 
   it('preserva parâmetros repetidos e cria histórico somente ao trocar o recorte', async () => {

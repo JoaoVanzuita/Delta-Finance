@@ -35,7 +35,7 @@ describe('AppShell', () => {
     )
     expect(screen.getByRole('navigation', { name: 'Navegação principal' })).toBeInTheDocument()
     expect(screen.getByRole('main')).toHaveAttribute('id', 'conteudo')
-    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByText(/saldos consolidados em BRL/)).toBeInTheDocument()
     expect(screen.queryByText(/valores em BRL/)).not.toBeInTheDocument()
   })
@@ -55,7 +55,7 @@ describe('AppShell', () => {
       'Planejamento',
       'Configurações',
     ]) {
-      expect(screen.getByText(group)).toBeInTheDocument()
+      expect(screen.getAllByText(group).length).toBeGreaterThan(0)
     }
     expect(NAVIGATION_GROUPS).toHaveLength(5)
     expect(NAVIGATION_GROUPS[4]?.label).toBe('Configurações')
@@ -153,7 +153,7 @@ describe('AppShell', () => {
     )
 
     expect(screen.getByRole('link', { name: 'Cartões' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: 'Início' })).not.toHaveAttribute('aria-current')
   })
 
   it('não tem violações WCAG 2.1 A/AA', async () => {
@@ -179,7 +179,7 @@ it.each([
     { route },
   )
   for (const [name, path] of [
-    ['Dashboard', '/dashboard'],
+    ['Início', '/dashboard'],
     ['Transações', '/transactions'],
     ['Orçamento', '/budgets'],
     ['Previsões', '/recurring'],

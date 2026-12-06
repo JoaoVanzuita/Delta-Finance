@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router'
 
-import { currentCivilMonth, monthBounds } from '@/lib/format'
+import { currentCivilMonth, monthBounds, shiftCivilMonth } from '@/lib/format'
 
 export { monthBounds }
 export const FIRST_MONTH = '0001-01'
@@ -8,6 +8,19 @@ export const LAST_MONTH = '9999-12'
 
 export function isCivilMonth(value: string | null | undefined): value is string {
   return !!value && /^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$/.test(value)
+}
+
+/** Últimos `count` meses civis terminando em `month`, truncando no primeiro mês suportado. */
+export function lastCivilMonths(month: string, count = 6): string[] {
+  if (!isCivilMonth(month) || count <= 0) return []
+  const months: string[] = []
+  let cursor = month
+  for (let index = 0; index < count; index += 1) {
+    months.unshift(cursor)
+    if (cursor === FIRST_MONTH) break
+    cursor = shiftCivilMonth(cursor, -1)
+  }
+  return months
 }
 
 function isCivilDate(value: string): boolean {

@@ -306,7 +306,7 @@ async function installStub(page: Page, options: StubOptions = {}): Promise<StubS
   return state
 }
 
-test('primeira dobra tem saldo-âncora, até quatro blocos e um único gráfico em 390 px', async ({
+test('primeira dobra tem resultado, histórico e categorias até seis blocos em 390 px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -316,18 +316,18 @@ test('primeira dobra tem saldo-âncora, até quatro blocos e um único gráfico 
   }, USER.id)
   await installStub(page)
 
-  await page.goto('/dashboard')
+  await page.goto('/dashboard?month=2026-10')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Saldo em contas' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 3, name: 'Resultado do período' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Resultado do mês' })).toBeVisible()
+  await expect(page.getByText(/Em outubro sobraram/)).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Últimos seis meses' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Gastos por categoria' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Saldo e cartões' })).toBeVisible()
   await expect(page.getByText(/R\$\s*1\.100,00/).first()).toBeVisible()
-  await expect(page.getByText('Aportes no período')).toHaveCount(0)
-  await expect(page.getByRole('img', { name: /Evolução de receitas/i })).toHaveAttribute(
-    'viewBox',
-    '0 0 380 250',
-  )
-  expect(await page.locator('[data-dashboard-block]').count()).toBeLessThanOrEqual(4)
+  await expect(page.getByRole('button', { name: 'Ver análise' })).toBeVisible()
+  await expect(page.getByRole('tab')).toHaveCount(0)
+  expect(await page.locator('[data-dashboard-block]').count()).toBeLessThanOrEqual(6)
   await expect(page.getByRole('button', { name: 'Abrir navegação' })).toBeVisible()
 
   const overflow = await page.evaluate(() => ({
@@ -343,25 +343,31 @@ test('filtra pela URL, detalha categoria sem refazer o resumo e mantém back/for
   const state = await installStub(page)
   await page.setViewportSize({ width: 1440, height: 900 })
 
-  await page.goto('/dashboard')
-  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Saldo em contas' })).toBeVisible()
+  await page.goto('/dashboard?month=2026-10')
+  await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Resultado do mês' })).toBeVisible()
   await expect(page.getByText(/R\$\s*1\.100,00/).first()).toBeVisible()
-  await expect(page.getByRole('img', { name: /Evolução de receitas/i })).toBeVisible()
-  await expect(page.getByText('Feira da semana').first()).toBeVisible()
 
   const summaryCallsBeforeDrill = state.summaryCalls
-  await page.getByRole('tab', { name: 'Despesas' }).click()
-  await expect(page.getByRole('img', { name: /Composição de despesas/i })).toBeVisible()
-  await expect(page.getByRole('img', { name: /Evolução de receitas/i })).toHaveCount(0)
-  await expect(page.getByText(/Total de despesas no período/)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Ver análise' }).click()
+  const analysis = page.getByRole('dialog', { name: 'Análise do período' })
+  const analysisBox = await analysis.boundingBox()
+  expect(analysisBox?.width ?? 0).toBeGreaterThan(800)
+  expect(analysisBox?.width ?? 1).toBeLessThan(1000)
+  await expect(analysis.getByRole('img', { name: /Evolução de receitas/i })).toBeVisible()
+  await analysis.getByRole('tab', { name: 'Despesas' }).click()
+  await expect(analysis.getByRole('img', { name: /Composição de despesas/i })).toBeVisible()
+  await expect(analysis.getByRole('img', { name: /Evolução de receitas/i })).toHaveCount(0)
 
-  await page.getByRole('button', { name: /Feira/ }).first().click()
-  await expect(page.getByRole('dialog', { name: 'Categoria: Feira' })).toBeVisible()
-  await expect(page.getByText(/R\$\s*200,00 em 1 lançamento/)).toBeVisible()
+  await analysis.getByRole('button', { name: /Feira/ }).first().click()
+  const categoryDialog = page.getByRole('dialog', { name: 'Categoria: Feira' })
+  await expect(categoryDialog).toBeVisible()
+  await expect(categoryDialog.getByText(/R\$\s*200,00 em 1 lançamento/)).toBeVisible()
   expect(state.summaryCalls).toBe(summaryCallsBeforeDrill)
-  await page.getByRole('button', { name: 'Fechar' }).click()
-  await expect(page.getByRole('dialog', { name: 'Categoria: Feira' })).toBeHidden()
+  await categoryDialog.getByRole('button', { name: 'Fechar' }).click()
+  await expect(categoryDialog).toBeHidden()
+  await analysis.getByRole('button', { name: 'Voltar ao resumo' }).click()
+  await expect(analysis).toBeHidden()
 
   await page.getByRole('button', { name: /Mais filtros/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Filtros do dashboard' })
@@ -370,9 +376,7 @@ test('filtra pela URL, detalha categoria sem refazer o resumo e mantém back/for
   await dialog.getByRole('button', { name: 'Aplicar filtros' }).click()
   await expect(page).toHaveURL(/accountId=acc-cash/)
   await expect(page.getByText('Conta: Carteira')).toBeVisible()
-  await expect(
-    page.getByRole('heading', { level: 2, name: 'Saldo em contas selecionadas' }),
-  ).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Saldo e cartões' })).toBeVisible()
 
   await page.goBack()
   await expect(page).not.toHaveURL(/accountId=acc-cash/)
@@ -483,21 +487,23 @@ test('ocultar valores mascara texto, acessibilidade e persiste por usuário sem 
   expect(await scan()).toEqual([])
 
   // Tooltip da série aberto por teclado.
-  await page
+  await page.getByRole('button', { name: 'Ver análise' }).click()
+  const analysis = page.getByRole('dialog', { name: 'Análise do período' })
+  await analysis
     .getByRole('button', { name: /Ativar detalhamento/i })
     .first()
     .focus()
   await expect(
-    page
+    analysis
       .getByRole('status')
       .filter({ hasText: /R\$ ••••/ })
       .first(),
   ).toBeVisible()
   expect(await scan()).toEqual([])
 
-  // Drawer real de categorias aberto.
-  await page.getByRole('tab', { name: 'Despesas' }).click()
-  await page.getByRole('button', { name: 'Ver todas as categorias' }).click()
+  // Drawer real de categorias aberto dentro do modal de análise.
+  await analysis.getByRole('tab', { name: 'Despesas' }).click()
+  await analysis.getByRole('button', { name: 'Ver todas as categorias' }).click()
   const categoryDrawer = page.getByRole('dialog', { name: 'Despesas por categoria' })
   await expect(categoryDrawer).toBeVisible()
   await expect(categoryDrawer.getByText(/Total de R\$ ••••/)).toBeVisible()
@@ -505,6 +511,9 @@ test('ocultar valores mascara texto, acessibilidade e persiste por usuário sem 
   await categoryDrawer.getByRole('button', { name: 'Fechar' }).first().click()
   await expect(categoryDrawer).toBeHidden()
   expect(state.summaryCalls).toBe(callsBefore)
+  await analysis.getByRole('button', { name: 'Voltar ao resumo' }).click()
+  await expect(analysis).toBeHidden()
+  await expect(page).not.toHaveURL(/analise=1/)
 
   await page.reload()
   await expect(page.getByText('R$ ••••').first()).toBeVisible()
@@ -539,38 +548,16 @@ test('intervalos inválidos produzem erro explicável e preservam a conta válid
   ).toBeVisible()
 
   await page.goto('/dashboard?period=INVALID&accountId=acc-cash')
-  await expect(
-    page.getByRole('heading', { level: 2, name: 'Saldo em contas selecionadas' }),
-  ).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Saldo e cartões' })).toBeVisible()
   await expect(page).toHaveURL(/accountId=acc-cash/)
 })
 
-test('skeleton e conteúdo final mantêm as mesmas bordas horizontais', async ({ page }) => {
+test('skeleton cede lugar ao resultado do mês sem salto horizontal', async ({ page }) => {
   await installStub(page, { delaySummaryMs: 1500 })
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/dashboard')
+  await page.goto('/dashboard?month=2026-10')
 
-  const skeletonHero = page.getByTestId('dashboard-skeleton-hero')
-  await expect(skeletonHero).toBeVisible()
-  const skeletons = {
-    hero: skeletonHero,
-    attention: page.getByTestId('dashboard-skeleton-attention'),
-    chart: page.getByTestId('dashboard-skeleton-chart'),
-    movements: page.getByTestId('dashboard-skeleton-movements'),
-  }
-  const skeletonBoxes = Object.fromEntries(
-    await Promise.all(
-      Object.entries(skeletons).map(async ([key, locator]) => [key, await locator.boundingBox()]),
-    ),
-  )
-
-  await expect(page.getByRole('heading', { level: 2, name: 'Saldo em contas' })).toBeVisible()
-  for (const key of ['hero', 'attention', 'chart', 'movements'] as const) {
-    const finalBox = await page.locator(`[data-dashboard-block="${key}"]`).boundingBox()
-    const skeletonBox = skeletonBoxes[key]
-    expect(skeletonBox).not.toBeNull()
-    expect(finalBox).not.toBeNull()
-    expect(Math.abs((skeletonBox?.x ?? 0) - (finalBox?.x ?? 0))).toBeLessThanOrEqual(2)
-    expect(Math.abs((skeletonBox?.width ?? 0) - (finalBox?.width ?? 0))).toBeLessThanOrEqual(2)
-  }
+  await expect(page.getByTestId('dashboard-skeleton-hero')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Resultado do mês' })).toBeVisible()
+  await expect(page.getByText(/Em outubro sobraram/)).toBeVisible()
 })

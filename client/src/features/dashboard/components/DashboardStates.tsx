@@ -1,12 +1,8 @@
 import { RefreshCw, SearchX, WalletCards } from 'lucide-react'
-import { Link } from 'react-router'
 
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { DashboardBalanceQuality } from '@/features/dashboard/api'
-import { formatDateTime } from '@/features/dashboard/format'
 
 export function DashboardLoading() {
   return (
@@ -149,89 +145,5 @@ export function DashboardEmptyPeriod({
       }
       action={action}
     />
-  )
-}
-
-function coverageLabel(quality: DashboardBalanceQuality): string {
-  switch (quality.coverageState) {
-    case 'COMPLETE':
-      return 'Cobertura completa'
-    case 'PARTIAL':
-      return 'Cobertura parcial'
-    case 'UNKNOWN':
-      return 'Cobertura desconhecida'
-    case 'ERROR':
-      return 'Cobertura com erro'
-    default:
-      return quality.manualAccountCount > 0 ? 'Dados manuais' : 'Sem conexões elegíveis'
-  }
-}
-
-function freshnessLabel(quality: DashboardBalanceQuality): string | null {
-  switch (quality.freshnessState) {
-    case 'CURRENT':
-      return null
-    case 'POSSIBLY_OUTDATED':
-      return 'Desatualizado'
-    default:
-      return 'Atualização do banco não confirmada'
-  }
-}
-
-function coverageNeedsReview(quality: DashboardBalanceQuality): boolean {
-  return ['PARTIAL', 'UNKNOWN', 'ERROR'].includes(quality.coverageState)
-}
-
-/**
- * Referência, frescor e cobertura do saldo.
- *
- * Referência e selo de frescor permanecem na mesma linha/quebra controlada (resolvendo `VIS-004`),
- * enquanto a cobertura é um estado visualmente distinto. Nenhum rótulo chama cobertura parcial de
- * “saldo total”.
- */
-export function BalanceStatus({
-  referenceAt,
-  quality,
-}: {
-  readonly referenceAt?: string | null
-  readonly quality: DashboardBalanceQuality
-}) {
-  const freshness = freshnessLabel(quality)
-  const coverage = coverageLabel(quality)
-  return (
-    <div className="space-y-1.5">
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-muted">
-        <span>Referência dos saldos: {formatDateTime(referenceAt)}</span>
-        {freshness ? (
-          <Badge
-            variant={quality.freshnessState === 'POSSIBLY_OUTDATED' ? 'warning' : 'neutral'}
-            className="whitespace-nowrap"
-          >
-            {freshness}
-          </Badge>
-        ) : null}
-      </p>
-      {coverageNeedsReview(quality) ? (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption">
-          <span className="font-medium text-ink">{coverage}</span>
-          <Link
-            to="/settings/integration"
-            className="font-semibold text-action underline underline-offset-4 hover:text-action-hover"
-          >
-            Revisar cobertura
-          </Link>
-        </p>
-      ) : null}
-      {quality.freshnessState !== 'CURRENT' ? (
-        <p className="text-caption">
-          <Link
-            to="/settings/integration"
-            className="font-semibold text-action underline underline-offset-4 hover:text-action-hover"
-          >
-            Verificar dados na origem
-          </Link>
-        </p>
-      ) : null}
-    </div>
   )
 }
