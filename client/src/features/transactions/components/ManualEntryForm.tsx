@@ -3,11 +3,11 @@ import {
   categoriesApi,
   transactionsApi,
   type ManualTransactionInput,
+  type Transaction,
 } from '@/lib/api/finance'
-import { todayIsoDate } from '@/lib/format'
 import { useState } from 'react'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronDown, Info } from 'lucide-react'
 
 import { Alert } from '@/components/ui/alert'
@@ -18,29 +18,29 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/api/problem'
-import { formatMoney, normalizeMoneyInput, parseMoneyInput } from '@/lib/format'
+import { formatMoney, parseMoneyInput } from '@/lib/format'
 import { invalidateTransactionViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
 
-const TYPE_OPTIONS = [
-  { value: 'CREDIT', label: 'Receita' },
-  { value: 'DEBIT', label: 'Despesa' },
-  { value: 'TRANSFER', label: 'Transferência entre contas' },
-  { value: 'REFUND', label: 'Reembolso' },
-  { value: 'CHARGEBACK', label: 'Chargeback' },
-  { value: 'ADJUSTMENT', label: 'Ajuste' },
-] as const
-
-type ManualType = (typeof TYPE_OPTIONS)[number]['value']
-
-function today(): string {
-  return todayIsoDate()
-}
+import {
+  createManualEntryDraft,
+  MANUAL_TYPE_OPTIONS,
+  validateDraft,
+  type ManualEntryDraft,
+  type ManualType,
+} from '../manual-entry'
+import { rememberLastAccountId } from '../quick-entry-preferences'
+import { useManualEntrySubmission } from '../useManualEntrySubmission'
+import { ManualEntryFields } from './ManualEntryFields'
 
 interface ManualEntryFormProps {
   readonly initialType?: ManualType
   readonly initialAccountId?: string
-  readonly onCreated?: () => void
+  /** Rascunho preservado ao expandir o lançamento rápido. */
+  readonly initialDraft?: Partial<ManualEntryDraft>
+  /** Titular autenticado, usado apenas para a preferência local da última conta. */
+  readonly userId?: string
+  readonly onCreated?: (transaction: Transaction, body: ManualTransactionInput) => void
 }
 
 /**
@@ -53,25 +53,23 @@ interface ManualEntryFormProps {
 export function ManualEntryForm({
   initialType = 'DEBIT',
   initialAccountId,
+  initialDraft,
+  userId,
   onCreated,
 }: ManualEntryFormProps) {
   const queryClient = useQueryClient()
-  const [type, setType] = useState<ManualType>(initialType)
-  const [accountId, setAccountId] = useState(initialAccountId ?? '')
-  const [transferAccountId, setTransferAccountId] = useState('')
-  const [relatedTransactionId, setRelatedTransactionId] = useState('')
-  const [categoryId, setCategoryId] = useState('')
-  const [amount, setAmount] = useState('')
-  const [postedOn, setPostedOn] = useState(today())
-  const [description, setDescription] = useState('')
-  const [adjustmentReason, setAdjustmentReason] = useState('')
-  const [notes, setNotes] = useState('')
+  const [draft, setDraft] = useState<ManualEntryDraft>(() =>
+    createManualEntryDraft({
+      ...initialDraft,
+      type: initialDraft?.type ?? initialType,
+      accountId: initialDraft?.accountId ?? initialAccountId ?? '',
+    }),
+  )
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
-  const isTransfer = type === 'TRANSFER'
-  const needsOriginal = type === 'REFUND' || type === 'CHARGEBACK'
-  const isAdjustment = type === 'ADJUSTMENT'
+  const needsOriginal = draft.type === 'REFUND' || draft.type === 'CHARGEBACK'
+  const isAdjustment = draft.type === 'ADJUSTMENT'
 
   const accountsQuery = useQuery({ queryKey: queryKeys.accounts, queryFn: accountsApi.accounts })
   const categoriesQuery = useQuery({
@@ -79,97 +77,81 @@ export function ManualEntryForm({
     queryFn: categoriesApi.categories,
   })
   const transactionsQuery = useQuery({
-    queryKey: queryKeys.transactionRefundOriginals(accountId),
+    queryKey: queryKeys.transactionRefundOriginals(draft.accountId),
     queryFn: () =>
-      transactionsApi.transactions({ limit: 100, accountId, type: 'DEBIT', status: 'POSTED' }),
-    enabled: needsOriginal && Boolean(accountId),
+      transactionsApi.transactions({
+        limit: 100,
+        accountId: draft.accountId,
+        type: 'DEBIT',
+        status: 'POSTED',
+      }),
+    enabled: needsOriginal && Boolean(draft.accountId),
   })
 
   const accounts = accountsQuery.data?.items ?? []
   const categories = (categoriesQuery.data?.items ?? []).filter((category) => category.active)
   const originCandidates = transactionsQuery.data?.items ?? []
-  const parsedAmount = parseMoneyInput(amount)
-  const validAmount = amount.trim() && Number.isFinite(parsedAmount) ? parsedAmount : null
-  const amountPreview = amount.trim().startsWith('-') ? amount.trim().slice(1) : amount.trim()
+  const parsedAmount = parseMoneyInput(draft.amount)
+  const validAmount = draft.amount.trim() && Number.isFinite(parsedAmount) ? parsedAmount : null
+  const amountPreview = draft.amount.trim().startsWith('-')
+    ? draft.amount.trim().slice(1)
+    : draft.amount.trim()
 
-  const create = useMutation({
-    mutationFn: (input: ManualTransactionInput) => transactionsApi.createTransaction(input),
-    onSuccess: async () => {
+  function updateField(key: keyof ManualEntryDraft, value: string) {
+    setDraft((current) => ({ ...current, [key]: value }))
+  }
+
+  const submission = useManualEntrySubmission({
+    onCreated: async (transaction, body) => {
       setMessage('Lançamento registrado.')
       setError(null)
-      setAmount('')
-      setDescription('')
-      setNotes('')
-      setAdjustmentReason('')
-      setRelatedTransactionId('')
+      setDraft((current) => ({
+        ...current,
+        amount: '',
+        description: '',
+        notes: '',
+        adjustmentReason: '',
+        relatedTransactionId: '',
+      }))
+      if (userId) {
+        rememberLastAccountId(userId, body.accountId)
+      }
       await invalidateTransactionViews(queryClient)
-      onCreated?.()
+      onCreated?.(transaction, body)
     },
-    onError: (caught) => {
+  })
+
+  function submit(event?: { preventDefault: () => void }) {
+    event?.preventDefault()
+    setError(null)
+    setMessage(null)
+    const validationError = validateDraft(draft)
+    if (validationError) {
+      setError(validationError)
+      return
+    }
+    void submission.submit(draft).catch((caught) => {
       setMessage(null)
       setError(
         caught instanceof ApiError ? caught.message : 'Não foi possível registrar o lançamento.',
       )
-    },
-  })
-
-  function submit() {
-    setError(null)
-    setMessage(null)
-    if (!accountId) {
-      setError('Selecione a conta.')
-      return
-    }
-    if (!description.trim()) {
-      setError('Informe a descrição.')
-      return
-    }
-    if (!amount.trim() || validAmount === null || validAmount === 0) {
-      setError('Informe um valor diferente de zero.')
-      return
-    }
-    if (isTransfer && (!transferAccountId || transferAccountId === accountId)) {
-      setError('Selecione uma conta de destino diferente da origem.')
-      return
-    }
-    if (isAdjustment && !adjustmentReason.trim()) {
-      setError('Informe o motivo do ajuste.')
-      return
-    }
-    if (!postedOn) {
-      setError('Informe a data.')
-      return
-    }
-
-    create.mutate({
-      accountId,
-      type,
-      postedOn,
-      amount: normalizeMoneyInput(amount),
-      description: description.trim(),
-      categoryId: categoryId || undefined,
-      transferAccountId: isTransfer ? transferAccountId : undefined,
-      relatedTransactionId:
-        needsOriginal && relatedTransactionId ? relatedTransactionId : undefined,
-      adjustmentReason: isAdjustment ? adjustmentReason.trim() : undefined,
-      notes: notes.trim() || undefined,
     })
   }
 
-  const effect = expectedEffect(type, validAmount)
+  function retry() {
+    setError(null)
+    setMessage(null)
+    void submission.retry().catch((caught) => {
+      setError(
+        caught instanceof ApiError ? caught.message : 'Não foi possível registrar o lançamento.',
+      )
+    })
+  }
 
-  const selectedAccount = accounts.find((account) => account.id === accountId)
-  const isImportedAccount = selectedAccount?.origin === 'IMPORTED'
+  const effect = expectedEffect(draft.type, validAmount)
 
   return (
-    <form
-      noValidate
-      className="space-y-5"
-      onSubmit={(event) => {
-        event.preventDefault()
-        submit()
-      }}
-    >
+    <form noValidate className="space-y-5" onSubmit={submit}>
       {message ? (
         <Alert variant="success" role="status">
           {message}
@@ -178,6 +160,19 @@ export function ManualEntryForm({
       {error ? (
         <Alert variant="danger" role="alert">
           {error}
+          {submission.uncertain ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="mt-2 min-h-11"
+              onClick={retry}
+              loading={submission.pending}
+              loadingLabel="Tentando novamente…"
+            >
+              Repetir envio
+            </Button>
+          ) : null}
         </Alert>
       ) : null}
 
@@ -189,13 +184,20 @@ export function ManualEntryForm({
         <Field id="manual-entry-type" label="Tipo">
           <Select
             id="manual-entry-type"
-            value={type}
+            value={draft.type}
             onChange={(event) => {
-              setType(event.target.value as ManualType)
-              setRelatedTransactionId('')
+              const type = event.target.value as ManualType
+              setDraft((current) => ({
+                ...current,
+                type,
+                transferAccountId: type === 'TRANSFER' ? current.transferAccountId : '',
+                relatedTransactionId:
+                  type === 'REFUND' || type === 'CHARGEBACK' ? current.relatedTransactionId : '',
+                adjustmentReason: type === 'ADJUSTMENT' ? current.adjustmentReason : '',
+              }))
             }}
           >
-            {TYPE_OPTIONS.map((option) => (
+            {MANUAL_TYPE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
@@ -222,106 +224,15 @@ export function ManualEntryForm({
           <h2 className="text-section-title font-semibold text-ink">Dados da movimentação</h2>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="manual-entry-account" label="Conta">
-            <Select
-              id="manual-entry-account"
-              value={accountId}
-              onChange={(event) => {
-                setAccountId(event.target.value)
-                setRelatedTransactionId('')
-              }}
-            >
-              <option value="">Selecione</option>
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id} disabled={account.status !== 'ACTIVE'}>
-                  {account.alias ?? account.institutionName ?? account.id}
-                  {account.status !== 'ACTIVE' ? ' (inativa)' : ''}
-                </option>
-              ))}
-            </Select>
-          </Field>
-
-          <Field id="manual-entry-amount" label="Valor (R$)">
-            <Input
-              id="manual-entry-amount"
-              type="text"
-              inputMode="decimal"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-            />
-          </Field>
-
-          <Field id="manual-entry-date" label="Data">
-            <Input
-              id="manual-entry-date"
-              type="date"
-              value={postedOn}
-              onChange={(event) => setPostedOn(event.target.value)}
-            />
-          </Field>
-
-          <Field id="manual-entry-description" label="Descrição">
-            <Input
-              id="manual-entry-description"
-              type="text"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              maxLength={500}
-            />
-          </Field>
-
-          <Field id="manual-entry-category" label="Categoria" className="sm:col-span-2">
-            <Select
-              id="manual-entry-category"
-              value={categoryId}
-              onChange={(event) => setCategoryId(event.target.value)}
-            >
-              <option value="">Sem categoria</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-
-        {isImportedAccount ? (
-          <Alert variant="neutral">
-            Esta conta é importada. O lançamento entra no histórico e nos relatórios, mas o saldo
-            atual continua sendo o informado pela instituição; o saldo da instituição não é ajustado
-            por lançamentos manuais.
-          </Alert>
-        ) : null}
-
-        {isTransfer ? (
-          <Field
-            id="manual-entry-transfer-account"
-            label="Conta de destino"
-            hint="A transferência não é receita nem despesa."
-          >
-            <Select
-              id="manual-entry-transfer-account"
-              value={transferAccountId}
-              onChange={(event) => setTransferAccountId(event.target.value)}
-            >
-              <option value="">Selecione</option>
-              {accounts
-                .filter((account) => account.id !== accountId)
-                .map((account) => (
-                  <option
-                    key={account.id}
-                    value={account.id}
-                    disabled={account.status !== 'ACTIVE'}
-                  >
-                    {account.alias ?? account.institutionName ?? account.id}
-                    {account.status !== 'ACTIVE' ? ' (inativa)' : ''}
-                  </option>
-                ))}
-            </Select>
-          </Field>
-        ) : null}
+        <ManualEntryFields
+          idPrefix="manual-entry"
+          mode="full"
+          draft={draft}
+          accounts={accounts}
+          categories={categories}
+          onField={updateField}
+          onAccountChange={() => updateField('relatedTransactionId', '')}
+        />
 
         {needsOriginal ? (
           <Field
@@ -331,8 +242,8 @@ export function ManualEntryForm({
           >
             <Select
               id="manual-entry-original"
-              value={relatedTransactionId}
-              onChange={(event) => setRelatedTransactionId(event.target.value)}
+              value={draft.relatedTransactionId}
+              onChange={(event) => updateField('relatedTransactionId', event.target.value)}
             >
               <option value="">Correspondência automática</option>
               {originCandidates.map((transaction) => (
@@ -353,8 +264,8 @@ export function ManualEntryForm({
             <Input
               id="manual-entry-adjustment-reason"
               type="text"
-              value={adjustmentReason}
-              onChange={(event) => setAdjustmentReason(event.target.value)}
+              value={draft.adjustmentReason}
+              onChange={(event) => updateField('adjustmentReason', event.target.value)}
               maxLength={500}
             />
           </Field>
@@ -379,8 +290,8 @@ export function ManualEntryForm({
           <Field id="manual-entry-notes" label="Observações">
             <Textarea
               id="manual-entry-notes"
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
+              value={draft.notes}
+              onChange={(event) => updateField('notes', event.target.value)}
               maxLength={2000}
               rows={3}
             />
@@ -388,7 +299,12 @@ export function ManualEntryForm({
         </div>
       </details>
 
-      <Button type="submit" loading={create.isPending} loadingLabel="Registrando…">
+      <Button
+        type="submit"
+        loading={submission.pending}
+        loadingLabel="Registrando…"
+        disabled={submission.pending}
+      >
         Registrar lançamento
       </Button>
     </form>

@@ -1,8 +1,12 @@
 import { Link } from 'react-router'
 
+import { useSession } from '@/features/auth/hooks/useSession'
+
 import { ManualEntryForm } from '../components/ManualEntryForm'
 
 export function ManualEntryPage() {
+  const { data: user } = useSession()
+
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
       <Link
@@ -23,7 +27,7 @@ export function ManualEntryPage() {
         </p>
       </header>
 
-      <ManualEntryForm />
+      <ManualEntryForm userId={user?.id} />
     </div>
   )
 }

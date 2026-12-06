@@ -324,8 +324,24 @@ Movimentos financeiros de contas e cartões, importados ou manuais.
   vínculo automático). O vínculo é reavaliado em updates e ao final de cada lote,
   cobrindo reembolso importado antes da despesa original.
 - **Idempotência**: `POST`/`PATCH`/`DELETE` de transações usam `Idempotency-Key`.
+- **Lançamento rápido e instalação web (F14)**: painel global no shell
+  autenticado, aberto pelo “+” no celular, por “Novo” no cabeçalho ou pela tecla
+  `N` (desativável). Oferece Despesa, Receita e Transferência com data de hoje
+  de São Paulo, categoria opcional em branco, conta ativa do titular e destino
+  próprio/distinto/de mesma moeda na transferência. O corpo e a chave de
+  idempotência ficam em memória durante a intenção; repetir após resposta
+  perdida reutiliza o mesmo par e um novo lançamento idêntico após sucesso gera
+  chave nova. “Mais opções” abre o formulário completo no mesmo painel, com o
+  rascunho compatível. A última conta confirmada é lembrada por titular apenas
+  pelo UUID, revalidada entre as contas ativas. O build publica manifesto,
+  ícones e service worker com lista fechada de recursos públicos; a instalação
+  abre em Início, oferece o atalho “Novo lançamento” (`/dashboard?new=1`), não
+  cacheia API/dados financeiros e limpa o shell no logout, inclusive em duas
+  abas. Ver [contrato do lançamento](../specs/018-lancamento-rapido-pwa/contracts/lancamento.md)
+  e [contrato da PWA](../specs/018-lancamento-rapido-pwa/contracts/pwa.md).
 
-**Telas:** [Transações](screens.md#transações), [Novo lançamento](screens.md#novo-lançamento-manual).
+**Telas:** [Transações](screens.md#transações), [Novo lançamento](screens.md#novo-lançamento-manual),
+[Lançamento rápido](screens.md#lançamento-rápido-drawer-global).
 
 ---
 

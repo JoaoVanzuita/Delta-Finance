@@ -37,6 +37,47 @@ for (const route of AUDIT_ROUTES) {
   })
 }
 
+for (const width of [320, 375, 768, 1280]) {
+  for (const theme of THEMES) {
+    test(`lançamento rápido mantém axe e foco em ${width}px (${theme})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 812 })
+      await page.emulateMedia({ colorScheme: theme })
+      const db = seedDb()
+      await page.addInitScript((userId) => {
+        for (const namespace of [userId, `user:${userId}`, 'guest']) {
+          localStorage.setItem(`delta.dashboard.visibility.${namespace}`, 'true')
+        }
+      }, db.user.id)
+      await installMockApi(page, db)
+      await page.goto('/dashboard')
+      await page.waitForLoadState('networkidle')
+
+      if (width < 768) {
+        await expect(page.getByText('R$ ••••').first()).toBeVisible()
+      }
+      const trigger = page.getByRole('button', {
+        name: width < 768 ? 'Novo lançamento' : 'Novo',
+        exact: true,
+      })
+      await trigger.focus()
+      await page.keyboard.press('Enter')
+      const dialog = page.getByRole('dialog', { name: 'Novo lançamento' })
+      await expect(dialog).toBeVisible()
+      expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(
+        true,
+      )
+
+      const audit = await new AxeBuilder({ page: page as never }).withTags(WCAG_TAGS).analyze()
+      expect(audit.violations, JSON.stringify(audit.violations, null, 2)).toEqual([])
+
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+      await expect(trigger).toBeFocused()
+      expect(page.url()).not.toContain('12,50')
+    })
+  }
+}
+
 for (const theme of THEMES) {
   test(`estados interativos mantêm acessibilidade (${theme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme })

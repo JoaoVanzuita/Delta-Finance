@@ -155,6 +155,24 @@ class ManualEntriesIT extends PostgresTestBase {
   }
 
   @Test
+  void transferenciaComOrigemImportadaCriaPernasSemAjustarOSaldoDoBanco() throws Exception {
+    String manual = createAccount("CASH", "Carteira destino importado", "100.00");
+    String importedBalanceBefore = account(importedAccountId).path("currentBalance").asString();
+
+    JsonNode transfer =
+        createTransactionOn(
+            "TRANSFER", importedAccountId, "50.00", "Saída do banco", "2026-10-24", manual);
+
+    assertThat(transfer.path("amount").asString()).isEqualTo("-50.00");
+    assertThat(transfer.path("counterpartTransactionId").asString()).isNotBlank();
+    assertThat(account(importedAccountId).path("currentBalance").asString())
+        .isEqualTo(importedBalanceBefore);
+    assertThat(account(manual).path("currentBalance").asString()).isEqualTo("150.00");
+    assertThat(transactionsForAccount(manual).path("items").get(0).path("amount").asString())
+        .isEqualTo("50.00");
+  }
+
+  @Test
   void saldoManualAjustaSomenteLancamentosAPartirDaReferenciaEExpoeOsDoisSaldos() throws Exception {
     String cash = createAccount("CASH", "Carteira", "100.00");
     String bank = createAccount("BANK", "Conta Casa", "500.00");

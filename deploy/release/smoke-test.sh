@@ -151,6 +151,38 @@ else
   fail "/api/v1/auth/csrf respondeu ${api_code:-<vazio>} (esperado 204)"
 fi
 
+# 7) Instalação web: manifesto, ícones e worker servidos como arquivos reais.
+manifest_headers="$(curl -sS --cacert "${ca_file}" -D - -o "${ca_file}.manifest" \
+  "${base}/manifest.webmanifest" 2>/dev/null || true)"
+manifest_norm="$(printf '%s' "${manifest_headers}" | tr -d '\r')"
+if printf '%s' "${manifest_norm}" | grep -qi '^Content-Type: application/manifest+json' \
+  && grep -q '"start_url": "/dashboard"' "${ca_file}.manifest"; then
+  ok "manifesto com application/manifest+json e start_url /dashboard"
+else
+  fail "manifesto ausente ou com MIME/start_url incorretos"
+fi
+
+worker_headers="$(curl -sS --cacert "${ca_file}" -D - -o /dev/null \
+  "${base}/sw.js" 2>/dev/null || true)"
+worker_norm="$(printf '%s' "${worker_headers}" | tr -d '\r')"
+if printf '%s' "${worker_norm}" | grep -qi '^Content-Type: .*javascript' \
+  && printf '%s' "${worker_norm}" | grep -qi '^Cache-Control: no-cache'; then
+  ok "/sw.js com MIME JavaScript e Cache-Control no-cache"
+else
+  fail "/sw.js ausente, com MIME incorreto ou cacheável"
+fi
+
+for icon in 192 512; do
+  icon_type="$(curl -sS --cacert "${ca_file}" -o /dev/null -w '%{content_type}' \
+    "${base}/icons/icon-${icon}.png" 2>/dev/null || true)"
+  if [[ "${icon_type}" == image/png* ]]; then
+    ok "ícone ${icon}px servido como PNG"
+  else
+    fail "ícone ${icon}px ausente ou com MIME ${icon_type:-<vazio>}"
+  fi
+done
+rm -f "${ca_file}.manifest"
+
 step "Resultado"
 printf '   %d verificações, %d falhas\n' "${checks}" "${failures}"
 if [[ "${failures}" -eq 0 ]]; then

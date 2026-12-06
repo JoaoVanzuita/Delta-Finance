@@ -1,4 +1,6 @@
-import { Check, Monitor, Moon, Palette, Sun, type LucideIcon } from 'lucide-react'
+import { useSyncExternalStore } from 'react'
+
+import { Check, Keyboard, Monitor, Moon, Palette, Sun, type LucideIcon } from 'lucide-react'
 
 import { useTheme } from '@/app/theme-context'
 import { Badge } from '@/components/ui/badge'
@@ -6,6 +8,12 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { Progress } from '@/components/ui/progress'
+import { useSession } from '@/features/auth/hooks/useSession'
+import {
+  readShortcutDisabled,
+  subscribeToShortcutPreference,
+  writeShortcutDisabled,
+} from '@/features/transactions/quick-entry-preferences'
 import { cn } from '@/lib/cn'
 import type { Accent, ThemePreference } from '@/lib/theme/preferences'
 
@@ -68,6 +76,11 @@ const ACCENT_OPTIONS: ReadonlyArray<{
  */
 export function PreferencesPage({ embedded = false }: { readonly embedded?: boolean } = {}) {
   const { theme, accent, setTheme, setAccent } = useTheme()
+  const { data: user } = useSession()
+  const shortcutEnabled = useSyncExternalStore(
+    subscribeToShortcutPreference,
+    () => !readShortcutDisabled(user?.id),
+  )
 
   return (
     <div className="space-y-6">
@@ -168,6 +181,34 @@ export function PreferencesPage({ embedded = false }: { readonly embedded?: bool
                 })}
               </div>
             </fieldset>
+          </Card>
+
+          <Card>
+            <div className="space-y-3 p-5 sm:p-6">
+              <h2 className="flex items-center gap-2 text-section-title font-semibold text-ink">
+                <Keyboard aria-hidden="true" className="size-5 text-ink-muted" />
+                Atalho de teclado
+              </h2>
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={shortcutEnabled}
+                  onChange={(event) => {
+                    writeShortcutDisabled(user?.id, !event.target.checked)
+                  }}
+                  className="mt-1 size-4 rounded border-line-strong text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                />
+                <span>
+                  <span className="block text-body-sm font-semibold text-ink">
+                    Usar N para abrir um novo lançamento
+                  </span>
+                  <span className="block text-caption text-ink-muted">
+                    O atalho é ignorado enquanto você digita em um campo, usa modificadores ou tem
+                    outro diálogo aberto.
+                  </span>
+                </span>
+              </label>
+            </div>
           </Card>
         </div>
 

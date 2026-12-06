@@ -269,6 +269,28 @@ A CA privada fica no volume `delta-finance-prod_caddy_data`. Faça backup desse
 volume ou, no mínimo, guarde o `delta-finance-ca.crt`. Se a CA for perdida, será
 preciso instalar uma nova CA em todos os dispositivos.
 
+### Instalar o Delta no celular (PWA)
+
+A instalação só é oferecida em uma **origem HTTPS confiável**. Use a CA interna
+já instalada no aparelho (veja acima) ou um domínio com certificado ACME. Com o
+certificado não confiável, o navegador abre a aplicação normalmente, mas não
+oferece “Instalar”.
+
+1. Abra `https://<DELTA_LAN_HOST>` no Chrome/Edge (Android) ou Safari (iOS).
+2. Use **Instalar aplicativo** / **Adicionar à Tela de Início**.
+3. O ícone **Delta** abre o Início em janela própria, acompanhando o tema claro,
+   escuro ou do sistema.
+4. O atalho **Novo lançamento** (quando o sistema o oferece) abre
+   `/dashboard?new=1` e exibe o painel uma única vez após a autenticação.
+
+Comportamento offline: o service worker guarda apenas os arquivos públicos do
+build. Dados de contas, transações, sessão e rascunhos nunca entram no cache;
+requisições `GET`/`POST` da API não são servidas, enfileiradas ou reenviadas.
+Sem rede, a aplicação informa a indisponibilidade e não confirma lançamentos.
+Ao sair, todos os caches do shell do Delta são removidos, inclusive em outras
+abas. O manifesto e o worker são servidos como arquivos reais com
+`application/manifest+json`, JavaScript e `Cache-Control` adequados.
+
 ## Teste rápido (smoke test)
 
 Com a stack em execução, valide o acesso HTTPS, o certificado e os headers de

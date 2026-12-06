@@ -65,8 +65,8 @@ export const transactionsApi = {
     api.get<CategoryHistoryPage>(
       `/transactions/${id}/category-history${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
     ),
-  createTransaction: (input: ManualTransactionInput) =>
-    api.post<Transaction>('/transactions', input),
+  createTransaction: (input: ManualTransactionInput, idempotencyKey?: string) =>
+    api.post<Transaction>('/transactions', input, idempotencyKey),
   correctTransaction: (id: string, input: TransactionCorrectionInput) =>
     api.patch<Transaction>(`/transactions/${id}`, input),
   deleteTransaction: (id: string) => api.delete<void>(`/transactions/${id}`),

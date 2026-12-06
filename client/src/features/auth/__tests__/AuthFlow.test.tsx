@@ -5,6 +5,7 @@ import { createMemoryRouter, Route, RouterProvider, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ProtectedRoute } from '@/app/ProtectedRoute'
+import { AppShell } from '@/components/layout/AppShell'
 import { AccountSettingsPage } from '@/features/auth/pages/AccountSettingsPage'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { RegisterPage } from '@/features/auth/pages/RegisterPage'
@@ -348,7 +349,15 @@ describe('fluxo de autenticação', () => {
     expect((await screen.findAllByText('Escolha uma senha menos comum.')).length).toBeGreaterThan(0)
   })
 
-  it('encerra a sessão e volta ao login ao sair', async () => {
+  it('encerra a sessão, limpa o shell mesmo sem controlador e volta ao login', async () => {
+    const deleted: string[] = []
+    vi.stubGlobal('caches', {
+      keys: vi.fn().mockResolvedValue(['delta-shell-v1', 'delta-shell-v2', 'outro']),
+      delete: vi.fn((key: string) => {
+        deleted.push(key)
+        return Promise.resolve(true)
+      }),
+    })
     stubFetch((url, init) => {
       if (url.endsWith('/auth/logout') && init.method === 'POST') {
         return new Response(null, { status: 204 })
@@ -362,6 +371,50 @@ describe('fluxo de autenticação', () => {
     await user.click(screen.getByRole('button', { name: 'Sair' }))
 
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible()
+    await waitFor(() => expect(deleted).toEqual(['delta-shell-v1', 'delta-shell-v2']))
+  })
+
+  it('retoma o atalho /dashboard?new=1 após o login e abre o painel uma única vez', async () => {
+    window.localStorage.clear()
+    document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
+    stubFetch((url, init) => {
+      if (url.endsWith('/auth/login') && init.method === 'POST') return jsonResponse(USER)
+      if (url.endsWith('/auth/me')) return jsonResponse(USER)
+      if (url.includes('/accounts')) return jsonResponse({ items: [] })
+      if (url.includes('/categories')) return jsonResponse({ items: [] })
+      return problemResponse(404, 'NOT_FOUND', 'Não encontrado.')
+    })
+    const router = createMemoryRouter(
+      [
+        { path: '/login', element: <LoginPage /> },
+        {
+          path: '/dashboard',
+          element: (
+            <ProtectedRoute>
+              <AppShell>
+                <h1>Dashboard</h1>
+              </AppShell>
+            </ProtectedRoute>
+          ),
+        },
+      ],
+      { initialEntries: [{ pathname: '/login', state: { from: '/dashboard?new=1' } }] },
+    )
+    render(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+    const user = userEvent.setup()
+
+    await user.type(screen.getByLabelText('Nome de usuário'), 'alice.familia')
+    await user.type(screen.getByLabelText('Senha'), 'cavalo correto bateria grampo')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeVisible()
+    expect(await screen.findByRole('dialog', { name: 'Novo lançamento' })).toBeVisible()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    await waitFor(() => expect(router.state.location.search).toBe(''))
   })
 
   it('mostra aviso de sessão expirada ao receber 401 de sessão conhecida', async () => {

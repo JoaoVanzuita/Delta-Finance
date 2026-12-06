@@ -11,6 +11,7 @@ import {
   type User,
 } from '@/lib/api/client'
 import { ApiError } from '@/lib/api/problem'
+import { clearAppCaches, clearShellCaches, subscribeToSessionCacheCleanup } from '@/lib/pwa'
 import { clearSessionExpired, markSessionExpired } from '@/lib/session-expiry'
 
 import { authApi, type LoginInput, type PasswordChangeInput, type RegisterInput } from '../api'
@@ -182,7 +183,12 @@ export function useSessionExpiryListener(): void {
     const handleUnauthenticated = () => {
       markSessionExpired()
       clearSessionState(queryClient)
+      void clearAppCaches({ broadcast: false })
     }
+    const unsubscribeCacheCleanup = subscribeToSessionCacheCleanup(() => {
+      clearSessionState(queryClient)
+      void clearShellCaches()
+    })
     const interval = window.setInterval(expireIfNeeded, CHECK_INTERVAL_MS)
 
     for (const event of ACTIVITY_EVENTS) {
@@ -202,6 +208,7 @@ export function useSessionExpiryListener(): void {
       window.removeEventListener('pageshow', revalidate)
       document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener(UNAUTHENTICATED_EVENT, handleUnauthenticated)
+      unsubscribeCacheCleanup()
     }
   }, [queryClient])
 }
@@ -233,9 +240,10 @@ export function useLogout() {
 
   return useMutation({
     mutationFn: () => authApi.logout(),
-    onSuccess: () => {
+    onSuccess: async () => {
       clearSessionExpired()
       clearSessionState(queryClient)
+      await clearAppCaches()
       void refreshCsrfToken().catch(() => {
         // O próximo POST tenta renovar o token novamente.
       })

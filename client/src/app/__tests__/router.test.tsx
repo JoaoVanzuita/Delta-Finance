@@ -74,6 +74,12 @@ describe('tabela de rotas', () => {
     expect(new Set(paths).size).toBe(paths.length)
   })
 
+  it('resolve o atalho instalado /dashboard?new=1 na rota existente do Início', () => {
+    const matched = matchRoutes(routes, '/dashboard?new=1')
+    expect(matched).not.toBeNull()
+    expect(matched?.at(-1)?.route.path).toBe('dashboard')
+  })
+
   it('mantém /settings como índice das seções administrativas', () => {
     const authenticated = routes[0]?.children?.find((route) =>
       route.children?.some((child) => child.path === 'dashboard'),

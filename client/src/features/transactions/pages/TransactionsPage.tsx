@@ -7,7 +7,6 @@ import { Link, useLocation, useSearchParams } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { buttonVariants } from '@/components/ui/button-variants'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { MonthStepper } from '@/components/ui/month-stepper'
@@ -361,9 +360,12 @@ export function TransactionsPage() {
       <PageHeader
         title="Transações"
         actions={
-          <Link to="/transactions/new" className={cn(buttonVariants({ variant: 'primary' }))}>
+          <Link
+            to="/transactions/new"
+            className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line-strong bg-surface px-3 text-body-sm font-semibold text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          >
             <Plus aria-hidden="true" className="size-4" />
-            Novo lançamento
+            Formulário completo
           </Link>
         }
       />

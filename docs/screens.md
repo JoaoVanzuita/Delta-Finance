@@ -25,6 +25,9 @@
   cartões (Contas e Cartões na mesma página), Planejamento (Orçamento, Contas
   fixas e Metas) e Investimentos (Investimentos e Patrimônio). Configurações
   reúne Instituições, Categorias e regras, Preferências, Privacidade e Conta.
+  O shell também monta o `QuickEntryProvider`: acionador global de criação
+  (“+” acima da barra inferior em 375 px, “Novo” no cabeçalho a partir de
+  768 px), atalho `N` e consumo único de `?new=1` na rota do Início.
 
 ### Sessão e expiração
 
@@ -324,6 +327,36 @@
   destino no menu.
 - **Funcionalidade:** [Transações](features.md#9-transações-e-lançamentos-manuais).
 
+### Lançamento rápido (drawer global)
+
+- **Arquivos:** `features/transactions/components/QuickEntryProvider.tsx`,
+  `QuickEntryButton.tsx`, `QuickEntryDrawer.tsx` e `ManualEntryFields.tsx`.
+- **Propósito:** registrar despesa, receita ou transferência sobre a tela
+  atual, sem navegar, inclusive a partir dos seis destinos autenticados.
+- **Acionadores:** “+” flutuante abaixo de 768 px, “Novo” no cabeçalho a partir
+  de 768 px e tecla `N` fora de campos/overlays. O atalho pode ser desligado em
+  Configurações → Preferências.
+- **Fluxo:** tipo (Despesa padrão), conta ativa do titular, valor decimal não
+  nulo, descrição, categoria opcional em branco e data de hoje de São Paulo
+  editável. Transferência exige destino próprio, ativo, distinto e da mesma
+  moeda; campos incompatíveis somem. Origem/destino importados exibem aviso de
+  que o saldo do banco não é ajustado.
+- **Intenção:** corpo e `Idempotency-Key` congelados em memória; falha de
+  transporte oferece “Repetir envio” com o mesmo par, enquanto erro definitivo
+  permite corrigir com nova chave. Após sucesso, uma compra idêntica é um novo
+  lançamento. Duplo toque e envio concorrente ficam bloqueados.
+- **Mais opções:** abre o `ManualEntryForm` completo no mesmo drawer, com os
+  campos compatíveis preenchidos, sem segundo diálogo; `/transactions/new`
+  continua acessível diretamente.
+- **Preferência:** a origem do último sucesso (rápido ou completo) é gravada
+  por titular apenas como UUID e revalidada entre contas ativas. Cancelar ou
+  falhar em outra conta preserva a última seleção confirmada.
+- **PWA:** o manifesto (`/manifest.webmanifest`), os ícones 192/512/maskable e
+  o `/sw.js` ficam no build. O atalho “Novo lançamento” aponta para
+  `/dashboard?new=1`; a intenção é consumida uma vez com `replace`. O worker
+  guarda apenas a lista pública do build, nunca API, POST ou consultas, e o
+  logout apaga todos os caches do shell.
+
 ### Novo lançamento manual (`/transactions/new`)
 
 - **Arquivo:** `features/transactions/pages/ManualEntryPage.tsx` · protegida.
@@ -332,8 +365,11 @@
 - **Fluxo:** tipo primeiro; resumo do efeito (entrada/saída/transferência);
   conta, valor, data, descrição e categoria; campos condicionais para
   transferência, reembolso/chargeback e ajuste; observações recolhidas.
-- **API:** `POST /api/v1/transactions` com `Idempotency-Key` no cliente.
+- **API:** `POST /api/v1/transactions` com `Idempotency-Key` no cliente; repetir
+  após falha de transporte conserva o par chave/corpo até o sucesso.
 - **Estados:** validação antes do envio; erro preservando dados; sucesso.
+- **Continuidade:** aceita o rascunho em memória do lançamento rápido e grava a
+  conta de origem na preferência local do titular após o sucesso.
 - **Conta importada:** aviso explícito de que o lançamento entra no histórico e
   nos relatórios, mas não ajusta o saldo atual informado pelo provedor.
 - **Funcionalidade:** [Transações](features.md#9-transações-e-lançamentos-manuais).
@@ -477,10 +513,12 @@ subrotas. A navegação global não inclui Configurações.
 
 - **Arquivo:** `features/settings/pages/PreferencesPage.tsx` · protegida.
 - **Propósito:** escolher tema (Sistema, Claro, Escuro) e paleta principal
-  (Azul, Verde, Roxo, Âmbar), com pré-visualização.
+  (Azul, Verde, Roxo, Âmbar), com pré-visualização; ligar/desligar o atalho `N`
+  do lançamento rápido.
 - **Persistência:** apenas `theme` e `accent` em `localStorage`, namespaced por
-  usuário (`delta.prefs.<userId>`; `guest` antes da sessão). Nenhum dado
-  financeiro, credencial ou identificador adicional é gravado. Não há
+  usuário (`delta.prefs.<userId>`; `guest` antes da sessão), e a preferência
+  booleana do atalho em `delta.quick-entry.shortcut-disabled.<userId>`. Nenhum
+  dado financeiro, credencial ou identificador adicional é gravado. Não há
   sincronização entre dispositivos.
 - **Componentes:** `useTheme`, `Card`, `Button`, `Badge`, `Progress`.
 - **Estados:** tema resolvido exibido; prévia com valores explicitamente

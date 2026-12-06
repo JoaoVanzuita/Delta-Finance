@@ -1,6 +1,7 @@
 package com.deltafinance.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.deltafinance.support.AuthTestClient;
@@ -61,6 +62,94 @@ class IdempotencyIT extends PostgresTestBase {
 
     assertThat(second.path("id").asString()).isEqualTo(first.path("id").asString());
     assertThat(transactions(alice).path("items")).hasSize(1);
+  }
+
+  @Test
+  void replayDeReceitaMantemUmUnicoLancamento() throws Exception {
+    Map<String, Object> body = transactionBody(aliceAccountId, "Venda");
+    body.put("type", "CREDIT");
+    body.put("amount", "30.00");
+
+    JsonNode first = createTransaction("idem-credito-01", body);
+    JsonNode second = createTransaction("idem-credito-01", body);
+
+    assertThat(second.path("id").asString()).isEqualTo(first.path("id").asString());
+    assertThat(first.path("amount").asString()).isEqualTo("30.00");
+    assertThat(transactions(alice).path("items")).hasSize(1);
+  }
+
+  @Test
+  void replayDeTransferenciaMantemApenasAsDuasPernas() throws Exception {
+    String destination = createAccount(alice, "Conta destino");
+    Map<String, Object> body = transactionBody(aliceAccountId, "Para destino");
+    body.put("type", "TRANSFER");
+    body.put("amount", "100.00");
+    body.put("transferAccountId", destination);
+
+    JsonNode first = createTransaction("idem-transfer-01", body);
+    JsonNode second = createTransaction("idem-transfer-01", body);
+
+    assertThat(second.path("id").asString()).isEqualTo(first.path("id").asString());
+    assertThat(transactions(alice).path("items")).hasSize(2);
+
+    JsonNode destinationLegs =
+        json(
+            alice
+                .get("/api/v1/transactions?limit=100&accountId=" + destination)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(destinationLegs.path("items")).hasSize(1);
+    assertThat(destinationLegs.path("items").get(0).path("amount").asString()).isEqualTo("100.00");
+    assertThat(destinationLegs.path("items").get(0).path("counterpartTransactionId").asString())
+        .isEqualTo(first.path("id").asString());
+  }
+
+  @Test
+  void transferenciaParaContaDeOutroTitularRetorna404() throws Exception {
+    Map<String, Object> body = transactionBody(aliceAccountId, "Invasão");
+    body.put("type", "TRANSFER");
+    body.put("amount", "10.00");
+    body.put("transferAccountId", bobAccountId);
+
+    alice
+        .postWithHeader(TRANSACTIONS, body, HEADER, "idem-isolamento-01")
+        .andExpect(status().isNotFound());
+
+    assertThat(transactions(alice).path("items")).isEmpty();
+    assertThat(transactions(bob).path("items")).isEmpty();
+  }
+
+  @Test
+  void transferenciaEntreMoedasDiferentesRetorna422() throws Exception {
+    String usd =
+        json(alice
+                .post(
+                    "/api/v1/accounts",
+                    Map.of(
+                        "type", "CASH",
+                        "alias", "Dólar",
+                        "referenceBalance", "50.00",
+                        "referenceDate", "2026-10-01T12:00:00Z",
+                        "currency", "USD"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    Map<String, Object> body = transactionBody(aliceAccountId, "Câmbio");
+    body.put("type", "TRANSFER");
+    body.put("amount", "10.00");
+    body.put("transferAccountId", usd);
+
+    alice
+        .postWithHeader(TRANSACTIONS, body, HEADER, "idem-moeda-01")
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.errors[0].field").value("transferAccountId"));
+
+    assertThat(transactions(alice).path("items")).isEmpty();
   }
 
   @Test

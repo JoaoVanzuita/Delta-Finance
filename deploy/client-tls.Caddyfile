@@ -47,6 +47,27 @@ https://{$DELTA_LAN_HOST}:8443 {
 	header /index.html Cache-Control "no-store"
 	header / Cache-Control "no-store"
 
+	# Manifesto, ícones e worker são arquivos reais: jamais caem no fallback da SPA.
+	handle /manifest.webmanifest {
+		header Content-Type "application/manifest+json"
+		header Cache-Control "no-cache"
+		root * /srv
+		file_server
+	}
+
+	handle /sw.js {
+		header Content-Type "text/javascript; charset=utf-8"
+		header Cache-Control "no-cache"
+		root * /srv
+		file_server
+	}
+
+	handle /icons/* {
+		header Cache-Control "public, max-age=604800"
+		root * /srv
+		file_server
+	}
+
 	handle /api/* {
 		reverse_proxy server:8080
 	}

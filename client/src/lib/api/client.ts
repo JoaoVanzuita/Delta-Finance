@@ -307,7 +307,13 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return (await apiRequestWithMeta<T>(path, options)).data
 }
 
-function newIdempotencyKey(): string {
+/**
+ * Gera uma chave de intenção opaca.
+ *
+ * `crypto.randomUUID` só existe em contexto seguro; o fallback mantém o fluxo
+ * de lançamento utilizável na LAN via HTTP.
+ */
+export function newIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()
   }

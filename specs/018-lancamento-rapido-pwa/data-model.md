@@ -1,0 +1,13 @@
+# Modelo de dados e ciclo de vida — F14
+
+| Dado | Origem, duração e restrições |
+| --- | --- |
+| Rascunho | Memória do formulário e do titular atual. Tipo inicial DEBIT, data civil de hoje em America/Sao_Paulo. Valor decimal não nulo e diferente de zero, descrição preenchida de até 500 caracteres, categoria ativa opcional e conta ativa do titular. TRANSFER exige outro UUID de conta ativa própria da mesma moeda. Passar o rascunho em memória ao modo completo e retirar campos incompatíveis ao mudar o tipo. |
+| Intenção de envio | Chave opaca e corpo normalizado congelados antes do primeiro envio. Enquanto pendente, impedir segundo clique. Após falha de transporte, oferecer repetir o mesmo par chave/corpo. Se o usuário corrigir um erro definitivo ou iniciar novo lançamento, gerar nova chave. Para resultado incerto, explicitar que a tentativa original pode ter sido registrada e permitir verificá-la antes de iniciar outra. Não persistir o rascunho, a chave ou a resposta em disco. |
+| Movimento confirmado | POST grava MANUAL/POSTED. A moeda vem da conta. DEBIT tem sinal negativo, CREDIT positivo. TRANSFER tem duas pernas de valores opostos e vínculo confirmado em uma transação do servidor. A resposta da transferência identifica a origem. O servidor continua sendo autoridade para saldo, competência, fatura e totais. |
+| Preferências locais | Usar o ID da sessão como namespace e armazenar a última conta de origem apenas pelo UUID. Sem namespace convidado nem cópia de nome, descrição, saldo ou token. Gravar apenas após 201 ou replay confirmado. Ausência, registro inválido, conta inativa/indisponível e armazenamento bloqueado permitem seleção manual. A opção de desligar N é uma preferência booleana de acessibilidade. |
+| Manifesto e cache | Metadados públicos e recursos do build, sem dados do titular. Cache identificado por prefixo próprio e versão do build. Atualização descarta versões obsoletas após ativação segura; logout remove todas as versões próprias. Preferência da última conta fica separada desse cache e continua disponível somente ao mesmo titular na aplicação. |
+
+**Transições do painel.** Fechado → rápido → completo (opcional) → enviando → confirmado ou erro. Cancelar descarta o rascunho. Erro recuperável mantém campos e foco. Após sucesso, fechar, anunciar o registro, invalidar consultas e liberar a próxima intenção. Expiração ou troca de titular descarta o estado financeiro em memória. Na URL do atalho só existe a intenção de abrir, sem dados do lançamento.
+
+**Persistência do produto.** Reutilizar as tabelas, trilha, exportação, exclusão e criptografia do lançamento manual. A feature não requer migração, entidade de servidor nem mudança em relatórios.

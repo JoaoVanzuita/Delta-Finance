@@ -172,6 +172,91 @@ describe('formulário de lançamento manual', () => {
     )
   })
 
+  it('continua o rascunho do painel rápido e remove campos incompatíveis ao trocar o tipo', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderWithProviders(
+      <ManualEntryForm
+        initialDraft={{
+          type: 'TRANSFER',
+          accountId: 'acc-1',
+          transferAccountId: 'acc-2',
+          amount: '100,00',
+          description: 'Para poupança',
+          categoryId: 'cat-1',
+          postedOn: '2026-12-01',
+        }}
+      />,
+    )
+
+    await screen.findAllByRole('option', { name: 'Carteira' })
+    expect(screen.getByLabelText('Conta')).toHaveValue('acc-1')
+    expect(screen.getByLabelText('Conta de destino')).toHaveValue('acc-2')
+    expect(screen.getByLabelText('Valor (R$)')).toHaveValue('100,00')
+    expect(screen.getByLabelText('Descrição')).toHaveValue('Para poupança')
+    expect(screen.getByLabelText('Categoria')).toHaveValue('cat-1')
+    expect(screen.getByLabelText('Data')).toHaveValue('2026-12-01')
+
+    await user.selectOptions(screen.getByLabelText('Tipo'), 'ADJUSTMENT')
+    expect(screen.queryByLabelText('Conta de destino')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Motivo do ajuste')).toBeInTheDocument()
+  })
+
+  it('respeita os limites de motivo, observações e vínculo de reembolso', async () => {
+    const fetchMock = vi.fn((url: string, init: RequestInit) => {
+      if (url.includes('/accounts')) return jsonResponse(ACCOUNTS)
+      if (url.includes('/categories')) return jsonResponse(CATEGORIES)
+      if (url.includes('/transactions') && init.method !== 'POST') {
+        return jsonResponse({
+          items: [
+            {
+              id: 'tx-original',
+              accountId: 'acc-1',
+              source: 'MANUAL',
+              type: 'DEBIT',
+              status: 'POSTED',
+              postedOn: '2026-11-30',
+              amount: '-40.00',
+              currency: 'BRL',
+              description: 'Compra original',
+            },
+          ],
+          hasMore: false,
+        })
+      }
+      if (url.includes('/transactions') && init.method === 'POST') {
+        return jsonResponse({ id: 'tx-1' }, 201)
+      }
+      return jsonResponse({}, 404)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    renderWithProviders(<ManualEntryForm initialType="REFUND" />)
+
+    await screen.findAllByRole('option', { name: 'Carteira' })
+    expect(screen.getByLabelText('Observações')).toHaveAttribute('maxLength', '2000')
+    await user.selectOptions(screen.getByLabelText('Conta'), 'acc-1')
+    const original = await screen.findByLabelText('Transação original')
+    await screen.findByRole('option', { name: /Compra original/ })
+    await user.selectOptions(original, 'tx-original')
+    await user.type(screen.getByLabelText('Valor (R$)'), '10,00')
+    await user.type(screen.getByLabelText('Descrição'), 'Reembolso')
+    await user.click(screen.getByRole('button', { name: 'Registrar lançamento' }))
+
+    await waitFor(() => {
+      const post = fetchMock.mock.calls.find(([, init]) => init.method === 'POST')
+      expect(post).toBeTruthy()
+      expect(JSON.parse(String(post?.[1].body))).toMatchObject({
+        type: 'REFUND',
+        relatedTransactionId: 'tx-original',
+        amount: '10.00',
+      })
+    })
+
+    await user.selectOptions(screen.getByLabelText('Tipo'), 'ADJUSTMENT')
+    expect(screen.getByLabelText('Motivo do ajuste')).toHaveAttribute('maxLength', '500')
+  })
+
   it('mostra o efeito esperado e revela campos condicionais', async () => {
     stubApi()
     const user = userEvent.setup()
