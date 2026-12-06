@@ -40,7 +40,7 @@ export function OccurrenceDetailDialog({
   const extract = detail?.extract
 
   return (
-    <Dialog open onClose={onClose} title={occurrence?.name ?? 'Previsão'}>
+    <Dialog open onClose={onClose} title={occurrence?.name ?? 'Conta fixa'}>
       <div className="space-y-4">
         <AgendaFeedback
           loading={query.isPending}
@@ -50,7 +50,7 @@ export function OccurrenceDetailDialog({
         />
         {detail && occurrence ? (
           <>
-            <section aria-label="Previsão" className="space-y-1 text-body-sm">
+            <section aria-label="Conta fixa" className="space-y-1 text-body-sm">
               <div className="flex flex-wrap items-center gap-3">
                 <Badge variant={occurrence.state === 'MATCHED' ? 'income' : 'neutral'}>
                   {OCCURRENCE_STATES[occurrence.state]}
@@ -82,7 +82,7 @@ export function OccurrenceDetailDialog({
                 {extract.lastUpdatedAt ? (
                   <p>Última atualização: {formatDateTime(extract.lastUpdatedAt)}</p>
                 ) : null}
-                {extract.partialCoverage ? <p>Cobertura parcial</p> : null}
+                {extract.partialCoverage ? <p>Dados compartilhados parciais</p> : null}
               </details>
             ) : null}
             {detail.decisions.length > 0 ? (

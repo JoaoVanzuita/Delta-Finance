@@ -23,7 +23,11 @@ import { passwordChangeSchema, type PasswordChangeFormValues } from '../validati
  * Identidade, alteração de senha e encerramento de sessão. Não sugere recuperação
  * de senha porque esse fluxo não existe no produto.
  */
-export function AccountSettingsPage() {
+export function AccountSettingsPage({
+  embedded = false,
+}: {
+  readonly embedded?: boolean
+} = {}) {
   const navigate = useNavigate()
   const { data: user } = useSession()
   const changePassword = useChangePassword()
@@ -96,7 +100,7 @@ export function AccountSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader overline="Configurações" title="Configurações da conta" />
+      {embedded ? null : <PageHeader overline="Configurações" title="Configurações da conta" />}
 
       <Card className="p-5 sm:p-6">
         <SectionHeader

@@ -140,7 +140,8 @@ function Agenda() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Agenda de compromissos"
+        title="Contas fixas"
+        description="Compromissos previstos, identificação e regras de recorrência."
         meta={view !== 'rules' ? <MonthStepper month={month} onChange={setMonth} /> : undefined}
         actions={firstRule ? undefined : createButton}
       />
@@ -165,7 +166,7 @@ function Agenda() {
         />
       ) : (
         <>
-          <nav aria-label="Seções das previsões" className="flex flex-wrap gap-2">
+          <nav aria-label="Seções de contas fixas" className="flex flex-wrap gap-2">
             {VIEWS.map(([value, label]) => (
               <Button
                 key={value}
@@ -223,7 +224,9 @@ function Agenda() {
 
               {coverage && !coverage.complete && coverage.gapFrom && coverage.gapTo ? (
                 <details className="text-body-sm text-ink-muted">
-                  <summary className="min-h-11 cursor-pointer py-2">Cobertura parcial</summary>
+                  <summary className="min-h-11 cursor-pointer py-2">
+                    Dados compartilhados parciais
+                  </summary>
                   <p>
                     {formatDate(coverage.gapFrom)} a {formatDate(coverage.gapTo)}
                   </p>

@@ -521,12 +521,33 @@ test.describe('jornada de instituições conectadas', () => {
     expect(state.connections).toHaveLength(1)
   })
 
-  test('Cartões com dados inicia a mesma jornada', async ({ page }) => {
+  test('Cartões com dados inicia a mesma jornada a partir da seção ancorada', async ({ page }) => {
     await installStub(page, { withData: true })
-    await page.goto('/cards')
-    await page.getByRole('link', { name: 'Conectar instituição' }).first().click()
+    await page.goto('/accounts#cartoes')
+    const cards = page.locator('#cartoes')
+    await cards.getByRole('link', { name: 'Conectar instituição' }).first().click()
     await expect(page).toHaveURL(/from=cards/)
     await expect(page.getByRole('heading', { name: 'Conecte sua instituição' })).toBeVisible()
+  })
+
+  test('avatar abre Configurações e retoma o fluxo salvo de instituições', async ({ page }) => {
+    const state = await installStub(page)
+    state.connections = [connection(state, { quality: quality('UPDATED') })]
+
+    await page.goto('/dashboard')
+    await page.getByRole('button', { name: /Menu da conta/ }).click()
+    await page.getByRole('link', { name: 'Configurações' }).click()
+    await expect(page).toHaveURL(/\/settings$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Instituições' })).toBeVisible()
+
+    await page.getByRole('link', { name: 'Conectar instituição' }).first().click()
+    await expect(page).toHaveURL(/\/settings\/integration\/connect/)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/settings$/)
+
+    await page.goto('/settings/integration/connect?from=settings&step=code')
+    await expect(page.getByRole('heading', { name: 'Informe o código da conexão' })).toBeVisible()
   })
 
   test('credenciais inválidas preservam a configuração anterior', async ({ page }) => {

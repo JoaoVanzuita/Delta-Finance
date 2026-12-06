@@ -113,7 +113,7 @@ describe('ConnectionResultSummary', () => {
 
     expect(await screen.findByText('Importação parcial')).toBeInTheDocument()
     expect(
-      screen.getByText(/Cobertura parcial ou desconhecida não significa ausência/),
+      screen.getByText(/Dados compartilhados parciais ou desconhecidos não significam ausência/),
     ).toBeInTheDocument()
   })
 

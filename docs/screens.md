@@ -18,12 +18,13 @@
   "Carregando sua sessão…"; erro 403 → "Acesso negado"; outro erro → "Tentar
   novamente" (+ `requestId`); sem usuário → redireciona para `/login` com
   `state.from`.
-- **`client/src/components/layout/AppShell.tsx`**: layout base (desktop com
-  sidebar; tablet com rail de ícones e tooltip; mobile com barra superior e
-  drawer de grupos expansíveis). Grupos: Início; Movimentações
-  (Transações, Reconciliação); Contas e cartões (Contas, Cartões); Planejamento
-  (Metas, Investimentos, Patrimônio); Configurações (Instituições conectadas,
-  Categorias, Preferências, Privacidade, Conta).
+- **`client/src/components/layout/AppShell.tsx`**: layout base (a partir de
+  768 px, lateral com cinco destinos; abaixo disso, barra inferior fixa). O
+  avatar no topo abre Configurações e os controles de sessão; o tema fica no
+  cabeçalho e no rodapé da lateral. Destinos: Início, Transações, Contas e
+  cartões (Contas e Cartões na mesma página), Planejamento (Orçamento, Contas
+  fixas e Metas) e Investimentos (Investimentos e Patrimônio). Configurações
+  reúne Instituições, Categorias e regras, Preferências, Privacidade e Conta.
 
 ### Sessão e expiração
 
@@ -345,9 +346,9 @@
 
 ---
 
-## Reconciliação
+## Confirmar transferências
 
-### Reconciliação (`/reconciliation`)
+### Confirmar transferências (`/reconciliation`)
 
 - **Arquivo:** `features/reconciliation/pages/ReconciliationPage.tsx` · protegida.
 - **Propósito:** comparar as duas pernas de transferências internas e pagamentos
@@ -422,15 +423,19 @@
 
 As áreas administrativas compartilham `SettingsLayout`
 (`features/settings/pages/SettingsLayout.tsx`) e a navegação secundária
-`SettingsNav`, com URLs independentes:
+`SettingsNav`. `/settings` é o índice com cinco seções ancoradas — Instituições,
+Categorias e regras, Preferências, Privacidade e Conta —, reutilizando os
+formulários de cada área. As URLs antigas continuam disponíveis e abrem a mesma
+seção em seu contexto:
 
 - `/settings/preferences`
-- `/settings/integration`
+- `/settings/integration` (e `/settings/integration/connect`)
 - `/settings/privacy`
+- `/categories` (e `/categories/rules`)
 - `/account`
 
-`/settings` redireciona para `/settings/preferences`. As rotas antigas
-(`/settings/integration`, `/settings/privacy`, `/account`) foram preservadas.
+O avatar no topo abre `/settings` e indica o contexto administrativo em
+subrotas. A navegação global não inclui Configurações.
 
 ### Preferências (`/settings/preferences`)
 
@@ -508,7 +513,7 @@ As áreas administrativas compartilham `SettingsLayout`
   posições ativas/encerradas/indisponíveis; alocação em donut por classe, com
   detalhe das posições ao clicar na categoria; evolução mensal do valor
   investido por classe; cobertura da importação por conexão.
-- **Cobertura:** `overview.coverage` é apresentado com estados
+- **Dados compartilhados:** `overview.coverage` é apresentado com estados
   `AVAILABLE`, `NOT_SHARED`, `PENDING_AUTHORIZATION`, `UNKNOWN` e `ERROR`.
   Ausência de posição não é tratada como saldo zero.
 - **Posições:** busca local por nome/código/ISIN, filtros de situação e classe,
@@ -652,9 +657,9 @@ As áreas administrativas compartilham `SettingsLayout`
 
 ---
 
-## Previsões
+## Contas fixas
 
-### Agenda de compromissos (`/recurring`)
+### Contas fixas (`/recurring`)
 
 - O seletor no cabeçalho aplica a mesma janela inclusiva à agenda e ao resumo.
   Ao trocar de mês, a agenda preserva os filtros de conta e categoria.
@@ -712,31 +717,32 @@ As áreas administrativas compartilham `SettingsLayout`
 
 ## Mapa telas ↔ funcionalidades
 
-| Tela (rota)                                               | Funcionalidade(s) principal(is)     |
-| --------------------------------------------------------- | ----------------------------------- |
-| Home (`/`)                                                | — (apresentação)                    |
-| Login (`/login`)                                          | Identidade e sessão                 |
-| Cadastro (`/register`)                                    | Identidade e sessão                 |
-| Início (`/dashboard`)                                     | Início e relatórios                 |
-| Contas (`/accounts`)                                      | Contas; Cartões                     |
-| Detalhe da conta (`/accounts/:id`)                        | Contas; Cartões                     |
-| Nova/Editar conta (`/accounts/new`, `/accounts/:id/edit`) | Contas                              |
-| Cartões (`/cards`)                                        | Cartões                             |
-| Detalhe do cartão (`/cards/:accountId`)                   | Cartões; Faturas                    |
-| Transações (`/transactions`)                              | Transações                          |
-| Novo lançamento (`/transactions/new`)                     | Transações                          |
-| Categorias (`/categories`)                                | Categorias                          |
-| Reconciliação (`/reconciliation`)                         | Reconciliação                       |
-| Faturas (`/cards/:accountId/invoices`)                    | Faturas                             |
-| Detalhe da fatura (`/invoices/:id`)                       | Faturas                             |
-| Preferências (`/settings/preferences`)                    | Tema, paleta e persistência local   |
-| Integração (`/settings/integration`)                      | Integração; Conexões; Sincronização |
-| Investimentos (`/investments`)                            | Investimentos                       |
-| Patrimônio (`/wealth`)                                    | Patrimônio                          |
-| Metas (`/goals`)                                          | Metas                               |
-| Orçamento (`/budgets`)                                    | Orçamento mensal por categoria      |
-| Privacidade (`/settings/privacy`)                         | Privacidade e ciclo de vida         |
-| Conta (`/account`)                                        | Identidade e sessão                 |
+| Tela (rota)                                               | Funcionalidade(s) principal(is)      |
+| --------------------------------------------------------- | ------------------------------------ |
+| Home (`/`)                                                | — (apresentação)                     |
+| Login (`/login`)                                          | Identidade e sessão                  |
+| Cadastro (`/register`)                                    | Identidade e sessão                  |
+| Início (`/dashboard`)                                     | Início e relatórios                  |
+| Contas (`/accounts`)                                      | Contas; Cartões                      |
+| Detalhe da conta (`/accounts/:id`)                        | Contas; Cartões                      |
+| Nova/Editar conta (`/accounts/new`, `/accounts/:id/edit`) | Contas                               |
+| Cartões (`/cards`)                                        | Redireciona para `/accounts#cartoes` |
+| Detalhe do cartão (`/cards/:accountId`)                   | Cartões; Faturas                     |
+| Transações (`/transactions`)                              | Transações                           |
+| Novo lançamento (`/transactions/new`)                     | Transações                           |
+| Categorias (`/categories`)                                | Categorias                           |
+| Confirmar transferências (`/reconciliation`)              | Transações                           |
+| Faturas (`/cards/:accountId/invoices`)                    | Faturas                              |
+| Detalhe da fatura (`/invoices/:id`)                       | Faturas                              |
+| Configurações (`/settings`)                               | Índice das cinco seções              |
+| Preferências (`/settings/preferences`)                    | Tema, paleta e persistência local    |
+| Integração (`/settings/integration`)                      | Integração; Conexões; Sincronização  |
+| Investimentos (`/investments`)                            | Investimentos                        |
+| Patrimônio (`/wealth`)                                    | Patrimônio                           |
+| Metas (`/goals`)                                          | Metas                                |
+| Orçamento (`/budgets`)                                    | Orçamento mensal por categoria       |
+| Privacidade (`/settings/privacy`)                         | Privacidade e ciclo de vida          |
+| Conta (`/account`)                                        | Identidade e sessão                  |
 
 ## F02 — Instituições conectadas
 

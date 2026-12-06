@@ -362,8 +362,8 @@ export function AccountDetailPage() {
                   <p className="mt-2 text-caption text-ink-muted">
                     {formatDate(cashQuery.data.from)} a {formatDate(cashQuery.data.to)} ·{' '}
                     {cashQuery.data.coverage === 'COMPLETE'
-                      ? 'Cobertura completa dos movimentos locais.'
-                      : 'Cobertura derivada dos movimentos locais; o extrato da instituição pode ser parcial.'}
+                      ? 'Dados compartilhados completos dos movimentos locais.'
+                      : 'Dados compartilhados derivados dos movimentos locais; o extrato da instituição pode ser parcial.'}
                   </p>
                   {cashQuery.data.coverage === 'DERIVED' &&
                   cashQuery.data.inflows === '0.00' &&
@@ -625,9 +625,7 @@ export function AccountDetailPage() {
               <Card className="p-5">
                 <div className="flex items-center gap-2">
                   <Wallet aria-hidden="true" className="size-4 text-ink-muted" />
-                  <h2 className="text-section-title font-semibold text-ink">
-                    Conta para investimentos
-                  </h2>
+                  <h2 className="text-section-title font-semibold text-ink">Conta da corretora</h2>
                 </div>
                 <p className="mt-2 text-body-sm text-ink-muted">
                   Aportes e resgates usam esta conta como origem e destino. A marcação não altera o

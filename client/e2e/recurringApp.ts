@@ -23,7 +23,7 @@ export async function openRecurring(page: Page, day = '2027-05-04') {
     })
   })
   await page.goto('/recurring')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Agenda de compromissos')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Contas fixas')
   return {
     recurring,
     async moveTo(next: string) {

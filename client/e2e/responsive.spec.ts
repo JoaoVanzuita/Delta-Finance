@@ -267,30 +267,30 @@ test('alvos de toque e navegação alcançáveis em 360 px', async ({ page }) =>
   await page.goto('/dashboard')
   await page.waitForLoadState('networkidle')
 
-  await page.getByRole('button', { name: 'Abrir navegação' }).click()
+  await expect(page.getByRole('button', { name: 'Abrir navegação' })).toHaveCount(0)
   const nav = page.getByRole('navigation', { name: 'Navegação principal' })
   await expect(nav).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Navegação' })).toBeVisible()
 
   const targets = await nav.getByRole('link').all()
+  expect(targets).toHaveLength(5)
   for (const target of targets) {
     const box = await target.boundingBox()
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
   }
 
-  for (const group of [
+  for (const label of [
     'Início',
-    'Movimentações',
+    'Transações',
     'Contas e cartões',
     'Planejamento',
-    'Configurações',
+    'Investimentos',
   ]) {
-    await expect(nav.getByText(group, { exact: true })).toBeVisible()
+    await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible()
   }
 
-  await nav.getByRole('button', { name: 'Configurações' }).click()
-  await nav.getByRole('link', { name: 'Privacidade', exact: true }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Privacidade e dados' })).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Navegação' })).toBeHidden()
+  await page.getByRole('button', { name: /Menu da conta/ }).click()
+  await page.getByRole('link', { name: 'Configurações' }).click()
+  await expect(page).toHaveURL(/\/settings$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible()
   await expectNoHorizontalOverflow(page)
 })

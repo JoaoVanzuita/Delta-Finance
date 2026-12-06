@@ -559,7 +559,9 @@ test('mostra resumo, filtros e proventos sem recomendação', async ({ page }) =
   await page.goto('/investments')
 
   await expect(page.getByRole('heading', { level: 1, name: 'Investimentos' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Cobertura da importação' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Dados compartilhados da importação' }),
+  ).toBeVisible()
   await expect(page.getByText('R$ 1.500,00').first()).toBeVisible()
 
   await page.getByRole('tab', { name: 'Posições' }).click()
@@ -638,7 +640,7 @@ test('mostra o período quando não há proventos', async ({ page }) => {
   })
   await page.goto('/investments')
 
-  await expect(page.getByText('Cobertura de investimentos não informada')).toBeVisible()
+  await expect(page.getByText('Dados compartilhados de investimentos não informados')).toBeVisible()
   await page.getByRole('tab', { name: 'Proventos' }).click()
   await expect(page.getByText('Nenhum provento entre 27/10/2025 e 27/10/2026.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Posições manuais' })).toHaveCount(0)

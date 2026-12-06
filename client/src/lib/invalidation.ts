@@ -23,9 +23,9 @@ export async function invalidateDashboard(queryClient: QueryClient): Promise<voi
     invalidate(queryClient, queryKeys.budgetEntriesPrefix),
     // Proventos de conta são lidos dos lançamentos, da categoria e da marcação da conta.
     invalidate(queryClient, queryKeys.investments),
-    // Previsões leem o extrato e a fatura: nenhuma decisão ou candidato antigo sobrevive.
+    // Contas fixas leem o extrato e a fatura: nenhuma decisão ou candidato antigo sobrevive.
     invalidate(queryClient, queryKeys.recurring),
-    // Mantém o contador de Reconciliação da navegação coerente após mutações.
+    // Mantém o contador de confirmação de transferências da navegação coerente após mutações.
     invalidate(queryClient, queryKeys.syncStatus),
   ])
 }

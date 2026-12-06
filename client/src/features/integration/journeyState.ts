@@ -98,7 +98,7 @@ const PARTIAL: JourneyState = {
   key: 'PARTIAL',
   label: 'Importação parcial',
   detail:
-    'Parte dos produtos foi importada. Cobertura parcial não significa ausência de dados; veja a cobertura por produto.',
+    'Parte dos produtos foi importada. Dados compartilhados parciais não significam ausência de dados; veja os dados por produto.',
   tone: 'attention',
   action: 'Ver qualidade e cobertura',
 }

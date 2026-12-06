@@ -21,6 +21,15 @@ async function installEmptyStub(page: Page, pendingInternalMatches = 0): Promise
     if (path === '/auth/me') return json(USER)
     if (path === '/accounts') return json({ items: [] })
     if (path === '/categories') return json({ items: [] })
+    if (path === '/cards/overview') {
+      return json({
+        totalOutstanding: '0.00',
+        totalLimit: '0.00',
+        totalUsed: '0.00',
+        nextDueDate: null,
+        items: [],
+      })
+    }
     if (path === '/sync/status') {
       return json({
         integrations: [],
@@ -72,114 +81,103 @@ async function installEmptyStub(page: Page, pendingInternalMatches = 0): Promise
   })
 }
 
-const DESTINATIONS = [
-  '/dashboard',
-  '/transactions',
-  '/reconciliation',
-  '/accounts',
-  '/cards',
-  '/budgets',
-  '/recurring',
-  '/goals',
-  '/investments',
-  '/wealth',
-  '/settings/integration',
-  '/categories',
-  '/settings/preferences',
-  '/settings/privacy',
-  '/account',
-]
+const ROUTINE = [
+  ['Início', '/dashboard'],
+  ['Transações', '/transactions'],
+  ['Contas e cartões', '/accounts'],
+  ['Planejamento', '/budgets'],
+  ['Investimentos', '/investments'],
+] as const
 
-test('desktop mostra cinco grupos, quinze destinos e Configurações ao final', async ({ page }) => {
+test('desktop mostra cinco destinos de rotina e Configurações no avatar', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await installEmptyStub(page, 2)
   await page.goto('/dashboard')
 
   const nav = page.getByRole('navigation', { name: 'Navegação principal' })
   await expect(nav).toBeVisible()
-  await expect(nav.locator('a')).toHaveCount(15)
-  for (const group of [
-    'Início',
-    'Movimentações',
-    'Contas e cartões',
-    'Planejamento',
-    'Configurações',
-  ]) {
-    await expect(nav.getByText(group, { exact: true }).first()).toBeVisible()
+  await expect(nav.locator('a')).toHaveCount(5)
+  for (const [label, href] of ROUTINE) {
+    const link = nav.getByRole('link', { name: label })
+    await expect(link).toBeVisible()
+    await expect(link).toHaveAttribute('href', new RegExp(`^${href}`))
   }
-  const monthly = ['/dashboard', '/transactions', '/budgets', '/recurring', '/cards']
-  for (const destination of DESTINATIONS) {
-    const selector = monthly.includes(destination)
-      ? `a[href^="${destination}?month="]`
-      : `a[href="${destination}"]`
-    await expect(nav.locator(selector)).toHaveCount(1)
-  }
-  await expect(nav.getByRole('link', { name: /Reconciliação/ })).toContainText('2')
+  await expect(nav.getByRole('link', { name: 'Configurações' })).toHaveCount(0)
+  await expect(nav.getByRole('link', { name: 'Transações' })).toContainText('2')
   await expect(nav.getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page')
 
-  // Configurações é o último grupo e os itens administrativos vêm depois dos de rotina.
-  const labels = await nav.locator('p.overline').allTextContents()
-  expect(labels.at(-1)).toBe('Configurações')
+  const avatar = page.getByRole('button', { name: /Menu da conta/ })
+  await avatar.click()
+  await page.getByRole('link', { name: 'Configurações' }).click()
+  await expect(page).toHaveURL(/\/settings$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible()
 })
 
-test('sem pendências o contador de Reconciliação não renderiza badge', async ({ page }) => {
+test('sem pendências o contador de Transações não renderiza badge', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await installEmptyStub(page, 0)
   await page.goto('/dashboard')
 
-  const reconciliation = page.getByRole('link', { name: 'Reconciliação' })
-  await expect(reconciliation).toBeVisible()
+  const transactions = page.getByRole('link', { name: 'Transações' })
+  await expect(transactions).toBeVisible()
   await expect(page.getByText('Ação necessária:')).toHaveCount(0)
 })
 
-test('tablet usa rail de ícones com tooltip e mantém o destino ativo', async ({ page }) => {
+test('tablet usa lateral e mantém o destino ativo em subrota', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 800 })
   await installEmptyStub(page)
   await page.goto('/reconciliation')
 
   const nav = page.getByRole('navigation', { name: 'Navegação principal' })
   await expect(nav).toBeVisible()
-  await expect(nav.getByRole('link', { name: 'Reconciliação' })).toHaveAttribute(
+  await expect(nav.getByRole('link', { name: 'Transações', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
   )
-  const accountsItem = nav.getByRole('link', { name: 'Contas' })
-  await accountsItem.hover()
-  const tooltip = accountsItem.locator('xpath=..').locator('[role="tooltip"]')
-  await expect(tooltip).toHaveCSS('opacity', '1')
-  await expect(tooltip).toHaveText('Contas')
+  await expect(nav.getByRole('link', { name: 'Contas e cartões', exact: true })).toHaveAttribute(
+    'title',
+    'Contas e cartões',
+  )
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Confirmar transferências' }),
+  ).toBeVisible()
 })
 
-test('mobile abre drawer com grupo atual aberto e navega para outro destino', async ({ page }) => {
+test('mobile usa barra inferior sem acionador de gaveta', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await installEmptyStub(page)
-  await page.goto('/cards')
+  await page.goto('/dashboard')
 
-  await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Abrir navegação' }).click()
-
-  const drawer = page.getByRole('dialog', { name: 'Navegação' })
-  await expect(drawer).toBeVisible()
-  await expect(drawer.getByRole('link', { name: 'Cartões' })).toBeVisible()
-  const movimentacoes = drawer.getByRole('button', { name: 'Movimentações' })
-  await expect(movimentacoes).toHaveAttribute('aria-expanded', 'false')
-  await movimentacoes.click()
-  await drawer.getByRole('link', { name: 'Transações' }).click()
+  await expect(page.getByRole('button', { name: 'Abrir navegação' })).toHaveCount(0)
+  const nav = page.getByRole('navigation', { name: 'Navegação principal' })
+  await expect(nav).toBeVisible()
+  await expect(nav.locator('a')).toHaveCount(5)
+  await nav.getByRole('link', { name: 'Transações', exact: true }).click()
   await expect(page).toHaveURL(/\/transactions/)
-  await expect(drawer).toBeHidden()
+  await expect(nav.getByRole('link', { name: 'Transações', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
 })
 
-test('fatura mantém o grupo Contas e cartões aberto no drawer mobile', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+test('fatura mantém Contas e cartões ativo no destino global', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
   await installEmptyStub(page)
   await page.goto('/invoices/inv-open')
 
-  await page.getByRole('button', { name: 'Abrir navegação' }).click()
-  const drawer = page.getByRole('dialog', { name: 'Navegação' })
-  await expect(drawer.getByRole('link', { name: 'Cartões' })).toBeVisible()
-  await expect(drawer.getByRole('link', { name: 'Cartões' })).toHaveAttribute(
+  const nav = page.getByRole('navigation', { name: 'Navegação principal' })
+  await expect(nav.getByRole('link', { name: 'Contas e cartões', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
   )
-  await expect(drawer.getByRole('link', { name: 'Contas' })).toBeVisible()
+})
+
+test('/cards redireciona para a seção Cartões preservando a busca', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await installEmptyStub(page)
+  await page.goto('/cards?month=2026-11')
+
+  await expect(page).toHaveURL(/\/accounts\?month=2026-11#cartoes$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Contas e cartões' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Cartões' })).toBeVisible()
 })

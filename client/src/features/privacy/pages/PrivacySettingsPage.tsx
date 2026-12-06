@@ -28,7 +28,11 @@ import { privacyApi } from '@/features/privacy/api'
  * e a exclusão exige senha, a palavra EXCLUIR e ciência da retenção. As
  * consequências são resumidas antes de qualquer ação destrutiva.
  */
-export function PrivacySettingsPage() {
+export function PrivacySettingsPage({
+  embedded = false,
+}: {
+  readonly embedded?: boolean
+} = {}) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const integrationQuery = useQuery({
@@ -135,7 +139,7 @@ export function PrivacySettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader overline="Configurações" title="Privacidade e dados" />
+      {embedded ? null : <PageHeader overline="Configurações" title="Privacidade e dados" />}
 
       <Card className="p-5 sm:p-6">
         <SectionHeader

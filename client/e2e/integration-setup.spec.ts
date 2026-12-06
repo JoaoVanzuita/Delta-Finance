@@ -472,15 +472,19 @@ test.describe('configuração da integração', () => {
     await saveCredentials(page)
 
     await page.goto('/accounts')
-    await expect(page.getByRole('heading', { name: 'Contas', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Contas e cartões' })).toBeVisible()
     await expect(page.getByRole('heading', { level: 4, name: 'Conta Alfa' })).toBeVisible()
     await page.getByText('Outras contas').click()
     await expect(page.getByText('Conta Dólar')).toBeVisible()
     await expect(page.getByText(/Moeda USD/)).toBeVisible()
-    await expect(page.getByText('Cartão Alfa')).toHaveCount(0)
+    await expect(page.locator('#contas').getByText('Cartão Alfa')).toHaveCount(0)
+    await expect(page.locator('#cartoes').getByText('Cartão Alfa')).toHaveCount(1)
 
-    await page.goto('/cards')
-    await expect(page.getByRole('heading', { name: 'Cartões de crédito' })).toBeVisible()
+    await page.goto('/accounts#cartoes')
+    await expect(page.getByRole('heading', { level: 1, name: 'Contas e cartões' })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Cartões', exact: true }),
+    ).toBeVisible()
     await expect(page.getByText('Cartão Alfa')).toBeVisible()
     await expect(page.getByText('Limite total', { exact: true }).first()).toBeVisible()
     await expect(page.getByText('Fechada')).toBeVisible()

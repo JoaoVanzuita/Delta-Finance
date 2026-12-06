@@ -132,7 +132,7 @@ export function DashboardAttention({
       count: matches,
       description:
         'Transferências entre contas próprias e pagamentos de fatura em todas as contas; não entram no resultado do mês até a confirmação.',
-      actionLabel: 'Revisar reconciliação',
+      actionLabel: 'Confirmar transferências',
       actionTo: '/reconciliation',
     })
   }

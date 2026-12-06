@@ -328,7 +328,7 @@ test('primeira dobra tem resultado, histórico e categorias até seis blocos em 
   await expect(page.getByRole('button', { name: 'Ver análise' })).toBeVisible()
   await expect(page.getByRole('tab')).toHaveCount(0)
   expect(await page.locator('[data-dashboard-block]').count()).toBeLessThanOrEqual(6)
-  await expect(page.getByRole('button', { name: 'Abrir navegação' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toBeVisible()
 
   const overflow = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,

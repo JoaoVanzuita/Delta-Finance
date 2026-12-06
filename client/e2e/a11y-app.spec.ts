@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 
 import { AUDIT_ROUTES } from './auditRoutes'
 import { installMockApi } from '../screenshots/mockApi'
+import { seedDb } from '../screenshots/db'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 const THEMES = ['light', 'dark'] as const
@@ -44,8 +45,10 @@ for (const theme of THEMES) {
     await page.goto('/dashboard')
     await page.waitForLoadState('networkidle')
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
-    await page.getByRole('tab', { name: 'Despesas' }).click()
-    await page.getByRole('button', { name: 'Feira' }).first().click()
+    await page.getByRole('button', { name: 'Ver análise' }).click()
+    const analysis = page.getByRole('dialog', { name: 'Análise do período' })
+    await analysis.getByRole('tab', { name: 'Despesas' }).click()
+    await analysis.getByRole('button', { name: 'Feira' }).first().click()
     await page.getByText('Categoria: Feira').waitFor({ timeout: 5_000 })
     const drawer = await new AxeBuilder({ page: page as never }).withTags(WCAG_TAGS).analyze()
     expect(drawer.violations, JSON.stringify(drawer.violations, null, 2)).toEqual([])
@@ -272,12 +275,12 @@ for (const theme of THEMES) {
     await expect(page.locator('#conteudo')).not.toBeFocused()
 
     // A mesma sessão de documento segue a navegação real de cartão e fatura.
-    const cards = page.getByRole('link', { name: 'Cartões' })
-    await cards.focus()
+    const accounts = page.getByRole('link', { name: 'Contas e cartões' })
+    await accounts.focus()
     await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/cards$/)
+    await expect(page).toHaveURL(/\/accounts(\?|$)/)
     await expect(page.locator('#conteudo')).toBeFocused()
-    await expect(page.getByRole('heading', { level: 1, name: 'Cartões de crédito' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Contas e cartões' })).toBeVisible()
 
     const card = page
       .getByRole('article')
@@ -320,3 +323,40 @@ for (const theme of THEMES) {
     }
   })
 }
+
+test('teclado percorre os cinco destinos e abre Configurações pelo avatar com máscara em 320 px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  const db = seedDb()
+  await page.addInitScript((userId) => {
+    for (const namespace of [userId, `user:${userId}`, 'guest']) {
+      localStorage.setItem(`delta.dashboard.visibility.${namespace}`, 'true')
+    }
+  }, db.user.id)
+  await installMockApi(page, db)
+  await page.goto('/dashboard')
+  await page.waitForLoadState('networkidle')
+
+  await expect(page.getByText('R$ ••••').first()).toBeVisible()
+  const nav = page.getByRole('navigation', { name: 'Navegação principal' })
+  for (const [label, path] of [
+    ['Transações', '/transactions'],
+    ['Contas e cartões', '/accounts'],
+    ['Planejamento', '/budgets'],
+    ['Investimentos', '/investments'],
+    ['Início', '/dashboard'],
+  ] as const) {
+    const link = nav.getByRole('link', { name: label })
+    await link.focus()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(new RegExp(`${path}(\\?|$)`))
+    await expect(nav.getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page')
+  }
+
+  await page.getByRole('button', { name: /Menu da conta/ }).focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/settings$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible()
+})

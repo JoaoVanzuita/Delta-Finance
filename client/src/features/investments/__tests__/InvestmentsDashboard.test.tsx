@@ -199,13 +199,13 @@ describe('dashboard de investimentos', () => {
     expect(card.querySelectorAll('dd')).toHaveLength(1)
   })
 
-  it('não exibe cobertura nem cadastro de posição manual', async () => {
+  it('não exibe dados compartilhados nem cadastro de posição manual', async () => {
     stubInvestmentsApi()
     renderPage()
 
     await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
     expect(
-      await screen.findByRole('heading', { name: 'Cobertura da importação' }),
+      await screen.findByRole('heading', { name: 'Dados compartilhados da importação' }),
     ).toBeInTheDocument()
     expect(screen.getByText('Compartilha investimentos')).toBeInTheDocument()
     expect(screen.getByText('Não compartilha investimentos')).toBeInTheDocument()

@@ -53,7 +53,7 @@ function missingLegTitle(hasDebit: boolean, hasCredit: boolean): string {
 }
 
 /**
- * Reconciliação como fila de exceções.
+ * Confirmar transferências como fila de exceções.
  *
  * As duas pernas vêm da própria sugestão (`match.debit`/`match.credit`), decifradas e
  * calculadas no backend. A tela nunca carrega “100 transações recentes” nem recalcula
@@ -94,7 +94,7 @@ export function ReconciliationPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Reconciliação"
+        title="Confirmar transferências"
         description="Transferências internas e pagamentos de fatura não são receita nem despesa. Confirme apenas quando as duas pernas corresponderem."
       />
 
@@ -479,7 +479,7 @@ function TransactionDetail({
       <dl className="grid gap-x-4 gap-y-2 rounded-card border border-line bg-surface-muted p-4 text-body-sm sm:grid-cols-[160px_1fr]">
         <dt className="text-ink-muted">Conta</dt>
         <dd className="min-w-0 break-words text-ink [overflow-wrap:anywhere]">{accountName}</dd>
-        <dt className="text-ink-muted">Reconciliação</dt>
+        <dt className="text-ink-muted">Confirmar transferências</dt>
         <dd className="text-ink">
           {transaction.reconciliationState
             ? (RECONCILIATION_LABELS[transaction.reconciliationState] ??

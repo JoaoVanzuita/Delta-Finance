@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -94,13 +94,15 @@ describe('layouts público e autenticado', () => {
     expect(screen.queryByRole('heading', { name: 'Delta Finance' })).not.toBeInTheDocument()
   })
 
-  it('rota autenticada renderiza o AppShell agrupado', async () => {
+  it('rota autenticada renderiza o AppShell com os cinco destinos de rotina', async () => {
     stubAuthenticated()
     renderAuthenticatedLayout()
 
-    expect(await screen.findByRole('navigation', { name: 'Navegação principal' })).toBeVisible()
-    expect(screen.getByText('Movimentações')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Contas' })).toBeInTheDocument()
+    expect(
+      (await screen.findAllByRole('navigation', { name: 'Navegação principal' })).length,
+    ).toBeGreaterThan(0)
+    expect(screen.getAllByRole('link', { name: 'Contas e cartões' }).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Movimentações')).not.toBeInTheDocument()
   })
 
   it('visitante em rota protegida é enviado ao login sem sidebar', async () => {
@@ -159,24 +161,28 @@ describe('composição real de rotas', () => {
 
     expect(await screen.findByRole('heading', { name: 'Página não encontrada' })).toBeVisible()
     expect(
-      await screen.findByRole('navigation', { name: 'Navegação principal' }),
-    ).toBeInTheDocument()
+      (await screen.findAllByRole('navigation', { name: 'Navegação principal' })).length,
+    ).toBeGreaterThan(0)
     expect(screen.getByRole('link', { name: 'Ir para o Dashboard' })).toHaveAttribute(
       'href',
       '/dashboard',
     )
   })
 
-  it('/settings leva às preferências com navegação secundária própria', async () => {
+  it('/settings mostra o índice das seções administrativas', async () => {
     stubAuthenticated()
     await renderRealRoute('/settings')
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Preferências' })).toBeVisible()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible()
     const nav = screen.getByRole('navigation', { name: 'Áreas das configurações' })
-    expect(nav.querySelector('a[aria-current="page"]')).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'Instituições' })).toHaveAttribute(
       'href',
-      '/settings/preferences',
+      '#instituicoes',
     )
-    expect(within(nav).getByRole('link', { name: /Conta/ })).toHaveAttribute('href', '/account')
+    expect(within(nav).getByRole('link', { name: 'Conta' })).toHaveAttribute('href', '#conta')
+    expect(screen.getByRole('heading', { level: 2, name: 'Categorias e regras' })).toBeVisible()
+
+    fireEvent.click(within(nav).getByRole('link', { name: 'Conta' }))
+    await waitFor(() => expect(document.getElementById('conta')).toHaveFocus())
   })
 })

@@ -241,7 +241,9 @@ test('reconciliação com nomes e motivo longos não cria overflow de 320 a 1280
     await page.goto('/reconciliation')
     await page.waitForLoadState('networkidle')
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Reconciliação' })).toHaveCount(1)
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Confirmar transferências' }),
+    ).toHaveCount(1)
     await expectNoHorizontalOverflow(page)
 
     const outside = await page.evaluate(() => {
@@ -257,4 +259,36 @@ test('reconciliação com nomes e motivo longos não cria overflow de 320 a 1280
     expect(outside, `ações fora da tela em ${width}px`).toEqual([])
     await page.unroute('**/api/v1/internal-matches*')
   }
+})
+
+test('barra inferior em 320 px e transição 767/768 acompanha a rota', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await installMockApi(page)
+  await page.goto('/dashboard')
+  await page.waitForLoadState('networkidle')
+
+  const nav = page.getByRole('navigation', { name: 'Navegação principal' })
+  await expect(nav).toBeVisible()
+  await expect(nav.getByRole('link')).toHaveCount(5)
+  await nav.getByRole('link', { name: 'Investimentos', exact: true }).click()
+  await expect(page).toHaveURL(/\/investments$/)
+  await expect(nav.getByRole('link', { name: 'Investimentos', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  await expectNoHorizontalOverflow(page)
+
+  await page.setViewportSize({ width: 767, height: 900 })
+  await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toBeVisible()
+  await expect(
+    page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link'),
+  ).toHaveCount(5)
+
+  await page.setViewportSize({ width: 768, height: 900 })
+  const sidebar = page.getByRole('navigation', { name: 'Navegação principal' })
+  await expect(sidebar).toBeVisible()
+  await expect(sidebar.getByRole('link', { name: 'Investimentos', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
 })

@@ -36,6 +36,7 @@ export const AUDIT_ROUTES: readonly AuditRoute[] = [
   { path: '/investments', name: 'investimentos' },
   { path: '/wealth', name: 'patrimônio' },
   { path: '/goals', name: 'metas' },
+  { path: '/settings', name: 'configurações' },
   { path: '/settings/preferences', name: 'preferências' },
   { path: '/settings/integration', name: 'integração' },
   { path: '/settings/privacy', name: 'privacidade' },

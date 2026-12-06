@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { RouteObject } from 'react-router'
+import { matchRoutes, type RouteObject } from 'react-router'
 
 import { routes } from '@/app/router'
+import { navigationDestination, ROUTINE_NAVIGATION_ITEMS } from '@/components/layout/navigation'
 
 /** Achata folhas de rota (index, path final e wildcard) sem perder as 29 entradas atuais. */
 function routePaths(routeList: readonly RouteObject[], parentPath = ''): string[] {
@@ -73,11 +74,68 @@ describe('tabela de rotas', () => {
     expect(new Set(paths).size).toBe(paths.length)
   })
 
-  it('mantém o redirect explícito de /settings para preferências', () => {
+  it('mantém /settings como índice das seções administrativas', () => {
     const authenticated = routes[0]?.children?.find((route) =>
       route.children?.some((child) => child.path === 'dashboard'),
     )
-    const settings = authenticated?.children?.find((route) => route.path === 'settings')
+    const settingsSection = authenticated?.children?.find((route) =>
+      route.children?.some((child) => child.path === 'settings'),
+    )
+    const settings = settingsSection?.children?.find((route) => route.path === 'settings')
     expect(settings?.element).toBeTruthy()
+    expect(settings?.index).not.toBe(true)
+  })
+
+  it('resolve todos os caminhos do contrato para o destino pai correto', () => {
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      ['/dashboard', 'Início'],
+      ['/transactions', 'Transações'],
+      ['/transactions/new', 'Transações'],
+      ['/reconciliation', 'Transações'],
+      ['/accounts', 'Contas e cartões'],
+      ['/accounts/new', 'Contas e cartões'],
+      ['/accounts/acc-1', 'Contas e cartões'],
+      ['/accounts/acc-1/edit', 'Contas e cartões'],
+      ['/cards', 'Contas e cartões'],
+      ['/cards/acc-card', 'Contas e cartões'],
+      ['/cards/acc-card/invoices', 'Contas e cartões'],
+      ['/invoices/inv-1', 'Contas e cartões'],
+      ['/budgets', 'Planejamento'],
+      ['/recurring', 'Planejamento'],
+      ['/goals', 'Planejamento'],
+      ['/investments', 'Investimentos'],
+      ['/wealth', 'Investimentos'],
+      ['/settings', 'Configurações'],
+      ['/settings/integration', 'Configurações'],
+      ['/settings/integration/connect', 'Configurações'],
+      ['/categories', 'Configurações'],
+      ['/categories/rules', 'Configurações'],
+      ['/settings/preferences', 'Configurações'],
+      ['/settings/privacy', 'Configurações'],
+      ['/account', 'Configurações'],
+    ]
+
+    for (const [pathname, destination] of cases) {
+      expect(matchRoutes(routes, pathname), pathname).not.toBeNull()
+      expect(navigationDestination(pathname)?.label, pathname).toBe(destination)
+    }
+  })
+
+  it('mantém as cinco rotas de rotina na ordem fixa do catálogo', () => {
+    expect(ROUTINE_NAVIGATION_ITEMS.map((item) => item.to)).toEqual([
+      '/dashboard',
+      '/transactions',
+      '/accounts',
+      '/budgets',
+      '/investments',
+    ])
+  })
+
+  it('preserva rotas públicas e página de endereço desconhecido', () => {
+    for (const pathname of ['/', '/login', '/register']) {
+      expect(matchRoutes(routes, pathname), pathname).not.toBeNull()
+      expect(navigationDestination(pathname), pathname).toBeUndefined()
+    }
+    expect(matchRoutes(routes, '/rota-inexistente')?.at(-1)?.route.path).toBe('*')
   })
 })

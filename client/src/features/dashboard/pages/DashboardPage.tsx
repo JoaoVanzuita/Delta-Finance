@@ -33,7 +33,7 @@ import { DashboardAnalysisDialog } from '@/features/dashboard/components/Dashboa
 import { CategorySpendList } from '@/features/dashboard/components/CategorySpendList'
 import { DashboardCurrentPositions } from '@/features/dashboard/components/DashboardCurrentPositions'
 import { DashboardFilters } from '@/features/dashboard/components/DashboardFilters'
-import { DashboardFreshnessBadge } from '@/features/dashboard/components/DashboardFreshnessBadge'
+import { DataFreshnessBadge } from '@/components/DataFreshnessBadge'
 import { MonthHistoryBars } from '@/features/dashboard/components/MonthHistoryBars'
 import {
   MonthResultCard,
@@ -564,12 +564,13 @@ function DashboardContent() {
         noEligibleBalanceAccounts={noEligibleBalanceAccounts}
       />
 
-      <DashboardFreshnessBadge
-        summary={summary}
-        syncStatus={syncStatusQuery.data}
-        syncError={syncStatusQuery.isError}
-        syncLoading={syncStatusQuery.isLoading}
-        onRetrySync={() => void syncStatusQuery.refetch()}
+      <DataFreshnessBadge
+        quality={summary.balanceQuality}
+        connections={syncStatusQuery.data?.connections}
+        lastSuccessfulSyncAt={summary.lastSuccessfulSyncAt}
+        loading={syncStatusQuery.isLoading}
+        error={syncStatusQuery.isError}
+        onRetry={() => void syncStatusQuery.refetch()}
       />
 
       <DashboardAttention

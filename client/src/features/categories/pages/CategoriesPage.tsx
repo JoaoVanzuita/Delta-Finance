@@ -44,7 +44,7 @@ const GROUP_LABELS: Record<Kind, string> = {
  * Categorias predefinidas e personalizadas, agrupadas por tipo.
  * A cor/ícone é apresentação determinística; nenhuma migration é necessária.
  */
-export function CategoriesPage() {
+export function CategoriesPage({ embedded = false }: { readonly embedded?: boolean } = {}) {
   const queryClient = useQueryClient()
   const categoriesQuery = useQuery({
     queryKey: queryKeys.categories,
@@ -67,28 +67,31 @@ export function CategoriesPage() {
     categories: visible.filter((category) => category.kind === kind),
   })).filter((group) => group.categories.length > 0)
 
+  const actions = (
+    <div className="flex flex-wrap gap-2">
+      <Link
+        to="/categories/rules"
+        className="inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-body-sm font-semibold text-ink hover:bg-surface-muted"
+      >
+        Regras
+      </Link>
+      <Button
+        type="button"
+        onClick={() => setCreating(true)}
+        leadingIcon={<Plus className="size-4" />}
+      >
+        Nova categoria
+      </Button>
+    </div>
+  )
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Categorias"
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Link
-              to="/categories/rules"
-              className="inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-body-sm font-semibold text-ink hover:bg-surface-muted"
-            >
-              Regras
-            </Link>
-            <Button
-              type="button"
-              onClick={() => setCreating(true)}
-              leadingIcon={<Plus className="size-4" />}
-            >
-              Nova categoria
-            </Button>
-          </div>
-        }
-      />
+      {embedded ? (
+        <div className="flex justify-end">{actions}</div>
+      ) : (
+        <PageHeader title="Categorias" actions={actions} />
+      )}
 
       <div className="flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface p-4">
         <label className="min-w-0 flex-1 text-body-sm">

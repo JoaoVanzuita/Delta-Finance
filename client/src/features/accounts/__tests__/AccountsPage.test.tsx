@@ -120,6 +120,18 @@ function stubApi(summary = SUMMARY, accounts: unknown = ACCOUNTS) {
       return jsonResponse(summary)
     }
     if (url.includes('/accounts')) return jsonResponse(accounts)
+    if (url.includes('/cards/overview')) {
+      return jsonResponse({
+        totalOutstanding: '0.00',
+        totalLimit: '0.00',
+        totalUsed: '0.00',
+        nextDueDate: null,
+        items: [],
+      })
+    }
+    if (url.includes('/sync/status')) {
+      return jsonResponse({ integrations: [], connections: [], pendingJobs: 0 })
+    }
     return jsonResponse({}, 404)
   })
   vi.stubGlobal('fetch', mock)
@@ -141,7 +153,9 @@ describe('lista de contas', () => {
     const user = userEvent.setup()
     renderWithProviders(<AccountsPage />, { route: '/accounts' })
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Contas' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Contas e cartões' }),
+    ).toBeInTheDocument()
     expect(screen.queryByText('Meu dinheiro')).not.toBeInTheDocument()
     expect(await screen.findByText(/R\$\s*150,00/)).toBeInTheDocument()
     expect(screen.getByText('Banco Alfa')).toBeInTheDocument()
@@ -183,7 +197,9 @@ describe('lista de contas', () => {
 
     expect(await screen.findByText('R$ 175,00')).toBeInTheDocument()
     expect(screen.queryByText('R$ 150,00')).not.toBeInTheDocument()
-    expect(screen.getByText(/Referência mais antiga/)).toBeInTheDocument()
+    expect(
+      screen.getAllByText(/Atualizado|Atualização|Dados manuais|Dados compartilhados/).length,
+    ).toBeGreaterThan(0)
     expect(screen.getAllByText(/Saldo em \d{2}\/\d{2}\/\d{4}/).length).toBeGreaterThan(0)
     expect(screen.queryByText('Disponível declarado')).not.toBeInTheDocument()
   })
@@ -198,7 +214,7 @@ describe('lista de contas', () => {
     stubApi()
     renderWithProviders(<AccountsPage />)
 
-    await screen.findByRole('heading', { level: 1, name: 'Contas' })
+    await screen.findByRole('heading', { level: 1, name: 'Contas e cartões' })
     const connect = screen.getAllByRole('link', { name: 'Conectar instituição' })[0]!
     expect(connect).toHaveAttribute(
       'href',
@@ -246,7 +262,7 @@ describe('cobertura por linha e seleção do agregado', () => {
     const partial = (
       await screen.findByRole('heading', { level: 4, name: 'Conta parcial' })
     ).closest('article') as HTMLElement
-    expect(within(partial).getByText('Cobertura parcial')).toBeInTheDocument()
+    expect(within(partial).getByText('Dados compartilhados parciais')).toBeInTheDocument()
     expect(
       within(partial).getByText(/Atualização do banco não confirmada|Data do saldo indisponível/),
     ).toBeInTheDocument()
@@ -255,7 +271,9 @@ describe('cobertura por linha e seleção do agregado', () => {
     const offline = screen
       .getByRole('heading', { level: 4, name: 'Conta desconectada' })
       .closest('article') as HTMLElement
-    expect(within(offline).getByText('Cobertura com erro de verificação')).toBeInTheDocument()
+    expect(
+      within(offline).getByText('Dados compartilhados com erro de verificação'),
+    ).toBeInTheDocument()
     expect(
       within(offline).getByText(/Atualização do banco não confirmada|Data do saldo indisponível/),
     ).toBeInTheDocument()
@@ -308,7 +326,7 @@ describe('cobertura por linha e seleção do agregado', () => {
 
     expect(await screen.findByText('Não foi possível carregar as contas')).toBeInTheDocument()
     fail = false
-    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    await user.click(screen.getAllByRole('button', { name: 'Tentar novamente' })[0]!)
 
     expect(await screen.findByText('R$ 150,00')).toBeInTheDocument()
     expect(screen.getByText('Conta Corrente')).toBeInTheDocument()

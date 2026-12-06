@@ -173,8 +173,10 @@ export const CAPTURES: readonly Capture[] = [
     route: '/dashboard',
     variantMode: 'state',
     setup: async (page) => {
-      await page.getByRole('tab', { name: 'Receitas' }).click()
-      await page
+      await page.getByRole('button', { name: 'Ver análise' }).click()
+      const analysis = page.getByRole('dialog', { name: 'Análise do período' })
+      await analysis.getByRole('tab', { name: 'Receitas' }).click()
+      await analysis
         .getByRole('img', { name: /Composição de receitas por categoria/ })
         .waitFor({ timeout: 5000 })
     },
@@ -187,8 +189,10 @@ export const CAPTURES: readonly Capture[] = [
     fullPage: false,
     dark: true,
     setup: async (page) => {
-      await page.getByRole('tab', { name: 'Despesas' }).click()
-      await page.getByRole('button', { name: 'Feira' }).first().click()
+      await page.getByRole('button', { name: 'Ver análise' }).click()
+      const analysis = page.getByRole('dialog', { name: 'Análise do período' })
+      await analysis.getByRole('tab', { name: 'Despesas' }).click()
+      await analysis.getByRole('button', { name: 'Feira' }).first().click()
       await page.getByText('Categoria: Feira').waitFor({ timeout: 5000 })
     },
   },
@@ -272,17 +276,31 @@ export const CAPTURES: readonly Capture[] = [
     },
   },
   {
-    slug: '10-navigation-drawer',
-    name: 'Navegação — drawer mobile',
+    slug: '10-navigation-bottom-bar',
+    name: 'Navegação — barra inferior mobile',
     route: '/dashboard',
-    variantMode: 'state',
     fullPage: false,
     viewports: ['mobile'],
     darkViewports: ['mobile'],
+  },
+  {
+    slug: '10-navigation-avatar',
+    name: 'Navegação — menu do avatar',
+    route: '/dashboard',
+    variantMode: 'state',
+    fullPage: false,
+    viewports: ['desktop-wide', 'mobile'],
     setup: async (page) => {
-      await page.getByRole('button', { name: 'Abrir navegação' }).click()
-      await page.getByRole('dialog', { name: 'Navegação' }).waitFor({ timeout: 5_000 })
+      await page.getByRole('button', { name: /Menu da conta/ }).click()
+      await page.getByRole('dialog', { name: 'Menu da conta' }).waitFor({ timeout: 5_000 })
     },
+  },
+  {
+    slug: '30-settings-index',
+    name: 'Configurações — índice das seções',
+    route: '/settings',
+    viewports: ['desktop-wide', 'mobile'],
+    darkViewports: ['desktop-wide'],
   },
 
   // ── Contas ────────────────────────────────────────────────────────
@@ -296,7 +314,7 @@ export const CAPTURES: readonly Capture[] = [
     variantMode: 'state',
     setup: async (page) => {
       await page.getByText('Evolução mensal da reserva').click()
-      await page.getByText('No patrimônio').first().waitFor({ timeout: 5000 })
+      await page.waitForTimeout(250)
     },
   },
   {
@@ -489,7 +507,11 @@ export const CAPTURES: readonly Capture[] = [
     route: '/transactions/new',
     variantMode: 'state',
     setup: async (page) => {
-      await page.getByLabel('Conta').selectOption({ label: 'Conta Corrente' })
+      const account = page.locator('#manual-entry-account')
+      await page
+        .locator('#manual-entry-account option', { hasText: 'Conta Corrente' })
+        .waitFor({ state: 'attached', timeout: 5000 })
+      await account.selectOption({ label: 'Conta Corrente' })
       await page.getByText(/o saldo da instituição não é ajustado/i).waitFor({ timeout: 5000 })
     },
   },

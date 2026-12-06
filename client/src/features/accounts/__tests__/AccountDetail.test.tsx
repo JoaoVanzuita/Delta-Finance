@@ -291,7 +291,7 @@ describe('detalhe da conta com nome personalizado', () => {
       )
     })
 
-    const treatment = within(section).getByLabelText('Tratamento no patrimônio')
+    const treatment = within(section).getByLabelText('Opções avançadas da conta')
     await user.selectOptions(treatment, 'UNKNOWN')
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(

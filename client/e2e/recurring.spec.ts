@@ -30,7 +30,7 @@ test('entre dois lançamentos homônimos, confirma o escolhido e preserva a iden
   await dialog.getByRole('button', { name: 'Confirmar associação' }).click()
 
   const result = page.getByRole('dialog', { name: 'Aluguel' })
-  const forecast = result.getByRole('region', { name: 'Previsão' })
+  const forecast = result.getByRole('region', { name: 'Conta fixa' })
   await expect(forecast.getByText('Associada', { exact: true })).toHaveCount(1)
   await expect(result.getByRole('link', { name: /^Detalhes de/ })).toHaveAttribute(
     'href',

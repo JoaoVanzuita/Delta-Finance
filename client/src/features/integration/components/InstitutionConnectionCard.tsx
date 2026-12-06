@@ -235,10 +235,10 @@ export function InstitutionConnectionCard({
           {coverageUnknown || coverageState !== 'COMPLETE' ? (
             <p className="mt-1 text-caption text-ink-muted">
               {coverageUnknown ? (
-                'Cobertura não verificada.'
+                'Dados compartilhados não verificados.'
               ) : (
                 <>
-                  {coverageStateLabels[coverageState] ?? 'Cobertura desconhecida'}
+                  {coverageStateLabels[coverageState] ?? 'Dados compartilhados não verificados'}
                   {' · '}
                   {plural(
                     coverageSummary?.knownProducts ?? 0,
@@ -255,7 +255,7 @@ export function InstitutionConnectionCard({
           connection.quality.state === 'PARTIAL' ||
           coverageState === 'ERROR' ? (
             <p className="mt-1 text-caption text-ink-muted">
-              A última cobertura conhecida continua disponível.
+              Os últimos dados compartilhados conhecidos continuam disponíveis.
             </p>
           ) : null}
         </div>
@@ -311,7 +311,7 @@ export function InstitutionConnectionCard({
           Verificar dados disponíveis
         </Button>
         <Button variant="secondary" size="sm" disabled={busy} onClick={onOpenQuality}>
-          Ver qualidade e cobertura
+          Ver atualização e dados compartilhados
         </Button>
         <Button
           variant="secondary"

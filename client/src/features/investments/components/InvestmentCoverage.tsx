@@ -15,7 +15,7 @@ function scopeVariant(scope: InvestmentSource['scope']) {
 }
 
 /**
- * Cobertura da importação por conexão. Ausência de posição não é saldo zero e
+ * Dados compartilhados da importação por conexão. Ausência de posição não é saldo zero e
  * cada estado tem uma próxima ação explícita.
  */
 export function InvestmentCoverage({
@@ -29,7 +29,7 @@ export function InvestmentCoverage({
     <section aria-labelledby="investment-coverage-heading" className="space-y-3">
       <div>
         <h2 id="investment-coverage-heading" className="text-section-title font-semibold text-ink">
-          Cobertura da importação
+          Dados compartilhados da importação
         </h2>
         <p className="text-caption text-ink-muted">
           O que cada instituição compartilha. Ausência de posição não significa saldo zero.
@@ -39,7 +39,7 @@ export function InvestmentCoverage({
       {sources.length === 0 ? (
         <div className="rounded-card border border-warning/40 bg-warning-soft p-4">
           <p className="text-body-sm font-semibold text-ink">
-            Cobertura de investimentos não informada
+            Dados compartilhados de investimentos não informados
           </p>
           <p className="mt-1 text-caption text-ink-muted">
             Verifique a conexão antes de assumir que não há investimentos.
@@ -70,7 +70,7 @@ export function InvestmentCoverage({
                     {hint ? <p className="mt-1 text-caption text-ink-muted">{hint}</p> : null}
                   </div>
                   <Badge variant={scopeVariant(source.scope)}>
-                    {SCOPE_LABELS[source.scope] ?? 'Cobertura desconhecida'}
+                    {SCOPE_LABELS[source.scope] ?? 'Dados compartilhados desconhecidos'}
                   </Badge>
                 </div>
                 {showCounts ? (

@@ -195,7 +195,10 @@ test.describe('isolamento entre dois usuários', () => {
     await expect(bobPage.getByText(BOB.username, { exact: true })).toBeVisible()
     await expect(bobPage.getByText(ALICE.username, { exact: true })).toHaveCount(0)
 
-    await alicePage.getByRole('button', { name: 'Sair' }).click()
+    await alicePage.getByRole('button', { name: /Menu da conta/ }).click()
+    const accountMenu = alicePage.getByRole('dialog', { name: 'Menu da conta' })
+    await expect(accountMenu).toBeVisible()
+    await accountMenu.getByRole('button', { name: 'Sair' }).click()
     await expect(alicePage.getByRole('heading', { name: 'Entrar' })).toBeVisible()
 
     await bobPage.reload()

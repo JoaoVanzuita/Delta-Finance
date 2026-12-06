@@ -98,6 +98,11 @@ export const PreferencesPage = lazy(() =>
     default: module.PreferencesPage,
   })),
 )
+export const SettingsPage = lazy(() =>
+  import('@/features/settings/pages/SettingsPage').then((module) => ({
+    default: module.SettingsPage,
+  })),
+)
 export const IntegrationSetupPage = lazy(() =>
   import('@/features/integration/pages/IntegrationSetupPage').then((module) => ({
     default: module.IntegrationSetupPage,

@@ -93,7 +93,7 @@ export function ConnectionResultSummary({
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={qualityVariant(summary?.state)}>{state.label}</Badge>
           <Badge variant="neutral">
-            {coverageStateLabels[coverageState] ?? 'Cobertura desconhecida'}
+            {coverageStateLabels[coverageState] ?? 'Dados compartilhados não verificados'}
           </Badge>
         </div>
       </div>
@@ -145,8 +145,8 @@ export function ConnectionResultSummary({
 
       <p className="mt-4 rounded-control border border-line bg-surface-muted p-3 text-caption text-ink-muted">
         {coverageState === 'COMPLETE'
-          ? 'Cobertura completa para os produtos verificados. Cobertura não é garantia de atualização bancária.'
-          : 'Cobertura parcial ou desconhecida não significa ausência de dados. Consulte a cobertura por produto antes de concluir que um produto não existe.'}
+          ? 'Dados compartilhados completos para os produtos verificados. Dados compartilhados não são garantia de atualização bancária.'
+          : 'Dados compartilhados parciais ou desconhecidos não significam ausência de dados. Consulte os dados por produto antes de concluir que um produto não existe.'}
       </p>
 
       {state.key !== 'READY' ? (

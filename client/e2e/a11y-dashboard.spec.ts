@@ -21,16 +21,13 @@ for (const width of VIEWPORTS) {
       expect(dashboard.violations, JSON.stringify(dashboard.violations, null, 2)).toEqual([])
 
       if (width < 768) {
-        await page.getByRole('button', { name: 'Abrir navegação' }).click()
-        const drawer = page.getByRole('dialog', { name: 'Navegação' })
-        await expect(drawer).toBeVisible()
+        const nav = page.getByRole('navigation', { name: 'Navegação principal' })
+        await expect(nav).toBeVisible()
         const navigation = await new AxeBuilder({ page: page as never })
           .withTags(WCAG_TAGS)
-          .include('[role="dialog"]')
+          .include('nav')
           .analyze()
         expect(navigation.violations, JSON.stringify(navigation.violations, null, 2)).toEqual([])
-        await page.keyboard.press('Escape')
-        await expect(drawer).toBeHidden()
       }
     }
   })

@@ -1,5 +1,22 @@
 /** Rótulos de domínio compartilhados entre telas do mesmo recurso. */
 
+/** Vocabulário voltado ao titular definido pela F11. */
+export const USER_TERMS = {
+  reconciliation: 'Confirmar transferências',
+  recurring: 'Contas fixas',
+  bill: 'Fatura do banco',
+  coverage: 'Dados compartilhados',
+  investmentAccount: 'Conta da corretora',
+  reservedBalanceTreatment: 'Opções avançadas da conta',
+} as const
+
+export const RECONCILIATION_LABEL = USER_TERMS.reconciliation
+export const RECURRING_LABEL = USER_TERMS.recurring
+export const BANK_BILL_LABEL = USER_TERMS.bill
+export const SHARED_DATA_LABEL = USER_TERMS.coverage
+export const INVESTMENT_ACCOUNT_LABEL = USER_TERMS.investmentAccount
+export const RESERVED_BALANCE_TREATMENT_LABEL = USER_TERMS.reservedBalanceTreatment
+
 /** Grupo público da fatura oficial sem compras locais (ADR-0016). */
 export const CARD_UNDETAILED_CATEGORY_ID = '00000000-0000-0000-0000-00000000ca7d'
 export const CARD_UNDETAILED_CATEGORY_NAME = 'Cartão sem detalhamento'

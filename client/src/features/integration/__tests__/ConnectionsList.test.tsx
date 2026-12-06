@@ -210,7 +210,7 @@ describe('remoção de conexão', () => {
     expect(screen.getByText('Delta consultou')).toBeInTheDocument()
     expect(screen.getByText('Importação concluída')).toBeInTheDocument()
     expect(screen.getByText('Dados atualizados')).toBeInTheDocument()
-    expect(screen.getByText(/Cobertura parcial/)).toBeInTheDocument()
+    expect(screen.getByText(/Dados compartilhados parciais/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Verificar dados disponíveis' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sincronizar agora' })).not.toBeInTheDocument()
     expect(
@@ -225,13 +225,15 @@ describe('remoção de conexão', () => {
     const user = userEvent.setup()
     renderWithProviders(<ConnectionsList connections={[CONNECTION]} configured />)
 
-    await user.click(screen.getByRole('button', { name: 'Ver qualidade e cobertura' }))
+    await user.click(screen.getByRole('button', { name: 'Ver atualização e dados compartilhados' }))
 
-    expect(await screen.findByText('Cobertura e importação por produto')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Dados compartilhados e importação por produto'),
+    ).toBeInTheDocument()
     expect(screen.getAllByText('Contas').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Cartões').length).toBeGreaterThan(0)
     expect(screen.getByText('Aguardando autorização')).toBeInTheDocument()
-    expect(screen.getByText('Detalhes técnicos da cobertura')).toBeInTheDocument()
+    expect(screen.getByText('Detalhes técnicos dos dados compartilhados')).toBeInTheDocument()
   })
 
   it('não resume cobertura desconhecida como zero produto', () => {
@@ -256,7 +258,7 @@ describe('remoção de conexão', () => {
     }
     renderWithProviders(<ConnectionsList connections={[unknown]} configured />)
 
-    expect(screen.getByText(/Cobertura não verificada/)).toBeInTheDocument()
+    expect(screen.getByText(/Dados compartilhados não verificados/)).toBeInTheDocument()
     expect(screen.queryByText(/0 produto\(s\) conhecido/)).not.toBeInTheDocument()
   })
 
@@ -276,7 +278,7 @@ describe('remoção de conexão', () => {
     }
     renderWithProviders(<ConnectionsList connections={[withoutSummary]} configured />)
 
-    expect(screen.getByText(/Cobertura não verificada/)).toBeInTheDocument()
+    expect(screen.getByText(/Dados compartilhados não verificados/)).toBeInTheDocument()
     expect(screen.queryByText(/0 produto\(s\) conhecido/)).not.toBeInTheDocument()
   })
 
@@ -295,7 +297,9 @@ describe('remoção de conexão', () => {
     }
     renderWithProviders(<ConnectionsList connections={[partial]} configured />)
 
-    expect(screen.getByText(/A última cobertura conhecida continua disponível/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Os últimos dados compartilhados conhecidos continuam disponíveis/),
+    ).toBeInTheDocument()
   })
 
   it('não tem violações de acessibilidade na CTA e no resumo', async () => {

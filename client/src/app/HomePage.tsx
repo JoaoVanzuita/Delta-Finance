@@ -30,7 +30,7 @@ const MODULES = [
   },
   {
     icon: Target,
-    title: 'Metas e reconciliação',
+    title: 'Metas e transferências',
     description: 'Planejamento explícito e conciliação com a instituição.',
   },
 ] as const

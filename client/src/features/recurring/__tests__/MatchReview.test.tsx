@@ -60,7 +60,7 @@ describe('MatchReview', () => {
     expect(previewCall).toHaveBeenCalledWith('occ-1', 'tx-2', 'SUGGESTED')
 
     const dialog = screen.getByRole('dialog')
-    const forecast = within(dialog).getByRole('region', { name: 'Previsão' })
+    const forecast = within(dialog).getByRole('region', { name: 'Conta fixa' })
     const extract = await within(dialog).findByRole('region', { name: 'Extrato' })
     expect(within(forecast).getAllByText('Sem correspondência')).toHaveLength(1)
     expect(within(forecast).getByText('05/05/2027')).toBeVisible()
@@ -98,7 +98,7 @@ describe('MatchReview', () => {
     const extract = await within(dialog).findByRole('region', { name: 'Extrato' })
     expect(extract).toHaveTextContent(`Efetivado · ${label}`)
     expect(within(extract).queryByText('Sem correspondência')).not.toBeInTheDocument()
-    const forecast = within(dialog).getByRole('region', { name: 'Previsão' })
+    const forecast = within(dialog).getByRole('region', { name: 'Conta fixa' })
     expect(within(forecast).getByText('05/05/2027')).toBeVisible()
     // O impacto continua no mês da previsão.
     expect(within(dialog).getByText(/^Todas as previsões de maio/)).toBeVisible()

@@ -284,10 +284,43 @@ test('total por categoria, Dashboard, Orçamento e composição consultam a mesm
   await expect(analysis.getByText(/R\$\s*880,50/).first()).toBeVisible()
   await analysis.getByRole('button', { name: 'Voltar ao resumo' }).click()
 
-  await page.getByRole('link', { name: 'Orçamento' }).click()
+  await page.getByRole('link', { name: 'Planejamento' }).click()
   await expect(page.getByText(/R\$\s*880,50/).first()).toBeVisible()
   await page.getByRole('button', { name: /Ver composição.*Alimentação/ }).click()
   const composition = page.getByRole('dialog', { name: /Composição/ })
   await expect(composition.getByText('Compra classificada em Alimentação')).toBeVisible()
   await expect(composition.getByText(/R\$\s*880,50/).first()).toBeVisible()
+})
+
+test('navegação entre os seis destinos preserva valores, seleção e faturas', async ({ page }) => {
+  const db = seedDb()
+  await installMockApi(page, db)
+  await page.goto('/dashboard')
+  await page.waitForLoadState('networkidle')
+
+  for (const value of ['R$ 12.627,90', 'R$ 16.200,00', 'R$ 3.572,10']) {
+    await expect(page.getByText(value).first()).toBeVisible()
+  }
+
+  const nav = page.getByRole('navigation', { name: 'Navegação principal' })
+  await nav.getByRole('link', { name: /^Transações/ }).click()
+  await expect(page).toHaveURL(/\/transactions/)
+  await expect(page.getByRole('region', { name: 'Totais do filtro' })).toBeVisible()
+  await nav.getByRole('link', { name: /^Início/ }).click()
+  await expect(page.getByText('R$ 12.627,90').first()).toBeVisible()
+
+  await nav.getByRole('link', { name: /^Contas e cartões/ }).click()
+  await expect(page.getByRole('heading', { level: 2, name: 'Cartões' })).toBeVisible()
+  await expect(page.getByText('Cartão Alfa').first()).toBeVisible()
+  await expect(page.getByText('R$ 1.070,00').first()).toBeVisible()
+  await page.goto('/invoices/inv-open')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByText('Fatura do banco')).toBeVisible()
+
+  await nav.getByRole('link', { name: /^Planejamento/ }).click()
+  await expect(page.getByRole('link', { name: 'Orçamento', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Contas fixas', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Contas fixas' })).toBeVisible()
+  await nav.getByRole('link', { name: /^Investimentos/ }).click()
+  await expect(page.getByRole('link', { name: 'Patrimônio' })).toBeVisible()
 })

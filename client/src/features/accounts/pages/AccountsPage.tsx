@@ -1,14 +1,15 @@
-import { accountsApi, type Account } from '@/lib/api/finance'
+import { accountsApi, syncApi, type Account } from '@/lib/api/finance'
 import { dashboardApi } from '@/features/dashboard/api'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, Landmark, Plus, Settings2, Wallet, WalletCards } from 'lucide-react'
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
+import { DataFreshnessBadge } from '@/components/DataFreshnessBadge'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -18,6 +19,7 @@ import { queryKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/cn'
 import { ApiError } from '@/lib/api/problem'
 import { ConnectInstitutionLink } from '@/features/integration/components/ConnectInstitutionLink'
+import { CardsSection } from '@/features/cards/components/CardsSection'
 import { coverageStateLabels, connectionStatusLabels } from '@/features/integration/syncLabels'
 
 const BALANCE_TYPES = new Set<Account['type']>(['BANK', 'CASH', 'WALLET'])
@@ -64,8 +66,8 @@ function coverageLabel(account: Account): string {
   }
   const coverage = account.balanceCoverageState
   return coverage
-    ? (coverageStateLabels[coverage] ?? 'Cobertura não informada')
-    : 'Cobertura não informada'
+    ? (coverageStateLabels[coverage] ?? 'Situação não informada')
+    : 'Situação não informada'
 }
 
 /**
@@ -76,6 +78,8 @@ function coverageLabel(account: Account): string {
  */
 export function AccountsPage() {
   const [selectedIds, setSelectedIds] = useState<string[] | null>(null)
+  const location = useLocation()
+  const cardsRef = useRef<HTMLElement>(null)
   const accountsQuery = useQuery({ queryKey: queryKeys.accounts, queryFn: accountsApi.accounts })
   const allAccounts = accountsQuery.data?.items ?? []
   const accounts = allAccounts.filter((account) => account.type !== 'CREDIT')
@@ -101,6 +105,14 @@ export function AccountsPage() {
   const summary = summaryQuery.data
   const total = summary?.currentBalance
   const selectedCount = nothingSelected ? 0 : selection.length
+  const syncStatusQuery = useQuery({ queryKey: queryKeys.syncStatus, queryFn: syncApi.syncStatus })
+  const selectedInstitutionNames = Array.from(
+    new Set(
+      (nothingSelected ? [] : accounts.filter((account) => selection.includes(account.id))).map(
+        (account) => institutionName(account),
+      ),
+    ),
+  )
 
   const groups = new Map<string, Account[]>()
   for (const account of eligible) {
@@ -124,10 +136,23 @@ export function AccountsPage() {
     })
   }
 
+  // Favoritos antigos de /cards chegam com #cartoes e precisam rolar e focar a seção.
+  useEffect(() => {
+    if (location.hash !== '#cartoes') return
+    const frame = window.requestAnimationFrame(() => {
+      const section = cardsRef.current
+      if (!section) return
+      section.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+      section.focus({ preventScroll: true })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [location.hash])
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Contas"
+        title="Contas e cartões"
+        description="Saldos das contas e faturas dos cartões no mesmo lugar."
         actions={
           <>
             <ConnectInstitutionLink from="accounts" />
@@ -135,13 +160,34 @@ export function AccountsPage() {
               <Plus aria-hidden="true" className="size-4" />
               Nova conta manual
             </Link>
-            <Link to="/cards" className={cn(buttonVariants({ variant: 'ghost' }))}>
+            <a href="#cartoes" className={cn(buttonVariants({ variant: 'ghost' }))}>
               <WalletCards aria-hidden="true" className="size-4" />
               Ver cartões
-            </Link>
+            </a>
           </>
         }
       />
+
+      <nav aria-label="Seções de contas" className="border-b border-line">
+        <ul className="-mb-px flex gap-1">
+          <li>
+            <a
+              href="#contas"
+              className="inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-body-sm font-semibold text-ink-muted hover:border-line-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              Contas
+            </a>
+          </li>
+          <li>
+            <a
+              href="#cartoes"
+              className="inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-body-sm font-semibold text-ink-muted hover:border-line-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              Cartões
+            </a>
+          </li>
+        </ul>
+      </nav>
 
       {accountsQuery.isLoading ? (
         <div className="space-y-3" role="status" aria-live="polite">
@@ -200,125 +246,156 @@ export function AccountsPage() {
         </Alert>
       ) : null}
 
-      {accounts.length > 0 ? (
-        <>
-          <Card variant="primary" className="p-5 sm:p-6">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="overline text-ink-muted">Saldo atual das contas</p>
-                <p className="numeric mt-2 text-metric-xl font-bold tracking-tight text-ink">
-                  {eligible.length === 0
-                    ? 'Sem conta elegível'
-                    : nothingSelected
-                      ? 'Nenhuma conta selecionada'
-                      : total === undefined
-                        ? 'Carregando saldo…'
-                        : formatMoney(total, 'BRL')}
-                </p>
-                <p className="mt-1 text-body-sm text-ink-muted">
-                  {selectedCount} de {plural(eligible.length, 'conta ativa', 'contas ativas')} em
-                  BRL · bancos, carteiras e dinheiro.
-                </p>
-                <p className="mt-1 text-caption text-ink-muted">
-                  {nothingSelected
-                    ? 'Selecione ao menos uma conta para ver o total e a referência.'
-                    : summary?.currentBalanceReferenceAt
-                      ? `Referência mais antiga: ${formatDateTime(summary.currentBalanceReferenceAt)}`
-                      : 'Referência do agregado não informada.'}
-                </p>
+      <section id="contas" aria-labelledby="accounts-heading" className="space-y-4">
+        <h2 id="accounts-heading" className="text-section-title font-semibold text-ink">
+          Contas
+        </h2>
+        {accounts.length > 0 ? (
+          <>
+            <Card variant="primary" className="p-5 sm:p-6">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <p className="overline text-ink-muted">Saldo atual das contas</p>
+                  <p className="numeric mt-2 text-metric-xl font-bold tracking-tight text-ink">
+                    {eligible.length === 0
+                      ? 'Sem conta elegível'
+                      : nothingSelected
+                        ? 'Nenhuma conta selecionada'
+                        : total === undefined
+                          ? 'Carregando saldo…'
+                          : formatMoney(total, 'BRL')}
+                  </p>
+                  <p className="mt-1 text-body-sm text-ink-muted">
+                    {selectedCount} de {plural(eligible.length, 'conta ativa', 'contas ativas')} em
+                    BRL · bancos, carteiras e dinheiro.
+                  </p>
+                  <div className="mt-2">
+                    <DataFreshnessBadge
+                      quality={summary?.balanceQuality ?? {}}
+                      connections={syncStatusQuery.data?.connections}
+                      lastSuccessfulSyncAt={summary?.lastSuccessfulSyncAt}
+                      institutionNames={selectedInstitutionNames}
+                      selectionEmpty={nothingSelected}
+                      loading={summaryQuery.isLoading || syncStatusQuery.isLoading}
+                      error={syncStatusQuery.isError}
+                      onRetry={() => void syncStatusQuery.refetch()}
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds(null)}
+                    className="inline-flex min-h-11 items-center rounded-control border border-line bg-surface px-3 text-caption font-semibold text-ink hover:bg-surface-muted"
+                  >
+                    Todas as contas
+                  </button>
+                  <Link
+                    to="/settings/integration"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-body-sm inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4 hover:text-action-hover"
+                  >
+                    <Settings2 aria-hidden="true" className="size-4" />
+                    Gerenciar conexões
+                  </Link>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedIds(null)}
-                  className="inline-flex min-h-11 items-center rounded-control border border-line bg-surface px-3 text-caption font-semibold text-ink hover:bg-surface-muted"
-                >
-                  Todas as contas
-                </button>
-                <Link
-                  to="/settings/integration"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-body-sm inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4 hover:text-action-hover"
-                >
-                  <Settings2 aria-hidden="true" className="size-4" />
-                  Gerenciar conexões
-                </Link>
-              </div>
-            </div>
-            {otherAccounts.length > 0 ? (
-              <p className="mt-4 rounded-control border border-warning/35 bg-warning-soft p-3 text-caption text-ink">
-                {plural(otherAccounts.length, 'conta', 'contas')} fora do total: inativas, sem saldo
-                conhecido ou em outra moeda. Elas aparecem abaixo na moeda original.
-              </p>
-            ) : null}
-          </Card>
+              {otherAccounts.length > 0 ? (
+                <p className="mt-4 rounded-control border border-warning/35 bg-warning-soft p-3 text-caption text-ink">
+                  {plural(otherAccounts.length, 'conta', 'contas')} fora do total: inativas, sem
+                  saldo conhecido ou em outra moeda. Elas aparecem abaixo na moeda original.
+                </p>
+              ) : null}
+            </Card>
 
-          {groups.size > 0 ? (
-            <section aria-label="Contas em uso" className="space-y-4">
-              <div className="space-y-6">
-                {Array.from(groups.entries())
-                  .sort(([left], [right]) => left.localeCompare(right, 'pt-BR'))
-                  .map(([institution, institutionAccounts]) => (
-                    <div key={institution} className="space-y-3">
-                      <h3 className="flex items-center gap-2 text-body-sm font-semibold text-ink">
-                        <Landmark aria-hidden="true" className="size-4 text-ink-muted" />
-                        {institution}
-                      </h3>
-                      <ul className="grid gap-4 sm:grid-cols-2">
-                        {institutionAccounts.map((account) => (
-                          <li key={account.id} className="min-w-0">
-                            <AccountCard
-                              account={account}
-                              selected={selection.includes(account.id)}
-                              onToggle={() => toggleAccount(account.id)}
-                              showInstitution={false}
-                              showStatus={false}
-                            />
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-              </div>
-            </section>
-          ) : null}
-
-          {otherAccounts.length > 0 ? (
-            <details className="group rounded-card border border-line bg-surface">
-              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-body-sm font-semibold text-ink marker:content-none">
-                <span className="inline-flex items-center gap-2">
-                  Outras contas
-                  <Badge variant="neutral">{otherAccounts.length}</Badge>
-                </span>
-                <ChevronDown
-                  aria-hidden="true"
-                  className="size-4 text-ink-muted transition-transform group-open:rotate-180"
-                />
-              </summary>
-              <div className="border-t border-line p-4">
-                <div className="space-y-4">
-                  {Array.from(otherGroups.entries())
+            {groups.size > 0 ? (
+              <section aria-label="Contas em uso" className="space-y-4">
+                <div className="space-y-6">
+                  {Array.from(groups.entries())
                     .sort(([left], [right]) => left.localeCompare(right, 'pt-BR'))
                     .map(([institution, institutionAccounts]) => (
-                      <div key={institution} className="space-y-2">
-                        <h4 className="flex items-center gap-2 text-caption font-semibold text-ink">
+                      <div key={institution} className="space-y-3">
+                        <h3 className="flex items-center gap-2 text-body-sm font-semibold text-ink">
                           <Landmark aria-hidden="true" className="size-4 text-ink-muted" />
                           {institution}
-                        </h4>
-                        <ul className="grid gap-3 sm:grid-cols-2">
+                        </h3>
+                        <ul className="grid gap-4 sm:grid-cols-2">
                           {institutionAccounts.map((account) => (
                             <li key={account.id} className="min-w-0">
-                              <AccountCard account={account} muted />
+                              <AccountCard
+                                account={account}
+                                selected={selection.includes(account.id)}
+                                onToggle={() => toggleAccount(account.id)}
+                                showInstitution={false}
+                                showStatus={false}
+                              />
                             </li>
                           ))}
                         </ul>
                       </div>
                     ))}
                 </div>
-              </div>
-            </details>
-          ) : null}
-        </>
-      ) : null}
+              </section>
+            ) : null}
+
+            {otherAccounts.length > 0 ? (
+              <details className="group rounded-card border border-line bg-surface">
+                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-body-sm font-semibold text-ink marker:content-none">
+                  <span className="inline-flex items-center gap-2">
+                    Outras contas
+                    <Badge variant="neutral">{otherAccounts.length}</Badge>
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-4 text-ink-muted transition-transform group-open:rotate-180"
+                  />
+                </summary>
+                <div className="border-t border-line p-4">
+                  <div className="space-y-4">
+                    {Array.from(otherGroups.entries())
+                      .sort(([left], [right]) => left.localeCompare(right, 'pt-BR'))
+                      .map(([institution, institutionAccounts]) => (
+                        <div key={institution} className="space-y-2">
+                          <h4 className="flex items-center gap-2 text-caption font-semibold text-ink">
+                            <Landmark aria-hidden="true" className="size-4 text-ink-muted" />
+                            {institution}
+                          </h4>
+                          <ul className="grid gap-3 sm:grid-cols-2">
+                            {institutionAccounts.map((account) => (
+                              <li key={account.id} className="min-w-0">
+                                <AccountCard account={account} muted />
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              </details>
+            ) : null}
+          </>
+        ) : null}
+      </section>
+
+      <section
+        ref={cardsRef}
+        id="cartoes"
+        tabIndex={-1}
+        aria-labelledby="cards-heading"
+        className="scroll-mt-24 space-y-4 focus-visible:outline-none"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 id="cards-heading" className="text-section-title font-semibold text-ink">
+              Cartões
+            </h2>
+            <p className="text-caption text-ink-muted">
+              Faturas e limite dos cartões de crédito, separados do saldo das contas.
+            </p>
+          </div>
+          <ConnectInstitutionLink from="cards" variant="secondary" size="sm" />
+        </div>
+        <CardsSection />
+      </section>
     </div>
   )
 }
@@ -385,38 +462,38 @@ function AccountCard({
           {formatMoney(account.currentBalance, account.currency)}
         </p>
         <p className="mt-0.5 text-caption text-ink-muted">{balanceReferenceLabel(account)}</p>
-        <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-caption">
-          {account.hasReservedBalance ? (
-            <>
-              <dt className="text-ink-muted">Reservado</dt>
-              <dd className="numeric text-right text-ink-muted">
-                {formatMoney(account.reservedBalanceTotal, account.currency)}
-              </dd>
-            </>
-          ) : null}
-          <dt className="text-ink-muted">Cobertura</dt>
-          <dd className="text-right text-ink-muted">{coverageLabel(account)}</dd>
-          {account.origin === 'IMPORTED' ? (
-            <>
-              <dt className="text-ink-muted">Consulta local</dt>
-              <dd className="text-right text-ink-muted">{formatDateTime(account.lastSyncAt)}</dd>
-            </>
-          ) : null}
-        </dl>
+        {account.hasReservedBalance ? (
+          <p className="mt-1 text-caption text-ink-muted">
+            Reservado{' '}
+            <span className="numeric text-ink-muted">
+              {formatMoney(account.reservedBalanceTotal, account.currency)}
+            </span>
+          </p>
+        ) : null}
+        <details className="mt-2 rounded-control border border-line bg-surface-muted/60 px-3 py-2 text-caption">
+          <summary className="cursor-pointer font-medium text-ink">Detalhes da atualização</summary>
+          <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+            <dt className="text-ink-muted">Dados compartilhados</dt>
+            <dd className="text-right text-ink-muted">{coverageLabel(account)}</dd>
+            {account.origin === 'IMPORTED' ? (
+              <>
+                <dt className="text-ink-muted">Consulta local</dt>
+                <dd className="text-right text-ink-muted">{formatDateTime(account.lastSyncAt)}</dd>
+              </>
+            ) : null}
+            <dt className="text-ink-muted">Conexão de origem</dt>
+            <dd className="text-right text-ink-muted">
+              {account.origin === 'MANUAL'
+                ? 'Lançamentos locais'
+                : (connectionStatusLabels[account.connectionStatus ?? ''] ?? 'Não informada')}
+            </dd>
+          </dl>
+        </details>
       </div>
 
       {updateUnconfirmed(account) ? (
         <p className="text-caption text-warning">Atualização do banco não confirmada.</p>
       ) : null}
-
-      <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-caption">
-        <dt className="text-ink-muted">Conexão de origem</dt>
-        <dd className="text-right text-ink-muted">
-          {account.origin === 'MANUAL'
-            ? 'Lançamentos locais'
-            : (connectionStatusLabels[account.connectionStatus ?? ''] ?? 'Não informada')}
-        </dd>
-      </dl>
 
       {onToggle ? (
         <label className="flex min-h-11 items-center gap-2 rounded-control border border-line bg-surface-muted px-3 py-2 text-caption font-medium text-ink">

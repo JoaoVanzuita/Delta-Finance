@@ -1,192 +1,196 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppShell } from '@/components/layout/AppShell'
-import { NAVIGATION_GROUPS } from '@/components/layout/navigation'
+import { NAVIGATION_ITEMS } from '@/components/layout/navigation'
 import { expectNoA11yViolations } from '@/test/axe'
 import { renderWithProviders } from '@/test/render'
 
-function mobileViewport() {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: false,
-    media: query,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }))
+function stubSession() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      if (String(url).includes('/auth/me')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: 'user-1',
+              username: 'alice.familia',
+              createdAt: '2026-10-22T12:00:00Z',
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+        )
+      }
+      if (String(url).includes('/auth/logout')) {
+        return Promise.resolve(new Response(null, { status: 204 }))
+      }
+      return Promise.resolve(new Response('{}', { status: 404 }))
+    }),
+  )
 }
 
-describe('AppShell', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
-  it('expõe skip link, navegação agrupada e landmark principal', () => {
-    renderWithProviders(
-      <AppShell>
-        <h1>Conteúdo</h1>
-      </AppShell>,
-      { route: '/dashboard' },
-    )
-
-    expect(screen.getByRole('link', { name: 'Pular para o conteúdo' })).toHaveAttribute(
-      'href',
-      '#conteudo',
-    )
-    expect(screen.getByRole('navigation', { name: 'Navegação principal' })).toBeInTheDocument()
-    expect(screen.getByRole('main')).toHaveAttribute('id', 'conteudo')
-    expect(screen.getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByText(/saldos consolidados em BRL/)).toBeInTheDocument()
-    expect(screen.queryByText(/valores em BRL/)).not.toBeInTheDocument()
-  })
-
-  it('organiza os quinze destinos em cinco grupos, com Configurações ao final', () => {
-    renderWithProviders(
-      <AppShell>
-        <h1>Conteúdo</h1>
-      </AppShell>,
-      { route: '/dashboard' },
-    )
-
-    for (const group of [
-      'Início',
-      'Movimentações',
-      'Contas e cartões',
-      'Planejamento',
-      'Configurações',
-    ]) {
-      expect(screen.getAllByText(group).length).toBeGreaterThan(0)
-    }
-    expect(NAVIGATION_GROUPS).toHaveLength(5)
-    expect(NAVIGATION_GROUPS[4]?.label).toBe('Configurações')
-    expect(NAVIGATION_GROUPS[4]?.kind).toBe('admin')
-    expect(NAVIGATION_GROUPS.flatMap((group) => group.items)).toHaveLength(15)
-
-    const navigation = screen.getByRole('navigation', { name: 'Navegação principal' })
-    expect(navigation.querySelectorAll('a')).toHaveLength(15)
-    expect(screen.getByRole('link', { name: 'Instituições conectadas' })).toHaveAttribute(
-      'href',
-      '/settings/integration',
-    )
-    expect(screen.getByRole('link', { name: 'Reconciliação' })).toHaveAttribute(
-      'href',
-      '/reconciliation',
-    )
-  })
-
-  it('mostra contador de ação necessária e omite badge quando zero', () => {
-    const { unmount } = renderWithProviders(
-      <AppShell actionCounts={{ '/reconciliation': 3, '/transactions': 0 }}>
-        <h1>Conteúdo</h1>
-      </AppShell>,
-      { route: '/dashboard' },
-    )
-
-    expect(screen.getByText('Ação necessária:')).toBeInTheDocument()
-    expect(screen.getByText('3')).toBeInTheDocument()
-    unmount()
-
-    renderWithProviders(
-      <AppShell actionCounts={{ '/reconciliation': 0 }}>
-        <h1>Conteúdo</h1>
-      </AppShell>,
-      { route: '/dashboard' },
-    )
-    expect(screen.queryByText('Ação necessária:')).not.toBeInTheDocument()
-  })
-
-  it('usa drawer mobile com grupos expansíveis e abre o grupo da rota atual', async () => {
-    mobileViewport()
-    const user = userEvent.setup()
-    renderWithProviders(
-      <AppShell>
-        <h1>Conteúdo</h1>
-      </AppShell>,
-      { route: '/cards' },
-    )
-
-    expect(
-      screen.queryByRole('navigation', { name: 'Navegação principal' }),
-    ).not.toBeInTheDocument()
-    const trigger = screen.getByRole('button', { name: 'Abrir navegação' })
-    expect(trigger).toHaveAttribute('aria-expanded', 'false')
-
-    await user.click(trigger)
-    expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    const drawer = screen.getByRole('dialog', { name: 'Navegação' })
-    expect(within(drawer).getByRole('navigation', { name: 'Navegação principal' })).toBeVisible()
-
-    // Grupo da rota atual aberto; os demais acessíveis em uma interação.
-    expect(within(drawer).getByRole('link', { name: 'Cartões' })).toBeVisible()
-    const movimentacoes = within(drawer).getByRole('button', { name: /Movimentações/ })
-    expect(movimentacoes).toHaveAttribute('aria-expanded', 'false')
-    await user.click(movimentacoes)
-    expect(movimentacoes).toHaveAttribute('aria-expanded', 'true')
-    expect(within(drawer).getByRole('link', { name: 'Transações' })).toBeVisible()
-
-    fireEvent.keyDown(document, { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(trigger).toHaveFocus()
-  })
-
-  it('fecha o drawer ao navegar', async () => {
-    mobileViewport()
-    const user = userEvent.setup()
-    renderWithProviders(
-      <AppShell>
-        <h1>Conteúdo</h1>
-      </AppShell>,
-      { route: '/accounts' },
-    )
-
-    await user.click(screen.getByRole('button', { name: 'Abrir navegação' }))
-    await user.click(screen.getByRole('link', { name: 'Cartões' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-  })
-
-  it('mantém “Cartões” ativo no contexto de fatura', () => {
-    renderWithProviders(
-      <AppShell>
-        <h1>Conteúdo</h1>
-      </AppShell>,
-      { route: '/invoices/inv-open' },
-    )
-
-    expect(screen.getByRole('link', { name: 'Cartões' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: 'Início' })).not.toHaveAttribute('aria-current')
-  })
-
-  it('não tem violações WCAG 2.1 A/AA', async () => {
-    renderWithProviders(
-      <AppShell>
-        <h1>Conteúdo</h1>
-      </AppShell>,
-      { route: '/dashboard' },
-    )
-
-    await expectNoA11yViolations()
-  })
-})
-
-it.each([
-  ['/invoices/inv-1?month=2024-02&itemId=item-1', '2024-02', 'Cartões'],
-  ['/transactions?month=invalido&to=2024-02-29&q=café', '2024-02', 'Transações'],
-])('leva somente o mês de %s aos destinos mensais', (route, month, active) => {
-  renderWithProviders(
+function renderShell(route = '/dashboard') {
+  return renderWithProviders(
     <AppShell>
       <h1>Conteúdo</h1>
     </AppShell>,
     { route },
   )
+}
+
+function mainNavigation() {
+  return screen.getAllByRole('navigation', { name: 'Navegação principal' })[0]!
+}
+
+describe('AppShell', () => {
+  beforeEach(() => {
+    stubSession()
+    document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
+  })
+
+  it('expõe skip link, navegação, landmark principal e avatar', async () => {
+    renderShell()
+
+    expect(screen.getByRole('link', { name: 'Pular para o conteúdo' })).toHaveAttribute(
+      'href',
+      '#conteudo',
+    )
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'conteudo')
+    expect(mainNavigation().querySelectorAll('a')).toHaveLength(5)
+    expect(screen.getAllByRole('link', { name: 'Início' })[0]).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByRole('button', { name: /Menu da conta/ })).toBeInTheDocument()
+    expect(screen.getByText(/saldos consolidados em BRL/)).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Menu da conta/ })).toBeInTheDocument(),
+    )
+  })
+
+  it('exibe os cinco destinos de rotina na ordem fixa e Configurações apenas no avatar', () => {
+    renderShell()
+
+    expect(NAVIGATION_ITEMS).toHaveLength(6)
+    expect(NAVIGATION_ITEMS.map((item) => item.label)).toEqual([
+      'Início',
+      'Transações',
+      'Contas e cartões',
+      'Planejamento',
+      'Investimentos',
+      'Configurações',
+    ])
+    const labels = within(mainNavigation())
+      .getAllByRole('link')
+      .map((link) => link.textContent?.trim())
+    expect(labels).toEqual([
+      'Início',
+      'Transações',
+      'Contas e cartões',
+      'Planejamento',
+      'Investimentos',
+    ])
+    expect(within(mainNavigation()).queryByRole('link', { name: 'Configurações' })).toBeNull()
+  })
+
+  it('mostra contador de ação necessária em Transações e omite quando zero', () => {
+    const { unmount } = renderWithProviders(
+      <AppShell actionCounts={{ '/transactions': 3 }}>
+        <h1>Conteúdo</h1>
+      </AppShell>,
+      { route: '/dashboard' },
+    )
+    expect(screen.getAllByText('Ação necessária:').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('3').length).toBeGreaterThan(0)
+    unmount()
+
+    renderShell()
+    expect(screen.queryByText('Ação necessária:')).not.toBeInTheDocument()
+  })
+
+  it('mantém Contas e cartões ativo no contexto de fatura', () => {
+    renderShell('/invoices/inv-open')
+    expect(screen.getAllByRole('link', { name: 'Contas e cartões' })[0]).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getAllByRole('link', { name: 'Início' })[0]).not.toHaveAttribute('aria-current')
+  })
+
+  it('mantém Transações ativo em Confirmar transferências', () => {
+    renderShell('/reconciliation')
+    expect(screen.getAllByRole('link', { name: 'Transações' })[0]).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
+  it('abre Configurações e controles de sessão pelo avatar', async () => {
+    const user = userEvent.setup()
+    renderShell('/dashboard')
+
+    await user.click(screen.getByRole('button', { name: /Menu da conta/ }))
+    expect(screen.getByRole('link', { name: 'Configurações' })).toHaveAttribute('href', '/settings')
+    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument()
+    expect(screen.getByText('alice.familia')).toBeInTheDocument()
+  })
+
+  it('indica o contexto administrativo no avatar', () => {
+    renderShell('/settings/preferences')
+    expect(screen.getByRole('button', { name: /Menu da conta, Configurações/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
+  it('usa barra inferior sem acionador de gaveta', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    renderShell('/dashboard')
+
+    expect(screen.queryByRole('button', { name: 'Abrir navegação' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('navigation', { name: 'Navegação principal' })).toHaveLength(2)
+  })
+
+  it('não tem violações WCAG 2.1 A/AA', async () => {
+    renderShell('/dashboard')
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Menu da conta/ })).toBeInTheDocument(),
+    )
+    await expectNoA11yViolations()
+  })
+})
+
+it.each([
+  ['/invoices/inv-1?month=2024-02&itemId=item-1', '2024-02', 'Contas e cartões'],
+  ['/transactions?month=invalido&to=2024-02-29&q=café', '2024-02', 'Transações'],
+])('leva o mês de %s aos destinos mensais', (route, month) => {
+  stubSession()
+  renderShell(route)
   for (const [name, path] of [
     ['Início', '/dashboard'],
     ['Transações', '/transactions'],
-    ['Orçamento', '/budgets'],
-    ['Previsões', '/recurring'],
-    ['Cartões', '/cards'],
+    ['Contas e cartões', '/accounts'],
+    ['Planejamento', '/budgets'],
   ]) {
-    expect(screen.getByRole('link', { name })).toHaveAttribute('href', `${path}?month=${month}`)
+    expect(screen.getAllByRole('link', { name })[0]).toHaveAttribute(
+      'href',
+      `${path}?month=${month}`,
+    )
   }
-  expect(screen.getByRole('link', { name: active })).toHaveAttribute('aria-current', 'page')
-  expect(screen.getByRole('link', { name: 'Contas' })).toHaveAttribute('href', '/accounts')
+  expect(screen.getAllByRole('link', { name: 'Investimentos' })[0]).toHaveAttribute(
+    'href',
+    '/investments',
+  )
 })

@@ -66,12 +66,12 @@ const ACCENT_OPTIONS: ReadonlyArray<{
  * A escolha é aplicada imediatamente e persistida apenas neste navegador, em
  * namespace por usuário. Nenhum dado financeiro ou credencial é gravado.
  */
-export function PreferencesPage() {
+export function PreferencesPage({ embedded = false }: { readonly embedded?: boolean } = {}) {
   const { theme, accent, setTheme, setAccent } = useTheme()
 
   return (
     <div className="space-y-6">
-      <PageHeader overline="Configurações" title="Preferências" />
+      {embedded ? null : <PageHeader overline="Configurações" title="Preferências" />}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
         <div className="space-y-6">

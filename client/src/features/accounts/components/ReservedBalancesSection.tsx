@@ -120,7 +120,7 @@ export function ReservedBalancesSection({
 
         <div className="rounded-card border border-line bg-surface-muted p-3">
           <label htmlFor="reserved-balance-treatment" className="text-body-sm font-medium text-ink">
-            Tratamento no patrimônio
+            Opções avançadas da conta
           </label>
           <Select
             id="reserved-balance-treatment"

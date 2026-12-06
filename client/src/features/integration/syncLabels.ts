@@ -1,5 +1,16 @@
 import type { Connection, ConnectionOverallQuality, Integration, SyncRun } from '@/lib/api/finance'
+import { SHARED_DATA_LABEL } from '@/lib/labels'
 import { formatDateTime as formatDateTimeShared, plural } from '@/lib/format'
+
+export {
+  BANK_BILL_LABEL,
+  INVESTMENT_ACCOUNT_LABEL,
+  RECONCILIATION_LABEL,
+  RECURRING_LABEL,
+  RESERVED_BALANCE_TREATMENT_LABEL,
+  SHARED_DATA_LABEL,
+  USER_TERMS,
+} from '@/lib/labels'
 
 export const connectionStatusLabels: Record<string, string> = {
   INCOMPLETE: 'Configuração incompleta',
@@ -65,10 +76,10 @@ export const importStatusLabels: Record<string, string> = {
 }
 
 export const coverageStateLabels: Record<string, string> = {
-  COMPLETE: 'Cobertura completa',
-  PARTIAL: 'Cobertura parcial',
-  UNKNOWN: 'Cobertura desconhecida',
-  ERROR: 'Cobertura com erro de verificação',
+  COMPLETE: `${SHARED_DATA_LABEL} completos`,
+  PARTIAL: `${SHARED_DATA_LABEL} parciais`,
+  UNKNOWN: `${SHARED_DATA_LABEL} não verificados`,
+  ERROR: `${SHARED_DATA_LABEL} com erro de verificação`,
 }
 
 export function qualityTone(state: string | null | undefined): SyncTone {
@@ -188,7 +199,7 @@ export interface OverallSyncState {
 export const qualityReasonLabels: Record<string, string> = {
   PROVIDER_TIMESTAMP_MISSING: 'A instituição não informou a data dos dados.',
   PROVIDER_TIMESTAMP_IN_FUTURE: 'A data informada é futura; não é confiável.',
-  COVERAGE_UNKNOWN: 'A cobertura ainda não pôde ser verificada.',
+  COVERAGE_UNKNOWN: 'Os dados compartilhados ainda não puderam ser verificados.',
   NOT_YET_VERIFIED: 'Ainda não há informação suficiente sobre a atualização.',
   NO_CONNECTIONS: 'Nenhuma conexão cadastrada ainda.',
 }

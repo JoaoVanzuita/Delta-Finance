@@ -1,31 +1,22 @@
 import {
   ArrowLeftRight,
   Calculator,
-  CalendarClock,
-  CreditCard,
-  GitCompareArrows,
-  Landmark,
   LayoutDashboard,
-  Palette,
-  Plug,
-  ShieldCheck,
-  Tags,
-  Target,
+  Settings,
   TrendingUp,
-  UserRound,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
 
 import { readMonthPeriod } from '@/lib/month/useMonthParam'
 
-const MONTH_DESTINATIONS = new Set([
-  '/dashboard',
-  '/transactions',
-  '/budgets',
-  '/recurring',
-  '/cards',
-])
+/**
+ * Destinos que preservam o mês de referência ao navegar.
+ *
+ * O mês é lido da URL de origem com a mesma semântica de F09; filtros
+ * específicos continuam pertencendo à respectiva tela.
+ */
+const MONTH_DESTINATIONS = new Set(['/dashboard', '/transactions', '/accounts', '/budgets'])
 
 export function navigationHref(to: string, pathname: string, search: string): string {
   if (!MONTH_DESTINATIONS.has(to)) return to
@@ -44,90 +35,107 @@ export interface NavigationItem {
   readonly label: string
   readonly icon: LucideIcon
   readonly end?: boolean
-}
-
-export interface NavigationGroup {
-  readonly label: string
-  /** `admin` separa administração no fim da navegação. */
+  /** Destino administrativo: aparece apenas no menu do avatar. */
   readonly kind?: 'routine' | 'admin'
-  readonly items: readonly NavigationItem[]
 }
 
 /**
- * Arquitetura da informação: cinco grupos e quinze destinos existentes.
+ * Catálogo plano da navegação global.
  *
- * Rotina primeiro, administração ao final. Nenhuma URL é criada, removida ou renomeada.
+ * Cinco destinos de rotina, na ordem fixa da especificação, e Configurações no
+ * menu do avatar. Rotas legadas continuam existindo e são associadas ao
+ * destino correspondente pela matriz abaixo.
  */
-export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
+export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
+  { to: '/dashboard', label: 'Início', icon: LayoutDashboard, end: true, kind: 'routine' },
+  { to: '/transactions', label: 'Transações', icon: ArrowLeftRight, kind: 'routine' },
+  { to: '/accounts', label: 'Contas e cartões', icon: Wallet, kind: 'routine' },
+  { to: '/budgets', label: 'Planejamento', icon: Calculator, kind: 'routine' },
+  { to: '/investments', label: 'Investimentos', icon: TrendingUp, kind: 'routine' },
+  { to: '/settings', label: 'Configurações', icon: Settings, kind: 'admin' },
+]
+
+export const ROUTINE_NAVIGATION_ITEMS = NAVIGATION_ITEMS.filter((item) => item.kind !== 'admin')
+
+export const ADMIN_NAVIGATION_ITEM = NAVIGATION_ITEMS.find((item) => item.kind === 'admin')
+
+interface RouteMembership {
+  readonly to: string
+  readonly exact?: readonly string[]
+  readonly prefix?: readonly string[]
+}
+
+/**
+ * Matriz de pertencimento das rotas legadas.
+ *
+ * `/cards` e `/invoices/:id` continuam abrindo o detalhe específico, mas a
+ * indicação de destino é “Contas e cartões”. Uma subrota administrativa abre a
+ * área de Configurações no menu do avatar.
+ */
+const ROUTE_MEMBERSHIP: readonly RouteMembership[] = [
+  { to: '/dashboard', exact: ['/dashboard'] },
   {
-    label: 'Início',
-    kind: 'routine',
-    items: [{ to: '/dashboard', label: 'Início', icon: LayoutDashboard, end: true }],
+    to: '/transactions',
+    prefix: ['/transactions', '/reconciliation'],
   },
   {
-    label: 'Movimentações',
-    kind: 'routine',
-    items: [
-      { to: '/transactions', label: 'Transações', icon: ArrowLeftRight },
-      { to: '/reconciliation', label: 'Reconciliação', icon: GitCompareArrows },
-    ],
+    to: '/accounts',
+    prefix: ['/accounts', '/cards', '/invoices'],
   },
   {
-    label: 'Contas e cartões',
-    kind: 'routine',
-    items: [
-      { to: '/accounts', label: 'Contas', icon: Wallet },
-      { to: '/cards', label: 'Cartões', icon: CreditCard },
-    ],
+    to: '/budgets',
+    prefix: ['/budgets', '/recurring', '/goals'],
   },
   {
-    label: 'Planejamento',
-    kind: 'routine',
-    items: [
-      { to: '/goals', label: 'Metas', icon: Target },
-      { to: '/budgets', label: 'Orçamento', icon: Calculator },
-      { to: '/recurring', label: 'Previsões', icon: CalendarClock },
-      { to: '/investments', label: 'Investimentos', icon: TrendingUp },
-      { to: '/wealth', label: 'Patrimônio', icon: Landmark },
-    ],
+    to: '/investments',
+    prefix: ['/investments', '/wealth'],
   },
   {
-    label: 'Configurações',
-    kind: 'admin',
-    items: [
-      { to: '/settings/integration', label: 'Instituições conectadas', icon: Plug },
-      { to: '/categories', label: 'Categorias', icon: Tags },
-      { to: '/settings/preferences', label: 'Preferências', icon: Palette },
-      { to: '/settings/privacy', label: 'Privacidade', icon: ShieldCheck },
-      { to: '/account', label: 'Conta', icon: UserRound },
-    ],
+    to: '/settings',
+    exact: ['/account'],
+    prefix: ['/settings', '/categories'],
   },
 ]
 
-/**
- * Rota usada para localizar o destino ativo.
- *
- * Faturas permanecem no contexto do cartão, então `/invoices/:id` abre o grupo
- * “Contas e cartões” mesmo sem um item de menu próprio.
- */
-export function navigationLookupPath(pathname: string): string {
-  if (pathname === '/invoices' || pathname.startsWith('/invoices/')) {
-    return '/cards'
-  }
-  return pathname
-}
-
-/** Grupo que contém a rota atual; usado para abrir o grupo certo no drawer mobile. */
-/** Item ativo, incluindo o contexto de fatura que pertence a “Cartões”. */
-export function isNavigationItemActive(item: NavigationItem, pathname: string): boolean {
-  const lookup = navigationLookupPath(pathname)
-  return item.end ? lookup === item.to : lookup === item.to || lookup.startsWith(`${item.to}/`)
-}
-
-export function activeGroupIndex(pathname: string): number {
-  const lookup = navigationLookupPath(pathname)
-  const index = NAVIGATION_GROUPS.findIndex((group) =>
-    group.items.some((item) => lookup === item.to || lookup.startsWith(`${item.to}/`)),
+function membershipFor(pathname: string): RouteMembership | undefined {
+  return ROUTE_MEMBERSHIP.find(
+    (membership) =>
+      membership.exact?.includes(pathname) ||
+      membership.prefix?.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)),
   )
-  return index >= 0 ? index : 0
+}
+
+/** Destino canônico que contém a rota atual. */
+export function navigationDestination(pathname: string): NavigationItem | undefined {
+  const to = membershipFor(pathname)?.to
+  return NAVIGATION_ITEMS.find((item) => item.to === to)
+}
+
+/** Rota usada para localizar o item ativo; preserva compatibilidade com a API anterior. */
+export function navigationLookupPath(pathname: string): string {
+  return membershipFor(pathname)?.to ?? pathname
+}
+
+export function isNavigationItemActive(item: NavigationItem, pathname: string): boolean {
+  return membershipFor(pathname)?.to === item.to
+}
+
+/** Indica se a rota atual pertence ao destino administrativo. */
+export function isAdministrativeRoute(pathname: string): boolean {
+  return membershipFor(pathname)?.to === '/settings'
+}
+
+/** Aba administrativa atual, usada para indicar o contexto em Configurações. */
+export type SettingsSection =
+  'instituicoes' | 'categorias' | 'preferencias' | 'privacidade' | 'conta'
+
+export function settingsSectionFor(pathname: string): SettingsSection {
+  if (pathname === '/categories' || pathname.startsWith('/categories/')) return 'categorias'
+  if (pathname === '/settings/integration' || pathname.startsWith('/settings/integration/')) {
+    return 'instituicoes'
+  }
+  if (pathname === '/settings/preferences') return 'preferencias'
+  if (pathname === '/settings/privacy') return 'privacidade'
+  if (pathname === '/account') return 'conta'
+  return 'instituicoes'
 }

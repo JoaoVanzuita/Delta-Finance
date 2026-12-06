@@ -721,10 +721,12 @@ Componentes compartilhados que sustentam os módulos acima.
   `amber`. A preferência é local ao navegador, em namespace por usuário, e não
   contém dados financeiros. A tela `/settings/preferences` aplica a escolha
   imediatamente, com prévia e contraste preservado.
-- **Configurações** (`features/settings`): navegação secundária compartilhada
-  entre Preferências, Instituições conectadas, Privacidade e Conta, com URLs
-  independentes. A navegação principal usa os grupos Início, Movimentações,
-  Contas e cartões, Planejamento e Configurações.
+- **Configurações** (`features/settings`): índice `/settings` com as cinco
+  seções (Instituições, Categorias e regras, Preferências, Privacidade e Conta)
+  em âncoras, além da navegação secundária compartilhada nas URLs antigas. A
+  navegação principal expõe cinco destinos de rotina — Início, Transações,
+  Contas e cartões, Planejamento e Investimentos — e Configurações no menu do
+  avatar.
 - **Performance** (`app/lazy-pages.ts`, `RootLayout`, `AuthenticatedLayout`):
   páginas de negócio carregadas sob demanda por rota, com fallback de esqueleto
   dentro dos layouts. O chunk principal passou a ficar abaixo do limite de aviso

@@ -166,6 +166,7 @@ const ROUTES: ReadonlyArray<{ path: string; name: string }> = [
   { path: '/investments', name: 'investimentos' },
   { path: '/wealth', name: 'patrimônio' },
   { path: '/goals', name: 'metas' },
+  { path: '/settings', name: 'configurações' },
   { path: '/settings/preferences', name: 'preferências' },
   { path: '/settings/integration', name: 'integração' },
   { path: '/settings/privacy', name: 'privacidade' },
@@ -221,21 +222,21 @@ test('usuário autenticado na raiz é levado ao Dashboard', async ({ page }) => 
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 })
 
-test('drawer mobile mantém foco, fecha com Escape e devolve o foco ao botão', async ({ page }) => {
+test('barra inferior mobile expõe os cinco destinos e mantém foco visível', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   await installStub(page)
   await page.goto('/dashboard')
   await page.waitForLoadState('networkidle')
 
-  const trigger = page.getByRole('button', { name: 'Abrir navegação' })
-  await trigger.click()
-  const drawer = page.getByRole('dialog', { name: 'Navegação' })
-  await expect(drawer).toBeVisible()
-  await expect(drawer.getByRole('navigation', { name: 'Navegação principal' })).toBeVisible()
-
-  await page.keyboard.press('Escape')
-  await expect(drawer).toBeHidden()
-  await expect(trigger).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Abrir navegação' })).toHaveCount(0)
+  const nav = page.getByRole('navigation', { name: 'Navegação principal' })
+  await expect(nav).toBeVisible()
+  await expect(nav.locator('a')).toHaveCount(5)
+  const first = nav.getByRole('link', { name: 'Início', exact: true })
+  await first.focus()
+  await expect(first).toBeFocused()
+  await first.click()
+  await expect(page).toHaveURL(/\/dashboard/)
 })
 
 test('troca de tema e paleta persiste e mantém contraste no escuro', async ({ page }) => {
@@ -298,8 +299,10 @@ test('navegação principal funciona apenas com teclado e expõe a página atual
   const current = page.getByRole('link', { name: 'Início', exact: true })
   await expect(current).toHaveAttribute('aria-current', 'page')
 
-  await page.getByRole('link', { name: 'Privacidade', exact: true }).focus()
+  const accounts = page.getByRole('link', { name: /Contas e cartões/ })
+  await accounts.focus()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/settings\/privacy$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Privacidade e dados' })).toBeVisible()
+  await expect(page).toHaveURL(/\/accounts(\?|$)/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Contas e cartões' })).toBeVisible()
+  await expect(accounts).toHaveAttribute('aria-current', 'page')
 })

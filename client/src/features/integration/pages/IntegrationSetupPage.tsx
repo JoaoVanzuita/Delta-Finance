@@ -32,7 +32,11 @@ interface ConnectedLocationState {
  * existentes. A configuração Meu Pluggy fica em seção avançada recolhível; o
  * formulário duplicado de Item ID foi absorvido pelo wizard.
  */
-export function IntegrationSetupPage() {
+export function IntegrationSetupPage({
+  embedded = false,
+}: {
+  readonly embedded?: boolean
+} = {}) {
   const [searchParams] = useSearchParams()
   const location = useLocation()
   const [bannerDismissed, setBannerDismissed] = useState(false)
@@ -77,25 +81,31 @@ export function IntegrationSetupPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        overline="Configurações"
-        title="Instituições conectadas"
-        description="Autorize instituições no Meu Pluggy e acompanhe o que foi importado, a cobertura e a atualização dos dados."
-        meta={
-          <Badge
-            variant={
-              overall.tone === 'attention'
-                ? 'warning'
-                : overall.tone === 'positive'
-                  ? 'income'
-                  : 'neutral'
-            }
-          >
-            {overall.label}
-          </Badge>
-        }
-        actions={<ConnectInstitutionLink from="settings" />}
-      />
+      {embedded ? (
+        <div className="flex flex-wrap justify-end gap-2">
+          <ConnectInstitutionLink from="settings" />
+        </div>
+      ) : (
+        <PageHeader
+          overline="Configurações"
+          title="Instituições conectadas"
+          description="Autorize instituições no Meu Pluggy e acompanhe o que foi importado, os dados compartilhados e a atualização."
+          meta={
+            <Badge
+              variant={
+                overall.tone === 'attention'
+                  ? 'warning'
+                  : overall.tone === 'positive'
+                    ? 'income'
+                    : 'neutral'
+              }
+            >
+              {overall.label}
+            </Badge>
+          }
+          actions={<ConnectInstitutionLink from="settings" />}
+        />
+      )}
 
       {showConnected ? (
         <ConnectionCreatedBanner

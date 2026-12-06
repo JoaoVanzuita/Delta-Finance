@@ -216,7 +216,10 @@ function Review({
     >
       <div className="space-y-4">
         {notice ? <Alert variant="warning">{notice}</Alert> : null}
-        <section aria-label="Previsão" className="rounded-card border border-line p-3 text-body-sm">
+        <section
+          aria-label="Conta fixa"
+          className="rounded-card border border-line p-3 text-body-sm"
+        >
           <h3 className="font-semibold text-ink">{occurrence.name}</h3>
           <div className="flex flex-wrap items-center gap-3">
             <Badge>{OCCURRENCE_STATES[occurrence.state]}</Badge>

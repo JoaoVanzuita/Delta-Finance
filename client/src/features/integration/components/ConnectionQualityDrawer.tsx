@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
+
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Dialog } from '@/components/ui/dialog'
@@ -47,7 +49,7 @@ export function ConnectionQualityDrawer({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Qualidade e cobertura"
+      title="Atualização e dados compartilhados"
       description={connectionName}
       size="lg"
     >
@@ -56,7 +58,7 @@ export function ConnectionQualityDrawer({
         <Alert variant="danger" role="alert">
           {query.error instanceof ApiError
             ? query.error.message
-            : 'Não foi possível consultar a qualidade e a cobertura.'}
+            : 'Não foi possível consultar a atualização e os dados compartilhados.'}
         </Alert>
       ) : null}
 
@@ -79,7 +81,7 @@ export function ConnectionQualityDrawer({
             ) : null}
           </div>
 
-          <dl className="grid gap-3 text-body-sm sm:grid-cols-3">
+          <dl className="grid gap-3 text-body-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <dt className="text-caption text-ink-muted">Instituição atualizou</dt>
               <dd className="mt-0.5 text-ink">
@@ -105,14 +107,40 @@ export function ConnectionQualityDrawer({
               </dd>
               <p className="text-caption text-ink-muted">Quando o Delta terminou a importação.</p>
             </div>
+            <div>
+              <dt className="text-caption text-ink-muted">Última tentativa</dt>
+              <dd className="mt-0.5 text-ink">
+                {formatOptionalDateTime(detail.summary.lastImportAttemptAt, 'não informada')}
+              </dd>
+              <p className="text-caption text-ink-muted">
+                {detail.summary.lastImportAttemptStatus
+                  ? (importStatusLabels[detail.summary.lastImportAttemptStatus] ??
+                    detail.summary.lastImportAttemptStatus)
+                  : 'Status não informado.'}
+              </p>
+            </div>
           </dl>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface-muted p-3">
+            <p className="text-caption text-ink-muted">
+              Origem: Meu Pluggy · importação local do Delta.
+            </p>
+            {detail.summary.action !== 'NONE' ? (
+              <Link
+                to="/settings/integration#connections-heading"
+                className="inline-flex min-h-11 items-center rounded-control border border-line bg-surface px-3 text-body-sm font-semibold text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                Abrir ação em Instituições
+              </Link>
+            ) : null}
+          </div>
 
           <p className="text-body-sm text-ink-muted">
             {coverageUnknown || !coverageSummary ? (
-              <>Cobertura não verificada; contagens de produtos indisponíveis.</>
+              <>Dados compartilhados não verificados; contagens de produtos indisponíveis.</>
             ) : (
               <>
-                Cobertura:{' '}
+                Dados compartilhados:{' '}
                 {plural(
                   coverageSummary.knownProducts ?? 0,
                   'produto conhecido',
@@ -129,12 +157,14 @@ export function ConnectionQualityDrawer({
           detail.summary.state === 'PARTIAL' ||
           detail.summary.coverageState === 'ERROR' ||
           detail.summary.coverageState === 'UNKNOWN' ? (
-            <Alert variant="info">A última cobertura conhecida continua disponível.</Alert>
+            <Alert variant="info">
+              Os últimos dados compartilhados conhecidos continuam disponíveis.
+            </Alert>
           ) : null}
 
           <details className="rounded-card border border-line bg-surface-muted p-3">
             <summary className="cursor-pointer text-body-sm font-medium text-ink">
-              Detalhes técnicos da cobertura
+              Detalhes técnicos dos dados compartilhados
             </summary>
             <dl className="mt-3 grid gap-2 text-body-sm sm:grid-cols-2">
               <div>
@@ -164,7 +194,7 @@ export function ConnectionQualityDrawer({
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-body-sm">
-              <caption className="sr-only">Cobertura e importação por produto</caption>
+              <caption className="sr-only">Dados compartilhados e importação por produto</caption>
               <thead className="text-caption text-ink-muted">
                 <tr>
                   <th scope="col" className="py-2 pr-3 font-medium">
@@ -195,7 +225,9 @@ export function ConnectionQualityDrawer({
                         product.originAvailability}
                       {product.originAvailability === 'UNKNOWN' ||
                       product.originAvailability === 'ERROR' ? (
-                        <span className="block text-caption">Cobertura não verificada.</span>
+                        <span className="block text-caption">
+                          Dados compartilhados não verificados.
+                        </span>
                       ) : product.product !== 'TRANSACTIONS' ? (
                         <span className="block text-caption">
                           {product.resourceCount === undefined ||

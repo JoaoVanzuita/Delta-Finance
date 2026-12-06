@@ -4,33 +4,25 @@ import { seedDb } from '../screenshots/db'
 import { installMockApi } from '../screenshots/mockApi'
 
 const destinations = [
-  ['Movimentações', 'Transações', '/transactions'],
-  ['Planejamento', 'Orçamento', '/budgets'],
-  ['Planejamento', 'Previsões', '/recurring'],
-  ['Contas e cartões', 'Cartões', '/cards'],
-  ['Início', 'Início', '/dashboard'],
+  ['Transações', '/transactions'],
+  ['Planejamento', '/budgets'],
+  ['Contas e cartões', '/accounts'],
+  ['Início', '/dashboard'],
 ] as const
 
 for (const width of [375, 1280]) {
-  test(`conserva o mês nos cinco destinos a ${width}px`, async ({ page, context }) => {
+  test(`conserva o mês nos destinos mensais a ${width}px`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 900 })
     await installMockApi(page)
     await page.goto('/dashboard?month=2024-02&accountId=acc-1')
-    for (const [group, label, path] of destinations) {
-      if (width < 768) {
-        await page.getByRole('button', { name: 'Abrir navegação' }).click()
-        const toggle = page.getByRole('button', { name: group, exact: true })
-        if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
-      }
+    for (const [label, path] of destinations) {
       const nav = page.getByRole('navigation', { name: 'Navegação principal' })
-      const link = nav.getByRole('link', { name: label, exact: true })
+      const link = nav.getByRole('link', { name: label })
       await expect(link).toHaveAttribute('href', `${path}?month=2024-02`)
       await link.click()
       await expect(page).toHaveURL(new RegExp(`${path}\\?month=2024-02$`))
-      if (width < 768) await page.getByRole('button', { name: 'Abrir navegação' }).click()
       await expect(link).toHaveAttribute('aria-current', 'page')
-      if (width < 768) await page.keyboard.press('Escape')
-      if (path !== '/cards') {
+      if (path !== '/accounts') {
         await expect(
           page.getByRole('button', { name: /Escolher mês, fevereiro de 2024/ }),
         ).toBeVisible()
@@ -41,7 +33,7 @@ for (const width of [375, 1280]) {
       page.getByRole('button', { name: /Escolher mês, fevereiro de 2024/ }),
     ).toBeVisible()
     await page.goBack()
-    await expect(page).toHaveURL(/\/cards\?month=2024-02$/)
+    await expect(page).toHaveURL(/\/accounts\?month=2024-02$/)
     await page.goForward()
     await expect(page).toHaveURL(/\/dashboard\?month=2024-02$/)
     const secondTab = await context.newPage()
@@ -66,7 +58,7 @@ test('preserva limite parcial legado, trata detalhe indisponível e expiração'
   await page.goto('/transactions?to=2026-10-24&transactionId=outro-titular')
   await list
   await expect(page.getByText('Lançamento indisponível', { exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Orçamento' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Planejamento' })).toHaveAttribute(
     'href',
     '/budgets?month=2026-10',
   )

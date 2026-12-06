@@ -150,7 +150,7 @@ describe('reconciliação', () => {
     renderWithProviders(<ReconciliationPage />, { route: '/reconciliation' })
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Reconciliação' }),
+      await screen.findByRole('heading', { level: 1, name: 'Confirmar transferências' }),
     ).toBeInTheDocument()
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Transferência entre contas' }),

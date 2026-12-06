@@ -25,7 +25,11 @@ function criterionLabel(kind: string | undefined, value: string | undefined): st
   return `Texto “${value}”`
 }
 
-export function CategorizationRulesPage() {
+export function CategorizationRulesPage({
+  embedded = false,
+}: {
+  readonly embedded?: boolean
+} = {}) {
   const queryClient = useQueryClient()
   const rulesQuery = useQuery({
     queryKey: queryKeys.categorizationRules,
@@ -67,27 +71,46 @@ export function CategorizationRulesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Regras de categorização"
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Link
-              to="/categories"
-              className="inline-flex min-h-11 items-center gap-2 text-body-sm font-medium text-ink"
-            >
-              <ArrowLeft aria-hidden="true" className="size-4" />
-              Categorias
-            </Link>
-            <Button
-              type="button"
-              onClick={() => setEditing(null)}
-              leadingIcon={<Plus aria-hidden="true" className="size-4" />}
-            >
-              Nova regra
-            </Button>
-          </div>
-        }
-      />
+      {embedded ? (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Link
+            to="/categories"
+            className="inline-flex min-h-11 items-center gap-2 text-body-sm font-medium text-ink"
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            Categorias
+          </Link>
+          <Button
+            type="button"
+            onClick={() => setEditing(null)}
+            leadingIcon={<Plus aria-hidden="true" className="size-4" />}
+          >
+            Nova regra
+          </Button>
+        </div>
+      ) : (
+        <PageHeader
+          title="Regras de categorização"
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to="/categories"
+                className="inline-flex min-h-11 items-center gap-2 text-body-sm font-medium text-ink"
+              >
+                <ArrowLeft aria-hidden="true" className="size-4" />
+                Categorias
+              </Link>
+              <Button
+                type="button"
+                onClick={() => setEditing(null)}
+                leadingIcon={<Plus aria-hidden="true" className="size-4" />}
+              >
+                Nova regra
+              </Button>
+            </div>
+          }
+        />
+      )}
 
       {error ? <Alert variant="danger">{error}</Alert> : null}
       {rulesQuery.isError ? (
