@@ -5,6 +5,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Popover } from '@/components/ui/popover'
 import { CategoryIcon } from '@/features/categories/CategoryIcon'
 import { CategoryQuickEdit } from '@/features/transactions/components/CategoryQuickEdit'
+import { TagChip } from '@/features/transactions/components/TagChip'
 import { TransactionAnalysisAction } from '@/features/transactions/components/TransactionAnalysisAction'
 import { analysisDateLabel } from '@/lib/analysisDate'
 import type { Transaction } from '@/lib/api/finance'
@@ -105,6 +106,19 @@ export function TransactionRow({
               <>
                 <span aria-hidden="true">·</span>
                 <span className="font-medium text-info">{matchingLabel}</span>
+              </>
+            ) : null}
+            {(transaction.tags ?? []).length > 0 ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex flex-wrap items-center gap-1">
+                  {(transaction.tags ?? []).slice(0, 4).map((tag) => (
+                    <TagChip key={tag.id} tag={tag} />
+                  ))}
+                  {(transaction.tags ?? []).length > 4 ? (
+                    <span>+{(transaction.tags ?? []).length - 4}</span>
+                  ) : null}
+                </span>
               </>
             ) : null}
           </span>

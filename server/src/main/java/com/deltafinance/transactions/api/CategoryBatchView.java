@@ -41,7 +41,8 @@ public record CategoryBatchView(
     List<Group> natures,
     List<Conflict> conflicts,
     List<Item> sample,
-    Boolean targetExcludedFromAnalysis) {
+    Boolean targetExcludedFromAnalysis,
+    UUID targetTagId) {
 
   public record Group(String key, int count, String total) {}
 
@@ -73,5 +74,6 @@ public record CategoryBatchView(
       String status,
       String type,
       String postedOn,
-      Boolean previousExcludedFromAnalysis) {}
+      Boolean previousExcludedFromAnalysis,
+      Boolean previousTagPresent) {}
 }

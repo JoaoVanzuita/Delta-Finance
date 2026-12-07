@@ -401,16 +401,28 @@ public class ReportingService {
     BigDecimal income = BigDecimal.ZERO;
     BigDecimal expenses = BigDecimal.ZERO;
     BigDecimal expenseReductions = BigDecimal.ZERO;
-    for (TransactionView transaction :
-        transactionQueryService.listForReporting(
-            userId,
-            resolved.from(),
-            resolved.toExclusive(),
-            singleAccountId(resolved),
-            effectiveCategoryId,
-            resolved.type(),
-            resolved.origin(),
-            PENDING_STATUSES)) {
+    List<TransactionView> pendingCandidates =
+        resolved.tagId() == null
+            ? transactionQueryService.listForReporting(
+                userId,
+                resolved.from(),
+                resolved.toExclusive(),
+                singleAccountId(resolved),
+                effectiveCategoryId,
+                resolved.type(),
+                resolved.origin(),
+                PENDING_STATUSES)
+            : transactionQueryService.listForReporting(
+                userId,
+                resolved.from(),
+                resolved.toExclusive(),
+                singleAccountId(resolved),
+                effectiveCategoryId,
+                resolved.type(),
+                resolved.origin(),
+                PENDING_STATUSES,
+                resolved.tagId());
+    for (TransactionView transaction : pendingCandidates) {
       if (!entryAssembler.isTransactionIncluded(transaction, resolved)) {
         continue;
       }

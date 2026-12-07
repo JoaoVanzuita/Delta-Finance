@@ -70,7 +70,8 @@ public class TransactionFactService {
             null,
             null,
             null,
-            List.of(TransactionStatus.POSTED, TransactionStatus.RECONCILED)));
+            List.of(TransactionStatus.POSTED, TransactionStatus.RECONCILED),
+            null));
   }
 
   private List<TransactionFact> toFacts(UUID userId, List<Transaction> rows) {

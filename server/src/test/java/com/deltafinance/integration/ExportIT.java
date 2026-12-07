@@ -63,6 +63,8 @@ class ExportIT extends PostgresTestBase {
           "goal_allocations",
           "goal_progress_snapshots",
           "categories",
+          "tags",
+          "transaction_tags",
           "monthly_budgets",
           "transactions",
           "invoices",
@@ -261,6 +263,17 @@ class ExportIT extends PostgresTestBase {
             "select id from app_user where username_normalized = ?", UUID.class, BOB);
     assertThat(count("monthly_budget_limit", aliceId)).isEqualTo(1);
     assertThat(count("monthly_budget_creation_intent", aliceId)).isEqualTo(1);
+    String tagId =
+        json(alice
+                .post("/api/v1/tags", Map.of("name", "café"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    assertThat(count("tag", aliceId)).isEqualTo(1);
+    assertThat(count("tag", bobId)).isZero();
 
     alice
         .post("/api/v1/me/delete", Map.of("password", PASSWORD, "confirmation", "EXCLUIR"))
@@ -268,6 +281,8 @@ class ExportIT extends PostgresTestBase {
 
     assertThat(count("monthly_budget_limit", aliceId)).isZero();
     assertThat(count("monthly_budget_creation_intent", aliceId)).isZero();
+    assertThat(count("tag", aliceId)).isZero();
+    assertThat(count("transaction_tag", aliceId)).isZero();
     assertThat(count("monthly_budget_limit", bobId)).isEqualTo(1);
     assertThat(count("monthly_budget_creation_intent", bobId)).isEqualTo(1);
   }
@@ -281,6 +296,38 @@ class ExportIT extends PostgresTestBase {
 
   @Test
   void exportaSomenteDadosDoTitularComJsonlCsvESemSegredos() throws Exception {
+    String coffee =
+        json(alice
+                .post("/api/v1/tags", Map.of("name", "café", "color", "#FF8800"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    String archived =
+        json(alice
+                .post("/api/v1/tags", Map.of("name", "trabalho"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+    UUID taggedTransaction =
+        jdbcTemplate.queryForObject(
+            "select t.id from transaction t join app_user u on u.id = t.user_id"
+                + " where u.username_normalized = ? limit 1",
+            UUID.class,
+            ALICE);
+    alice
+        .put(
+            "/api/v1/transactions/" + taggedTransaction + "/tags",
+            Map.of("tagIds", List.of(coffee, archived)))
+        .andExpect(status().isOk());
+    // Arquivar depois de vincular preserva a associação e exporta a tag arquivada.
+    alice.patch("/api/v1/tags/" + archived, Map.of("archived", true)).andExpect(status().isOk());
+
     MvcResult result = alice.get("/api/v1/me/export").andExpect(status().isOk()).andReturn();
     if (result.getRequest().isAsyncStarted()) {
       result = mockMvc.perform(asyncDispatch(result)).andExpect(status().isOk()).andReturn();
@@ -328,6 +375,9 @@ class ExportIT extends PostgresTestBase {
     assertThat(manifest.path("files").path("goal_progress_snapshots.jsonl").asInt())
         .isGreaterThanOrEqualTo(1);
 
+    assertThat(files.get("tags.jsonl")).contains("café", "trabalho", "#FF8800").doesNotContain(BOB);
+    assertThat(files.get("transaction_tags.jsonl"))
+        .contains(coffee, archived, taggedTransaction.toString());
     assertThat(files.get("profile.jsonl")).contains(ALICE).doesNotContain(BOB);
     assertThat(files.get("accounts.jsonl"))
         .contains("Carteira Alice", "Conta Alfa", "Conta Exportada")

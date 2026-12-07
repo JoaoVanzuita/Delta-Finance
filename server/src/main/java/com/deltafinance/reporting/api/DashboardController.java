@@ -52,7 +52,18 @@ public class DashboardController {
       @RequestParam(required = false) String minAmount,
       @RequestParam(required = false) String maxAmount) {
     ReportQuery query =
-        query(period, from, to, accountId, categoryId, type, origin, minAmount, maxAmount, null);
+        query(
+            period,
+            from,
+            to,
+            accountId,
+            categoryId,
+            type,
+            origin,
+            minAmount,
+            maxAmount,
+            null,
+            null);
     UUID userId = authenticatedUser.requireId();
     com.deltafinance.reporting.application.ReportingService.SummaryResult result =
         reportingService.summaryWithRevision(userId, query);
@@ -76,7 +87,17 @@ public class DashboardController {
     boolean incomeOnly = "INCOME".equalsIgnoreCase(direction);
     ReportQuery query =
         query(
-            period, from, to, accountId, categoryId, type, origin, minAmount, maxAmount, direction);
+            period,
+            from,
+            to,
+            accountId,
+            categoryId,
+            type,
+            origin,
+            minAmount,
+            maxAmount,
+            direction,
+            null);
     UUID userId = authenticatedUser.requireId();
     com.deltafinance.reporting.application.ReportingService.CategoriesResult result =
         reportingService.categoriesWithRevision(userId, query, incomeOnly);
@@ -101,7 +122,17 @@ public class DashboardController {
         reportingService.timeseries(
             authenticatedUser.requireId(),
             query(
-                period, from, to, accountId, categoryId, type, origin, minAmount, maxAmount, null),
+                period,
+                from,
+                to,
+                accountId,
+                categoryId,
+                type,
+                origin,
+                minAmount,
+                maxAmount,
+                null,
+                null),
             bucket);
     return List.copyOf(views);
   }
@@ -118,13 +149,24 @@ public class DashboardController {
       @RequestParam(required = false) String minAmount,
       @RequestParam(required = false) String maxAmount,
       @RequestParam(required = false) String direction,
+      @RequestParam(required = false) UUID tagId,
       @RequestParam(required = false) String view,
       @RequestParam(required = false) String expectedRevision,
       @RequestParam(required = false) String cursor,
       @RequestParam(defaultValue = "50") int limit) {
     ReportQuery reportQuery =
         query(
-            period, from, to, accountId, categoryId, type, origin, minAmount, maxAmount, direction);
+            period,
+            from,
+            to,
+            accountId,
+            categoryId,
+            type,
+            origin,
+            minAmount,
+            maxAmount,
+            direction,
+            tagId);
     UUID userId = authenticatedUser.requireId();
     if (view != null && !view.isBlank()) {
       if (!"CONTRIBUTIONS".equalsIgnoreCase(view)) {
@@ -156,8 +198,19 @@ public class DashboardController {
       String origin,
       String minAmount,
       String maxAmount,
-      String direction) {
+      String direction,
+      UUID tagId) {
     return new ReportQuery(
-        from, to, period, accountId, categoryId, type, origin, minAmount, maxAmount, direction);
+        from,
+        to,
+        period,
+        accountId,
+        categoryId,
+        type,
+        origin,
+        minAmount,
+        maxAmount,
+        direction,
+        tagId);
   }
 }

@@ -15,11 +15,38 @@ public record ReportQuery(
     String origin,
     String minAmount,
     String maxAmount,
-    String direction) {
+    String direction,
+    UUID tagId) {
+
+  /** Compatibilidade para chamadas anteriores ao filtro de tag. */
+  public ReportQuery(
+      LocalDate from,
+      LocalDate to,
+      String period,
+      List<UUID> accountIds,
+      UUID categoryId,
+      String type,
+      String origin,
+      String minAmount,
+      String maxAmount,
+      String direction) {
+    this(
+        from,
+        to,
+        period,
+        accountIds,
+        categoryId,
+        type,
+        origin,
+        minAmount,
+        maxAmount,
+        direction,
+        null);
+  }
 
   /** Cópia sem o filtro de categoria, usada para alocar despesas por destino. */
   public ReportQuery withoutCategory() {
     return new ReportQuery(
-        from, to, period, accountIds, null, type, origin, minAmount, maxAmount, direction);
+        from, to, period, accountIds, null, type, origin, minAmount, maxAmount, direction, tagId);
   }
 }

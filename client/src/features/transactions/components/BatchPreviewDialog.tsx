@@ -28,8 +28,11 @@ export function BatchPreviewDialog({
 }: {
   readonly open: boolean
   readonly request: {
-    mode: 'SIMILAR' | 'SELECTION' | 'ALL_FILTER' | 'RULE' | 'SET_EXCLUDED'
+    mode:
+      'SIMILAR' | 'SELECTION' | 'ALL_FILTER' | 'RULE' | 'SET_EXCLUDED' | 'ADD_TAG' | 'REMOVE_TAG'
     categoryId?: string
+    tagId?: string
+    targetTagId?: string
     targetExcludedFromAnalysis?: boolean
     selectionMode?: 'SELECTION' | 'ALL_FILTER'
     transactionIds?: string[]
@@ -62,6 +65,8 @@ export function BatchPreviewDialog({
       categorizationApi.preview({
         mode: request?.mode ?? 'SELECTION',
         categoryId: request?.categoryId,
+        tagId: request?.tagId,
+        targetTagId: request?.targetTagId,
         targetExcludedFromAnalysis: request?.targetExcludedFromAnalysis,
         selectionMode: request?.selectionMode,
         transactionIds: request?.transactionIds,
@@ -87,7 +92,9 @@ export function BatchPreviewDialog({
       open &&
       (request?.mode === 'SET_EXCLUDED'
         ? request.targetExcludedFromAnalysis !== undefined
-        : Boolean(request?.categoryId)),
+        : request?.mode === 'ADD_TAG' || request?.mode === 'REMOVE_TAG'
+          ? Boolean(request.targetTagId)
+          : Boolean(request?.categoryId)),
   })
   const apply = useMutation({
     mutationFn: (id: string) => categorizationApi.apply(id),

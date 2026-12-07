@@ -299,6 +299,10 @@ class ReportEntryAssembler {
     List<InvoiceReportItem> invoiceItems =
         invoiceReportingService.unlinkedItemsForInvoices(userId, calendar.invoicesDueInPeriod());
     for (InvoiceReportItem item : invoiceItems) {
+      if (resolved.tagId() != null) {
+        // Item de fatura sem transação de origem não participa do recorte por tag.
+        continue;
+      }
       if (resolved.categoryId() != null
           && !ReportQueryResolver.UNCATEGORIZED_ID.equals(resolved.categoryId())) {
         // Itens de fatura não carregam categoria própria; só aparecem sem filtro ou em
@@ -488,41 +492,45 @@ class ReportEntryAssembler {
               reason));
     }
 
-    for (InvoicePaymentReport payment : payments) {
-      if (payment.sourceTransactionId() != null) {
-        continue;
+    if (resolved.tagId() == null) {
+      for (InvoicePaymentReport payment : payments) {
+        if (payment.sourceTransactionId() != null) {
+          continue;
+        }
+        if (!"CONFIRMED".equals(payment.status()) || countsAsExpense(resolved, payment)) {
+          continue;
+        }
+        if (!accountIncluded(resolved, payment.paymentAccountId())) {
+          continue;
+        }
+        BigDecimal amount = payment.amount() == null ? MoneyAggregator.zero() : payment.amount();
+        if (!MoneyAggregator.withinRange(amount, resolved.minAmount(), resolved.maxAmount())) {
+          continue;
+        }
+        exclusions.add(
+            new SpendingExclusion(
+                UUID.nameUUIDFromBytes(
+                        ("INVOICE_PAYMENT|" + payment.paymentId() + "|INVOICE_PAYMENT")
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    .toString(),
+                "INVOICE_PAYMENT",
+                payment.paymentId(),
+                null,
+                payment.invoiceId(),
+                null,
+                payment.paymentId(),
+                payment.paidOn(),
+                "Pagamento de fatura",
+                "MANUAL",
+                ReportQueryResolver.UNCATEGORIZED_ID,
+                ReportQueryResolver.UNCATEGORIZED_ID,
+                com.deltafinance.shared.money.Money.scaled(amount),
+                payment.currency(),
+                "INVOICE_PAYMENT"));
       }
-      if (!"CONFIRMED".equals(payment.status()) || countsAsExpense(resolved, payment)) {
-        continue;
-      }
-      if (!accountIncluded(resolved, payment.paymentAccountId())) {
-        continue;
-      }
-      BigDecimal amount = payment.amount() == null ? MoneyAggregator.zero() : payment.amount();
-      if (!MoneyAggregator.withinRange(amount, resolved.minAmount(), resolved.maxAmount())) {
-        continue;
-      }
-      exclusions.add(
-          new SpendingExclusion(
-              UUID.nameUUIDFromBytes(
-                      ("INVOICE_PAYMENT|" + payment.paymentId() + "|INVOICE_PAYMENT")
-                          .getBytes(java.nio.charset.StandardCharsets.UTF_8))
-                  .toString(),
-              "INVOICE_PAYMENT",
-              payment.paymentId(),
-              null,
-              payment.invoiceId(),
-              null,
-              payment.paymentId(),
-              payment.paidOn(),
-              "Pagamento de fatura",
-              "MANUAL",
-              ReportQueryResolver.UNCATEGORIZED_ID,
-              ReportQueryResolver.UNCATEGORIZED_ID,
-              com.deltafinance.shared.money.Money.scaled(amount),
-              payment.currency(),
-              "INVOICE_PAYMENT"));
     }
+    // O restante abaixo é mantido fora do filtro de tag: pagamentos sem transação não têm
+    // origem marcável e não entram no recorte.
     exclusions.sort(
         Comparator.comparing(SpendingExclusion::occurredOn)
             .thenComparing(SpendingExclusion::lineId));
@@ -743,6 +751,9 @@ class ReportEntryAssembler {
   /** Pagamentos registrados à mão não têm lançamento; entram pela própria data de pagamento. */
   private List<ReportEntry> paymentEntries(
       ResolvedReportQuery resolved, List<InvoicePaymentReport> payments) {
+    if (resolved.tagId() != null) {
+      return List.of();
+    }
     if ((resolved.categoryId() != null
             && !ReportQueryResolver.UNCATEGORIZED_ID.equals(resolved.categoryId()))
         || (resolved.type() != null && resolved.type() != TransactionType.DEBIT)
@@ -804,6 +815,13 @@ class ReportEntryAssembler {
       return List.of();
     }
     Map<UUID, TransactionView> parents = new HashMap<>();
+    Set<UUID> taggedParents =
+        resolved.tagId() == null
+            ? null
+            : transactionQueryService.taggedIds(
+                userId,
+                resolved.tagId(),
+                items.stream().map(InvoiceReportItem::transactionId).distinct().toList());
     List<ReportEntry> result = new ArrayList<>();
     for (InvoiceReportItem item : items) {
       if (!accountIncluded(resolved, item.cardAccountId())) {
@@ -826,6 +844,10 @@ class ReportEntryAssembler {
       }
       if (parent.excludedFromAnalysis()) {
         // Parcelas acompanham a escolha da compra de origem em cada mês de vencimento.
+        continue;
+      }
+      if (taggedParents != null && !taggedParents.contains(parent.id())) {
+        // A tag seleciona a compra de origem e acompanha cada parcela.
         continue;
       }
       if (resolved.categoryId() != null
@@ -916,6 +938,10 @@ class ReportEntryAssembler {
    */
   private List<ReportEntry> officialOnlyBillEntries(
       UUID userId, ResolvedReportQuery resolved, AnalysisCalendar calendar) {
+    if (resolved.tagId() != null) {
+      // Linha sintética sem transação de origem fica fora do recorte por tag.
+      return List.of();
+    }
     if (calendar.cards().isEmpty()
         || (resolved.categoryId() != null
             && !SpendingCategories.CARD_UNDETAILED_ID.equals(resolved.categoryId()))
@@ -936,16 +962,26 @@ class ReportEntryAssembler {
       boolean hasPurchasesInCycle =
           bill.cycleStart() != null
               && bill.closingDate() != null
-              && !transactionQueryService
-                  .listForReporting(
-                      userId,
-                      bill.cycleStart(),
-                      bill.closingDate().plusDays(1),
-                      bill.cardAccountId(),
-                      null,
-                      null,
-                      null,
-                      EFFECTIVE_STATUSES)
+              && !(resolved.tagId() == null
+                      ? transactionQueryService.listForReporting(
+                          userId,
+                          bill.cycleStart(),
+                          bill.closingDate().plusDays(1),
+                          bill.cardAccountId(),
+                          null,
+                          null,
+                          null,
+                          EFFECTIVE_STATUSES)
+                      : transactionQueryService.listForReporting(
+                          userId,
+                          bill.cycleStart(),
+                          bill.closingDate().plusDays(1),
+                          bill.cardAccountId(),
+                          null,
+                          null,
+                          null,
+                          EFFECTIVE_STATUSES,
+                          resolved.tagId()))
                   .isEmpty();
       if (hasPurchasesInCycle) {
         continue;
@@ -987,28 +1023,53 @@ class ReportEntryAssembler {
       TransactionSource source,
       List<TransactionStatus> statuses) {
     if (calendar.cards().isEmpty()) {
-      return transactionQueryService.listForReporting(
-          userId,
-          resolved.from(),
-          resolved.toExclusive(),
-          singleAccountId(resolved),
-          categoryId,
-          type,
-          source,
-          statuses);
+      return resolved.tagId() == null
+          ? transactionQueryService.listForReporting(
+              userId,
+              resolved.from(),
+              resolved.toExclusive(),
+              singleAccountId(resolved),
+              categoryId,
+              type,
+              source,
+              statuses)
+          : transactionQueryService.listForReporting(
+              userId,
+              resolved.from(),
+              resolved.toExclusive(),
+              singleAccountId(resolved),
+              categoryId,
+              type,
+              source,
+              statuses,
+              resolved.tagId());
     }
-    return transactionQueryService.listForAnalysis(
-        userId,
-        resolved.from(),
-        resolved.toExclusive(),
-        calendar.invoicesDueInPeriod(),
-        calendar.cards(),
-        calendar.candidatesFrom(),
-        singleAccountId(resolved),
-        categoryId,
-        type,
-        source,
-        statuses);
+    return resolved.tagId() == null
+        ? transactionQueryService.listForAnalysis(
+            userId,
+            resolved.from(),
+            resolved.toExclusive(),
+            calendar.invoicesDueInPeriod(),
+            calendar.cards(),
+            calendar.candidatesFrom(),
+            singleAccountId(resolved),
+            categoryId,
+            type,
+            source,
+            statuses)
+        : transactionQueryService.listForAnalysis(
+            userId,
+            resolved.from(),
+            resolved.toExclusive(),
+            calendar.invoicesDueInPeriod(),
+            calendar.cards(),
+            calendar.candidatesFrom(),
+            singleAccountId(resolved),
+            categoryId,
+            type,
+            source,
+            statuses,
+            resolved.tagId());
   }
 
   private AnalysisCalendar calendar(

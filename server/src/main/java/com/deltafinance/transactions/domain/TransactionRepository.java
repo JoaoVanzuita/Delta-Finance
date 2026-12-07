@@ -1,5 +1,6 @@
 package com.deltafinance.transactions.domain;
 
+import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -7,6 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -15,6 +17,12 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
   Optional<Transaction> findByUserIdAndDedupKey(UUID userId, byte[] dedupKey);
 
   Optional<Transaction> findByIdAndUserId(UUID id, UUID userId);
+
+  /** Serializa a substituição de tags e outras mutações concorrentes do lançamento. */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select t from Transaction t where t.id = :id and t.userId = :userId")
+  Optional<Transaction> findByIdAndUserIdForUpdate(
+      @Param("id") UUID id, @Param("userId") UUID userId);
 
   Optional<Transaction> findFirstByUserIdAndAccountIdAndFingerprint(
       UUID userId, UUID accountId, byte[] fingerprint);
@@ -101,6 +109,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
               t.postedOn) between :from and :to
         and (:currency is null or t.currency = :currency)
         and (:excludedFromAnalysis is null or t.excludedFromAnalysis = :excludedFromAnalysis)
+        and (:tagId is null or exists (
+              select 1 from TransactionTag tt
+              where tt.userId = t.userId and tt.id.transactionId = t.id
+                and tt.id.tagId = :tagId))
       order by t.postedOn desc, t.id desc
       """)
   List<Transaction> findPage(
@@ -115,6 +127,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       @Param("to") LocalDate to,
       @Param("currency") String currency,
       @Param("excludedFromAnalysis") Boolean excludedFromAnalysis,
+      @Param("tagId") UUID tagId,
       Pageable pageable);
 
   @Query(
@@ -133,6 +146,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
               t.postedOn) between :from and :to
         and (:currency is null or t.currency = :currency)
         and (:excludedFromAnalysis is null or t.excludedFromAnalysis = :excludedFromAnalysis)
+        and (:tagId is null or exists (
+              select 1 from TransactionTag tt
+              where tt.userId = t.userId and tt.id.transactionId = t.id
+                and tt.id.tagId = :tagId))
         and (
           t.postedOn < :cursorPostedOn
           or (t.postedOn = :cursorPostedOn and t.id < :cursorId)
@@ -153,6 +170,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       @Param("excludedFromAnalysis") Boolean excludedFromAnalysis,
       @Param("cursorPostedOn") LocalDate cursorPostedOn,
       @Param("cursorId") UUID cursorId,
+      @Param("tagId") UUID tagId,
       Pageable pageable);
 
   @Query(
@@ -171,6 +189,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
               t.postedOn) between :from and :to
         and (:currency is null or t.currency = :currency)
         and (:excludedFromAnalysis is null or t.excludedFromAnalysis = :excludedFromAnalysis)
+        and (:tagId is null or exists (
+              select 1 from TransactionTag tt
+              where tt.userId = t.userId and tt.id.transactionId = t.id
+                and tt.id.tagId = :tagId))
       """)
   long countFiltered(
       @Param("userId") UUID userId,
@@ -183,7 +205,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       @Param("from") LocalDate from,
       @Param("to") LocalDate to,
       @Param("currency") String currency,
-      @Param("excludedFromAnalysis") Boolean excludedFromAnalysis);
+      @Param("excludedFromAnalysis") Boolean excludedFromAnalysis,
+      @Param("tagId") UUID tagId);
 
   /**
    * Candidatos para relatórios: apenas metadados claros são filtrados no banco; valor, descrição e
@@ -200,6 +223,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         and (:type is null or t.type = :type)
         and (:source is null or t.source = :source)
         and t.status in :statuses
+        and (:tagId is null or exists (
+              select 1 from TransactionTag tt
+              where tt.userId = t.userId and tt.id.transactionId = t.id
+                and tt.id.tagId = :tagId))
       order by t.postedOn asc, t.id asc
       """)
   List<Transaction> findForReporting(
@@ -210,7 +237,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       @Param("categoryId") UUID categoryId,
       @Param("type") TransactionType type,
       @Param("source") TransactionSource source,
-      @Param("statuses") Collection<TransactionStatus> statuses);
+      @Param("statuses") Collection<TransactionStatus> statuses,
+      @Param("tagId") UUID tagId);
 
   /**
    * Candidatos da apuração mensal em uma única leitura (ADR-0016).
@@ -235,6 +263,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         and (:type is null or t.type = :type)
         and (:source is null or t.source = :source)
         and t.status in :statuses
+        and (:tagId is null or exists (
+              select 1 from TransactionTag tt
+              where tt.userId = t.userId and tt.id.transactionId = t.id
+                and tt.id.tagId = :tagId))
       order by t.postedOn asc, t.id asc
       """)
   List<Transaction> findForAnalysis(
@@ -248,7 +280,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       @Param("categoryId") UUID categoryId,
       @Param("type") TransactionType type,
       @Param("source") TransactionSource source,
-      @Param("statuses") Collection<TransactionStatus> statuses);
+      @Param("statuses") Collection<TransactionStatus> statuses,
+      @Param("tagId") UUID tagId);
 
   /**
    * Estornos/chargebacks vinculados a uma transação, anteriores a uma data.

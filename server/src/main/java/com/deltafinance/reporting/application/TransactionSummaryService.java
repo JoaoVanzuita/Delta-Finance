@@ -478,7 +478,8 @@ public class TransactionSummaryService {
         criteria.origin(),
         criteria.minAmount() == null ? null : criteria.minAmount().toPlainString(),
         criteria.maxAmount() == null ? null : criteria.maxAmount().toPlainString(),
-        null);
+        null,
+        criteria.tagId());
   }
 
   private static TransactionStatus status(String value) {

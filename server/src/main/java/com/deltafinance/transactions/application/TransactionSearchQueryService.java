@@ -311,6 +311,12 @@ public class TransactionSearchQueryService {
       sql.append(" and t.excluded_from_analysis = ?");
       args.add(criteria.excludedFromAnalysis());
     }
+    if (criteria.tagId() != null) {
+      sql.append(
+          " and exists (select 1 from transaction_tag tt"
+              + " where tt.user_id = t.user_id and tt.transaction_id = t.id and tt.tag_id = ?)");
+      args.add(criteria.tagId());
+    }
 
     List<Integer> versions = hmacService.availableIndexVersions(properties.getMaxIndexVersions());
     if (versions.isEmpty()) {

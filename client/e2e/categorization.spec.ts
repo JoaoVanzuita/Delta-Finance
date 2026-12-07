@@ -103,6 +103,44 @@ async function installStub(page: Page) {
       })
     }
     if (path === '/categories') return json({ items: CATEGORIES })
+    if (path === '/tags' && method === 'GET') {
+      return json({
+        tags: [
+          {
+            id: 'tag-1',
+            name: 'café',
+            color: '#FF8800',
+            createdAt: '2026-10-01T12:00:00Z',
+            archivedAt: null,
+          },
+        ],
+      })
+    }
+    if (path === '/tags' && method === 'POST') {
+      const body = request.postDataJSON() as Record<string, unknown>
+      return json(
+        {
+          id: 'tag-new',
+          name: body.name,
+          color: body.color ?? '#64748B',
+          createdAt: '2026-10-01T12:00:00Z',
+          archivedAt: null,
+        },
+        201,
+      )
+    }
+    if (path.startsWith('/tags/') && method === 'PATCH') {
+      return json({
+        id: path.split('/').pop(),
+        name: 'café',
+        color: '#64748B',
+        createdAt: '2026-10-01T12:00:00Z',
+        archivedAt: '2026-10-02T12:00:00Z',
+      })
+    }
+    if (path.startsWith('/tags/') && method === 'DELETE') {
+      return route.fulfill({ status: 204, body: '' })
+    }
     if (path === '/transactions/summary') {
       return json({ countedCount: 0, excluded: [], otherCurrencies: [], months: [] })
     }
@@ -271,4 +309,17 @@ test('cria, edita prioridade e desativa regra sem novo destino de menu', async (
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
   expect(audit.violations, JSON.stringify(audit.violations, null, 2)).toEqual([])
+})
+
+test('gerencia tags em Configurações → Categorias', async ({ page }) => {
+  await installStub(page)
+  await page.goto('/categories')
+  await expect(page.getByRole('heading', { name: 'Tags' })).toBeVisible()
+  await expect(page.getByText('café', { exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Nova tag' }).click()
+  await page.getByLabel('Nome').fill('trabalho')
+  await page.getByRole('button', { name: 'Criar tag' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Tags' })).toBeVisible()
 })

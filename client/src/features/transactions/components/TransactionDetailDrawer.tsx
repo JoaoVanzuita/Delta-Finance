@@ -11,6 +11,7 @@ import { Alert } from '@/components/ui/alert'
 import { CategoryQuickEdit } from '@/features/transactions/components/CategoryQuickEdit'
 import { TransactionAnalysisAction } from '@/features/transactions/components/TransactionAnalysisAction'
 import { TransactionMatchingPanel } from '@/features/transactions/components/TransactionMatchingPanel'
+import { TransactionTagsEditor } from '@/features/transactions/components/TransactionTagsEditor'
 import { transactionsApi, type Transaction } from '@/lib/api/finance'
 import { ApiError } from '@/lib/api/problem'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
@@ -224,6 +225,12 @@ export function TransactionDetailDrawer({
               ) : null}
             </div>
           </section>
+
+          <TransactionTagsEditor
+            transaction={display}
+            key={display.id}
+            onSaved={() => void detailQuery.refetch()}
+          />
 
           <TransactionMatchingPanel
             transaction={display}

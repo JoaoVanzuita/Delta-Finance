@@ -1,5 +1,6 @@
 package com.deltafinance.reporting.api;
 
+import com.deltafinance.categories.tags.application.TagService;
 import com.deltafinance.reporting.application.TransactionSummaryService;
 import com.deltafinance.reporting.application.TransactionSummaryView;
 import com.deltafinance.security.AuthenticatedUser;
@@ -29,14 +30,17 @@ public class TransactionSummaryController {
 
   private final TransactionSummaryService summaryService;
   private final SearchQueryParser searchQueryParser;
+  private final TagService tagService;
   private final AuthenticatedUser authenticatedUser;
 
   public TransactionSummaryController(
       TransactionSummaryService summaryService,
       SearchQueryParser searchQueryParser,
+      TagService tagService,
       AuthenticatedUser authenticatedUser) {
     this.summaryService = summaryService;
     this.searchQueryParser = searchQueryParser;
+    this.tagService = tagService;
     this.authenticatedUser = authenticatedUser;
   }
 
@@ -56,8 +60,12 @@ public class TransactionSummaryController {
       @RequestParam(defaultValue = "false") boolean uncategorized,
       @RequestParam(required = false) String currency,
       @RequestParam(defaultValue = "false") boolean toConfirm,
-      @RequestParam(required = false) Boolean excludedFromAnalysis) {
+      @RequestParam(required = false) Boolean excludedFromAnalysis,
+      @RequestParam(required = false) UUID tagId) {
     UUID userId = authenticatedUser.requireId();
+    if (tagId != null) {
+      tagService.requireOwned(userId, tagId);
+    }
     String validCurrency = searchQueryParser.validateFilters(uncategorized, categoryId, currency);
     searchQueryParser.validateAmountRange(minAmount, maxAmount);
     boolean queryRequested = q != null && !q.isBlank();
@@ -86,7 +94,8 @@ public class TransactionSummaryController {
                 validCurrency,
                 minAmount,
                 maxAmount,
-                excludedFromAnalysis),
+                excludedFromAnalysis,
+                tagId),
             toConfirm);
     return ResponseEntity.ok()
         .header("Spending-Revision", result.revision())

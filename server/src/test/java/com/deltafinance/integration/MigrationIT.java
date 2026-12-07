@@ -577,6 +577,103 @@ class MigrationIT extends PostgresTestBase {
         userId);
   }
 
+  @Test
+  void v037AdicionaTagsEVinculosComUnicidadeECascata() {
+    cleanDatabase();
+    migrateTo("036");
+    UUID userId = insertRecurringUser("migration.tags");
+    UUID accountId = insertRecurringAccount(userId);
+    UUID categoryId = insertRecurringCategory(userId);
+    UUID transactionId = UUID.randomUUID();
+    insertTransaction(transactionId, userId, accountId, categoryId, "MANUAL", "{}");
+
+    migrate();
+
+    assertThat(tableExists("tag")).isTrue();
+    assertThat(tableExists("transaction_tag")).isTrue();
+    assertThat(columnExists("tag", "name_enc")).isTrue();
+    assertThat(columnExists("tag", "name_hmac")).isTrue();
+    assertThat(columnExists("tag", "archived_at")).isTrue();
+    assertThat(columnExists("categorization_batch", "target_tag_id")).isTrue();
+    assertThat(columnExists("categorization_batch_item", "previous_tag_present")).isTrue();
+    assertThat(indexExists("transaction_tag_user_tag_ix")).isTrue();
+    assertThat(constraintDefinition("transaction_tag", "transaction_tag_transaction_fk"))
+        .contains("ON DELETE CASCADE");
+    assertThat(constraintDefinition("transaction_tag", "transaction_tag_tag_fk"))
+        .contains("ON DELETE CASCADE");
+    assertThat(constraintDefinition("categorization_batch", "categorization_batch_mode_ck"))
+        .contains("ADD_TAG")
+        .contains("REMOVE_TAG");
+
+    UUID tagId = UUID.randomUUID();
+    byte[] hmac = new byte[] {1, 2, 3};
+    jdbcTemplate.update(
+        "insert into tag (id, user_id, name_enc, name_hmac, color, created_at, updated_at,"
+            + " version) values (?, ?, ?, ?, '#64748B', now(), now(), 0)",
+        tagId,
+        userId,
+        new byte[] {9},
+        hmac);
+    // Ativas e arquivadas compartilham a unicidade do nome.
+    jdbcTemplate.update("update tag set archived_at = now() where id = ?", tagId);
+    assertThatThrownBy(
+            () ->
+                jdbcTemplate.update(
+                    "insert into tag (id, user_id, name_enc, name_hmac, color, created_at,"
+                        + " updated_at, version) values (?, ?, ?, ?, '#64748B', now(), now(), 0)",
+                    UUID.randomUUID(),
+                    userId,
+                    new byte[] {8},
+                    hmac))
+        .hasMessageContaining("tag_user_name_uk");
+
+    jdbcTemplate.update(
+        "insert into transaction_tag (transaction_id, tag_id, user_id, created_at)"
+            + " values (?, ?, ?, now())",
+        transactionId,
+        tagId,
+        userId);
+    assertThatThrownBy(
+            () ->
+                jdbcTemplate.update(
+                    "insert into transaction_tag (transaction_id, tag_id, user_id, created_at)"
+                        + " values (?, ?, ?, now())",
+                    transactionId,
+                    tagId,
+                    userId))
+        .hasMessageContaining("transaction_tag_pk");
+
+    // A exclusão da tag remove apenas os vínculos correspondentes.
+    jdbcTemplate.update("delete from tag where id = ?", tagId);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from transaction_tag where tag_id = ?", Integer.class, tagId))
+        .isZero();
+
+    UUID batchId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into categorization_batch (id, user_id, mode, status, category_id,"
+            + " target_tag_id, candidate_count, affected_count, protected_count, created_at,"
+            + " preview_expires_at, updated_at, version) values (?, ?, 'ADD_TAG', 'PREVIEW',"
+            + " null, ?, 1, 1, 0, now(), now() + interval '5 minutes', now(), 0)",
+        batchId,
+        userId,
+        UUID.randomUUID());
+    assertThatThrownBy(
+            () ->
+                jdbcTemplate.update(
+                    "insert into categorization_batch (id, user_id, mode, status, category_id,"
+                        + " target_tag_id, candidate_count, affected_count, protected_count,"
+                        + " created_at, preview_expires_at, updated_at, version) values (?, ?,"
+                        + " 'ADD_TAG', 'PREVIEW', ?, ?, 1, 1, 0, now(),"
+                        + " now() + interval '5 minutes', now(), 0)",
+                    UUID.randomUUID(),
+                    userId,
+                    categoryId,
+                    UUID.randomUUID()))
+        .hasMessageContaining("categorization_batch_set_excluded_ck");
+  }
+
   private UUID insertRecurringUser(String username) {
     UUID userId = UUID.randomUUID();
     jdbcTemplate.update(

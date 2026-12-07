@@ -1,4 +1,10 @@
-import { accountsApi, categoriesApi, transactionsApi, type Transaction } from '@/lib/api/finance'
+import {
+  accountsApi,
+  categoriesApi,
+  tagsApi,
+  transactionsApi,
+  type Transaction,
+} from '@/lib/api/finance'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
@@ -79,8 +85,10 @@ export function TransactionsPage() {
   const [excludedIds, setExcludedIds] = useState<Set<string>>(new Set())
   const [selectAllResults, setSelectAllResults] = useState(false)
   const [batchRequest, setBatchRequest] = useState<{
-    mode: 'SIMILAR' | 'SELECTION' | 'ALL_FILTER' | 'SET_EXCLUDED'
+    mode: 'SIMILAR' | 'SELECTION' | 'ALL_FILTER' | 'SET_EXCLUDED' | 'ADD_TAG' | 'REMOVE_TAG'
     categoryId?: string
+    tagId?: string
+    targetTagId?: string
     targetExcludedFromAnalysis?: boolean
     selectionMode?: 'SELECTION' | 'ALL_FILTER'
     transactionIds?: string[]
@@ -107,6 +115,10 @@ export function TransactionsPage() {
   const categoriesQuery = useQuery({
     queryKey: queryKeys.categories,
     queryFn: categoriesApi.categories,
+  })
+  const tagsQuery = useQuery({
+    queryKey: queryKeys.tagsIncludingArchived,
+    queryFn: () => tagsApi.tags(true),
   })
   const filterError = reference.error ?? amountRangeError(filters.minAmount, filters.maxAmount)
   const normalizedFilters = useMemo(() => effectiveTransactionFilters(filters), [filters])
@@ -173,6 +185,8 @@ export function TransactionsPage() {
 
   const accounts = accountsQuery.data?.items ?? []
   const categories = categoriesQuery.data?.items ?? []
+  const tags = tagsQuery.data?.tags ?? []
+  const tagNames = new Map(tags.map((tag) => [tag.id, tag.name] as const))
   const accountNames = new Map(
     accounts.map((account) => [account.id, account.alias ?? account.institutionName ?? 'Conta']),
   )
@@ -505,6 +519,23 @@ export function TransactionsPage() {
               ))}
             </Select>
           </Field>
+          <Field id="quick-filter-tag" label="Tag">
+            <Select
+              id="quick-filter-tag"
+              value={filters.tagId ?? ''}
+              onChange={(event) =>
+                applyFilters({ ...filters, tagId: event.target.value || undefined })
+              }
+            >
+              <option value="">Todas</option>
+              {tags.map((tag) => (
+                <option key={tag.id} value={tag.id}>
+                  {tag.name}
+                  {tag.archivedAt ? ' (arquivada)' : ''}
+                </option>
+              ))}
+            </Select>
+          </Field>
         </div>
 
         {searchActive || coverage ? (
@@ -559,6 +590,12 @@ export function TransactionsPage() {
             ) : null}
             {filters.uncategorized === 'true' ? (
               <FilterChip label="Sem categoria" onRemove={() => removeFilter('uncategorized')} />
+            ) : null}
+            {filters.tagId ? (
+              <FilterChip
+                label={`Tag: ${tagNames.get(filters.tagId) ?? 'Tag'}`}
+                onRemove={() => removeFilter('tagId')}
+              />
             ) : null}
             {filters.currency ? (
               <FilterChip
@@ -760,6 +797,7 @@ export function TransactionsPage() {
                     ? {
                         mode: 'ALL_FILTER',
                         categoryId,
+                        tagId: filters.tagId,
                         excludedTransactionIds: [...excludedIds],
                         accountId: filters.accountId,
                         categoryFilterId: filters.categoryId,
@@ -782,6 +820,45 @@ export function TransactionsPage() {
                     : {
                         mode: 'SELECTION',
                         categoryId,
+                        tagId: filters.tagId,
+                        transactionIds: [...selectedIds],
+                      },
+                )
+              }
+              tags={tags}
+              onPreviewTag={(tagId, add) =>
+                setBatchRequest(
+                  selectAllResults
+                    ? {
+                        mode: add ? 'ADD_TAG' : 'REMOVE_TAG',
+                        targetTagId: tagId,
+                        tagId: filters.tagId,
+                        selectionMode: 'ALL_FILTER',
+                        excludedTransactionIds: [...excludedIds],
+                        excludedFromAnalysis: normalizedFilters.excludedFromAnalysis,
+                        accountId: filters.accountId,
+                        categoryFilterId: filters.categoryId,
+                        uncategorized: filters.uncategorized === 'true',
+                        type: filters.type,
+                        status: filters.status,
+                        origin: filters.origin,
+                        from: normalizedFilters.from,
+                        to: normalizedFilters.to,
+                        currency: filters.currency,
+                        q: filters.q?.trim() || undefined,
+                        prefix: filters.prefix === 'false' ? false : true,
+                        minAmount: filters.minAmount
+                          ? normalizeAmountInput(filters.minAmount)
+                          : undefined,
+                        maxAmount: filters.maxAmount
+                          ? normalizeAmountInput(filters.maxAmount)
+                          : undefined,
+                      }
+                    : {
+                        mode: add ? 'ADD_TAG' : 'REMOVE_TAG',
+                        targetTagId: tagId,
+                        tagId: filters.tagId,
+                        selectionMode: 'SELECTION',
                         transactionIds: [...selectedIds],
                       },
                 )
@@ -792,6 +869,7 @@ export function TransactionsPage() {
                     ? {
                         mode: 'SET_EXCLUDED',
                         targetExcludedFromAnalysis: excluded,
+                        tagId: filters.tagId,
                         selectionMode: 'ALL_FILTER',
                         excludedTransactionIds: [...excludedIds],
                         excludedFromAnalysis: normalizedFilters.excludedFromAnalysis,

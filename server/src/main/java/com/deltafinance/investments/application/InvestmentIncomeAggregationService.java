@@ -235,7 +235,8 @@ public class InvestmentIncomeAggregationService {
               categoryId,
               TransactionType.CREDIT,
               null,
-              List.of(TransactionStatus.POSTED, TransactionStatus.RECONCILED))) {
+              List.of(TransactionStatus.POSTED, TransactionStatus.RECONCILED),
+              null)) {
         if (BankIncomeEligibility.isEligible(account, transaction, categoryId)) {
           items.add(bankItem(transaction, connections.get(account.id()), candidates, positions));
         }

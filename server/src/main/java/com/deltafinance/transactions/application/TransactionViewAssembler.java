@@ -2,6 +2,8 @@ package com.deltafinance.transactions.application;
 
 import com.deltafinance.categories.domain.Category;
 import com.deltafinance.categories.domain.CategoryRepository;
+import com.deltafinance.categories.tags.application.TagService;
+import com.deltafinance.categories.tags.application.TagView;
 import com.deltafinance.shared.crypto.EncryptedValueReader;
 import com.deltafinance.transactions.domain.CategorizationRule;
 import com.deltafinance.transactions.domain.CategorizationRuleRepository;
@@ -37,6 +39,7 @@ public class TransactionViewAssembler {
   private final CategorizationRuleRepository ruleRepository;
   private final TransactionRepository transactionRepository;
   private final TransactionMatchingService matchingService;
+  private final TagService tagService;
 
   public TransactionViewAssembler(
       CategoryRepository categoryRepository,
@@ -44,13 +47,15 @@ public class TransactionViewAssembler {
       LocalCategorizationService localCategorization,
       CategorizationRuleRepository ruleRepository,
       TransactionRepository transactionRepository,
-      TransactionMatchingService matchingService) {
+      TransactionMatchingService matchingService,
+      TagService tagService) {
     this.categoryRepository = categoryRepository;
     this.encryptedValueReader = encryptedValueReader;
     this.localCategorization = localCategorization;
     this.ruleRepository = ruleRepository;
     this.transactionRepository = transactionRepository;
     this.matchingService = matchingService;
+    this.tagService = tagService;
   }
 
   public List<TransactionView> assemble(UUID userId, List<Transaction> transactions) {
@@ -61,11 +66,19 @@ public class TransactionViewAssembler {
     Map<UUID, LocalDate> dueDates = loadDueDates(userId, transactions);
     Map<UUID, TransactionMatchingView> matching =
         matchingService.matchingFor(userId, transactions.stream().map(Transaction::getId).toList());
+    Map<UUID, List<TagView>> tags =
+        tagService.tagsByTransaction(
+            userId, transactions.stream().map(Transaction::getId).toList());
     return transactions.stream()
         .map(
             transaction ->
                 toView(
-                    transaction, categoryNames, dueDates, matching.get(transaction.getId()), false))
+                    transaction,
+                    categoryNames,
+                    dueDates,
+                    matching.get(transaction.getId()),
+                    tags,
+                    false))
         .toList();
   }
 
@@ -78,8 +91,9 @@ public class TransactionViewAssembler {
       return List.of();
     }
     Map<UUID, String> categoryNames = loadCategoryNames(userId, transactions);
+    // A projeção analítica não precisa dos nomes das tags: só os candidatos já filtrados no SQL.
     return transactions.stream()
-        .map(transaction -> toView(transaction, categoryNames, Map.of(), null, false))
+        .map(transaction -> toView(transaction, categoryNames, Map.of(), null, Map.of(), false))
         .toList();
   }
 
@@ -93,6 +107,7 @@ public class TransactionViewAssembler {
         matchingService
             .matchingFor(transaction.getUserId(), List.of(transaction.getId()))
             .get(transaction.getId()),
+        tagService.tagsByTransaction(transaction.getUserId(), List.of(transaction.getId())),
         true);
   }
 
@@ -150,6 +165,7 @@ public class TransactionViewAssembler {
       Map<UUID, String> categoryNames,
       Map<UUID, LocalDate> dueDates,
       TransactionMatchingView matching,
+      Map<UUID, List<TagView>> tags,
       boolean withSuggestion) {
     UUID userId = transaction.getUserId();
     UUID id = transaction.getId();
@@ -271,7 +287,8 @@ public class TransactionViewAssembler {
         suggestion == null ? null : suggestion.getDefinitionVersion(),
         transaction.getInvoiceId() == null ? null : dueDates.get(transaction.getInvoiceId()),
         transaction.isExcludedFromAnalysis(),
-        matching);
+        matching,
+        tags.getOrDefault(id, List.of()));
   }
 
   /** Apenas os últimos 4 caracteres; o ID integral nunca sai da API. */

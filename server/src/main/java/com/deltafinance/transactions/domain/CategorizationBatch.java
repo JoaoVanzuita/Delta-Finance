@@ -37,6 +37,9 @@ public class CategorizationBatch extends BaseEntity {
   @Column(name = "target_excluded_from_analysis")
   private Boolean targetExcludedFromAnalysis;
 
+  @Column(name = "target_tag_id")
+  private UUID targetTagId;
+
   @Column(name = "rule_id")
   private UUID ruleId;
 
@@ -82,6 +85,7 @@ public class CategorizationBatch extends BaseEntity {
       UUID ruleId,
       Integer ruleDefinitionVersion,
       Boolean targetExcludedFromAnalysis,
+      UUID targetTagId,
       int candidateCount,
       int affectedCount,
       int protectedCount,
@@ -94,10 +98,17 @@ public class CategorizationBatch extends BaseEntity {
           Objects.requireNonNull(targetExcludedFromAnalysis, "targetExcludedFromAnalysis");
       this.categoryId = null;
       this.ruleId = null;
+      this.targetTagId = null;
+    } else if (mode == BatchMode.ADD_TAG || mode == BatchMode.REMOVE_TAG) {
+      this.targetTagId = Objects.requireNonNull(targetTagId, "targetTagId");
+      this.categoryId = null;
+      this.ruleId = null;
+      this.targetExcludedFromAnalysis = null;
     } else {
       this.categoryId = Objects.requireNonNull(categoryId, "categoryId");
       this.ruleId = ruleId;
       this.targetExcludedFromAnalysis = null;
+      this.targetTagId = null;
     }
     this.ruleDefinitionVersion = ruleDefinitionVersion;
     this.candidateCount = candidateCount;
@@ -128,6 +139,10 @@ public class CategorizationBatch extends BaseEntity {
 
   public Boolean getTargetExcludedFromAnalysis() {
     return targetExcludedFromAnalysis;
+  }
+
+  public UUID getTargetTagId() {
+    return targetTagId;
   }
 
   public UUID getRuleId() {

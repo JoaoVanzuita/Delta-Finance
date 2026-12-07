@@ -52,6 +52,7 @@ export async function invalidateAccountViews(queryClient: QueryClient): Promise<
 export async function invalidateTransactionViews(queryClient: QueryClient): Promise<void> {
   await Promise.all([
     invalidate(queryClient, queryKeys.transactions),
+    invalidate(queryClient, queryKeys.tags),
     invalidate(queryClient, queryKeys.categorizationRules),
     invalidate(queryClient, ['categorizationBatches']),
     invalidate(queryClient, queryKeys.accounts),
@@ -96,6 +97,15 @@ export async function invalidateCategoryViews(queryClient: QueryClient): Promise
     invalidate(queryClient, queryKeys.transactions),
     invalidate(queryClient, queryKeys.accounts),
     invalidate(queryClient, queryKeys.cards),
+    invalidateDashboard(queryClient),
+  ])
+}
+
+/** Catálogo de tags e todos os leitores que carregam chips, filtros e totais. */
+export async function invalidateTagViews(queryClient: QueryClient): Promise<void> {
+  await Promise.all([
+    invalidate(queryClient, queryKeys.tags),
+    invalidate(queryClient, queryKeys.transactions),
     invalidateDashboard(queryClient),
   ])
 }

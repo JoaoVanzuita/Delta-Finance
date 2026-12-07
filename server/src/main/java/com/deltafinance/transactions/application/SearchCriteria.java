@@ -19,7 +19,42 @@ public record SearchCriteria(
     String currency,
     BigDecimal minAmount,
     BigDecimal maxAmount,
-    Boolean excludedFromAnalysis) {
+    Boolean excludedFromAnalysis,
+    UUID tagId) {
+
+  /** Compatibilidade para chamadas anteriores ao filtro de tag. */
+  public SearchCriteria(
+      java.util.List<String> terms,
+      boolean prefix,
+      UUID accountId,
+      UUID categoryId,
+      boolean uncategorized,
+      String status,
+      String type,
+      String origin,
+      LocalDate from,
+      LocalDate to,
+      String currency,
+      BigDecimal minAmount,
+      BigDecimal maxAmount,
+      Boolean excludedFromAnalysis) {
+    this(
+        terms,
+        prefix,
+        accountId,
+        categoryId,
+        uncategorized,
+        status,
+        type,
+        origin,
+        from,
+        to,
+        currency,
+        minAmount,
+        maxAmount,
+        excludedFromAnalysis,
+        null);
+  }
 
   /** Compatibilidade para chamadas que ainda não filtram pela marca de análise. */
   public SearchCriteria(
@@ -50,6 +85,7 @@ public record SearchCriteria(
         currency,
         minAmount,
         maxAmount,
+        null,
         null);
   }
 
@@ -69,6 +105,7 @@ public record SearchCriteria(
         currency,
         minAmount,
         maxAmount,
-        excludedFromAnalysis);
+        excludedFromAnalysis,
+        tagId);
   }
 }

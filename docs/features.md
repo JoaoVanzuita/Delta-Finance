@@ -863,3 +863,30 @@ Componentes compartilhados que sustentam os módulos acima.
   existentes. A importação preserva a escolha local. CSV/JSONL exportam
   `excludedFromAnalysis`. O histórico continua cifrado e a exclusão da conta o
   remove junto com os dados do titular.
+
+## F16 — Tags em transações
+
+- **Escopo**: catálogo privado de rótulos e associação N:N com lançamentos. Uma
+  compra pode pertencer a “café” e “trabalho” ao mesmo tempo; cada recorte soma a
+  origem uma única vez. Tags não substituem categorias nem alteram valores,
+  saldos, faturas ou a marca de participação nas análises.
+- **Marcação**: chips na linha e no detalhe, com seletor múltiplo e criação inline.
+  A gravação é um `PUT` integral e idempotente; repetir o conjunto preserva
+  vínculos, datas e versão. Tag arquivada pode ser mantida ou removida, mas só
+  entra num lançamento após reativação.
+- **Filtro e totais**: `tagId` na lista, no resumo e no relatório usa existência
+  do vínculo por origem antes de contar, paginar, ratear ou limitar. A série de 12
+  meses funciona com apenas a tag selecionada; receitas, exclusões, parcelas por
+  vencimento e créditos marcados seguem as regras da F08/F15.
+- **Gestão**: Configurações → Categorias inclui ativas e arquivadas, renomeação,
+  cor `#RRGGBB`, reativação e exclusão com confirmação. Ativas e arquivadas
+  compartilham a unicidade do nome; excluir libera o nome e remove somente os
+  vínculos daquela tag.
+- **Lote**: `ADD_TAG` e `REMOVE_TAG` reutilizam prévia, apply por item, retry
+  parcial e undo de 24 h. Itens já no estado pedido aparecem como no-op; tag
+  excluída após a prévia torna a aplicação obsoleta e o undo nunca recria a tag.
+- **Privacidade e contrato**: nome cifrado com AAD individual e igualdade por
+  HMAC escopado ao titular. Exportação inclui `tags` e `transaction_tags`;
+  exclusão da conta remove catálogo e vínculos; rotação AES cobre `tag.name` e a
+  troca da chave HMAC exige reindexação documentada. Migração `V037` aditiva, sem
+  backfill. OpenAPI e `schema.d.ts` sincronizados.

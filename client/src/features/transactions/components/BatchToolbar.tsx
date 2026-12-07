@@ -1,4 +1,4 @@
-import { categoriesApi } from '@/lib/api/finance'
+import { categoriesApi, type Tag } from '@/lib/api/finance'
 import { useState } from 'react'
 
 import { useQuery } from '@tanstack/react-query'
@@ -20,6 +20,8 @@ export function BatchToolbar({
   onClear,
   onPreview,
   onPreviewExcluded,
+  onPreviewTag,
+  tags,
   onSelectAll,
 }: {
   readonly selectedCount: number
@@ -27,9 +29,12 @@ export function BatchToolbar({
   readonly onClear: () => void
   readonly onPreview: (categoryId: string) => void
   readonly onPreviewExcluded?: (excluded: boolean) => void
+  readonly onPreviewTag?: (tagId: string, add: boolean) => void
+  readonly tags?: readonly Tag[]
   readonly onSelectAll?: () => void
 }) {
   const [categoryId, setCategoryId] = useState('')
+  const [tagId, setTagId] = useState('')
   const categoriesQuery = useQuery({
     queryKey: queryKeys.categories,
     queryFn: categoriesApi.categories,
@@ -70,6 +75,42 @@ export function BatchToolbar({
       >
         Revisar e aplicar
       </Button>
+      {onPreviewTag ? (
+        <>
+          <label className="min-w-[160px] text-body-sm">
+            <span className="sr-only">Tag-alvo</span>
+            <Select
+              aria-label="Tag-alvo"
+              value={tagId}
+              onChange={(event) => setTagId(event.target.value)}
+            >
+              <option value="">Tag…</option>
+              {(tags ?? []).map((tag) => (
+                <option key={tag.id} value={tag.id}>
+                  {tag.name}
+                  {tag.archivedAt ? ' (arquivada)' : ''}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!tagId}
+            onClick={() => tagId && onPreviewTag(tagId, true)}
+          >
+            Adicionar tag
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!tagId}
+            onClick={() => tagId && onPreviewTag(tagId, false)}
+          >
+            Remover tag
+          </Button>
+        </>
+      ) : null}
       {onPreviewExcluded ? (
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" onClick={() => onPreviewExcluded(true)}>

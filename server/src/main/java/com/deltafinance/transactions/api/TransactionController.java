@@ -1,5 +1,6 @@
 package com.deltafinance.transactions.api;
 
+import com.deltafinance.categories.tags.application.TagService;
 import com.deltafinance.security.AuthenticatedUser;
 import com.deltafinance.shared.errors.ApiException;
 import com.deltafinance.shared.errors.ErrorCode;
@@ -33,6 +34,7 @@ public class TransactionController {
   private final SearchQueryParser searchQueryParser;
   private final CategoryHistoryService categoryHistoryService;
   private final java.util.List<TransferCandidatePort> transferCandidatePorts;
+  private final TagService tagService;
   private final AuthenticatedUser authenticatedUser;
 
   public TransactionController(
@@ -41,12 +43,14 @@ public class TransactionController {
       SearchQueryParser searchQueryParser,
       CategoryHistoryService categoryHistoryService,
       java.util.List<TransferCandidatePort> transferCandidatePorts,
+      TagService tagService,
       AuthenticatedUser authenticatedUser) {
     this.queryService = queryService;
     this.searchQueryService = searchQueryService;
     this.searchQueryParser = searchQueryParser;
     this.categoryHistoryService = categoryHistoryService;
     this.transferCandidatePorts = transferCandidatePorts;
+    this.tagService = tagService;
     this.authenticatedUser = authenticatedUser;
   }
 
@@ -68,8 +72,12 @@ public class TransactionController {
       @RequestParam(defaultValue = "false") boolean uncategorized,
       @RequestParam(required = false) String currency,
       @RequestParam(defaultValue = "false") boolean toConfirm,
-      @RequestParam(required = false) Boolean excludedFromAnalysis) {
+      @RequestParam(required = false) Boolean excludedFromAnalysis,
+      @RequestParam(required = false) UUID tagId) {
     UUID userId = authenticatedUser.requireId();
+    if (tagId != null) {
+      tagService.requireOwned(userId, tagId);
+    }
     PageRequest pageRequest = PageRequest.of(limit, cursor);
     String validCurrency = searchQueryParser.validateFilters(uncategorized, categoryId, currency);
     boolean queryRequested = q != null && !q.isBlank();
@@ -97,7 +105,8 @@ public class TransactionController {
               minAmount,
               maxAmount,
               toConfirm,
-              excludedFromAnalysis);
+              excludedFromAnalysis,
+              tagId);
       Long total =
           queryService.count(
               userId,
@@ -112,7 +121,8 @@ public class TransactionController {
               validCurrency,
               minAmount,
               maxAmount,
-              excludedFromAnalysis);
+              excludedFromAnalysis,
+              tagId);
       long reviewable =
           queryService.countReviewable(
               userId,
@@ -127,7 +137,8 @@ public class TransactionController {
               validCurrency,
               minAmount,
               maxAmount,
-              excludedFromAnalysis);
+              excludedFromAnalysis,
+              tagId);
       return new TransactionPageResponse(
           page.items().stream().toList(),
           page.nextCursor(),
@@ -157,7 +168,8 @@ public class TransactionController {
                 validCurrency,
                 minAmount,
                 maxAmount,
-                excludedFromAnalysis),
+                excludedFromAnalysis,
+                tagId),
             toConfirm);
     long reviewable =
         queryService.countReviewable(
@@ -173,7 +185,8 @@ public class TransactionController {
             validCurrency,
             minAmount,
             maxAmount,
-            excludedFromAnalysis);
+            excludedFromAnalysis,
+            tagId);
     return new TransactionPageResponse(
         result.items(),
         result.nextCursor(),

@@ -300,19 +300,20 @@
   anteriores, "Últimos 12 meses" quando não há período e "Total parcial" quando a
   busca não cobre tudo. Estados de carregando, erro com "Tentar de novo" e
   recorte grande demais. Respeita a ocultação de valores.
-- **Saídas por mês:** com busca, categoria ou "sem categoria", 12 barras que
-  aplicam o mês tocado em `month`.
+- **Saídas por mês:** com busca, categoria, tag ou "sem categoria", 12 barras
+  que aplicam o mês tocado em `month`.
 - **Linha:** categoria com ícone/cor determinística, descrição, tipo, conta,
-  "Fatura vence dd/MM" nas compras em fatura,
+  chips de tag, "Fatura vence dd/MM" nas compras em fatura,
   status técnico quando aplicável, valor alinhado e checkbox de seleção; ações
   secundárias em menu contextual com edição rápida de categoria.
 - **Detalhe:** `TransactionDetailDrawer` com proveniência da categoria, regra/
   versão/prioridade/condição correspondida, aviso de regra alterada desde a
   classificação, categoria do provedor, descrição/valor/moeda de origem, ID
   externo mascarado (últimos 4), histórico de categoria com regra e reversão,
-  sugestão somente leitura, conciliação, observações, vínculo de
-  reembolso/chargeback, fatura, `editedFields`, correção e exclusão de lançamento
-  manual; erro do detalhe é explícito e permite tentar novamente.
+  sugestão somente leitura, conciliação, observações, seletor de tags com criação
+  inline, vínculo de reembolso/chargeback, fatura, `editedFields`, correção e
+  exclusão de lançamento manual; erro do detalhe é explícito e permite tentar
+  novamente.
 - **Lote:** `BatchToolbar` + `BatchPreviewDialog` com conjunto exato, critério de
   semelhança/campos afetados, protegidos, moedas, cobertura parcial quando houver
   termo, apply por item com resultado por transação e “Desfazer” dentro de 24 h.
@@ -399,9 +400,14 @@
   O conceito de **aporte** continua no relatório de investimentos.
 - **Formulários:** criação/edição em dialog (`name`, `kind`); desativação em
   dialog com reatribuição (`reassignTo`) e explicação do impacto.
-- **API:** `GET/POST /api/v1/categories`, `PATCH/DELETE /api/v1/categories/{id}`.
+- **Tags:** seção própria lista ativas e arquivadas, com criação/edição, cor,
+  arquivamento, reativação e exclusão confirmada. O nome é único no catálogo do
+  titular; a exclusão remove os vínculos e libera o nome.
+- **API:** `GET/POST /api/v1/categories`, `PATCH/DELETE /api/v1/categories/{id}`,
+  `GET/POST /api/v1/tags` e `PATCH/DELETE /api/v1/tags/{id}`.
 - **Estados:** loading; erro; vazio; busca sem resultado; mensagens por dialog.
-- **Funcionalidade:** [Categorias](features.md#10-categorias).
+- **Funcionalidade:** [Categorias](features.md#10-categorias) e
+  [Tags](features.md#f16--tags-em-transações).
 
 ---
 

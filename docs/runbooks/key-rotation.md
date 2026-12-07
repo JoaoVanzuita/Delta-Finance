@@ -213,3 +213,27 @@ a versão e o responsável no ticket operacional.
 | `REBUILDING` não conclui             | verifique `DELTA_SEARCH_BACKFILL_ENABLED`, lease e `last_error_code`; ver `search-index.md` |
 | `SEARCH_INDEX_UNAVAILABLE` após remover a chave antiga | restaure a versão antiga no key ring, reindexe e valide antes de remover de novo |
 | Tokens com `key_version` antigo > 0  | não remova a chave antiga; conclua/limpe a reindexação primeiro                  |
+
+### 6.5 Tags: reindexação de `tag.name_hmac`
+
+A F16 usa a chave de índice para a unicidade do nome de tag. O HMAC inclui o
+domínio `tag-name`, o UUID do titular e o nome normalizado; o ciphertext não é
+alterado por esse procedimento.
+
+1. **Bloqueie escritas de nome de tag** (criação, renomeação e reativação) e
+   mantenha as leituras normais. Não apague a versão antiga do key ring.
+2. **Recalcule em lotes idempotentes**: leia `tag.name_enc`, decifre com o AAD
+   `(user_id, 'tag', 'name', tag.id)`, normalize o nome (NFC, espaços externos
+   removidos, sequências internas comprimidas, minúsculas `Locale.ROOT`) e
+   regrave `name_hmac` com a chave ativa. Interromper e repetir não altera o
+   resultado; o recálculo inclui arquivadas.
+3. **Verifique a completude** antes de liberar as escritas: nenhuma linha pode
+   conservar HMAC da versão anterior e a constraint `tag_user_name_uk` deve
+   continuar válida. Uma colisão indica nome duplicado sob a nova chave; corrija
+   o cadastro antes de prosseguir.
+4. **Reative as escritas**, faça uma criação/renomeação sintética e confirme a
+   rejeição de duplicata. Só então remova a versão antiga do key ring, conforme
+   as seções 5 e 6.4.
+5. **Recuperação de falha**: mantenha a versão antiga e as escritas bloqueadas,
+   restaure o backup do catálogo se necessário e repita a reindexação. Nunca
+   libere escritas com HMACs mistos; isso permitiria dois cadastros equivalentes.

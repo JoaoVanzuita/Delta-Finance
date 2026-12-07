@@ -62,6 +62,16 @@ describe('filtros de transações', () => {
     expect(filterCount({ excludedFromAnalysis: 'true' })).toBe(1)
   })
 
+  it('preserva a tag na URL, no recorte efetivo e na contagem de filtros', () => {
+    const params = searchParamsFromFilters({ tagId: 'tag-1', month: '2026-10' })
+    expect(params.get('tagId')).toBe('tag-1')
+    const restored = filtersFromSearchParams(params)
+    expect(restored.tagId).toBe('tag-1')
+    expect(effectiveTransactionFilters(restored).tagId).toBe('tag-1')
+    expect(filterCount({ tagId: 'tag-1' })).toBe(1)
+    expect(hasActiveFilters({ q: 'café', tagId: 'tag-1' })).toBe(true)
+  })
+
   it('conta filtros ativos sem confundir busca com filtro', () => {
     expect(hasActiveFilters({ q: 'mercado' })).toBe(false)
     expect(hasActiveFilters({ q: 'mercado', type: 'DEBIT' })).toBe(true)

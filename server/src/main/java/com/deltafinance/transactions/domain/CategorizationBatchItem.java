@@ -39,6 +39,9 @@ public class CategorizationBatchItem extends BaseEntity {
   @Column(name = "previous_excluded_from_analysis")
   private Boolean previousExcludedFromAnalysis;
 
+  @Column(name = "previous_tag_present")
+  private Boolean previousTagPresent;
+
   @Column(name = "expected_version", nullable = false)
   private long expectedVersion;
 
@@ -69,6 +72,7 @@ public class CategorizationBatchItem extends BaseEntity {
       UUID previousRuleId,
       Integer previousRuleVersion,
       Boolean previousExcludedFromAnalysis,
+      Boolean previousTagPresent,
       long expectedVersion,
       BatchItemResult result) {
     super(id);
@@ -80,6 +84,7 @@ public class CategorizationBatchItem extends BaseEntity {
     this.previousRuleId = previousRuleId;
     this.previousRuleVersion = previousRuleVersion;
     this.previousExcludedFromAnalysis = previousExcludedFromAnalysis;
+    this.previousTagPresent = previousTagPresent;
     this.expectedVersion = expectedVersion;
     this.result = Objects.requireNonNull(result, "result");
   }
@@ -114,6 +119,10 @@ public class CategorizationBatchItem extends BaseEntity {
 
   public Boolean getPreviousExcludedFromAnalysis() {
     return previousExcludedFromAnalysis;
+  }
+
+  public Boolean getPreviousTagPresent() {
+    return previousTagPresent;
   }
 
   public long getExpectedVersion() {

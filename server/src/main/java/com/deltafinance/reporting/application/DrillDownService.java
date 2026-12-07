@@ -160,7 +160,8 @@ public class DrillDownService {
         String.valueOf(query.origin()),
         String.valueOf(query.minAmount()),
         String.valueOf(query.maxAmount()),
-        String.valueOf(query.direction()));
+        String.valueOf(query.direction()),
+        String.valueOf(query.tagId()));
   }
 
   private static String encode(LocalDate occurredOn, UUID id) {

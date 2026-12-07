@@ -136,4 +136,37 @@ describe('linha de transação', () => {
     expect(await screen.findByText(/20\/10\/2026/)).toBeInTheDocument()
     expect(screen.getByText(/Fatura vence 05\/11/)).toBeInTheDocument()
   })
+
+  it('mostra chips de tag na linha', () => {
+    stub()
+    renderWithProviders(
+      <TransactionRow
+        transaction={{
+          ...TRANSACTION,
+          tags: [
+            {
+              id: 'tag-1',
+              name: 'café',
+              color: '#FF8800',
+              createdAt: '2026-10-01T12:00:00Z',
+              archivedAt: null,
+            },
+            {
+              id: 'tag-2',
+              name: 'trabalho',
+              color: '#64748B',
+              createdAt: '2026-10-01T12:00:00Z',
+              archivedAt: null,
+            },
+          ],
+        }}
+        accountName="Conta Casa"
+        categoryName="Casa"
+        onDetails={vi.fn()}
+        onCorrect={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('café')).toBeInTheDocument()
+    expect(screen.getByText('trabalho')).toBeInTheDocument()
+  })
 })

@@ -5,6 +5,7 @@ import com.deltafinance.accounts.application.AccountView;
 import com.deltafinance.categories.application.CategoryService;
 import com.deltafinance.categories.application.CategoryView;
 import com.deltafinance.categories.domain.CategoryKind;
+import com.deltafinance.categories.tags.application.TagService;
 import com.deltafinance.shared.errors.NotFoundException;
 import com.deltafinance.shared.errors.ValidationException;
 import com.deltafinance.shared.time.Clock;
@@ -42,12 +43,17 @@ class ReportQueryResolver {
 
   private final AccountQueryService accountQueryService;
   private final CategoryService categoryService;
+  private final TagService tagService;
   private final Clock clock;
 
   ReportQueryResolver(
-      AccountQueryService accountQueryService, CategoryService categoryService, Clock clock) {
+      AccountQueryService accountQueryService,
+      CategoryService categoryService,
+      TagService tagService,
+      Clock clock) {
     this.accountQueryService = accountQueryService;
     this.categoryService = categoryService;
+    this.tagService = tagService;
     this.clock = clock;
   }
 
@@ -111,6 +117,10 @@ class ReportQueryResolver {
       throw new NotFoundException();
     }
 
+    if (query.tagId() != null) {
+      // Tag alheia/inexistente responde como a lista: 404 indistinguível.
+      tagService.requireOwned(userId, query.tagId());
+    }
     TransactionType type = parseEnum(TransactionType.class, query.type(), "type");
     TransactionSource origin = parseEnum(TransactionSource.class, query.origin(), "origin");
     BigDecimal minAmount = parseAmount(query.minAmount(), "minAmount");
@@ -137,7 +147,8 @@ class ReportQueryResolver {
         categoryKinds,
         transferCategoryIds,
         outrosCategoryId,
-        accountQueryService.connectionIdsByAccount(userId));
+        accountQueryService.connectionIdsByAccount(userId),
+        query.tagId());
   }
 
   List<Bucket> buckets(ResolvedReportQuery resolved) {

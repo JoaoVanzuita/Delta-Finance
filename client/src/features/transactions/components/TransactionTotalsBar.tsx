@@ -57,7 +57,7 @@ export function TransactionTotalsBar({
   const series =
     summary &&
     onSelectMonth &&
-    (filters.q || filters.categoryId || filters.uncategorized) &&
+    (filters.q || filters.categoryId || filters.uncategorized || filters.tagId) &&
     summary.months.some((month) => Number(month.expenses) !== 0) ? (
       <TransactionMonthBars
         months={summary.months}

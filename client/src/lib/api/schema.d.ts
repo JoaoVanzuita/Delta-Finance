@@ -746,6 +746,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista tags do titular */
+        get: operations["getTags"];
+        put?: never;
+        /** Cria uma tag */
+        post: operations["postTags"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tags/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Exclui a tag e seus vínculos */
+        delete: operations["deleteTagsId"];
+        options?: never;
+        head?: never;
+        /** Edita nome, cor ou arquivamento */
+        patch: operations["patchTagsId"];
+        trace?: never;
+    };
+    "/transactions/{id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Substitui integralmente as tags de um lançamento */
+        put: operations["putTransactionsIdTags"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories": {
         parameters: {
             query?: never;
@@ -2733,6 +2790,34 @@ export interface components {
             dueDay: number;
             creditLimit?: string;
         };
+        Tag: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            color: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            archivedAt?: string | null;
+        };
+        TagListResponse: {
+            tags: components["schemas"]["Tag"][];
+        };
+        TagRequest: {
+            name: string;
+            /** @description Opcional; o padrão neutro é */
+            color?: string;
+        };
+        /** @description Campo ausente conserva o valor; repetir o estado é no-op. */
+        TagUpdateRequest: {
+            name?: string;
+            color?: string;
+            archived?: boolean;
+        };
+        TransactionTagUpdateRequest: {
+            /** @description Lista completa de UUIDs; vazia limpa o conjunto. */
+            tagIds: string[];
+        };
         Transaction: {
             /** Format: uuid */
             id: string;
@@ -2761,6 +2846,8 @@ export interface components {
             description: string;
             /** @description Preferência pessoal; true retira a transação e seus espelhos das análises sem alterar extrato, saldo ou fatura. */
             excludedFromAnalysis: boolean;
+            /** @description Chips do lançamento; vazio quando não há associação. */
+            tags?: components["schemas"]["Tag"][];
             /** @description Observações do usuário; nunca sobrescritas pela sincronização. */
             notes?: string;
             editedFields?: string[];
@@ -2975,7 +3062,7 @@ export interface components {
         };
         CategoryBatchPreviewRequest: {
             /** @enum {string} */
-            mode: "SIMILAR" | "SELECTION" | "ALL_FILTER" | "RULE" | "SET_EXCLUDED";
+            mode: "SIMILAR" | "SELECTION" | "ALL_FILTER" | "RULE" | "SET_EXCLUDED" | "ADD_TAG" | "REMOVE_TAG";
             /**
              * Format: uuid
              * @description Obrigatória nos modos de categoria; ausente em SET_EXCLUDED.
@@ -3017,6 +3104,16 @@ export interface components {
             selectionMode?: "SELECTION" | "ALL_FILTER";
             /** @description Filtro da marca de análise no modo ALL_FILTER. */
             excludedFromAnalysis?: boolean;
+            /**
+             * Format: uuid
+             * @description Filtro por tag aplicado à seleção e aos modos legados.
+             */
+            tagId?: string;
+            /**
+             * Format: uuid
+             * @description Tag-alvo obrigatória em ADD_TAG/REMOVE_TAG.
+             */
+            targetTagId?: string;
         };
         CategoryBatchItem: {
             /** Format: uuid */
@@ -3045,6 +3142,8 @@ export interface components {
             postedOn?: string;
             /** @description Estado da marca antes do lote SET_EXCLUDED; ausente nos modos de categoria. */
             previousExcludedFromAnalysis?: boolean;
+            /** @description Presença do vínculo-alvo antes do lote de tag; ausente nos demais modos. */
+            previousTagPresent?: boolean;
         };
         CategoryBatchItemPage: {
             items: components["schemas"]["CategoryBatchItem"][];
@@ -3079,6 +3178,11 @@ export interface components {
             categoryName?: string;
             /** @description Alvo do modo SET_EXCLUDED; ausente nos lotes de categoria. */
             targetExcludedFromAnalysis?: boolean;
+            /**
+             * Format: uuid
+             * @description Alvo dos lotes ADD_TAG/REMOVE_TAG; ausente nos demais modos.
+             */
+            targetTagId?: string;
             /** Format: uuid */
             ruleId?: string;
             ruleDefinitionVersion?: number;
@@ -5435,6 +5539,8 @@ export interface operations {
                 toConfirm?: boolean;
                 /** @description Ausente abrange ambos; true recorta as marcadas e false as desmarcadas. Combinável com busca, toConfirm e demais filtros. */
                 excludedFromAnalysis?: boolean;
+                /** @description Recorta pela tag indicada; tag inexistente ou de outro titular retorna 404. */
+                tagId?: string;
             };
             header?: never;
             path?: never;
@@ -5535,6 +5641,8 @@ export interface operations {
                 toConfirm?: boolean;
                 /** @description Ausente abrange ambos; true recorta as marcadas e false as desmarcadas. O resumo usa o recorte completo. */
                 excludedFromAnalysis?: boolean;
+                /** @description Recorta pela tag indicada; tag inexistente ou de outro titular retorna 404. */
+                tagId?: string;
             };
             header?: never;
             path?: never;
@@ -6033,6 +6141,151 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    getTags: {
+        parameters: {
+            query?: {
+                /** @description Com true, inclui arquivadas para histórico e gestão. */
+                includeArchived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catálogo do titular. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    postTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagRequest"];
+            };
+        };
+        responses: {
+            /** @description Tag criada. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tag"];
+                };
+            };
+            /** @description Nome já usado no catálogo (código `TAG_NAME_CONFLICT`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    deleteTagsId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catálogo e vínculos removidos; o nome fica livre. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    patchTagsId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Tag atualizada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tag"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    putTransactionsIdTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionTagUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Lançamento com a coleção atual. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transaction"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description Tag arquivada adicionada (código `TAG_ARCHIVED`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["UnprocessableEntity"];
         };
     };
     getCategories: {
@@ -6755,6 +7008,8 @@ export interface operations {
                 maxAmount?: components["parameters"]["MaxAmount"];
                 /** @description Filtra entradas de receita ou despesa. Ausente inclui as duas direções. */
                 direction?: "EXPENSE" | "INCOME";
+                /** @description Recorta pela tag indicada; tag inexistente ou de outro titular retorna 404. */
+                tagId?: string;
                 /** @description Modo explícito de composição de despesas. Ausente mantém o drill-down legado. */
                 view?: "CONTRIBUTIONS";
                 /** @description Revisão do indicador que abriu o drawer; exigida na primeira página de CONTRIBUTIONS. */

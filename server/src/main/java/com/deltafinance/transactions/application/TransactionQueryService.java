@@ -46,18 +46,21 @@ public class TransactionQueryService {
   private final TransactionMatchingService matchingService;
   private final EncryptedValueReader encryptedValueReader;
   private final OwnershipGuard ownershipGuard;
+  private final TransactionTagService transactionTagService;
 
   public TransactionQueryService(
       TransactionRepository transactionRepository,
       TransactionViewAssembler viewAssembler,
       TransactionMatchingService matchingService,
       EncryptedValueReader encryptedValueReader,
-      OwnershipGuard ownershipGuard) {
+      OwnershipGuard ownershipGuard,
+      TransactionTagService transactionTagService) {
     this.transactionRepository = transactionRepository;
     this.viewAssembler = viewAssembler;
     this.matchingService = matchingService;
     this.encryptedValueReader = encryptedValueReader;
     this.ownershipGuard = ownershipGuard;
+    this.transactionTagService = transactionTagService;
   }
 
   public CursorPage<TransactionView> list(
@@ -121,6 +124,7 @@ public class TransactionQueryService {
         minAmount,
         maxAmount,
         toConfirm,
+        null,
         null);
   }
 
@@ -139,7 +143,8 @@ public class TransactionQueryService {
       BigDecimal minAmount,
       BigDecimal maxAmount,
       boolean toConfirm,
-      Boolean excludedFromAnalysis) {
+      Boolean excludedFromAnalysis,
+      UUID tagId) {
     if (toConfirm) {
       return listReviewable(
           userId,
@@ -155,7 +160,8 @@ public class TransactionQueryService {
           currency,
           minAmount,
           maxAmount,
-          excludedFromAnalysis);
+          excludedFromAnalysis,
+          tagId);
     }
     validateAmountRange(minAmount, maxAmount);
     Cursor cursor = decode(pageRequest.cursor());
@@ -180,6 +186,7 @@ public class TransactionQueryService {
                   toInclusive,
                   currency,
                   excludedFromAnalysis,
+                  tagId,
                   org.springframework.data.domain.PageRequest.of(0, pageRequest.limit() + 1))
               : transactionRepository.findPageAfter(
                   userId,
@@ -195,6 +202,7 @@ public class TransactionQueryService {
                   excludedFromAnalysis,
                   cursor.postedOn(),
                   cursor.id(),
+                  tagId,
                   org.springframework.data.domain.PageRequest.of(0, pageRequest.limit() + 1));
       return toPage(userId, rows, pageRequest.limit());
     }
@@ -220,6 +228,7 @@ public class TransactionQueryService {
                   toInclusive,
                   currency,
                   excludedFromAnalysis,
+                  tagId,
                   org.springframework.data.domain.PageRequest.of(0, fetchSize))
               : transactionRepository.findPageAfter(
                   userId,
@@ -235,6 +244,7 @@ public class TransactionQueryService {
                   excludedFromAnalysis,
                   scan.postedOn(),
                   scan.id(),
+                  tagId,
                   org.springframework.data.domain.PageRequest.of(0, fetchSize));
       if (rows.isEmpty()) {
         break;
@@ -290,6 +300,7 @@ public class TransactionQueryService {
         currency,
         minAmount,
         maxAmount,
+        null,
         null);
   }
 
@@ -306,7 +317,8 @@ public class TransactionQueryService {
       String currency,
       BigDecimal minAmount,
       BigDecimal maxAmount,
-      Boolean excludedFromAnalysis) {
+      Boolean excludedFromAnalysis,
+      UUID tagId) {
     validateAmountRange(minAmount, maxAmount);
     TransactionStatus parsedStatus = parse(TransactionStatus.class, status, "status");
     TransactionType parsedType = parse(TransactionType.class, type, "type");
@@ -325,7 +337,8 @@ public class TransactionQueryService {
           fromInclusive,
           toInclusive,
           currency,
-          excludedFromAnalysis);
+          excludedFromAnalysis,
+          tagId);
     }
 
     // A faixa de valor é cifrada: para oferecer "selecionar todos os N" também nesse filtro,
@@ -347,6 +360,7 @@ public class TransactionQueryService {
                   toInclusive,
                   currency,
                   excludedFromAnalysis,
+                  tagId,
                   org.springframework.data.domain.PageRequest.of(0, PageRequest.MAX_LIMIT))
               : transactionRepository.findPageAfter(
                   userId,
@@ -362,6 +376,7 @@ public class TransactionQueryService {
                   excludedFromAnalysis,
                   scan.postedOn(),
                   scan.id(),
+                  tagId,
                   org.springframework.data.domain.PageRequest.of(0, PageRequest.MAX_LIMIT));
       if (rows.isEmpty()) {
         break;
@@ -407,6 +422,7 @@ public class TransactionQueryService {
         currency,
         minAmount,
         maxAmount,
+        null,
         null);
   }
 
@@ -423,7 +439,8 @@ public class TransactionQueryService {
       String currency,
       BigDecimal minAmount,
       BigDecimal maxAmount,
-      Boolean excludedFromAnalysis) {
+      Boolean excludedFromAnalysis,
+      UUID tagId) {
     return reviewableTransactions(
             userId,
             accountId,
@@ -437,7 +454,8 @@ public class TransactionQueryService {
             currency,
             minAmount,
             maxAmount,
-            excludedFromAnalysis)
+            excludedFromAnalysis,
+            tagId)
         .size();
   }
 
@@ -455,7 +473,8 @@ public class TransactionQueryService {
       String currency,
       BigDecimal minAmount,
       BigDecimal maxAmount,
-      Boolean excludedFromAnalysis) {
+      Boolean excludedFromAnalysis,
+      UUID tagId) {
     List<Transaction> all =
         reviewableTransactions(
             userId,
@@ -470,7 +489,8 @@ public class TransactionQueryService {
             currency,
             minAmount,
             maxAmount,
-            excludedFromAnalysis);
+            excludedFromAnalysis,
+            tagId);
     Cursor cursor = decode(pageRequest.cursor());
     List<Transaction> rows =
         all.stream()
@@ -499,7 +519,8 @@ public class TransactionQueryService {
       String currency,
       BigDecimal minAmount,
       BigDecimal maxAmount,
-      Boolean excludedFromAnalysis) {
+      Boolean excludedFromAnalysis,
+      UUID tagId) {
     validateAmountRange(minAmount, maxAmount);
     Set<UUID> ids = matchingService.reviewableTransactionIds(userId);
     if (ids.isEmpty()) {
@@ -509,10 +530,16 @@ public class TransactionQueryService {
     TransactionType parsedType = parse(TransactionType.class, type, "type");
     TransactionSource parsedSource = parse(TransactionSource.class, source, "origin");
     List<Transaction> rows = transactionRepository.findByUserIdAndIdIn(userId, ids);
+    Set<UUID> tagged =
+        tagId == null
+            ? null
+            : transactionTagService.taggedIds(
+                userId, tagId, rows.stream().map(Transaction::getId).toList());
     return rows.stream()
         .filter(
             transaction ->
-                (accountId == null || accountId.equals(transaction.getAccountId()))
+                (tagged == null || tagged.contains(transaction.getId()))
+                    && (accountId == null || accountId.equals(transaction.getAccountId()))
                     && (categoryId == null || categoryId.equals(transaction.getCategoryId()))
                     && (!uncategorized || transaction.getCategoryId() == null)
                     && (excludedFromAnalysis == null
@@ -586,6 +613,11 @@ public class TransactionQueryService {
     return Set.copyOf(transactionRepository.findIdsByStatus(userId, status));
   }
 
+  /** Interseção entre os IDs informados e os que possuem a tag do titular. */
+  public Set<UUID> taggedIds(UUID userId, UUID tagId, Collection<UUID> transactionIds) {
+    return transactionTagService.taggedIds(userId, tagId, transactionIds);
+  }
+
   /** Retorna uma transação do usuário ou lança 404. */
   public TransactionView get(UUID userId, UUID transactionId) {
     return ownershipGuard.require(
@@ -618,13 +650,27 @@ public class TransactionQueryService {
       TransactionType type,
       TransactionSource source,
       Collection<TransactionStatus> statuses) {
+    return listForReporting(
+        userId, from, toExclusive, accountId, categoryId, type, source, statuses, null);
+  }
+
+  public List<TransactionView> listForReporting(
+      UUID userId,
+      LocalDate from,
+      LocalDate toExclusive,
+      UUID accountId,
+      UUID categoryId,
+      TransactionType type,
+      TransactionSource source,
+      Collection<TransactionStatus> statuses,
+      UUID tagId) {
     if (statuses == null || statuses.isEmpty()) {
       return List.of();
     }
     return viewAssembler.assembleForAnalysis(
         userId,
         transactionRepository.findForReporting(
-            userId, from, toExclusive, accountId, categoryId, type, source, statuses));
+            userId, from, toExclusive, accountId, categoryId, type, source, statuses, tagId));
   }
 
   /**
@@ -643,6 +689,34 @@ public class TransactionQueryService {
       TransactionType type,
       TransactionSource source,
       Collection<TransactionStatus> statuses) {
+    return listForAnalysis(
+        userId,
+        from,
+        toExclusive,
+        invoiceIds,
+        cardAccountIds,
+        cardFrom,
+        accountId,
+        categoryId,
+        type,
+        source,
+        statuses,
+        null);
+  }
+
+  public List<TransactionView> listForAnalysis(
+      UUID userId,
+      LocalDate from,
+      LocalDate toExclusive,
+      Collection<UUID> invoiceIds,
+      Collection<UUID> cardAccountIds,
+      LocalDate cardFrom,
+      UUID accountId,
+      UUID categoryId,
+      TransactionType type,
+      TransactionSource source,
+      Collection<TransactionStatus> statuses,
+      UUID tagId) {
     if (statuses == null || statuses.isEmpty()) {
       return List.of();
     }
@@ -659,7 +733,8 @@ public class TransactionQueryService {
             categoryId,
             type,
             source,
-            statuses));
+            statuses,
+            tagId));
   }
 
   /** Estornos/chargebacks vinculados anteriores a {@code toExclusive}, já decifrados. */

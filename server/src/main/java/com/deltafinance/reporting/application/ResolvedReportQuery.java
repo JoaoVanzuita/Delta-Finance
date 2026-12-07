@@ -29,4 +29,46 @@ record ResolvedReportQuery(
     Map<UUID, CategoryKind> categoryKinds,
     Set<UUID> transferCategoryIds,
     UUID outrosCategoryId,
-    Map<UUID, UUID> connectionIdsByAccount) {}
+    Map<UUID, UUID> connectionIdsByAccount,
+    UUID tagId) {
+
+  /** Compatibilidade para os testes e chamadas anteriores ao filtro de tag. */
+  ResolvedReportQuery(
+      LocalDate from,
+      LocalDate to,
+      LocalDate toExclusive,
+      ReportPeriod period,
+      Set<UUID> accountIds,
+      UUID categoryId,
+      TransactionType type,
+      TransactionSource origin,
+      BigDecimal minAmount,
+      BigDecimal maxAmount,
+      String direction,
+      List<AccountView> accounts,
+      Map<UUID, String> categoryNames,
+      Map<UUID, CategoryKind> categoryKinds,
+      Set<UUID> transferCategoryIds,
+      UUID outrosCategoryId,
+      Map<UUID, UUID> connectionIdsByAccount) {
+    this(
+        from,
+        to,
+        toExclusive,
+        period,
+        accountIds,
+        categoryId,
+        type,
+        origin,
+        minAmount,
+        maxAmount,
+        direction,
+        accounts,
+        categoryNames,
+        categoryKinds,
+        transferCategoryIds,
+        outrosCategoryId,
+        connectionIdsByAccount,
+        null);
+  }
+}

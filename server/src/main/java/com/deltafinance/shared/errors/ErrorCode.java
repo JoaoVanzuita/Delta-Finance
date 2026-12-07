@@ -38,6 +38,10 @@ public final class ErrorCode {
   // Totais do filtro. A mensagem nunca informa valores nem quantidades.
   public static final String SUMMARY_TOO_LARGE = "SUMMARY_TOO_LARGE";
 
+  // Tags (F16).
+  public static final String TAG_NAME_CONFLICT = "TAG_NAME_CONFLICT";
+  public static final String TAG_ARCHIVED = "TAG_ARCHIVED";
+
   // Categorização, regras e lotes (F04).
   public static final String BATCH_TOO_LARGE = "BATCH_TOO_LARGE";
   public static final String BATCH_EXPIRED = "BATCH_EXPIRED";

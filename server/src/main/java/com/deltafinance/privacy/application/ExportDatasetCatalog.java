@@ -599,6 +599,41 @@ class ExportDatasetCatalog {
               return row;
             }),
         new ExportDataset(
+            "tags",
+            List.of("id", "name", "color", "createdAt", "archivedAt", "updatedAt"),
+            "select id, user_id, name_enc, color, created_at, archived_at, updated_at"
+                + " from tag where user_id = ? order by created_at, id",
+            rs -> {
+              UUID id = uuid(rs, "id");
+              Map<String, Object> row = new LinkedHashMap<>();
+              row.put("id", id);
+              row.put(
+                  "name",
+                  decrypt(
+                      rs.getObject("user_id", UUID.class),
+                      "tag",
+                      "name",
+                      id,
+                      rs.getBytes("name_enc")));
+              row.put("color", rs.getString("color"));
+              row.put("createdAt", instant(rs, "created_at"));
+              row.put("archivedAt", instant(rs, "archived_at"));
+              row.put("updatedAt", instant(rs, "updated_at"));
+              return row;
+            }),
+        new ExportDataset(
+            "transaction_tags",
+            List.of("transactionId", "tagId", "createdAt"),
+            "select transaction_id, tag_id, user_id, created_at from transaction_tag"
+                + " where user_id = ? order by created_at, transaction_id, tag_id",
+            rs -> {
+              Map<String, Object> row = new LinkedHashMap<>();
+              row.put("transactionId", uuid(rs, "transaction_id"));
+              row.put("tagId", uuid(rs, "tag_id"));
+              row.put("createdAt", instant(rs, "created_at"));
+              return row;
+            }),
+        new ExportDataset(
             "transactions",
             List.of(
                 "id",

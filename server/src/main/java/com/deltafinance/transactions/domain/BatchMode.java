@@ -6,5 +6,7 @@ public enum BatchMode {
   SELECTION,
   ALL_FILTER,
   RULE,
-  SET_EXCLUDED
+  SET_EXCLUDED,
+  ADD_TAG,
+  REMOVE_TAG
 }

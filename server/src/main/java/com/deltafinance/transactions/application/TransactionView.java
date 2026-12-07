@@ -1,5 +1,6 @@
 package com.deltafinance.transactions.application;
 
+import com.deltafinance.categories.tags.application.TagView;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -51,7 +52,8 @@ public record TransactionView(
     Integer suggestionRuleVersion,
     LocalDate invoiceDueDate,
     boolean excludedFromAnalysis,
-    TransactionMatchingView matching) {
+    TransactionMatchingView matching,
+    List<TagView> tags) {
 
   /** Compatibilidade para os construtores anteriores à F13. */
   public TransactionView(
@@ -131,6 +133,7 @@ public record TransactionView(
         suggestionRuleVersion,
         invoiceDueDate,
         false,
-        null);
+        null,
+        List.of());
   }
 }

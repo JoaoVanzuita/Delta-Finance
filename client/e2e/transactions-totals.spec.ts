@@ -26,6 +26,15 @@ const PURCHASE = {
   invoiceId: 'inv-1',
   invoiceDueDate: '2026-11-05',
   excludedFromAnalysis: false,
+  tags: [
+    {
+      id: 'tag-1',
+      name: 'café',
+      color: '#FF8800',
+      createdAt: '2026-10-01T12:00:00Z',
+      archivedAt: null,
+    },
+  ],
 }
 
 const SUMMARY = {
@@ -80,6 +89,19 @@ async function installStub(page: Page) {
     if (path === '/categories') {
       return json({
         items: [{ id: 'cat-1', name: 'Café', kind: 'EXPENSE', predefined: false, active: true }],
+      })
+    }
+    if (path === '/tags') {
+      return json({
+        tags: [
+          {
+            id: 'tag-1',
+            name: 'café',
+            color: '#FF8800',
+            createdAt: '2026-10-01T12:00:00Z',
+            archivedAt: null,
+          },
+        ],
       })
     }
     if (path === '/transactions/summary') return json(SUMMARY)
@@ -271,4 +293,13 @@ test('linha ignorada aparece na barra e o filtro vai para a URL e para a consult
       ),
     )
     .toBe(true)
+})
+
+test('filtra por tag e mantém a série do recorte', async ({ page }) => {
+  await installStub(page)
+  await page.goto('/transactions?tagId=tag-1&month=2026-10')
+
+  await expect(page.getByText('Tag: café')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Totais do filtro' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Saídas por mês' })).toBeVisible()
 })

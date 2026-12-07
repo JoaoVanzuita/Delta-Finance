@@ -1,4 +1,4 @@
-import { categoriesApi, type Category } from '@/lib/api/finance'
+import { categoriesApi, tagsApi, type Category, type Tag } from '@/lib/api/finance'
 import { useMemo, useRef, useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -18,7 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { CategoryIcon } from '@/features/categories/CategoryIcon'
 import { ApiError } from '@/lib/api/problem'
 import { plural } from '@/lib/format'
-import { invalidateCategoryViews } from '@/lib/invalidation'
+import { invalidateCategoryViews, invalidateTagViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/cn'
 
@@ -152,6 +152,8 @@ export function CategoriesPage({ embedded = false }: { readonly embedded?: boole
           Nenhuma categoria corresponde a “{search.trim()}”. Limpe a busca para ver todas.
         </p>
       ) : null}
+
+      <TagsSection />
 
       {groups.map((group) => (
         <section
@@ -442,6 +444,258 @@ function DeactivateCategoryDialog({
           </Select>
         </Field>
       </div>
+    </Dialog>
+  )
+}
+
+function TagsSection() {
+  const queryClient = useQueryClient()
+  const tagsQuery = useQuery({
+    queryKey: queryKeys.tagsIncludingArchived,
+    queryFn: () => tagsApi.tags(true),
+  })
+  const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<Tag | null>(null)
+  const [deleting, setDeleting] = useState<Tag | null>(null)
+  const tags = tagsQuery.data?.tags ?? []
+
+  return (
+    <section aria-labelledby="tags-title" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="tags-title" className="text-section-title font-semibold text-ink">
+            Tags
+          </h2>
+          <p className="text-body-sm text-ink-muted">
+            Rótulos livres para marcar lançamentos entre categorias, como “café” e “trabalho”.
+          </p>
+        </div>
+        <Button type="button" variant="secondary" onClick={() => setCreating(true)}>
+          Nova tag
+        </Button>
+      </div>
+      {tagsQuery.isError ? (
+        <Alert variant="danger" title="Não foi possível carregar as tags">
+          Tente novamente em instantes.
+        </Alert>
+      ) : null}
+      {tagsQuery.isSuccess && tags.length === 0 ? (
+        <p className="rounded-card border border-dashed border-line-strong bg-surface p-5 text-body-sm text-ink-muted">
+          Nenhuma tag cadastrada. Crie “café” para somar compras de categorias diferentes.
+        </p>
+      ) : null}
+      {tags.length > 0 ? (
+        <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+          {tags.map((tag) => (
+            <li key={tag.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
+              <span
+                aria-hidden="true"
+                className="size-3 rounded-full"
+                style={{ backgroundColor: tag.color }}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-body-sm font-medium text-ink">{tag.name}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-1">
+                  <Badge variant="neutral">{tag.color}</Badge>
+                  {tag.archivedAt ? <Badge variant="warning">Arquivada</Badge> : null}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 sm:ml-auto">
+                <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(tag)}>
+                  Editar
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={async () => {
+                    await tagsApi.updateTag(tag.id, { archived: !tag.archivedAt })
+                    await invalidateTagViews(queryClient)
+                  }}
+                >
+                  {tag.archivedAt ? 'Reativar' : 'Arquivar'}
+                </Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setDeleting(tag)}>
+                  Excluir
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {creating ? (
+        <TagFormDialog
+          onClose={() => setCreating(false)}
+          onSaved={() => {
+            setCreating(false)
+            void invalidateTagViews(queryClient)
+          }}
+        />
+      ) : null}
+      {editing ? (
+        <TagFormDialog
+          tag={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null)
+            void invalidateTagViews(queryClient)
+          }}
+        />
+      ) : null}
+      {deleting ? (
+        <DeleteTagDialog
+          tag={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            setDeleting(null)
+            void invalidateTagViews(queryClient)
+          }}
+        />
+      ) : null}
+    </section>
+  )
+}
+
+function TagFormDialog({
+  tag,
+  onClose,
+  onSaved,
+}: {
+  readonly tag?: Tag
+  readonly onClose: () => void
+  readonly onSaved: () => void
+}) {
+  const [name, setName] = useState(tag?.name ?? '')
+  const [color, setColor] = useState(tag?.color ?? '#64748B')
+  const [archived, setArchived] = useState(Boolean(tag?.archivedAt))
+  const [error, setError] = useState<string | null>(null)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const save = useMutation({
+    mutationFn: () =>
+      tag
+        ? tagsApi.updateTag(tag.id, { name: name.trim(), color, archived })
+        : tagsApi.createTag({ name: name.trim(), color }),
+    onSuccess: onSaved,
+    onError: (caught) => {
+      setError(caught instanceof ApiError ? caught.message : 'Não foi possível salvar a tag.')
+    },
+  })
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={tag ? 'Editar tag' : 'Nova tag'}
+      description="O nome é único entre ativas e arquivadas; excluir libera o nome."
+      size="sm"
+      busy={save.isPending}
+      initialFocusRef={nameRef}
+      footer={
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={save.isPending}>
+            Cancelar
+          </Button>
+          <Button type="submit" form="tag-form" loading={save.isPending} loadingLabel="Salvando…">
+            {tag ? 'Salvar tag' : 'Criar tag'}
+          </Button>
+        </div>
+      }
+    >
+      <form
+        id="tag-form"
+        noValidate
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault()
+          setError(null)
+          if (!name.trim()) {
+            setError('Informe o nome da tag.')
+            return
+          }
+          save.mutate()
+        }}
+      >
+        {error ? <Alert variant="danger">{error}</Alert> : null}
+        <Field id="tag-name" label="Nome" required>
+          <Input
+            ref={nameRef}
+            id="tag-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={60}
+            autoFocus
+          />
+        </Field>
+        <Field id="tag-color" label="Cor">
+          <div className="flex items-center gap-2">
+            <input
+              id="tag-color"
+              type="color"
+              value={color}
+              onChange={(event) => setColor(event.target.value.toUpperCase())}
+              className="h-11 w-16 rounded border border-line bg-surface"
+            />
+            <span className="text-body-sm text-ink-muted">{color}</span>
+          </div>
+        </Field>
+        {tag ? (
+          <label className="flex items-center gap-2 text-body-sm text-ink">
+            <input
+              type="checkbox"
+              checked={archived}
+              onChange={(event) => setArchived(event.target.checked)}
+            />
+            Arquivada
+          </label>
+        ) : null}
+      </form>
+    </Dialog>
+  )
+}
+
+function DeleteTagDialog({
+  tag,
+  onClose,
+  onDeleted,
+}: {
+  readonly tag: Tag
+  readonly onClose: () => void
+  readonly onDeleted: () => void
+}) {
+  const [error, setError] = useState<string | null>(null)
+  const remove = useMutation({
+    mutationFn: () => tagsApi.deleteTag(tag.id),
+    onSuccess: onDeleted,
+    onError: (caught) => {
+      setError(caught instanceof ApiError ? caught.message : 'Não foi possível excluir a tag.')
+    },
+  })
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`Excluir “${tag.name}”`}
+      description="Esta ação remove as associações desta tag e libera o nome. Não altera valores, saldos ou categorias."
+      size="sm"
+      busy={remove.isPending}
+      footer={
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={remove.isPending}>
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            loading={remove.isPending}
+            loadingLabel="Excluindo…"
+            onClick={() => remove.mutate()}
+          >
+            Excluir tag
+          </Button>
+        </div>
+      }
+    >
+      {error ? <Alert variant="danger">{error}</Alert> : null}
     </Dialog>
   )
 }

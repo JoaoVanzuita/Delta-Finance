@@ -42,6 +42,8 @@ public class KeyRotationJob {
           new Field("pluggy_connection", "institution_name"),
           new Field("pluggy_connection", "display_name"),
           new Field("category", "name"),
+          // A rotação da tag regrava apenas o ciphertext no AAD original, sem tocar updated_at.
+          new Field("tag", "name", false),
           new Field("monthly_budget_limit", "limit_amount"),
           new Field("financial_account", "external_account_id"),
           new Field("financial_account", "institution_name"),

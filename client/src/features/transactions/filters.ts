@@ -19,6 +19,7 @@ export interface TransactionFilterState {
   readonly maxAmount?: string
   readonly toConfirm?: string
   readonly excludedFromAnalysis?: string
+  readonly tagId?: string
 }
 
 export function filtersFromSearchParams(params: URLSearchParams): TransactionFilterState {
@@ -48,6 +49,7 @@ export function filtersFromSearchParams(params: URLSearchParams): TransactionFil
         : params.get('excludedFromAnalysis') === 'false'
           ? 'false'
           : undefined,
+    tagId: params.get('tagId') || undefined,
   }
 }
 

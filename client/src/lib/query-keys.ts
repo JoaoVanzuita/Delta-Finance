@@ -53,6 +53,8 @@ export const queryKeys = {
   invoiceItemCorrections: (itemId: string) => ['invoiceItemCorrections', itemId] as const,
 
   categories: ['categories'] as const,
+  tags: ['tags'] as const,
+  tagsIncludingArchived: ['tags', 'archived'] as const,
 
   dashboardSummary: ['dashboard-summary'] as const,
   dashboardCategories: ['dashboard-categories'] as const,

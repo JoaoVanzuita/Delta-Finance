@@ -77,6 +77,41 @@ describe('barra de lote', () => {
     expect(onPreviewExcluded).toHaveBeenCalledWith(false)
   })
 
+  it('oferece adicionar e remover a tag-alvo sem congelar a seleção', async () => {
+    stub()
+    const user = userEvent.setup()
+    const onPreviewTag = vi.fn()
+    renderWithProviders(
+      <BatchToolbar
+        selectedCount={2}
+        totalCount={5}
+        onClear={vi.fn()}
+        onPreview={vi.fn()}
+        onPreviewTag={onPreviewTag}
+        tags={[
+          {
+            id: 'tag-1',
+            name: 'trabalho',
+            color: '#64748B',
+            createdAt: '2026-10-01T12:00:00Z',
+            archivedAt: null,
+          },
+        ]}
+      />,
+    )
+
+    const add = screen.getByRole('button', { name: 'Adicionar tag' })
+    const remove = screen.getByRole('button', { name: 'Remover tag' })
+    expect(add).toBeDisabled()
+    expect(remove).toBeDisabled()
+    await screen.findByRole('option', { name: 'trabalho' })
+    await user.selectOptions(screen.getByLabelText('Tag-alvo'), 'tag-1')
+    await user.click(add)
+    expect(onPreviewTag).toHaveBeenCalledWith('tag-1', true)
+    await user.click(remove)
+    expect(onPreviewTag).toHaveBeenCalledWith('tag-1', false)
+  })
+
   it('seleciona todos os N resultados pelo filtro', async () => {
     stub()
     const user = userEvent.setup()

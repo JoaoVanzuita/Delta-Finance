@@ -296,7 +296,8 @@ public class InvestmentContributionService {
             null,
             null,
             null,
-            List.of(TransactionStatus.POSTED, TransactionStatus.RECONCILED))) {
+            List.of(TransactionStatus.POSTED, TransactionStatus.RECONCILED),
+            null)) {
       UUID connectionId = perimeter.get(transaction.accountId());
       if (connectionId == null || !"BRL".equalsIgnoreCase(transaction.currency())) {
         continue;

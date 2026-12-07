@@ -114,6 +114,8 @@ public class AccountDeletionService {
     deleted +=
         jdbcTemplate.update("delete from monthly_budget_creation_intent where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from monthly_budget_limit where user_id = ?", userId);
+    deleted += jdbcTemplate.update("delete from transaction_tag where user_id = ?", userId);
+    deleted += jdbcTemplate.update("delete from tag where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from category where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from sync_job where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from sync_run where user_id = ?", userId);

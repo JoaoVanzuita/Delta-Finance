@@ -9,6 +9,7 @@ export type CategoryHistory = components['schemas']['CategoryHistory']
 export type CategoryHistoryPage = components['schemas']['CategoryHistoryPage']
 export type ManualTransactionInput = components['schemas']['ManualTransactionRequest']
 export type TransactionCorrectionInput = components['schemas']['TransactionCorrectionRequest']
+export type TransactionTagUpdateInput = components['schemas']['TransactionTagUpdateRequest']
 
 export interface TransactionFilters {
   readonly cursor?: string
@@ -28,6 +29,7 @@ export interface TransactionFilters {
   readonly maxAmount?: string
   readonly toConfirm?: boolean
   readonly excludedFromAnalysis?: boolean
+  readonly tagId?: string
 }
 
 function transactionQuery(filters: TransactionFilters): string {
@@ -50,6 +52,7 @@ function transactionQuery(filters: TransactionFilters): string {
   if (filters.toConfirm) params.set('toConfirm', 'true')
   if (filters.excludedFromAnalysis !== undefined)
     params.set('excludedFromAnalysis', String(filters.excludedFromAnalysis))
+  if (filters.tagId) params.set('tagId', filters.tagId)
   const query = params.toString()
   return query ? `?${query}` : ''
 }
@@ -73,4 +76,6 @@ export const transactionsApi = {
   correctTransaction: (id: string, input: TransactionCorrectionInput) =>
     api.patch<Transaction>(`/transactions/${id}`, input),
   deleteTransaction: (id: string) => api.delete<void>(`/transactions/${id}`),
+  replaceTags: (id: string, tagIds: string[]) =>
+    api.put<Transaction>(`/transactions/${id}/tags`, { tagIds }),
 }

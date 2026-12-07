@@ -962,6 +962,12 @@ paths:
             desmarcadas. Combinável com busca, toConfirm e demais filtros.
           schema:
             type: boolean
+        - name: tagId
+          in: query
+          description: Recorta pela tag indicada; tag inexistente ou de outro titular retorna 404.
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Página de transações.
@@ -1084,6 +1090,12 @@ paths:
             desmarcadas. O resumo usa o recorte completo.
           schema:
             type: boolean
+        - name: tagId
+          in: query
+          description: Recorta pela tag indicada; tag inexistente ou de outro titular retorna 404.
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Totais do recorte. Spending-Revision identifica a projeção usada.
@@ -1500,6 +1512,134 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
       operationId: postCategorizationRulesIdRevert
+  /tags:
+    get:
+      tags:
+        - Tags
+      summary: Lista tags do titular
+      parameters:
+        - name: includeArchived
+          in: query
+          description: Com true, inclui arquivadas para histórico e gestão.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Catálogo do titular.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TagListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      operationId: getTags
+    post:
+      tags:
+        - Tags
+      summary: Cria uma tag
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TagRequest"
+      responses:
+        "201":
+          description: Tag criada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tag"
+        "409":
+          description: Nome já usado no catálogo (código `TAG_NAME_CONFLICT`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+      operationId: postTags
+  /tags/{id}:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    patch:
+      tags:
+        - Tags
+      summary: Edita nome, cor ou arquivamento
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TagUpdateRequest"
+      responses:
+        "200":
+          description: Tag atualizada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tag"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+      operationId: patchTagsId
+    delete:
+      tags:
+        - Tags
+      summary: Exclui a tag e seus vínculos
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Catálogo e vínculos removidos; o nome fica livre.
+        "404":
+          $ref: "#/components/responses/NotFound"
+      operationId: deleteTagsId
+  /transactions/{id}/tags:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    put:
+      tags:
+        - Transactions
+      summary: Substitui integralmente as tags de um lançamento
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionTagUpdateRequest"
+      responses:
+        "200":
+          description: Lançamento com a coleção atual.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Tag arquivada adicionada (código `TAG_ARCHIVED`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+      operationId: putTransactionsIdTags
   /categories:
     get:
       tags:
@@ -2162,6 +2302,12 @@ paths:
             enum:
               - EXPENSE
               - INCOME
+        - name: tagId
+          in: query
+          description: Recorta pela tag indicada; tag inexistente ou de outro titular retorna 404.
+          schema:
+            type: string
+            format: uuid
         - name: view
           in: query
           required: false
@@ -6381,6 +6527,76 @@ components:
           maximum: 31
         creditLimit:
           type: string
+    Tag:
+      type: object
+      required:
+        - id
+        - name
+        - color
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        color:
+          type: string
+          pattern: "^#[0-9A-F]{6}$"
+        createdAt:
+          type: string
+          format: date-time
+        archivedAt:
+          type: [string, "null"]
+          format: date-time
+    TagListResponse:
+      type: object
+      required:
+        - tags
+      properties:
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+    TagRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        color:
+          type: string
+          pattern: "^#[0-9A-F]{6}$"
+          description: Opcional; o padrão neutro é #64748B.
+    TagUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        color:
+          type: string
+          pattern: "^#[0-9A-F]{6}$"
+        archived:
+          type: boolean
+      description: Campo ausente conserva o valor; repetir o estado é no-op.
+    TransactionTagUpdateRequest:
+      type: object
+      required:
+        - tagIds
+      properties:
+        tagIds:
+          type: array
+          description: Lista completa de UUIDs; vazia limpa o conjunto.
+          items:
+            type: string
+            format: uuid
     Transaction:
       type: object
       required:
@@ -6447,6 +6663,11 @@ components:
           type: boolean
           description: Preferência pessoal; true retira a transação e seus espelhos
             das análises sem alterar extrato, saldo ou fatura.
+        tags:
+          type: array
+          description: Chips do lançamento; vazio quando não há associação.
+          items:
+            $ref: "#/components/schemas/Tag"
         notes:
           type: string
           maxLength: 2000
@@ -6900,6 +7121,8 @@ components:
             - ALL_FILTER
             - RULE
             - SET_EXCLUDED
+            - ADD_TAG
+            - REMOVE_TAG
         categoryId:
           type: string
           format: uuid
@@ -6967,6 +7190,14 @@ components:
         excludedFromAnalysis:
           type: boolean
           description: Filtro da marca de análise no modo ALL_FILTER.
+        tagId:
+          type: string
+          format: uuid
+          description: Filtro por tag aplicado à seleção e aos modos legados.
+        targetTagId:
+          type: string
+          format: uuid
+          description: Tag-alvo obrigatória em ADD_TAG/REMOVE_TAG.
     CategoryBatchItem:
       type: object
       properties:
@@ -7020,6 +7251,9 @@ components:
         previousExcludedFromAnalysis:
           type: boolean
           description: Estado da marca antes do lote SET_EXCLUDED; ausente nos modos de categoria.
+        previousTagPresent:
+          type: boolean
+          description: Presença do vínculo-alvo antes do lote de tag; ausente nos demais modos.
     CategoryBatchItemPage:
       type: object
       required:
@@ -7087,6 +7321,10 @@ components:
         targetExcludedFromAnalysis:
           type: boolean
           description: Alvo do modo SET_EXCLUDED; ausente nos lotes de categoria.
+        targetTagId:
+          type: string
+          format: uuid
+          description: Alvo dos lotes ADD_TAG/REMOVE_TAG; ausente nos demais modos.
         ruleId:
           type: string
           format: uuid
