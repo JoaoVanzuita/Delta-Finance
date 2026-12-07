@@ -91,7 +91,7 @@ class ReportEntryAssembler {
   }
 
   List<ReportEntry> entries(UUID userId, ResolvedReportQuery resolved) {
-    return entries(userId, resolved, date -> resolved.from());
+    return entries(userId, resolved, date -> resolved.from(), calendarFor(userId, resolved));
   }
 
   /**
@@ -99,12 +99,35 @@ class ReportEntryAssembler {
    * cada mês da janela feche com a leitura do próprio mês.
    */
   List<ReportEntry> monthlyEntries(UUID userId, ResolvedReportQuery resolved) {
-    return entries(userId, resolved, date -> date.withDayOfMonth(1));
+    return entries(userId, resolved, date -> date.withDayOfMonth(1), calendarFor(userId, resolved));
+  }
+
+  /** Entradas e exclusões da mesma leitura compartilham o calendário de faturas. */
+  record Analysis(List<ReportEntry> entries, List<SpendingExclusion> exclusions) {}
+
+  Analysis analyze(UUID userId, ResolvedReportQuery resolved) {
+    AnalysisCalendar calendar = calendarFor(userId, resolved);
+    return new Analysis(
+        entries(userId, resolved, date -> resolved.from(), calendar),
+        exclusions(userId, resolved, calendar));
+  }
+
+  private AnalysisCalendar calendarFor(UUID userId, ResolvedReportQuery resolved) {
+    Set<UUID> creditCardAccounts = new HashSet<>();
+    for (AccountView account : resolved.accounts()) {
+      if ("CREDIT".equals(account.type())) {
+        creditCardAccounts.add(account.id());
+      }
+    }
+    return calendar(userId, resolved, creditCardAccounts);
   }
 
   /** {@code capWindow} agrupa as datas de análise em que cada teto de abatimento vale. */
   private List<ReportEntry> entries(
-      UUID userId, ResolvedReportQuery resolved, UnaryOperator<LocalDate> capWindow) {
+      UUID userId,
+      ResolvedReportQuery resolved,
+      UnaryOperator<LocalDate> capWindow,
+      AnalysisCalendar calendar) {
     List<ReportEntry> entries = new ArrayList<>();
     List<InvoiceReportItem> decreases = new ArrayList<>();
     Map<UUID, BigDecimal> remainingReductions = new HashMap<>();
@@ -115,7 +138,6 @@ class ReportEntryAssembler {
         creditCardAccounts.add(account.id());
       }
     }
-    AnalysisCalendar calendar = calendar(userId, resolved, creditCardAccounts);
     Set<UUID> installmentTransactionIds = invoiceReportingService.installmentTransactionIds(userId);
     Set<UUID> investmentFlowTransactions = investmentFlowTransactions(userId, resolved);
     Set<UUID> paymentSourceTransactions = new HashSet<>();
@@ -154,6 +176,10 @@ class ReportEntryAssembler {
             EFFECTIVE_STATUSES)) {
       AnalysisDate analysisDate = calendar.of(transaction);
       if (!calendar.inPeriod(analysisDate.date())) {
+        continue;
+      }
+      // A escolha pessoal retira a origem e, abaixo, seus espelhos antes de qualquer soma.
+      if (transaction.excludedFromAnalysis()) {
         continue;
       }
       // O débito que paga um cartão fora do recorte costuma estar classificado como
@@ -200,6 +226,10 @@ class ReportEntryAssembler {
         // A categoria acompanha a compra efetiva após qualquer reclassificação, sem regravar o
         // crédito e sem herdar a categoria antiga gravada no estorno.
         effectiveCategory = original == null ? null : original.categoryId();
+        if (original != null && original.excludedFromAnalysis()) {
+          // Marcar a compra impede que o crédito vinculado abata outras despesas.
+          continue;
+        }
         direction = Direction.EXPENSE_REDUCTION;
         reportAmount = amount.abs();
         BigDecimal remaining = remainingReductions.get(relatedId);
@@ -365,18 +395,24 @@ class ReportEntryAssembler {
   }
 
   List<SpendingExclusion> exclusions(UUID userId, ResolvedReportQuery resolved) {
+    return exclusions(userId, resolved, calendarFor(userId, resolved));
+  }
+
+  private List<SpendingExclusion> exclusions(
+      UUID userId, ResolvedReportQuery resolved, AnalysisCalendar calendar) {
     List<SpendingExclusion> exclusions = new ArrayList<>();
     Set<UUID> investmentFlowTransactions = investmentFlowTransactions(userId, resolved);
     List<InvoicePaymentReport> payments =
         invoiceReportingService.paymentsForReporting(
             userId, resolved.from(), resolved.toExclusive(), singleAccountId(resolved));
     Map<UUID, InvoicePaymentReport> paymentsByTransaction = new HashMap<>();
+    // A data de análise manda: uma compra de cartão lançada antes do período conta no vencimento
+    // da fatura e precisa explicar sua exclusão no mesmo recorte das entradas.
     List<TransactionView> periodTransactions =
-        transactionQueryService.listForReporting(
+        candidates(
             userId,
-            resolved.from(),
-            resolved.toExclusive(),
-            singleAccountId(resolved),
+            resolved,
+            calendar,
             null,
             null,
             null,
@@ -400,6 +436,9 @@ class ReportEntryAssembler {
     }
 
     for (TransactionView transaction : periodTransactions) {
+      if (!calendar.inPeriod(calendar.of(transaction).date())) {
+        continue;
+      }
       if (!accountIncluded(resolved, transaction.accountId())) {
         continue;
       }
@@ -495,6 +534,10 @@ class ReportEntryAssembler {
       ResolvedReportQuery resolved,
       Set<UUID> investmentFlowTransactions,
       Map<UUID, InvoicePaymentReport> paymentsByTransaction) {
+    if (transaction.excludedFromAnalysis()) {
+      // A marca explícita tem precedência sobre os demais motivos do mesmo recorte.
+      return "IGNORED_BY_USER";
+    }
     if (transaction.status().equals(TransactionStatus.SOURCE_REMOVED.name())) {
       return "SOURCE_REMOVED";
     }
@@ -623,6 +666,7 @@ class ReportEntryAssembler {
         candidates(userId, resolved, calendar, null, null, null, EFFECTIVE_STATUSES)) {
       if (!calendar.inPeriod(calendar.of(transaction).date())
           || !accountIncluded(resolved, transaction.accountId())
+          || transaction.excludedFromAnalysis()
           || !"BRL".equalsIgnoreCase(transaction.currency())
           || "TRANSFER".equals(transaction.type())
           || (transaction.categoryId() != null
@@ -684,6 +728,9 @@ class ReportEntryAssembler {
 
   private boolean isExpensePaymentIncluded(
       TransactionView transaction, ResolvedReportQuery resolved) {
+    if (transaction.excludedFromAnalysis()) {
+      return false;
+    }
     BigDecimal amount = MoneyAggregator.parse(transaction.amount());
     return accountIncluded(resolved, transaction.accountId())
         && "BRL".equalsIgnoreCase(transaction.currency())
@@ -776,6 +823,10 @@ class ReportEntryAssembler {
           continue;
         }
         parents.put(item.transactionId(), parent);
+      }
+      if (parent.excludedFromAnalysis()) {
+        // Parcelas acompanham a escolha da compra de origem em cada mês de vencimento.
+        continue;
       }
       if (resolved.categoryId() != null
           && !java.util.Objects.equals(parent.categoryId(), effectiveCategoryId)) {
@@ -1063,6 +1114,9 @@ class ReportEntryAssembler {
   }
 
   boolean isTransactionIncluded(TransactionView transaction, ResolvedReportQuery resolved) {
+    if (transaction.excludedFromAnalysis()) {
+      return false;
+    }
     if (!accountIncluded(resolved, transaction.accountId())) {
       return false;
     }

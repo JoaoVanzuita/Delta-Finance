@@ -48,7 +48,7 @@ type BatchFixture = Omit<typeof BATCH, 'sample'> & {
 }
 
 function stub(batch: BatchFixture = BATCH) {
-  const mock = vi.fn((url: string) => {
+  const mock = vi.fn((url: string, _init?: RequestInit) => {
     if (url.includes('/preview')) return jsonResponse(batch)
     if (url.endsWith('/apply'))
       return jsonResponse({
@@ -150,6 +150,48 @@ describe('preview de lote', () => {
     expect(await screen.findByText('APPLIED')).toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/batch-1/items'))).toBe(true)
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/batch-2/items'))).toBe(false)
+  })
+
+  it('mostra o alvo de análise, o já no alvo e envia o estado pretendido', async () => {
+    const analysisBatch = {
+      ...BATCH,
+      mode: 'SET_EXCLUDED',
+      categoryId: null,
+      categoryName: null,
+      targetExcludedFromAnalysis: true,
+      affectedCount: 1,
+      protectedCount: 1,
+      sample: [
+        { ...BATCH.sample[0], previousExcludedFromAnalysis: false },
+        {
+          ...BATCH.sample[0],
+          transactionId: 'tx-2',
+          description: 'Já ignorada',
+          result: 'IGNORED_PROTECTED',
+          errorCode: 'ALREADY_IN_STATE',
+          previousExcludedFromAnalysis: true,
+        },
+      ],
+    } as unknown as BatchFixture
+    const fetchMock = stub(analysisBatch)
+    renderWithProviders(
+      <BatchPreviewDialog
+        open
+        request={{
+          mode: 'SET_EXCLUDED',
+          targetExcludedFromAnalysis: true,
+          selectionMode: 'SELECTION',
+          transactionIds: ['tx-1', 'tx-2'],
+        }}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByText(/Estado: ignorar nas análises/)).toBeInTheDocument()
+    expect(screen.getByText('Já nesse estado')).toBeInTheDocument()
+    expect(screen.getByText(/análise anterior: incluída/)).toBeInTheDocument()
+    const previewCall = fetchMock.mock.calls.find(([url]) => String(url).includes('/preview'))
+    expect(String(previewCall?.[1]?.body)).toContain('"targetExcludedFromAnalysis":true')
   })
 
   it('desfaz dentro da janela e mostra o resultado', async () => {

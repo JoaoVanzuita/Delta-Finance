@@ -18,6 +18,7 @@ export interface TransactionFilterState {
   readonly minAmount?: string
   readonly maxAmount?: string
   readonly toConfirm?: string
+  readonly excludedFromAnalysis?: string
 }
 
 export function filtersFromSearchParams(params: URLSearchParams): TransactionFilterState {
@@ -41,6 +42,12 @@ export function filtersFromSearchParams(params: URLSearchParams): TransactionFil
     minAmount: params.get('minAmount') || undefined,
     maxAmount: params.get('maxAmount') || undefined,
     toConfirm: params.get('toConfirm') === 'true' ? 'true' : undefined,
+    excludedFromAnalysis:
+      params.get('excludedFromAnalysis') === 'true'
+        ? 'true'
+        : params.get('excludedFromAnalysis') === 'false'
+          ? 'false'
+          : undefined,
   }
 }
 
@@ -65,6 +72,12 @@ export function effectiveTransactionFilters(filters: TransactionFilterState) {
     q: filters.q?.trim() || undefined,
     prefix: filters.prefix !== 'false',
     toConfirm: filters.toConfirm === 'true',
+    excludedFromAnalysis:
+      filters.excludedFromAnalysis === 'true'
+        ? true
+        : filters.excludedFromAnalysis === 'false'
+          ? false
+          : undefined,
     uncategorized: filters.uncategorized === 'true',
     minAmount: filters.minAmount ? normalizeAmountInput(filters.minAmount) : undefined,
     maxAmount: filters.maxAmount ? normalizeAmountInput(filters.maxAmount) : undefined,

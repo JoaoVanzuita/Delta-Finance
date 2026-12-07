@@ -106,6 +106,40 @@ public class TransactionQueryService {
       BigDecimal minAmount,
       BigDecimal maxAmount,
       boolean toConfirm) {
+    return list(
+        userId,
+        pageRequest,
+        accountId,
+        categoryId,
+        uncategorized,
+        status,
+        type,
+        source,
+        from,
+        to,
+        currency,
+        minAmount,
+        maxAmount,
+        toConfirm,
+        null);
+  }
+
+  public CursorPage<TransactionView> list(
+      UUID userId,
+      PageRequest pageRequest,
+      UUID accountId,
+      UUID categoryId,
+      boolean uncategorized,
+      String status,
+      String type,
+      String source,
+      LocalDate from,
+      LocalDate to,
+      String currency,
+      BigDecimal minAmount,
+      BigDecimal maxAmount,
+      boolean toConfirm,
+      Boolean excludedFromAnalysis) {
     if (toConfirm) {
       return listReviewable(
           userId,
@@ -120,7 +154,8 @@ public class TransactionQueryService {
           to,
           currency,
           minAmount,
-          maxAmount);
+          maxAmount,
+          excludedFromAnalysis);
     }
     validateAmountRange(minAmount, maxAmount);
     Cursor cursor = decode(pageRequest.cursor());
@@ -144,6 +179,7 @@ public class TransactionQueryService {
                   fromInclusive,
                   toInclusive,
                   currency,
+                  excludedFromAnalysis,
                   org.springframework.data.domain.PageRequest.of(0, pageRequest.limit() + 1))
               : transactionRepository.findPageAfter(
                   userId,
@@ -156,6 +192,7 @@ public class TransactionQueryService {
                   fromInclusive,
                   toInclusive,
                   currency,
+                  excludedFromAnalysis,
                   cursor.postedOn(),
                   cursor.id(),
                   org.springframework.data.domain.PageRequest.of(0, pageRequest.limit() + 1));
@@ -182,6 +219,7 @@ public class TransactionQueryService {
                   fromInclusive,
                   toInclusive,
                   currency,
+                  excludedFromAnalysis,
                   org.springframework.data.domain.PageRequest.of(0, fetchSize))
               : transactionRepository.findPageAfter(
                   userId,
@@ -194,6 +232,7 @@ public class TransactionQueryService {
                   fromInclusive,
                   toInclusive,
                   currency,
+                  excludedFromAnalysis,
                   scan.postedOn(),
                   scan.id(),
                   org.springframework.data.domain.PageRequest.of(0, fetchSize));
@@ -238,6 +277,36 @@ public class TransactionQueryService {
       String currency,
       BigDecimal minAmount,
       BigDecimal maxAmount) {
+    return count(
+        userId,
+        accountId,
+        categoryId,
+        uncategorized,
+        status,
+        type,
+        source,
+        from,
+        to,
+        currency,
+        minAmount,
+        maxAmount,
+        null);
+  }
+
+  public long count(
+      UUID userId,
+      UUID accountId,
+      UUID categoryId,
+      boolean uncategorized,
+      String status,
+      String type,
+      String source,
+      LocalDate from,
+      LocalDate to,
+      String currency,
+      BigDecimal minAmount,
+      BigDecimal maxAmount,
+      Boolean excludedFromAnalysis) {
     validateAmountRange(minAmount, maxAmount);
     TransactionStatus parsedStatus = parse(TransactionStatus.class, status, "status");
     TransactionType parsedType = parse(TransactionType.class, type, "type");
@@ -255,7 +324,8 @@ public class TransactionQueryService {
           parsedSource,
           fromInclusive,
           toInclusive,
-          currency);
+          currency,
+          excludedFromAnalysis);
     }
 
     // A faixa de valor é cifrada: para oferecer "selecionar todos os N" também nesse filtro,
@@ -276,6 +346,7 @@ public class TransactionQueryService {
                   fromInclusive,
                   toInclusive,
                   currency,
+                  excludedFromAnalysis,
                   org.springframework.data.domain.PageRequest.of(0, PageRequest.MAX_LIMIT))
               : transactionRepository.findPageAfter(
                   userId,
@@ -288,6 +359,7 @@ public class TransactionQueryService {
                   fromInclusive,
                   toInclusive,
                   currency,
+                  excludedFromAnalysis,
                   scan.postedOn(),
                   scan.id(),
                   org.springframework.data.domain.PageRequest.of(0, PageRequest.MAX_LIMIT));
@@ -322,6 +394,36 @@ public class TransactionQueryService {
       String currency,
       BigDecimal minAmount,
       BigDecimal maxAmount) {
+    return countReviewable(
+        userId,
+        accountId,
+        categoryId,
+        uncategorized,
+        status,
+        type,
+        source,
+        from,
+        to,
+        currency,
+        minAmount,
+        maxAmount,
+        null);
+  }
+
+  public long countReviewable(
+      UUID userId,
+      UUID accountId,
+      UUID categoryId,
+      boolean uncategorized,
+      String status,
+      String type,
+      String source,
+      LocalDate from,
+      LocalDate to,
+      String currency,
+      BigDecimal minAmount,
+      BigDecimal maxAmount,
+      Boolean excludedFromAnalysis) {
     return reviewableTransactions(
             userId,
             accountId,
@@ -334,7 +436,8 @@ public class TransactionQueryService {
             to,
             currency,
             minAmount,
-            maxAmount)
+            maxAmount,
+            excludedFromAnalysis)
         .size();
   }
 
@@ -351,7 +454,8 @@ public class TransactionQueryService {
       LocalDate to,
       String currency,
       BigDecimal minAmount,
-      BigDecimal maxAmount) {
+      BigDecimal maxAmount,
+      Boolean excludedFromAnalysis) {
     List<Transaction> all =
         reviewableTransactions(
             userId,
@@ -365,7 +469,8 @@ public class TransactionQueryService {
             to,
             currency,
             minAmount,
-            maxAmount);
+            maxAmount,
+            excludedFromAnalysis);
     Cursor cursor = decode(pageRequest.cursor());
     List<Transaction> rows =
         all.stream()
@@ -393,7 +498,8 @@ public class TransactionQueryService {
       LocalDate to,
       String currency,
       BigDecimal minAmount,
-      BigDecimal maxAmount) {
+      BigDecimal maxAmount,
+      Boolean excludedFromAnalysis) {
     validateAmountRange(minAmount, maxAmount);
     Set<UUID> ids = matchingService.reviewableTransactionIds(userId);
     if (ids.isEmpty()) {
@@ -409,6 +515,8 @@ public class TransactionQueryService {
                 (accountId == null || accountId.equals(transaction.getAccountId()))
                     && (categoryId == null || categoryId.equals(transaction.getCategoryId()))
                     && (!uncategorized || transaction.getCategoryId() == null)
+                    && (excludedFromAnalysis == null
+                        || excludedFromAnalysis == transaction.isExcludedFromAnalysis())
                     && (parsedStatus == null || parsedStatus == transaction.getStatus())
                     && (parsedType == null || parsedType == transaction.getType())
                     && (parsedSource == null || parsedSource == transaction.getSource())

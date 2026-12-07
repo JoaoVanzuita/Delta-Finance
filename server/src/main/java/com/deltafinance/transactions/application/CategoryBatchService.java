@@ -154,9 +154,17 @@ public class CategoryBatchService {
   public CategoryBatchView preview(UUID userId, CategoryBatchPreviewRequest request) {
     requireEnabled();
     BatchMode mode = parseMode(request.mode());
+    boolean excludedMode = mode == BatchMode.SET_EXCLUDED;
     UUID targetCategoryId = request.categoryId();
     UUID ruleId = null;
     Integer ruleDefinitionVersion = null;
+    Boolean targetExcluded = request.targetExcludedFromAnalysis();
+    if (excludedMode) {
+      validateExcludedPreview(userId, request);
+    } else if (request.targetExcludedFromAnalysis() != null) {
+      throw new ValidationException(
+          "targetExcludedFromAnalysis", "O alvo de análise só é aceito no modo SET_EXCLUDED.");
+    }
     if (mode == BatchMode.RULE) {
       if (request.ruleId() == null) {
         throw new ValidationException("ruleId", "Informe a regra do lote.");
@@ -169,11 +177,13 @@ public class CategoryBatchService {
       ruleId = rule.getId();
       ruleDefinitionVersion = rule.getDefinitionVersion();
     }
-    if (targetCategoryId == null) {
+    if (!excludedMode && targetCategoryId == null) {
       throw new ValidationException("categoryId", "Informe a categoria de destino.");
     }
     Category targetCategory =
-        categoryService.requireActiveForCategorization(userId, targetCategoryId);
+        excludedMode
+            ? null
+            : categoryService.requireActiveForCategorization(userId, targetCategoryId);
     String similarityCriterion =
         mode == BatchMode.SIMILAR ? similarityCriterion(userId, request) : null;
     SearchCoverage coverage = null;
@@ -227,8 +237,14 @@ public class CategoryBatchService {
       boolean override = transaction.getCategorySource() == CategorySource.USER_OVERRIDE;
       // Uma regra automática nunca pode reclassificar um override manual, nem com inclusão
       // explícita; a inclusão protegida vale apenas para lotes manuais (FR-053/INV-FIN-007).
-      boolean isProtected = override && (mode == BatchMode.RULE || !includeProtected);
-      String errorCode = override ? "USER_OVERRIDE" : null;
+      boolean isProtected =
+          excludedMode
+              ? transaction.isExcludedFromAnalysis() == Boolean.TRUE.equals(targetExcluded)
+              : override && (mode == BatchMode.RULE || !includeProtected);
+      String errorCode =
+          excludedMode
+              ? isProtected ? "ALREADY_IN_STATE" : null
+              : override ? "USER_OVERRIDE" : null;
       String description = description(userId, transaction);
       knownTransactions.put(transaction.getId(), transaction);
       if (transaction.getCurrency() != null) {
@@ -277,7 +293,7 @@ public class CategoryBatchService {
           errorCode = ErrorCode.RULE_ALREADY_APPLIED;
         }
       }
-      if (!isProtected) {
+      if (!isProtected && !excludedMode) {
         try {
           natureGuard.validateForTransaction(targetCategory, transaction, description);
         } catch (ApiException conflict) {
@@ -302,6 +318,7 @@ public class CategoryBatchService {
               transaction.getCategorySource(),
               transaction.getCategoryRuleId(),
               transaction.getCategoryRuleVersion(),
+              excludedMode ? transaction.isExcludedFromAnalysis() : null,
               transaction.getVersion(),
               isProtected ? BatchItemResult.IGNORED_PROTECTED : BatchItemResult.PENDING));
       if (isProtected && errorCode != null) {
@@ -321,6 +338,7 @@ public class CategoryBatchService {
             targetCategoryId,
             ruleId,
             ruleDefinitionVersion,
+            targetExcluded,
             candidateCount,
             affected,
             protectedCount,
@@ -338,6 +356,7 @@ public class CategoryBatchService {
               item.getPreviousCategorySource(),
               item.getPreviousRuleId(),
               item.getPreviousRuleVersion(),
+              item.getPreviousExcludedFromAnalysis(),
               item.getExpectedVersion(),
               item.getResult());
       if (item.getErrorCode() != null) {
@@ -391,6 +410,7 @@ public class CategoryBatchService {
                 : item.getPreviousCategorySource().name(),
             item.getPreviousRuleId(),
             item.getPreviousRuleVersion(),
+            item.getPreviousExcludedFromAnalysis(),
             item.getExpectedVersion(),
             item.getAppliedCategoryId(),
             item.getResult().name(),
@@ -404,9 +424,10 @@ public class CategoryBatchService {
         """
         insert into categorization_batch_item
           (id, batch_id, user_id, transaction_id, previous_category_id, previous_category_source,
-           previous_rule_id, previous_rule_version, expected_version, applied_category_id, result,
+           previous_rule_id, previous_rule_version, previous_excluded_from_analysis,
+           expected_version, applied_category_id, result,
            error_code, created_at, updated_at, version)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         args);
   }
@@ -508,7 +529,9 @@ public class CategoryBatchService {
       markExpired(userId, batchId);
       throw new ConflictException(ErrorCode.BATCH_EXPIRED, "O preview expirou. Gere outro.");
     }
-    categoryService.requireActiveForCategorization(userId, batch.getCategoryId());
+    if (batch.getMode() != BatchMode.SET_EXCLUDED) {
+      categoryService.requireActiveForCategorization(userId, batch.getCategoryId());
+    }
     if (batch.getMode() == BatchMode.RULE) {
       com.deltafinance.transactions.domain.CategorizationRule rule =
           ruleRepository
@@ -626,6 +649,33 @@ public class CategoryBatchService {
                         batch.getRuleId(),
                         batch.getRuleDefinitionVersion())) {
                   item.markApplied(batch.getCategoryId(), transaction.getVersion());
+                  itemRepository.save(item);
+                  return ApplyOutcome.APPLIED;
+                }
+                if (batch.getMode() == BatchMode.SET_EXCLUDED) {
+                  if (transaction.getStatus() == TransactionStatus.SOURCE_REMOVED) {
+                    item.markFailed("SOURCE_REMOVED");
+                    itemRepository.save(item);
+                    return ApplyOutcome.FAILED;
+                  }
+                  boolean target = Boolean.TRUE.equals(batch.getTargetExcludedFromAnalysis());
+                  boolean previous = transaction.isExcludedFromAnalysis();
+                  if (previous == target) {
+                    item.markApplied(null, transaction.getVersion());
+                    itemRepository.save(item);
+                    return ApplyOutcome.APPLIED;
+                  }
+                  transaction.setExcludedFromAnalysis(target);
+                  transaction.markEdited("excludedFromAnalysis");
+                  transactionRepository.saveAndFlush(transaction);
+                  recordExcludedCorrection(
+                      userId,
+                      transaction.getId(),
+                      previous,
+                      target,
+                      CorrectionOrigin.BATCH,
+                      batch.getId());
+                  item.markApplied(null, transaction.getVersion());
                   itemRepository.save(item);
                   return ApplyOutcome.APPLIED;
                 }
@@ -813,14 +863,37 @@ public class CategoryBatchService {
         continue;
       }
       Transaction transaction = transactions.get(item.getTransactionId());
-      CategorySource appliedSource =
-          batch.getMode() == BatchMode.RULE
-              ? CategorySource.USER_RULE
-              : CategorySource.USER_OVERRIDE;
       boolean versionChanged =
           transaction != null
               && item.getAppliedVersion() != null
               && !item.getAppliedVersion().equals(transaction.getVersion());
+      if (batch.getMode() == BatchMode.SET_EXCLUDED) {
+        boolean target = Boolean.TRUE.equals(batch.getTargetExcludedFromAnalysis());
+        boolean stillApplied =
+            transaction != null
+                && !versionChanged
+                && transaction.isExcludedFromAnalysis() == target;
+        if (!stillApplied) {
+          item.markUndoSkipped(versionChanged ? "TRANSACTION_CHANGED" : "ANALYSIS_CHANGED");
+          skipped++;
+          itemRepository.save(item);
+          continue;
+        }
+        boolean previous = Boolean.TRUE.equals(item.getPreviousExcludedFromAnalysis());
+        transaction.setExcludedFromAnalysis(previous);
+        transaction.markEdited("excludedFromAnalysis");
+        transactionRepository.saveAndFlush(transaction);
+        recordExcludedCorrection(
+            userId, transaction.getId(), target, previous, CorrectionOrigin.BATCH_UNDO, batchId);
+        item.markReverted();
+        reverted++;
+        itemRepository.save(item);
+        continue;
+      }
+      CategorySource appliedSource =
+          batch.getMode() == BatchMode.RULE
+              ? CategorySource.USER_RULE
+              : CategorySource.USER_OVERRIDE;
       boolean stillApplied =
           transaction != null
               && !versionChanged
@@ -931,7 +1004,57 @@ public class CategoryBatchService {
       case ALL_FILTER -> filter(userId, request);
       case SIMILAR -> similar(userId, request);
       case RULE -> byRule(userId, request);
+      case SET_EXCLUDED -> excludedCandidates(userId, request);
     };
+  }
+
+  private void validateExcludedPreview(UUID userId, CategoryBatchPreviewRequest request) {
+    if (request.targetExcludedFromAnalysis() == null) {
+      throw new ValidationException(
+          "targetExcludedFromAnalysis", "Informe o estado pretendido nas análises.");
+    }
+    if (request.categoryId() != null
+        || request.ruleId() != null
+        || request.referenceTransactionId() != null) {
+      throw new ValidationException(
+          "mode", "O modo SET_EXCLUDED não aceita categoria, regra ou transação de referência.");
+    }
+    String selectionMode = request.selectionMode();
+    if (selectionMode == null || selectionMode.isBlank()) {
+      throw new ValidationException("selectionMode", "Informe SELECTION ou ALL_FILTER.");
+    }
+    String normalized = selectionMode.strip().toUpperCase(java.util.Locale.ROOT);
+    if (!"SELECTION".equals(normalized) && !"ALL_FILTER".equals(normalized)) {
+      throw new ValidationException("selectionMode", "Use SELECTION ou ALL_FILTER.");
+    }
+    if ("SELECTION".equals(normalized)) {
+      if (request.transactionIds() == null || request.transactionIds().isEmpty()) {
+        throw new ValidationException("transactionIds", "Selecione ao menos uma transação.");
+      }
+      if (request.excludedTransactionIds() != null && !request.excludedTransactionIds().isEmpty()) {
+        throw new ValidationException(
+            "excludedTransactionIds", "Exceções só valem para toda a lista filtrada.");
+      }
+    } else if (request.transactionIds() != null && !request.transactionIds().isEmpty()) {
+      throw new ValidationException(
+          "transactionIds", "Selecione por IDs ou por filtro, não ambos.");
+    }
+  }
+
+  private List<Transaction> excludedCandidates(UUID userId, CategoryBatchPreviewRequest request) {
+    String selectionMode = request.selectionMode().strip().toUpperCase(java.util.Locale.ROOT);
+    if ("SELECTION".equals(selectionMode)) {
+      List<UUID> ids = request.transactionIds().stream().distinct().toList();
+      List<Transaction> all = transactionRepository.findByUserIdAndIdIn(userId, ids);
+      if (all.size() != ids.size()) {
+        // ID inexistente e ID de outro titular produzem a mesma resposta.
+        throw new NotFoundException();
+      }
+      return all.stream()
+          .filter(transaction -> transaction.getStatus() != TransactionStatus.SOURCE_REMOVED)
+          .toList();
+    }
+    return filter(userId, request);
   }
 
   private List<Transaction> byRule(UUID userId, CategoryBatchPreviewRequest request) {
@@ -1018,6 +1141,10 @@ public class CategoryBatchService {
     if (currency != null) {
       sql.append(" and t.currency = ?");
       args.add(currency);
+    }
+    if (request.excludedFromAnalysis() != null) {
+      sql.append(" and t.excluded_from_analysis = ?");
+      args.add(request.excludedFromAnalysis());
     }
     List<UUID> excluded =
         request.excludedTransactionIds() == null
@@ -1352,6 +1479,33 @@ public class CategoryBatchService {
     correctionRepository.save(correction);
   }
 
+  private void recordExcludedCorrection(
+      UUID userId,
+      UUID transactionId,
+      boolean previous,
+      boolean next,
+      CorrectionOrigin origin,
+      UUID batchId) {
+    UUID correctionId = UUID.randomUUID();
+    TransactionCorrection correction =
+        new TransactionCorrection(
+            correctionId,
+            userId,
+            transactionId,
+            "excludedFromAnalysis",
+            encryptCorrectionValue(correctionId, userId, "old_value", Boolean.toString(previous)),
+            encryptCorrectionValue(correctionId, userId, "new_value", Boolean.toString(next)),
+            clock.now());
+    correction.withOriginAndBatch(origin, batchId);
+    correctionRepository.save(correction);
+  }
+
+  private byte[] encryptCorrectionValue(
+      UUID correctionId, UUID userId, String column, String value) {
+    return cryptoService.encrypt(
+        value, new CryptoContext(userId, CORRECTION_TABLE, column, correctionId));
+  }
+
   private CategoryBatchView view(
       CategorizationBatch batch,
       List<CategorizationBatchItem> items,
@@ -1451,7 +1605,9 @@ public class CategoryBatchService {
     List<CategoryBatchView.Group> types =
         precomputedTypes != null ? precomputedTypes : groupList(typeCounts, Map.of());
     Category category =
-        categoryRepository.findByIdAndUserId(batch.getCategoryId(), userId).orElse(null);
+        batch.getCategoryId() == null
+            ? null
+            : categoryRepository.findByIdAndUserId(batch.getCategoryId(), userId).orElse(null);
     String categoryName =
         category == null
             ? null
@@ -1473,7 +1629,9 @@ public class CategoryBatchService {
         incompatibleCount,
         batch.getMode() == BatchMode.RULE
             ? List.of("category", "categorySource", "categoryRuleId", "categoryRuleVersion")
-            : List.of("category", "categorySource"),
+            : batch.getMode() == BatchMode.SET_EXCLUDED
+                ? List.of("excludedFromAnalysis")
+                : List.of("category", "categorySource"),
         batch.getAppliedCount(),
         batch.getFailedCount(),
         batch.getCreatedAt(),
@@ -1488,7 +1646,8 @@ public class CategoryBatchService {
         types,
         groupList(natureCounts, Map.of()),
         conflicts,
-        sample);
+        sample,
+        batch.getTargetExcludedFromAnalysis());
   }
 
   private CategoryBatchView.Item itemView(
@@ -1548,7 +1707,8 @@ public class CategoryBatchService {
         currency,
         status,
         type,
-        postedOn);
+        postedOn,
+        item.getPreviousExcludedFromAnalysis());
   }
 
   private String description(UUID userId, Transaction transaction) {

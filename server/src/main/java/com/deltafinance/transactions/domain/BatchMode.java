@@ -5,5 +5,6 @@ public enum BatchMode {
   SIMILAR,
   SELECTION,
   ALL_FILTER,
-  RULE
+  RULE,
+  SET_EXCLUDED
 }

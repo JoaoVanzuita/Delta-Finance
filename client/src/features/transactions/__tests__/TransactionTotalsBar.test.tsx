@@ -81,6 +81,15 @@ describe('barra de totais', () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain('q=caf%C3%A9&from=2026-11-01')
   })
 
+  it('informa quantas transações do recorte estão ignoradas', async () => {
+    respond([{ ...SUMMARY, excluded: [{ reason: 'IGNORED_BY_USER', count: 2, amount: null }] }])
+    renderWithProviders(<TransactionTotalsBar filters={{ q: 'café' }} />)
+
+    const region = await bar()
+    await within(region).findByText('Entradas')
+    expect(text(region)).toContain('2 ignoradas nas análises')
+  })
+
   it('explica as parcelas de compras anteriores incluídas nas saídas', async () => {
     respond([{ ...SUMMARY, carriedInstallments: { count: 1, amount: '100.00' } }])
     renderWithProviders(<TransactionTotalsBar filters={{}} />)

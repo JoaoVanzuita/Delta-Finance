@@ -21,6 +21,7 @@ const REASON_LABELS: Record<string, string> = {
   INVOICE_PAYMENT: 'Pagamento de fatura',
   OWN_TRANSFER: 'Transferência entre suas contas',
   INVESTMENT_MOVEMENT: 'Movimento de investimento',
+  IGNORED_BY_USER: 'Ignorada nas análises',
   FOREIGN_CURRENCY: 'Sem conversão para reais',
   UNLINKED_REFUND: 'Reembolso sem compra vinculada',
   INCOME: 'Receita',

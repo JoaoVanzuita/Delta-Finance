@@ -27,6 +27,7 @@ export interface TransactionFilters {
   readonly minAmount?: string
   readonly maxAmount?: string
   readonly toConfirm?: boolean
+  readonly excludedFromAnalysis?: boolean
 }
 
 function transactionQuery(filters: TransactionFilters): string {
@@ -47,6 +48,8 @@ function transactionQuery(filters: TransactionFilters): string {
   if (filters.minAmount) params.set('minAmount', filters.minAmount)
   if (filters.maxAmount) params.set('maxAmount', filters.maxAmount)
   if (filters.toConfirm) params.set('toConfirm', 'true')
+  if (filters.excludedFromAnalysis !== undefined)
+    params.set('excludedFromAnalysis', String(filters.excludedFromAnalysis))
   const query = params.toString()
   return query ? `?${query}` : ''
 }

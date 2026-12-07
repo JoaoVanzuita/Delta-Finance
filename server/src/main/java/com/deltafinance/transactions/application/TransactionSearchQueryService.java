@@ -307,6 +307,10 @@ public class TransactionSearchQueryService {
       sql.append(" and t.currency = ?");
       args.add(criteria.currency());
     }
+    if (criteria.excludedFromAnalysis() != null) {
+      sql.append(" and t.excluded_from_analysis = ?");
+      args.add(criteria.excludedFromAnalysis());
+    }
 
     List<Integer> versions = hmacService.availableIndexVersions(properties.getMaxIndexVersions());
     if (versions.isEmpty()) {

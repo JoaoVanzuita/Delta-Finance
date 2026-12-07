@@ -270,6 +270,7 @@ public class TransactionViewAssembler {
         suggestion == null ? null : suggestion.getId(),
         suggestion == null ? null : suggestion.getDefinitionVersion(),
         transaction.getInvoiceId() == null ? null : dueDates.get(transaction.getInvoiceId()),
+        transaction.isExcludedFromAnalysis(),
         matching);
   }
 

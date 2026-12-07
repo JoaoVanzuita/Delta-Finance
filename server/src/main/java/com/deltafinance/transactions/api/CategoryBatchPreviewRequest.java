@@ -32,4 +32,56 @@ public record CategoryBatchPreviewRequest(
     BigDecimal minAmount,
     BigDecimal maxAmount,
     Boolean includeProtected,
-    List<UUID> excludedTransactionIds) {}
+    List<UUID> excludedTransactionIds,
+    Boolean targetExcludedFromAnalysis,
+    String selectionMode,
+    Boolean excludedFromAnalysis) {
+
+  /** Compatibilidade para as chamadas anteriores ao modo SET_EXCLUDED. */
+  public CategoryBatchPreviewRequest(
+      String mode,
+      UUID categoryId,
+      UUID referenceTransactionId,
+      List<UUID> transactionIds,
+      UUID ruleId,
+      UUID accountId,
+      UUID categoryFilterId,
+      Boolean uncategorized,
+      String type,
+      String status,
+      String origin,
+      LocalDate from,
+      LocalDate to,
+      String currency,
+      String q,
+      Boolean prefix,
+      BigDecimal minAmount,
+      BigDecimal maxAmount,
+      Boolean includeProtected,
+      List<UUID> excludedTransactionIds) {
+    this(
+        mode,
+        categoryId,
+        referenceTransactionId,
+        transactionIds,
+        ruleId,
+        accountId,
+        categoryFilterId,
+        uncategorized,
+        type,
+        status,
+        origin,
+        from,
+        to,
+        currency,
+        q,
+        prefix,
+        minAmount,
+        maxAmount,
+        includeProtected,
+        excludedTransactionIds,
+        null,
+        null,
+        null);
+  }
+}

@@ -126,6 +126,8 @@ public class TransactionCorrectionService {
     boolean lockedTransferLeg = isLockedTransferLeg(userId, transaction);
     List<CorrectionDraft> drafts = new ArrayList<>();
     boolean descriptionChanged = false;
+    boolean postedOnChanged = false;
+    boolean amountChanged = false;
     CategoryChange categoryChange = null;
 
     if (request.description() != null) {
@@ -158,6 +160,7 @@ public class TransactionCorrectionService {
       transaction.setPostedOn(request.postedOn());
       transaction.markEdited("postedOn");
       drafts.add(new CorrectionDraft("postedOn", previous, request.postedOn().toString()));
+      postedOnChanged = true;
     }
 
     if (request.amount() != null) {
@@ -176,6 +179,7 @@ public class TransactionCorrectionService {
         transaction.markEdited("amount");
         drafts.add(
             new CorrectionDraft("amount", previousAmount.toPlainString(), signed.toPlainString()));
+        amountChanged = true;
         revisionService.recordEncryptedChange(
             userId,
             transactionId,
@@ -297,13 +301,28 @@ public class TransactionCorrectionService {
       }
     }
 
+    if (request.excludedFromAnalysis() != null
+        && request.excludedFromAnalysis() != transaction.isExcludedFromAnalysis()) {
+      boolean previous = transaction.isExcludedFromAnalysis();
+      transaction.setExcludedFromAnalysis(request.excludedFromAnalysis());
+      transaction.markEdited("excludedFromAnalysis");
+      drafts.add(
+          new CorrectionDraft(
+              "excludedFromAnalysis",
+              Boolean.toString(previous),
+              request.excludedFromAnalysis().toString()));
+    }
+
     if (drafts.isEmpty()) {
       boolean relationshipNoOp = clearRelated && transaction.getRelatedTransactionId() == null;
       boolean categoryNoOp =
           (Boolean.TRUE.equals(request.clearCategory()) && transaction.getCategoryId() == null)
               || (request.categoryId() != null
                   && request.categoryId().equals(transaction.getCategoryId()));
-      if (categoryNoOp || relationshipNoOp) {
+      boolean excludedNoOp =
+          request.excludedFromAnalysis() != null
+              && request.excludedFromAnalysis() == transaction.isExcludedFromAnalysis();
+      if (categoryNoOp || relationshipNoOp || excludedNoOp) {
         // Repetir a mesma correção é idempotente: não cria histórico nem falha com 422.
         return queryService.get(userId, transactionId);
       }
@@ -362,7 +381,11 @@ public class TransactionCorrectionService {
         "transaction",
         transactionId,
         Map.of("fields", String.join(",", drafts.stream().map(CorrectionDraft::field).toList())));
-    eventPublisher.publishEvent(new TransactionFinancialChangedEvent(userId, transactionId));
+    boolean financialChange =
+        drafts.stream().anyMatch(draft -> !"excludedFromAnalysis".equals(draft.field()));
+    if (financialChange) {
+      eventPublisher.publishEvent(new TransactionFinancialChangedEvent(userId, transactionId));
+    }
     return queryService.get(userId, transactionId);
   }
 

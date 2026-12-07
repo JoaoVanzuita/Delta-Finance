@@ -5,6 +5,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Popover } from '@/components/ui/popover'
 import { CategoryIcon } from '@/features/categories/CategoryIcon'
 import { CategoryQuickEdit } from '@/features/transactions/components/CategoryQuickEdit'
+import { TransactionAnalysisAction } from '@/features/transactions/components/TransactionAnalysisAction'
 import { analysisDateLabel } from '@/lib/analysisDate'
 import type { Transaction } from '@/lib/api/finance'
 import { formatDate, formatMoney } from '@/lib/format'
@@ -44,8 +45,14 @@ export function TransactionRow({
     transaction.status === 'PENDING' || transaction.status === 'SOURCE_REMOVED'
   const matchingLabel = transaction.matching ? matchKindLabel(transaction.matching.kind) : null
   const matchingAutomatic = transaction.matching?.origin === 'AUTO'
+  const ignored = Boolean(transaction.excludedFromAnalysis)
   return (
-    <li className="flex items-center gap-2 px-2 py-1.5 sm:px-3">
+    <li
+      className={cn(
+        'flex items-center gap-2 px-2 py-1.5 sm:px-3',
+        ignored && 'bg-surface-muted/50',
+      )}
+    >
       {onSelectChange ? (
         <label className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center">
           <input
@@ -68,7 +75,12 @@ export function TransactionRow({
           size="sm"
         />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-body-sm font-medium text-ink">
+          <span
+            className={cn(
+              'block truncate text-body-sm font-medium',
+              ignored ? 'text-ink-muted' : 'text-ink',
+            )}
+          >
             {transaction.description || 'Sem descrição'}
           </span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-ink-muted">
@@ -102,6 +114,11 @@ export function TransactionRow({
             <Badge variant={matchingAutomatic ? 'info' : 'neutral'}>
               {matchingAutomatic ? 'Automática' : 'Sua escolha'}
             </Badge>
+          </span>
+        ) : null}
+        {ignored ? (
+          <span className="shrink-0">
+            <Badge variant="neutral">Ignorada</Badge>
           </span>
         ) : null}
         {technicalStatus ? (
@@ -161,6 +178,9 @@ export function TransactionRow({
               >
                 Corrigir transação
               </button>
+            </li>
+            <li className="border-t border-line p-3">
+              <TransactionAnalysisAction transaction={transaction} onDone={close} />
             </li>
             <li className="border-t border-line p-3">
               <p className="mb-2 text-caption font-medium text-ink-muted">Categoria rápida</p>

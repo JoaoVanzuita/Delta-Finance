@@ -20,4 +20,5 @@ public record TransactionCorrectionRequest(
     @Size(max = 500, message = "O motivo deve ter no máximo 500 caracteres.") String reason,
     @Size(max = 2000, message = "As observações devem ter no máximo 2000 caracteres.") String notes,
     UUID relatedTransactionId,
-    Boolean clearRelatedTransactionId) {}
+    Boolean clearRelatedTransactionId,
+    Boolean excludedFromAnalysis) {}

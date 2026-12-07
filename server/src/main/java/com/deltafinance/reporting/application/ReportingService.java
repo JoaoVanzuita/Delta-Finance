@@ -103,15 +103,15 @@ public class ReportingService {
 
   public SummaryResult summaryWithRevision(UUID userId, ReportQuery query) {
     ResolvedReportQuery resolved = queryResolver.resolve(userId, query);
-    List<ReportEntry> entries = entryAssembler.entries(userId, resolved);
+    ReportEntryAssembler.Analysis analysis = entryAssembler.analyze(userId, resolved);
+    List<ReportEntry> entries = analysis.entries();
     // Cada sugestão pendente é uma unidade por débito; o card usa a mesma contagem do legado sem
     // uma consulta adicional. A lista de Transações recalcula o recorte por filtro.
     long pendingMatches = internalMatchService.countPending(userId);
     long toConfirmCount = pendingMatches;
     SpendingProjection spending =
         query.categoryId() == null
-            ? spendingProjectionService.allocate(
-                resolved, entries, entryAssembler.exclusions(userId, resolved))
+            ? spendingProjectionService.allocate(resolved, entries, analysis.exclusions())
             : spendingProjectionService.projectionForDestination(userId, query, query.categoryId());
     BigDecimal income = categoryAggregator.incomeOf(entries);
     BigDecimal expenses = spending.total();
@@ -164,12 +164,12 @@ public class ReportingService {
   public CategoriesResult categoriesWithRevision(
       UUID userId, ReportQuery query, boolean incomeOnly) {
     ResolvedReportQuery resolved = queryResolver.resolve(userId, query);
-    List<ReportEntry> entries = entryAssembler.entries(userId, resolved);
+    ReportEntryAssembler.Analysis analysis = entryAssembler.analyze(userId, resolved);
+    List<ReportEntry> entries = analysis.entries();
     if (!incomeOnly) {
       SpendingProjection spending =
           query.categoryId() == null
-              ? spendingProjectionService.allocate(
-                  resolved, entries, entryAssembler.exclusions(userId, resolved))
+              ? spendingProjectionService.allocate(resolved, entries, analysis.exclusions())
               : spendingProjectionService.projectionForDestination(
                   userId, query, query.categoryId());
       Map<UUID, Integer> counts = new HashMap<>();

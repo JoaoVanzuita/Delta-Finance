@@ -40,7 +40,8 @@ public record CategoryBatchView(
     List<Group> types,
     List<Group> natures,
     List<Conflict> conflicts,
-    List<Item> sample) {
+    List<Item> sample,
+    Boolean targetExcludedFromAnalysis) {
 
   public record Group(String key, int count, String total) {}
 
@@ -71,5 +72,6 @@ public record CategoryBatchView(
       String currency,
       String status,
       String type,
-      String postedOn) {}
+      String postedOn,
+      Boolean previousExcludedFromAnalysis) {}
 }

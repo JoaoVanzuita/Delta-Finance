@@ -21,6 +21,7 @@ const TRANSACTION = {
   description: 'Mercado',
   editedFields: [],
   reconciliationState: 'NONE',
+  excludedFromAnalysis: false,
 } as Transaction
 
 function jsonResponse(body: unknown, status = 200): Response {

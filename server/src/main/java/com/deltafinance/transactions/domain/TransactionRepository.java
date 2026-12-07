@@ -100,6 +100,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
                where i.userId = t.userId and i.id = t.invoiceId),
               t.postedOn) between :from and :to
         and (:currency is null or t.currency = :currency)
+        and (:excludedFromAnalysis is null or t.excludedFromAnalysis = :excludedFromAnalysis)
       order by t.postedOn desc, t.id desc
       """)
   List<Transaction> findPage(
@@ -113,6 +114,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       @Param("from") LocalDate from,
       @Param("to") LocalDate to,
       @Param("currency") String currency,
+      @Param("excludedFromAnalysis") Boolean excludedFromAnalysis,
       Pageable pageable);
 
   @Query(
@@ -130,6 +132,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
                where i.userId = t.userId and i.id = t.invoiceId),
               t.postedOn) between :from and :to
         and (:currency is null or t.currency = :currency)
+        and (:excludedFromAnalysis is null or t.excludedFromAnalysis = :excludedFromAnalysis)
         and (
           t.postedOn < :cursorPostedOn
           or (t.postedOn = :cursorPostedOn and t.id < :cursorId)
@@ -147,6 +150,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       @Param("from") LocalDate from,
       @Param("to") LocalDate to,
       @Param("currency") String currency,
+      @Param("excludedFromAnalysis") Boolean excludedFromAnalysis,
       @Param("cursorPostedOn") LocalDate cursorPostedOn,
       @Param("cursorId") UUID cursorId,
       Pageable pageable);
@@ -166,6 +170,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
                where i.userId = t.userId and i.id = t.invoiceId),
               t.postedOn) between :from and :to
         and (:currency is null or t.currency = :currency)
+        and (:excludedFromAnalysis is null or t.excludedFromAnalysis = :excludedFromAnalysis)
       """)
   long countFiltered(
       @Param("userId") UUID userId,
@@ -177,7 +182,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       @Param("source") TransactionSource source,
       @Param("from") LocalDate from,
       @Param("to") LocalDate to,
-      @Param("currency") String currency);
+      @Param("currency") String currency,
+      @Param("excludedFromAnalysis") Boolean excludedFromAnalysis);
 
   /**
    * Candidatos para relatórios: apenas metadados claros são filtrados no banco; valor, descrição e

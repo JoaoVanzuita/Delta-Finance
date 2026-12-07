@@ -8,6 +8,7 @@ public record TransactionSummaryExclusionView(Reason reason, int count, String a
     INVOICE_PAYMENT,
     PENDING,
     FOREIGN_CURRENCY,
+    IGNORED_BY_USER,
     OTHER
   }
 }

@@ -597,6 +597,57 @@ class CategorizationBatchIT extends PostgresTestBase {
         .andExpect(jsonPath("$.code").value("BATCH_TOO_LARGE"));
   }
 
+  @Test
+  void loteDeAnaliseAplicaSomenteTransicoesEEstruturaUndoComEdicaoPosterior() throws Exception {
+    String first = createTransaction("Fora Um", "10.00", "2026-10-01");
+    String second = createTransaction("Fora Dois", "20.00", "2026-10-02");
+    String already = createTransaction("Fora Três", "30.00", "2026-10-03");
+    alice
+        .patch("/api/v1/transactions/" + already, Map.of("excludedFromAnalysis", true))
+        .andExpect(status().isOk());
+
+    Map<String, Object> previewRequest = new LinkedHashMap<>();
+    previewRequest.put("mode", "SET_EXCLUDED");
+    previewRequest.put("targetExcludedFromAnalysis", true);
+    previewRequest.put("selectionMode", "SELECTION");
+    previewRequest.put("transactionIds", List.of(first, second, already));
+    JsonNode preview = previewBody(previewRequest);
+    assertThat(preview.path("mode").asString()).isEqualTo("SET_EXCLUDED");
+    assertThat(preview.path("targetExcludedFromAnalysis").asBoolean()).isTrue();
+    assertThat(preview.path("candidateCount").asInt()).isEqualTo(3);
+    assertThat(preview.path("affectedCount").asInt()).isEqualTo(2);
+    assertThat(preview.path("protectedCount").asInt()).isEqualTo(1);
+    assertThat(preview.path("affectedFields").toString()).contains("excludedFromAnalysis");
+    assertThat(detail(first).path("excludedFromAnalysis").asBoolean()).isFalse();
+
+    JsonNode applied = apply(preview.path("id").asString());
+    assertThat(applied.path("appliedCount").asInt()).isEqualTo(2);
+    assertThat(detail(first).path("excludedFromAnalysis").asBoolean()).isTrue();
+    assertThat(detail(second).path("excludedFromAnalysis").asBoolean()).isTrue();
+
+    // Edição posterior: o undo preserva a escolha e informa o item pulado.
+    alice
+        .patch("/api/v1/transactions/" + second, Map.of("excludedFromAnalysis", false))
+        .andExpect(status().isOk());
+    JsonNode undone = undo(preview.path("id").asString());
+    assertThat(undone.path("status").asString()).isEqualTo("PARTIAL_REVERTED");
+    assertThat(detail(first).path("excludedFromAnalysis").asBoolean()).isFalse();
+    assertThat(detail(second).path("excludedFromAnalysis").asBoolean()).isFalse();
+    assertThat(detail(already).path("excludedFromAnalysis").asBoolean()).isTrue();
+
+    Map<String, Object> foreign = new LinkedHashMap<>(previewRequest);
+    foreign.put("transactionIds", List.of(UUID.randomUUID().toString()));
+    alice
+        .post("/api/v1/transactions/category-batches/preview", foreign)
+        .andExpect(status().isNotFound());
+
+    Map<String, Object> ambiguous = new LinkedHashMap<>(previewRequest);
+    ambiguous.put("categoryId", categoryId);
+    alice
+        .post("/api/v1/transactions/category-batches/preview", ambiguous)
+        .andExpect(status().isUnprocessableEntity());
+  }
+
   private JsonNode previewBody(Map<String, Object> body) throws Exception {
     return json(
         alice

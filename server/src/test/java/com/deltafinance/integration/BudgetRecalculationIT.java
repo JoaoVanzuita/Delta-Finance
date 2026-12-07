@@ -156,6 +156,28 @@ class BudgetRecalculationIT extends PostgresTestBase {
   }
 
   @Test
+  void ignorarEIncluirNovamenteAtualizamRealizadoEDisponivel() throws Exception {
+    JsonNode before = month("2026-11");
+    assertThat(category(before, foodCategory).path("spent").asString()).isEqualTo("70.00");
+    assertThat(category(before, foodCategory).path("remaining").asString()).isEqualTo("130.00");
+
+    alice
+        .patch("/api/v1/transactions/" + purchaseId, Map.of("excludedFromAnalysis", true))
+        .andExpect(status().isOk());
+    JsonNode ignored = month("2026-11");
+    assertThat(category(ignored, foodCategory).path("spent").asString()).isEqualTo("0.00");
+    assertThat(category(ignored, foodCategory).path("remaining").asString()).isEqualTo("200.00");
+    assertThat(category(ignored, foodCategory).path("excludedCount").asInt()).isEqualTo(1);
+
+    alice
+        .patch("/api/v1/transactions/" + purchaseId, Map.of("excludedFromAnalysis", false))
+        .andExpect(status().isOk());
+    JsonNode restored = month("2026-11");
+    assertThat(category(restored, foodCategory).path("spent").asString()).isEqualTo("70.00");
+    assertThat(category(restored, foodCategory).path("remaining").asString()).isEqualTo("130.00");
+  }
+
+  @Test
   void limiteContinuaNaCategoriaOriginalENaoSeMoveComACompra() throws Exception {
     alice
         .patch("/api/v1/transactions/" + purchaseId, Map.of("categoryId", transportCategory))

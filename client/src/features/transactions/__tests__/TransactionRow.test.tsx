@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { TransactionRow } from '@/features/transactions/components/TransactionRow'
@@ -19,6 +20,7 @@ const TRANSACTION = {
   description: 'Padaria',
   editedFields: [],
   reconciliationState: 'NONE',
+  excludedFromAnalysis: false,
 } as Transaction
 
 function stub() {
@@ -99,6 +101,24 @@ describe('linha de transação', () => {
 
     expect(await screen.findByText(/20\/10\/2026/)).toBeInTheDocument()
     expect(screen.queryByText('Efetivada')).not.toBeInTheDocument()
+  })
+
+  it('identifica a linha ignorada e oferece a ação inversa', async () => {
+    stub()
+    const user = userEvent.setup()
+    renderWithProviders(
+      <TransactionRow
+        transaction={{ ...TRANSACTION, excludedFromAnalysis: true } as Transaction}
+        accountName="Conta Casa"
+        categoryName="Casa"
+        onDetails={vi.fn()}
+        onCorrect={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByText('Ignorada')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ações de Padaria' }))
+    expect(await screen.findByRole('button', { name: 'Incluir nas análises' })).toBeInTheDocument()
   })
 
   it('explica em que fatura a compra conta, sem trocar a data da linha', async () => {

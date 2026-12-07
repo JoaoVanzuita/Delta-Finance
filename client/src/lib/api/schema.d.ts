@@ -2759,6 +2759,8 @@ export interface components {
             amount: string;
             currency: string;
             description: string;
+            /** @description Preferência pessoal; true retira a transação e seus espelhos das análises sem alterar extrato, saldo ou fatura. */
+            excludedFromAnalysis: boolean;
             /** @description Observações do usuário; nunca sobrescritas pela sincronização. */
             notes?: string;
             editedFields?: string[];
@@ -2923,9 +2925,9 @@ export interface components {
         };
         TransactionSummaryExclusion: {
             /** @enum {string} */
-            reason: "OWN_TRANSFER" | "INVOICE_PAYMENT" | "PENDING" | "FOREIGN_CURRENCY" | "OTHER";
+            reason: "OWN_TRANSFER" | "INVOICE_PAYMENT" | "PENDING" | "FOREIGN_CURRENCY" | "IGNORED_BY_USER" | "OTHER";
             count: number;
-            /** @description Soma absoluta em BRL; nula para outra moeda. */
+            /** @description Soma absoluta em BRL; nula para outra moeda e para IGNORED_BY_USER. */
             amount?: string | null;
         };
         TransactionSummaryCurrency: {
@@ -2973,9 +2975,12 @@ export interface components {
         };
         CategoryBatchPreviewRequest: {
             /** @enum {string} */
-            mode: "SIMILAR" | "SELECTION" | "ALL_FILTER" | "RULE";
-            /** Format: uuid */
-            categoryId: string;
+            mode: "SIMILAR" | "SELECTION" | "ALL_FILTER" | "RULE" | "SET_EXCLUDED";
+            /**
+             * Format: uuid
+             * @description Obrigatória nos modos de categoria; ausente em SET_EXCLUDED.
+             */
+            categoryId?: string;
             /** Format: uuid */
             referenceTransactionId?: string;
             transactionIds?: string[];
@@ -3003,6 +3008,15 @@ export interface components {
             maxAmount?: string;
             /** @description Inclui explicitamente transações com override manual. */
             includeProtected?: boolean;
+            /** @description Estado pretendido no modo SET_EXCLUDED; true ignora e false inclui. */
+            targetExcludedFromAnalysis?: boolean;
+            /**
+             * @description Como o conjunto do modo SET_EXCLUDED é escolhido.
+             * @enum {string}
+             */
+            selectionMode?: "SELECTION" | "ALL_FILTER";
+            /** @description Filtro da marca de análise no modo ALL_FILTER. */
+            excludedFromAnalysis?: boolean;
         };
         CategoryBatchItem: {
             /** Format: uuid */
@@ -3029,6 +3043,8 @@ export interface components {
             type?: string;
             /** Format: date */
             postedOn?: string;
+            /** @description Estado da marca antes do lote SET_EXCLUDED; ausente nos modos de categoria. */
+            previousExcludedFromAnalysis?: boolean;
         };
         CategoryBatchItemPage: {
             items: components["schemas"]["CategoryBatchItem"][];
@@ -3061,6 +3077,8 @@ export interface components {
             /** Format: uuid */
             categoryId?: string;
             categoryName?: string;
+            /** @description Alvo do modo SET_EXCLUDED; ausente nos lotes de categoria. */
+            targetExcludedFromAnalysis?: boolean;
             /** Format: uuid */
             ruleId?: string;
             ruleDefinitionVersion?: number;
@@ -3171,6 +3189,8 @@ export interface components {
             relatedTransactionId?: string;
             /** @description Remove o vínculo de um reembolso/chargeback; exclusivo com relatedTransactionId. */
             clearRelatedTransactionId?: boolean;
+            /** @description True retira a transação das análises; false a inclui novamente. Ausente mantém a escolha. Repetir o estado é no-op. */
+            excludedFromAnalysis?: boolean;
         };
         Category: {
             /** Format: uuid */
@@ -5413,6 +5433,8 @@ export interface operations {
                 currency?: string;
                 /** @description Com true, retorna apenas lançamentos com decisão pendente no recorte. */
                 toConfirm?: boolean;
+                /** @description Ausente abrange ambos; true recorta as marcadas e false as desmarcadas. Combinável com busca, toConfirm e demais filtros. */
+                excludedFromAnalysis?: boolean;
             };
             header?: never;
             path?: never;
@@ -5511,6 +5533,8 @@ export interface operations {
                 currency?: string;
                 /** @description Aplica o recorte de lançamentos revisáveis antes da projeção. */
                 toConfirm?: boolean;
+                /** @description Ausente abrange ambos; true recorta as marcadas e false as desmarcadas. O resumo usa o recorte completo. */
+                excludedFromAnalysis?: boolean;
             };
             header?: never;
             path?: never;

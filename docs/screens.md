@@ -834,3 +834,14 @@ subrotas. A navegação global não inclui Configurações.
 
 Capturas em `client/screenshots-output/` são sanitizadas: sem Item ID integral,
 Client Secret, API Key, PII ou valor financeiro real.
+
+## F15 — Ignorar nas análises
+
+| Tela/estado            | Rota                          | Descrição                                                                                                 |
+| ---------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Linha marcada          | `/transactions`               | Texto **Ignorada**, linha esmaecida e ação inversa no menu “Ignorar/Incluir nas análises”.                |
+| Detalhe                | drawer da transação           | Badge “Ignorada nas análises”, explicação de que extrato/saldo/fatura não mudam e ação inversa.            |
+| Filtro                 | `/transactions?excludedFromAnalysis=true` | “Mais filtros → Ignoradas nas análises”; chip removível e estado vazio quando a última é incluída. |
+| Barra de totais        | `/transactions`               | “1 ignorada”/“N ignoradas nas análises”, com contagem de origens mesmo fora da página visível.             |
+| Composições            | Início, Orçamento e detalhes  | Motivo textual “Ignorada nas análises” nas linhas de exclusão.                                            |
+| Lote                   | seleção em `/transactions`    | “Ignorar nas análises” e “Incluir nas análises” abrem a prévia com estado pretendido e contagens.          |

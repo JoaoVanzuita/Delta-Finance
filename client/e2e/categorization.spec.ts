@@ -28,6 +28,7 @@ function transaction(overrides: Record<string, unknown> = {}) {
     description: 'Padaria Central',
     editedFields: [],
     reconciliationState: 'NONE',
+    excludedFromAnalysis: false,
     providerCategory: 'Food and drink',
     externalIdMasked: '1234',
     ...overrides,
@@ -120,7 +121,24 @@ async function installStub(page: Page) {
       })
       return json(current)
     }
-    if (path === '/transactions/category-batches/preview') return json(BATCH)
+    if (path === '/transactions/category-batches/preview') {
+      const body = request.postDataJSON() as Record<string, unknown>
+      if (body.mode === 'SET_EXCLUDED') {
+        return json({
+          ...BATCH,
+          mode: 'SET_EXCLUDED',
+          categoryId: null,
+          categoryName: null,
+          targetExcludedFromAnalysis: body.targetExcludedFromAnalysis,
+          affectedFields: ['excludedFromAnalysis'],
+          sample: BATCH.sample.map((item) => ({
+            ...item,
+            previousExcludedFromAnalysis: false,
+          })),
+        })
+      }
+      return json(BATCH)
+    }
     if (path === '/transactions/category-batches/batch-1/apply') {
       return json({ ...BATCH, status: 'APPLIED', appliedCount: 2 })
     }
@@ -195,6 +213,19 @@ test('preview de lote confirma, desfaz e mantém acessibilidade', async ({ page 
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
   expect(audit.violations, JSON.stringify(audit.violations, null, 2)).toEqual([])
+})
+
+test('lote de análise ignora e inclui a seleção pela barra', async ({ page }) => {
+  await installStub(page)
+  await page.goto('/transactions')
+  await page.waitForLoadState('networkidle')
+  await page.getByLabel('Selecionar Padaria Central').check()
+  await page.getByRole('button', { name: 'Ignorar nas análises' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Prévia do lote' })
+  await expect(dialog.getByText(/Estado: ignorar nas análises/)).toBeVisible()
+  await expect(dialog.getByText(/análise anterior: incluída/)).toBeVisible()
+  await dialog.getByRole('button', { name: /Confirmar 2 alterações/ }).click()
+  await expect(dialog.getByRole('button', { name: 'Desfazer' })).toBeVisible({ timeout: 5_000 })
 })
 
 test('regra mostra preview e reversão na própria página', async ({ page }) => {

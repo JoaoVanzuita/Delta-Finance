@@ -288,6 +288,17 @@ export function TransactionFiltersDrawer({
             <input
               type="checkbox"
               className="size-4 rounded border-line"
+              checked={draft.excludedFromAnalysis === 'true'}
+              onChange={(event) =>
+                update('excludedFromAnalysis', event.target.checked ? 'true' : undefined)
+              }
+            />
+            Ignoradas nas análises
+          </label>
+          <label className="flex min-h-11 items-center gap-2 text-body-sm text-ink">
+            <input
+              type="checkbox"
+              className="size-4 rounded border-line"
               checked={draft.prefix !== 'false'}
               onChange={(event) => update('prefix', event.target.checked ? undefined : 'false')}
             />

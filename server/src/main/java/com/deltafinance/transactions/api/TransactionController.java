@@ -67,7 +67,8 @@ public class TransactionController {
       @RequestParam(required = false) Boolean prefix,
       @RequestParam(defaultValue = "false") boolean uncategorized,
       @RequestParam(required = false) String currency,
-      @RequestParam(defaultValue = "false") boolean toConfirm) {
+      @RequestParam(defaultValue = "false") boolean toConfirm,
+      @RequestParam(required = false) Boolean excludedFromAnalysis) {
     UUID userId = authenticatedUser.requireId();
     PageRequest pageRequest = PageRequest.of(limit, cursor);
     String validCurrency = searchQueryParser.validateFilters(uncategorized, categoryId, currency);
@@ -95,7 +96,8 @@ public class TransactionController {
               validCurrency,
               minAmount,
               maxAmount,
-              toConfirm);
+              toConfirm,
+              excludedFromAnalysis);
       Long total =
           queryService.count(
               userId,
@@ -109,7 +111,8 @@ public class TransactionController {
               to,
               validCurrency,
               minAmount,
-              maxAmount);
+              maxAmount,
+              excludedFromAnalysis);
       long reviewable =
           queryService.countReviewable(
               userId,
@@ -123,7 +126,8 @@ public class TransactionController {
               to,
               validCurrency,
               minAmount,
-              maxAmount);
+              maxAmount,
+              excludedFromAnalysis);
       return new TransactionPageResponse(
           page.items().stream().toList(),
           page.nextCursor(),
@@ -152,7 +156,8 @@ public class TransactionController {
                 to,
                 validCurrency,
                 minAmount,
-                maxAmount),
+                maxAmount,
+                excludedFromAnalysis),
             toConfirm);
     long reviewable =
         queryService.countReviewable(
@@ -167,7 +172,8 @@ public class TransactionController {
             to,
             validCurrency,
             minAmount,
-            maxAmount);
+            maxAmount,
+            excludedFromAnalysis);
     return new TransactionPageResponse(
         result.items(),
         result.nextCursor(),

@@ -31,8 +31,11 @@ public class CategorizationBatch extends BaseEntity {
   @Column(name = "status", nullable = false, length = 16)
   private BatchStatus status;
 
-  @Column(name = "category_id", nullable = false)
+  @Column(name = "category_id")
   private UUID categoryId;
+
+  @Column(name = "target_excluded_from_analysis")
+  private Boolean targetExcludedFromAnalysis;
 
   @Column(name = "rule_id")
   private UUID ruleId;
@@ -78,6 +81,7 @@ public class CategorizationBatch extends BaseEntity {
       UUID categoryId,
       UUID ruleId,
       Integer ruleDefinitionVersion,
+      Boolean targetExcludedFromAnalysis,
       int candidateCount,
       int affectedCount,
       int protectedCount,
@@ -85,8 +89,16 @@ public class CategorizationBatch extends BaseEntity {
     super(id);
     this.userId = Objects.requireNonNull(userId, "userId");
     this.mode = Objects.requireNonNull(mode, "mode");
-    this.categoryId = Objects.requireNonNull(categoryId, "categoryId");
-    this.ruleId = ruleId;
+    if (mode == BatchMode.SET_EXCLUDED) {
+      this.targetExcludedFromAnalysis =
+          Objects.requireNonNull(targetExcludedFromAnalysis, "targetExcludedFromAnalysis");
+      this.categoryId = null;
+      this.ruleId = null;
+    } else {
+      this.categoryId = Objects.requireNonNull(categoryId, "categoryId");
+      this.ruleId = ruleId;
+      this.targetExcludedFromAnalysis = null;
+    }
     this.ruleDefinitionVersion = ruleDefinitionVersion;
     this.candidateCount = candidateCount;
     this.affectedCount = affectedCount;
@@ -112,6 +124,10 @@ public class CategorizationBatch extends BaseEntity {
 
   public UUID getCategoryId() {
     return categoryId;
+  }
+
+  public Boolean getTargetExcludedFromAnalysis() {
+    return targetExcludedFromAnalysis;
   }
 
   public UUID getRuleId() {

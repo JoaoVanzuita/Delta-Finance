@@ -104,6 +104,8 @@ export const CATEGORY_BATCH_PROTECTION_LABELS: Record<string, string> = {
   BATCH_ITEM_FAILED: 'Falha ao aplicar',
   CATEGORY_CHANGED: 'Categoria alterada depois do lote',
   TRANSACTION_CHANGED: 'Transação alterada depois do lote',
+  ALREADY_IN_STATE: 'Já nesse estado',
+  ANALYSIS_CHANGED: 'Participação nas análises alterada depois do lote',
 }
 
 export const INVOICE_STATUS_LABELS: Record<string, string> = {

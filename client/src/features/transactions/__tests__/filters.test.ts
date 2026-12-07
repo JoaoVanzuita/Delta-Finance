@@ -50,6 +50,18 @@ describe('filtros de transações', () => {
     expect(searchParamsFromFilters({ prefix: 'false' }).toString()).toContain('prefix=false')
   })
 
+  it('preserva o filtro Ignoradas na URL e no recorte', () => {
+    const params = searchParamsFromFilters({ excludedFromAnalysis: 'true', from: '2026-11-01' })
+    expect(params.get('excludedFromAnalysis')).toBe('true')
+    const restored = filtersFromSearchParams(params)
+    expect(restored.excludedFromAnalysis).toBe('true')
+    expect(effectiveTransactionFilters(restored).excludedFromAnalysis).toBe(true)
+    expect(searchParamsFromFilters({ excludedFromAnalysis: 'false' }).toString()).toContain(
+      'excludedFromAnalysis=false',
+    )
+    expect(filterCount({ excludedFromAnalysis: 'true' })).toBe(1)
+  })
+
   it('conta filtros ativos sem confundir busca com filtro', () => {
     expect(hasActiveFilters({ q: 'mercado' })).toBe(false)
     expect(hasActiveFilters({ q: 'mercado', type: 'DEBIT' })).toBe(true)

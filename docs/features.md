@@ -837,3 +837,29 @@ Componentes compartilhados que sustentam os módulos acima.
 - **Contrato**: apenas o parâmetro opcional `enqueueInitialImport` em
   `POST /connections`; OpenAPI e `schema.d.ts` sincronizados. Nenhum endpoint de
   descoberta/Pluggy Connect.
+
+## F15 — Ignorar nas análises
+
+- **Escopo**: a escolha é por transação do titular e reversível. Ela não altera
+  valor, sinal, data, status, saldo, extrato, itens da fatura nem o total oficial
+  da fatura; apenas retira a origem das somas pessoais.
+- **Ação individual**: menu da linha e detalhe oferecem “Ignorar nas análises” e
+  “Incluir nas análises”. A gravação é atômica com o histórico cifrado
+  (`field_name = excludedFromAnalysis`); repetir o estado é no-op e não gera nova
+  correção. A linha marcada aparece esmaecida e com o texto **Ignorada**.
+- **Projeção**: `reporting` classifica a origem como `IGNORED_BY_USER` antes de
+  agregar, ratear créditos e calcular o orçamento. Compra marcada leva seus
+  espelhos e parcelas; reembolso vinculado à compra marcada não abate outras
+  despesas; marcar apenas o reembolso retira seu abatimento.
+- **Leitura**: a lista padrão mostra marcadas e desmarcadas. `excludedFromAnalysis`
+  combina com conta, período, busca e `toConfirm`; a barra informa
+  “1 ignorada”/“N ignoradas” por origens distintas, inclusive em outras páginas.
+  O filtro **Ignoradas** é preservado na URL.
+- **Lote**: `SET_EXCLUDED` aceita `targetExcludedFromAnalysis` e
+  `selectionMode = SELECTION | ALL_FILTER`; exige seleção explícita ou filtro com
+  exceções. Candidato já no alvo aparece como “Já nesse estado” sem correção. O
+  undo de 24 h restaura somente itens aplicados e ainda compatíveis.
+- **Compatibilidade e privacidade**: migração `V036` aditiva, `false` para dados
+  existentes. A importação preserva a escolha local. CSV/JSONL exportam
+  `excludedFromAnalysis`. O histórico continua cifrado e a exclusão da conta o
+  remove junto com os dados do titular.

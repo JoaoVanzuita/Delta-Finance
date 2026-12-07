@@ -249,6 +249,64 @@ class TransactionCorrectionIT extends PostgresTestBase {
         .isEqualTo("Mercado");
   }
 
+  @Test
+  void marcaDeAnalisePersisteReimportacaoERepeticaoENoOp() throws Exception {
+    alice
+        .patch("/api/v1/transactions/" + transactionId, Map.of("excludedFromAnalysis", true))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.excludedFromAnalysis").value(true))
+        .andExpect(
+            jsonPath("$.editedFields")
+                .value(org.hamcrest.Matchers.hasItem("excludedFromAnalysis")));
+    assertThat(transactions(alice).path("items").get(0).path("excludedFromAnalysis").asBoolean())
+        .isTrue();
+    assertThat(
+            count(
+                "select count(*) from transaction_correction"
+                    + " where transaction_id = ? and field_name = 'excludedFromAnalysis'",
+                java.util.UUID.fromString(transactionId)))
+        .isEqualTo(1);
+
+    alice
+        .patch("/api/v1/transactions/" + transactionId, Map.of("excludedFromAnalysis", true))
+        .andExpect(status().isOk());
+    assertThat(
+            count(
+                "select count(*) from transaction_correction"
+                    + " where transaction_id = ? and field_name = 'excludedFromAnalysis'",
+                java.util.UUID.fromString(transactionId)))
+        .isEqualTo(1);
+
+    alice
+        .post("/api/v1/connections/" + connectionId + "/sync", null)
+        .andExpect(status().isAccepted());
+    syncJobService.processNext("worker", "corr-marca");
+    alice
+        .post("/api/v1/connections/" + connectionId + "/sync", null)
+        .andExpect(status().isAccepted());
+    syncJobService.processNext("worker", "corr-marca-2");
+
+    assertThat(transactions(alice).path("items").get(0).path("excludedFromAnalysis").asBoolean())
+        .isTrue();
+
+    alice
+        .patch(
+            "/api/v1/transactions/" + transactionId,
+            Map.of("description", "Mercado misto", "excludedFromAnalysis", false))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.excludedFromAnalysis").value(false))
+        .andExpect(jsonPath("$.description").value("Mercado misto"));
+    assertThat(
+            count(
+                "select count(*) from transaction_correction"
+                    + " where transaction_id = ? and field_name = 'excludedFromAnalysis'",
+                java.util.UUID.fromString(transactionId)))
+        .isEqualTo(2);
+
+    bob.patch("/api/v1/transactions/" + transactionId, Map.of("excludedFromAnalysis", true))
+        .andExpect(status().isNotFound());
+  }
+
   private String createCategory(String name) throws Exception {
     String body =
         alice

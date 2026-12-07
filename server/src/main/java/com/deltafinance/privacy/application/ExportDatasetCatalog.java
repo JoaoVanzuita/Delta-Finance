@@ -623,6 +623,7 @@ class ExportDatasetCatalog {
                 "installmentNumber",
                 "totalInstallments",
                 "providerBillMonth",
+                "excludedFromAnalysis",
                 "createdAt",
                 "updatedAt"),
             "select id, user_id, account_id, category_id, source, type, status, posted_on,"
@@ -630,7 +631,8 @@ class ExportDatasetCatalog {
                 + " description_source_enc, description_effective_enc, related_transaction_id,"
                 + " invoice_id, adjustment_reason_enc, notes_enc, edited_fields,"
                 + " reconciliation_state, installment_number, total_installments,"
-                + " provider_bill_month, created_at, updated_at from transaction"
+                + " provider_bill_month, excluded_from_analysis, created_at, updated_at"
+                + " from transaction"
                 + " where user_id = ? order by posted_on, id",
             rs -> {
               UUID id = uuid(rs, "id");
@@ -694,6 +696,7 @@ class ExportDatasetCatalog {
               row.put("installmentNumber", rs.getObject("installment_number", Integer.class));
               row.put("totalInstallments", rs.getObject("total_installments", Integer.class));
               row.put("providerBillMonth", date(rs, "provider_bill_month"));
+              row.put("excludedFromAnalysis", rs.getBoolean("excluded_from_analysis"));
               row.put("createdAt", instant(rs, "created_at"));
               row.put("updatedAt", instant(rs, "updated_at"));
               return row;

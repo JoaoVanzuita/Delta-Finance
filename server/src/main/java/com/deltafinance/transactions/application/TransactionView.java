@@ -50,6 +50,7 @@ public record TransactionView(
     UUID suggestionRuleId,
     Integer suggestionRuleVersion,
     LocalDate invoiceDueDate,
+    boolean excludedFromAnalysis,
     TransactionMatchingView matching) {
 
   /** Compatibilidade para os construtores anteriores à F13. */
@@ -129,6 +130,7 @@ public record TransactionView(
         suggestionRuleId,
         suggestionRuleVersion,
         invoiceDueDate,
+        false,
         null);
   }
 }

@@ -56,9 +56,8 @@ public class SpendingProjectionService {
   /** Projeção para os filtros de um indicador do Dashboard. */
   public SpendingProjection projection(UUID userId, ReportQuery query) {
     ResolvedReportQuery resolved = queryResolver.resolve(userId, query);
-    List<ReportEntry> entries = entryAssembler.entries(userId, resolved);
-    List<SpendingExclusion> exclusions = entryAssembler.exclusions(userId, resolved);
-    return allocatedWithRevision(resolved, entries, exclusions);
+    ReportEntryAssembler.Analysis analysis = entryAssembler.analyze(userId, resolved);
+    return allocatedWithRevision(resolved, analysis.entries(), analysis.exclusions());
   }
 
   /**

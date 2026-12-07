@@ -19,12 +19,14 @@ export function BatchToolbar({
   totalCount,
   onClear,
   onPreview,
+  onPreviewExcluded,
   onSelectAll,
 }: {
   readonly selectedCount: number
   readonly totalCount: number | null
   readonly onClear: () => void
   readonly onPreview: (categoryId: string) => void
+  readonly onPreviewExcluded?: (excluded: boolean) => void
   readonly onSelectAll?: () => void
 }) {
   const [categoryId, setCategoryId] = useState('')
@@ -68,6 +70,16 @@ export function BatchToolbar({
       >
         Revisar e aplicar
       </Button>
+      {onPreviewExcluded ? (
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" onClick={() => onPreviewExcluded(true)}>
+            Ignorar nas análises
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => onPreviewExcluded(false)}>
+            Incluir nas análises
+          </Button>
+        </div>
+      ) : null}
       <Button type="button" variant="ghost" onClick={onClear}>
         Limpar seleção
       </Button>

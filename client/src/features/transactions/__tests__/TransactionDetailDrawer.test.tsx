@@ -32,6 +32,7 @@ const TRANSACTION = {
   amountSource: '-45.00',
   editedFields: ['category'],
   reconciliationState: 'NONE',
+  excludedFromAnalysis: false,
   suggestedCategoryId: 'cat-2',
   suggestedCategoryName: 'Feira',
   suggestionReason: 'Regra Mercado',
@@ -141,6 +142,45 @@ describe('detalhe da transação', () => {
         expect.objectContaining({
           method: 'PATCH',
           body: JSON.stringify({ clearCategory: true }),
+        }),
+      )
+    })
+  })
+
+  it('inclui novamente pela ação inversa e reaproveita a invalidação', async () => {
+    document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
+    const excluded = { ...TRANSACTION, excludedFromAnalysis: true } as Transaction
+    const mock = vi.fn((url: string) => {
+      if (url.includes('/category-history')) return jsonResponse(HISTORY)
+      if (url.endsWith('/transactions/tx-1')) return jsonResponse(excluded)
+      if (url.includes('/categories')) {
+        return jsonResponse({
+          items: [{ id: 'cat-1', name: 'Casa', kind: 'EXPENSE', active: true }],
+        })
+      }
+      return jsonResponse({}, 404)
+    })
+    vi.stubGlobal('fetch', mock)
+    const user = userEvent.setup()
+    renderWithProviders(
+      <TransactionDetailDrawer
+        open
+        transaction={excluded}
+        onClose={vi.fn()}
+        onCorrect={vi.fn()}
+        accountName="Conta Casa"
+        categoryName="Casa"
+      />,
+    )
+
+    expect(await screen.findByText('Ignorada nas análises')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Incluir nas análises' }))
+    await waitFor(() => {
+      expect(mock).toHaveBeenCalledWith(
+        '/api/v1/transactions/tx-1',
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ excludedFromAnalysis: false }),
         }),
       )
     })

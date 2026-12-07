@@ -75,6 +75,7 @@ class TransactionSummaryIT extends PostgresTestBase {
   private String cashId;
   private String foreignId;
   private String coffee;
+  private String coffee12;
   private String market;
 
   @BeforeEach
@@ -100,7 +101,9 @@ class TransactionSummaryIT extends PostgresTestBase {
     market = createCategory(alice, "Mercado F08");
     String transfers = createCategory(alice, "Reservas F08", "TRANSFER");
 
-    createTransaction(alice, "DEBIT", cardId, "12.00", "Café Centro", "2026-10-10", coffee, null);
+    coffee12 =
+        createTransaction(
+            alice, "DEBIT", cardId, "12.00", "Café Centro", "2026-10-10", coffee, null);
     String coffee20 =
         createTransaction(
             alice, "DEBIT", cardId, "15.00", "Café Centro", "2026-10-20", coffee, null);
@@ -385,6 +388,40 @@ class TransactionSummaryIT extends PostgresTestBase {
     return json(alice, "/api/v1/dashboard/summary?period=MONTH&" + query)
         .path("expenses")
         .asString();
+  }
+
+  @Test
+  void marcaDeAnaliseRecortaTotaisESerieEFiltraALista() throws Exception {
+    alice
+        .patch("/api/v1/transactions/" + coffee12, Map.of("excludedFromAnalysis", true))
+        .andExpect(status().isOk());
+
+    JsonNode body = totals(alice, "q=caf&" + NOVEMBER);
+    // 12 + 15 − 5 no cartão + 9 na conta; a compra de 12 ignorada deixa 15 − 5 + 9 = 19.
+    assertThat(body.path("expenses").asString()).isEqualTo("19.00");
+    assertThat(excluded(body, "IGNORED_BY_USER").path("count").asInt()).isEqualTo(1);
+    assertThat(excluded(body, "IGNORED_BY_USER").path("amount").isNull()).isTrue();
+
+    JsonNode ignoredOnly = totals(alice, "q=caf&" + NOVEMBER + "&excludedFromAnalysis=true");
+    assertThat(ignoredOnly.path("expenses").asString()).isEqualTo("0.00");
+    assertThat(ignoredOnly.path("income").asString()).isEqualTo("0.00");
+    assertThat(ignoredOnly.path("countedCount").asInt()).isZero();
+    assertThat(excluded(ignoredOnly, "IGNORED_BY_USER").path("count").asInt()).isEqualTo(1);
+    for (JsonNode month : ignoredOnly.path("months")) {
+      assertThat(month.path("expenses").asString()).isEqualTo("0.00");
+    }
+
+    JsonNode includedOnly = totals(alice, "q=caf&" + NOVEMBER + "&excludedFromAnalysis=false");
+    assertThat(includedOnly.path("excluded").toString()).doesNotContain("IGNORED_BY_USER");
+
+    JsonNode page =
+        json(alice, "/api/v1/transactions?q=caf&" + NOVEMBER + "&excludedFromAnalysis=true");
+    assertThat(page.path("total").asInt()).isEqualTo(1);
+    assertThat(page.path("items")).hasSize(1);
+    assertThat(page.path("items").get(0).path("excludedFromAnalysis").asBoolean()).isTrue();
+
+    JsonNode all = json(alice, "/api/v1/transactions?q=caf&" + NOVEMBER);
+    assertThat(all.path("total").asInt()).isGreaterThanOrEqualTo(4);
   }
 
   private void indexAll() {

@@ -102,8 +102,24 @@ public class TransactionSummaryService {
       return new SummaryResult(empty(period, matches.coverage()), "");
     }
 
-    List<ReportEntry> entries = entryAssembler.entries(userId, resolved);
-    List<SpendingExclusion> exclusions = entryAssembler.exclusions(userId, resolved);
+    ReportEntryAssembler.Analysis analysis = entryAssembler.analyze(userId, resolved);
+    List<ReportEntry> entries = analysis.entries();
+    List<SpendingExclusion> exclusions = analysis.exclusions();
+    boolean ignoredOnly = Boolean.TRUE.equals(criteria.excludedFromAnalysis());
+    boolean includedOnly = Boolean.FALSE.equals(criteria.excludedFromAnalysis());
+    if (ignoredOnly) {
+      // O recorte "Ignoradas" apresenta apenas origens marcadas, com contribuição zero.
+      entries = List.of();
+      exclusions =
+          exclusions.stream()
+              .filter(exclusion -> "IGNORED_BY_USER".equals(exclusion.reasonCode()))
+              .toList();
+    } else if (includedOnly) {
+      exclusions =
+          exclusions.stream()
+              .filter(exclusion -> !"IGNORED_BY_USER".equals(exclusion.reasonCode()))
+              .toList();
+    }
     if (toConfirm) {
       Set<UUID> reviewable = matchingService.reviewableTransactionIds(userId);
       entries =
@@ -138,15 +154,17 @@ public class TransactionSummaryService {
 
     // Como no Dashboard, as entradas usam o filtro de categoria na origem.
     List<ReportEntry> incomeEntries =
-        category == null
-            ? selected
-            : select(
-                entryAssembler.entries(
-                    userId,
-                    queryResolver.resolve(
-                        userId, query(criteria, period.from(), period.to(), category))),
-                criteria,
-                matches);
+        ignoredOnly
+            ? List.of()
+            : category == null
+                ? selected
+                : select(
+                    entryAssembler.entries(
+                        userId,
+                        queryResolver.resolve(
+                            userId, query(criteria, period.from(), period.to(), category))),
+                    criteria,
+                    matches);
     BigDecimal income = categoryAggregator.incomeOf(incomeEntries);
     BigDecimal expenses = total(lines);
 
@@ -170,7 +188,7 @@ public class TransactionSummaryService {
             excluded(outside),
             otherCurrencies(outside),
             carriedInstallments(userId, lines, period.from()),
-            months(userId, criteria, period.to(), category, matches),
+            months(userId, criteria, period.to(), category, matches, ignoredOnly),
             matches.coverage());
     return new SummaryResult(view, spending.revision());
   }
@@ -205,8 +223,27 @@ public class TransactionSummaryService {
   /** Saídas dos 12 meses civis que terminam no mês de {@code to}, numa única coleta. */
   private List<TransactionSummaryMonthView> months(
       UUID userId, SearchCriteria criteria, LocalDate to, UUID category, Matches matches) {
+    return months(userId, criteria, to, category, matches, false);
+  }
+
+  private List<TransactionSummaryMonthView> months(
+      UUID userId,
+      SearchCriteria criteria,
+      LocalDate to,
+      UUID category,
+      Matches matches,
+      boolean ignoredOnly) {
     YearMonth last = YearMonth.from(to);
     YearMonth first = last.minusMonths(SERIES_MONTHS - 1L);
+    if (ignoredOnly) {
+      List<TransactionSummaryMonthView> zeros = new ArrayList<>();
+      for (YearMonth month = first; !month.isAfter(last); month = month.plusMonths(1)) {
+        zeros.add(
+            new TransactionSummaryMonthView(
+                month.toString(), MoneyAggregator.format(MoneyAggregator.zero())));
+      }
+      return zeros;
+    }
     ResolvedReportQuery window =
         queryResolver.resolve(userId, query(criteria, first.atDay(1), last.atEndOfMonth(), null));
     Map<YearMonth, List<ReportEntry>> byMonth = new LinkedHashMap<>();
@@ -271,7 +308,8 @@ public class TransactionSummaryService {
                   null,
                   null,
                   null,
-                  null),
+                  null,
+                  criteria.excludedFromAnalysis()),
               searchProperties.getMaxAmountScan());
       if (found.overCap()) {
         throw tooLarge();
@@ -327,15 +365,26 @@ public class TransactionSummaryService {
   private static List<TransactionSummaryExclusionView> excluded(List<SpendingExclusion> outside) {
     Map<Reason, Integer> counts = new EnumMap<>(Reason.class);
     Map<Reason, BigDecimal> amounts = new EnumMap<>(Reason.class);
+    Map<Reason, Set<UUID>> ignoredOrigins = new EnumMap<>(Reason.class);
     for (SpendingExclusion exclusion : outside) {
       Reason reason = reason(exclusion.reasonCode());
       if (reason == null) {
+        continue;
+      }
+      if (reason == Reason.IGNORED_BY_USER) {
+        // Uma origem marcada conta uma vez, mesmo que também conste de outro motivo.
+        ignoredOrigins
+            .computeIfAbsent(reason, ignored -> new HashSet<>())
+            .add(exclusion.sourceId());
         continue;
       }
       counts.merge(reason, 1, Integer::sum);
       if (reason != Reason.FOREIGN_CURRENCY) {
         amounts.merge(reason, exclusion.originalAmount().abs(), MoneyAggregator::sum);
       }
+    }
+    for (Map.Entry<Reason, Set<UUID>> entry : ignoredOrigins.entrySet()) {
+      counts.put(entry.getKey(), entry.getValue().size());
     }
     return counts.entrySet().stream()
         .map(
@@ -353,6 +402,7 @@ public class TransactionSummaryService {
   private static Reason reason(String code) {
     return switch (code) {
       case "INCOME" -> null;
+      case "IGNORED_BY_USER" -> Reason.IGNORED_BY_USER;
       case "OWN_TRANSFER", "INVESTMENT_MOVEMENT" -> Reason.OWN_TRANSFER;
       case "INVOICE_PAYMENT" -> Reason.INVOICE_PAYMENT;
       case "PENDING_PURCHASE" -> Reason.PENDING;

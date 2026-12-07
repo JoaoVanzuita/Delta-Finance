@@ -108,6 +108,7 @@ export function TransactionTotalsBar({
 function Totals({ summary }: { readonly summary: TransactionSummary }) {
   const result = Number(summary.result)
   const outside = summary.excluded.reduce((total, group) => total + group.count, 0)
+  const ignored = summary.excluded.find((group) => group.reason === 'IGNORED_BY_USER')
   const partial =
     summary.coverage && summary.coverage.status !== 'FULL' ? summary.coverage : undefined
 
@@ -129,6 +130,11 @@ function Totals({ summary }: { readonly summary: TransactionSummary }) {
           {plural(summary.countedCount, 'lançamento', 'lançamentos')}
           {outside > 0 ? ` · ${outside} fora do resultado` : ''}
         </p>
+        {ignored ? (
+          <p className="font-medium text-ink">
+            {plural(ignored.count, 'ignorada', 'ignoradas')} nas análises
+          </p>
+        ) : null}
         {summary.excluded.length > 0 ? (
           <ul className="flex flex-wrap gap-x-3">
             {summary.excluded.map((group) => (
@@ -206,6 +212,8 @@ function ExclusionText({ group }: { readonly group: Exclusion }) {
       )
     case 'PENDING':
       return <>{plural(group.count, 'pendente', 'pendentes')}</>
+    case 'IGNORED_BY_USER':
+      return <>{plural(group.count, 'ignorada', 'ignoradas')} nas análises</>
     case 'FOREIGN_CURRENCY':
       return <>{group.count} em outra moeda</>
     default:

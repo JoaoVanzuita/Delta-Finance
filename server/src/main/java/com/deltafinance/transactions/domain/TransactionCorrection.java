@@ -105,6 +105,13 @@ public class TransactionCorrection extends BaseEntity {
     return this;
   }
 
+  /** Origem e lote de uma correção que não altera categoria (ex.: marca de análise). */
+  public TransactionCorrection withOriginAndBatch(CorrectionOrigin origin, UUID batchId) {
+    this.origin = origin;
+    this.categorizationBatchId = batchId;
+    return this;
+  }
+
   public UUID getUserId() {
     return userId;
   }

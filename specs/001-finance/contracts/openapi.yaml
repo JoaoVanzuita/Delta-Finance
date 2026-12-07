@@ -956,6 +956,12 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: excludedFromAnalysis
+          in: query
+          description: Ausente abrange ambos; true recorta as marcadas e false as
+            desmarcadas. Combinável com busca, toConfirm e demais filtros.
+          schema:
+            type: boolean
       responses:
         "200":
           description: Página de transações.
@@ -1072,6 +1078,12 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: excludedFromAnalysis
+          in: query
+          description: Ausente abrange ambos; true recorta as marcadas e false as
+            desmarcadas. O resumo usa o recorte completo.
+          schema:
+            type: boolean
       responses:
         "200":
           description: Totais do recorte. Spending-Revision identifica a projeção usada.
@@ -6381,6 +6393,7 @@ components:
         - amount
         - currency
         - description
+        - excludedFromAnalysis
       properties:
         id:
           type: string
@@ -6430,6 +6443,10 @@ components:
           type: string
         description:
           type: string
+        excludedFromAnalysis:
+          type: boolean
+          description: Preferência pessoal; true retira a transação e seus espelhos
+            das análises sem alterar extrato, saldo ou fatura.
         notes:
           type: string
           maxLength: 2000
@@ -6755,6 +6772,7 @@ components:
             - INVOICE_PAYMENT
             - PENDING
             - FOREIGN_CURRENCY
+            - IGNORED_BY_USER
             - OTHER
         count:
           type: integer
@@ -6762,7 +6780,7 @@ components:
           type:
             - string
             - "null"
-          description: Soma absoluta em BRL; nula para outra moeda.
+          description: Soma absoluta em BRL; nula para outra moeda e para IGNORED_BY_USER.
     TransactionSummaryCurrency:
       type: object
       required:
@@ -6873,7 +6891,6 @@ components:
       type: object
       required:
         - mode
-        - categoryId
       properties:
         mode:
           type: string
@@ -6882,9 +6899,11 @@ components:
             - SELECTION
             - ALL_FILTER
             - RULE
+            - SET_EXCLUDED
         categoryId:
           type: string
           format: uuid
+          description: Obrigatória nos modos de categoria; ausente em SET_EXCLUDED.
         referenceTransactionId:
           type: string
           format: uuid
@@ -6936,6 +6955,18 @@ components:
         includeProtected:
           type: boolean
           description: Inclui explicitamente transações com override manual.
+        targetExcludedFromAnalysis:
+          type: boolean
+          description: Estado pretendido no modo SET_EXCLUDED; true ignora e false inclui.
+        selectionMode:
+          type: string
+          enum:
+            - SELECTION
+            - ALL_FILTER
+          description: Como o conjunto do modo SET_EXCLUDED é escolhido.
+        excludedFromAnalysis:
+          type: boolean
+          description: Filtro da marca de análise no modo ALL_FILTER.
     CategoryBatchItem:
       type: object
       properties:
@@ -6986,6 +7017,9 @@ components:
         postedOn:
           type: string
           format: date
+        previousExcludedFromAnalysis:
+          type: boolean
+          description: Estado da marca antes do lote SET_EXCLUDED; ausente nos modos de categoria.
     CategoryBatchItemPage:
       type: object
       required:
@@ -7050,6 +7084,9 @@ components:
           format: uuid
         categoryName:
           type: string
+        targetExcludedFromAnalysis:
+          type: boolean
+          description: Alvo do modo SET_EXCLUDED; ausente nos lotes de categoria.
         ruleId:
           type: string
           format: uuid
@@ -7272,6 +7309,10 @@ components:
         clearRelatedTransactionId:
           type: boolean
           description: Remove o vínculo de um reembolso/chargeback; exclusivo com relatedTransactionId.
+        excludedFromAnalysis:
+          type: boolean
+          description: True retira a transação das análises; false a inclui novamente.
+            Ausente mantém a escolha. Repetir o estado é no-op.
     Category:
       type: object
       required:

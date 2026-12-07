@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Drawer } from '@/components/ui/drawer'
 import { Alert } from '@/components/ui/alert'
 import { CategoryQuickEdit } from '@/features/transactions/components/CategoryQuickEdit'
+import { TransactionAnalysisAction } from '@/features/transactions/components/TransactionAnalysisAction'
 import { TransactionMatchingPanel } from '@/features/transactions/components/TransactionMatchingPanel'
 import { transactionsApi, type Transaction } from '@/lib/api/finance'
 import { ApiError } from '@/lib/api/problem'
@@ -33,6 +34,7 @@ const FIELD_LABELS: Record<string, string> = {
   categoryId: 'Categoria',
   notes: 'Observações',
   relatedTransactionId: 'Transação original',
+  excludedFromAnalysis: 'Participação nas análises',
 }
 
 const RECONCILIATION_LABELS: Record<string, string> = {
@@ -176,7 +178,24 @@ export function TransactionDetailDrawer({
               {display.currency !== 'BRL' ? (
                 <Badge variant="warning">Moeda {display.currency}</Badge>
               ) : null}
+              {display.excludedFromAnalysis ? (
+                <Badge variant="neutral">Ignorada nas análises</Badge>
+              ) : null}
             </div>
+          </section>
+
+          <section className="rounded-card border border-line bg-surface-muted p-4">
+            <h4 className="text-body-sm font-semibold text-ink">Participação nas análises</h4>
+            <p className="mt-1 text-body-sm text-ink-muted">
+              {display.excludedFromAnalysis
+                ? 'Esta transação está fora do resultado pessoal. O extrato, o saldo e a fatura continuam iguais.'
+                : 'Esta transação participa das análises conforme as regras financeiras vigentes.'}
+            </p>
+            <TransactionAnalysisAction
+              transaction={display}
+              className="mt-3"
+              onDone={() => void detailQuery.refetch()}
+            />
           </section>
 
           <section className="rounded-card border border-line bg-surface-muted p-4">

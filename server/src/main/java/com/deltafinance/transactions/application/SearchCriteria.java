@@ -18,7 +18,40 @@ public record SearchCriteria(
     LocalDate to,
     String currency,
     BigDecimal minAmount,
-    BigDecimal maxAmount) {
+    BigDecimal maxAmount,
+    Boolean excludedFromAnalysis) {
+
+  /** Compatibilidade para chamadas que ainda não filtram pela marca de análise. */
+  public SearchCriteria(
+      java.util.List<String> terms,
+      boolean prefix,
+      UUID accountId,
+      UUID categoryId,
+      boolean uncategorized,
+      String status,
+      String type,
+      String origin,
+      LocalDate from,
+      LocalDate to,
+      String currency,
+      BigDecimal minAmount,
+      BigDecimal maxAmount) {
+    this(
+        terms,
+        prefix,
+        accountId,
+        categoryId,
+        uncategorized,
+        status,
+        type,
+        origin,
+        from,
+        to,
+        currency,
+        minAmount,
+        maxAmount,
+        null);
+  }
 
   /** Mesmos filtros sem o intervalo de datas. */
   public SearchCriteria withoutPeriod() {
@@ -35,6 +68,7 @@ public record SearchCriteria(
         null,
         currency,
         minAmount,
-        maxAmount);
+        maxAmount,
+        excludedFromAnalysis);
   }
 }

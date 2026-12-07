@@ -1511,6 +1511,32 @@ class InvoiceIT extends PostgresTestBase {
     assertThat(decided.path("outstanding").asString()).isEqualTo("200.00");
   }
 
+  @Test
+  void ignorarCompraMantemFaturaExtratoESaldoENaoCriaDespesaSubstituta() throws Exception {
+    String purchase = createCardTransaction("DEBIT", "80.00", "2026-10-10");
+    createCardTransaction("DEBIT", "20.00", "2026-10-11");
+    String invoiceId = invoiceIdForTransaction(purchase);
+    JsonNode before = invoiceDetail(invoiceId);
+    String totalBefore = before.path("total").asString();
+    int itemCountBefore = before.path("items").size();
+
+    alice
+        .patch("/api/v1/transactions/" + purchase, Map.of("excludedFromAnalysis", true))
+        .andExpect(status().isOk());
+
+    JsonNode after = invoiceDetail(invoiceId);
+    assertThat(after.path("total").asString()).isEqualTo(totalBefore);
+    assertThat(after.path("items")).hasSize(itemCountBefore);
+    JsonNode detail = findTransactionByDescription(transactions(), "Compra 80.00");
+    assertThat(detail.path("excludedFromAnalysis").asBoolean()).isTrue();
+    assertThat(totalBefore).isEqualTo("100.00");
+
+    alice
+        .patch("/api/v1/transactions/" + purchase, Map.of("excludedFromAnalysis", false))
+        .andExpect(status().isOk());
+    assertThat(invoiceDetail(invoiceId).path("total").asString()).isEqualTo(totalBefore);
+  }
+
   private JsonNode invoiceForCycle(String cycleStart) throws Exception {
     for (JsonNode invoice : invoices().path("items")) {
       if (cycleStart.equals(invoice.path("cycleStart").asString())) {

@@ -467,6 +467,116 @@ class MigrationIT extends PostgresTestBase {
     return jdbcTemplate.queryForObject("select count(*) from " + table, Integer.class);
   }
 
+  @Test
+  void v036AdicionaMarcaDeAnaliseSemBackfillEPreservaDadosDaV035() {
+    cleanDatabase();
+    migrateTo("035");
+    UUID userId = insertRecurringUser("migration.analysis");
+    UUID accountId = insertRecurringAccount(userId);
+    UUID categoryId = insertRecurringCategory(userId);
+    UUID transactionId = UUID.randomUUID();
+    insertTransaction(transactionId, userId, accountId, categoryId, "MANUAL", "{}");
+    UUID correctionId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into transaction_correction (id, user_id, transaction_id, field_name,"
+            + " old_value_enc, new_value_enc, changed_at, created_at, updated_at)"
+            + " values (?, ?, ?, 'description', ?, ?, now(), now(), now())",
+        correctionId,
+        userId,
+        transactionId,
+        new byte[] {1},
+        new byte[] {2});
+    UUID batchId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into categorization_batch (id, user_id, mode, status, category_id,"
+            + " candidate_count, affected_count, protected_count, created_at, preview_expires_at,"
+            + " updated_at, version) values (?, ?, 'SELECTION', 'PREVIEW', ?, 1, 1, 0, now(),"
+            + " now() + interval '5 minutes', now(), 0)",
+        batchId,
+        userId,
+        categoryId);
+    UUID itemId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into categorization_batch_item (id, batch_id, user_id, transaction_id,"
+            + " previous_category_id, expected_version, result, created_at, updated_at, version)"
+            + " values (?, ?, ?, ?, ?, 0, 'PENDING', now(), now(), 0)",
+        itemId,
+        batchId,
+        userId,
+        transactionId,
+        categoryId);
+
+    migrate();
+
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from transaction_correction where id = ?",
+                Integer.class,
+                correctionId))
+        .isEqualTo(1);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from categorization_batch where id = ?", Integer.class, batchId))
+        .isEqualTo(1);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select previous_excluded_from_analysis from categorization_batch_item"
+                    + " where id = ?",
+                Boolean.class,
+                itemId))
+        .isNull();
+
+    assertThat(columnExists("transaction", "excluded_from_analysis")).isTrue();
+    assertThat(indexExists("transaction_user_excluded_ix")).isTrue();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select excluded_from_analysis from transaction where id = ?",
+                Boolean.class,
+                transactionId))
+        .isFalse();
+    assertThat(constraintDefinition("transaction_correction", "transaction_correction_field_ck"))
+        .contains("excludedFromAnalysis");
+    assertThat(constraintDefinition("categorization_batch", "categorization_batch_mode_ck"))
+        .contains("SET_EXCLUDED");
+    assertThat(constraintDefinition("categorization_batch", "categorization_batch_set_excluded_ck"))
+        .contains("target_excluded_from_analysis");
+    assertThat(columnExists("categorization_batch", "target_excluded_from_analysis")).isTrue();
+    assertThat(columnExists("categorization_batch_item", "previous_excluded_from_analysis"))
+        .isTrue();
+
+    assertThatThrownBy(
+            () ->
+                jdbcTemplate.update(
+                    "insert into categorization_batch (id, user_id, mode, status, category_id,"
+                        + " target_excluded_from_analysis, candidate_count, affected_count,"
+                        + " protected_count, created_at, preview_expires_at, updated_at, version)"
+                        + " values (?, ?, 'SET_EXCLUDED', 'PREVIEW', ?, true, 1, 1, 0, now(),"
+                        + " now() + interval '5 minutes', now(), 0)",
+                    UUID.randomUUID(),
+                    userId,
+                    categoryId))
+        .hasMessageContaining("categorization_batch_set_excluded_ck");
+    assertThatThrownBy(
+            () ->
+                jdbcTemplate.update(
+                    "insert into categorization_batch (id, user_id, mode, status, category_id,"
+                        + " target_excluded_from_analysis, candidate_count, affected_count,"
+                        + " protected_count, created_at, preview_expires_at, updated_at, version)"
+                        + " values (?, ?, 'SET_EXCLUDED', 'PREVIEW', null, null, 1, 1, 0, now(),"
+                        + " now() + interval '5 minutes', now(), 0)",
+                    UUID.randomUUID(),
+                    userId))
+        .hasMessageContaining("categorization_batch_set_excluded_ck");
+    jdbcTemplate.update(
+        "insert into categorization_batch (id, user_id, mode, status, category_id,"
+            + " target_excluded_from_analysis, candidate_count, affected_count, protected_count,"
+            + " created_at, preview_expires_at, updated_at, version)"
+            + " values (?, ?, 'SET_EXCLUDED', 'PREVIEW', null, true, 1, 1, 0, now(),"
+            + " now() + interval '5 minutes', now(), 0)",
+        UUID.randomUUID(),
+        userId);
+  }
+
   private UUID insertRecurringUser(String username) {
     UUID userId = UUID.randomUUID();
     jdbcTemplate.update(

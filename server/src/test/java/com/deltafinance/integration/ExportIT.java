@@ -226,7 +226,13 @@ class ExportIT extends PostgresTestBase {
     alice
         .patch(
             "/api/v1/transactions/" + transactionId,
-            Map.of("notes", "Nota preservada na exportação", "categoryId", categoryId))
+            Map.of(
+                "notes",
+                "Nota preservada na exportação",
+                "categoryId",
+                categoryId,
+                "excludedFromAnalysis",
+                true))
         .andExpect(status().isOk());
     alice
         .delete("/api/v1/connections/" + connectionId + "?deleteHistory=true")
@@ -333,7 +339,7 @@ class ExportIT extends PostgresTestBase {
     assertThat(files.get("connections.jsonl"))
         .contains("\"institutionName\":\"Banco Alfa\"", "\"displayName\":\"Conexão Exportada\"");
     assertThat(files.get("transactions.jsonl"))
-        .contains("Salário Alice", "Mercado Alice")
+        .contains("Salário Alice", "Mercado Alice", "\"excludedFromAnalysis\":")
         .doesNotContain("Salário Bob");
     assertThat(files.get("manual_asset_liabilities.jsonl"))
         .contains("Apartamento Alice")
@@ -353,7 +359,7 @@ class ExportIT extends PostgresTestBase {
         .contains("institutionName", "displayName", "Conexão Exportada");
     assertThat(files.get("connection_product_status.jsonl")).isNotBlank();
     assertThat(files.get("transactions.csv"))
-        .contains("Salário Alice")
+        .contains("Salário Alice", "excludedFromAnalysis")
         .doesNotContain("Salário Bob");
     assertThat(files.get("monthly_budgets.jsonl")).contains("125.00").doesNotContain("225.00");
     assertThat(files.get("monthly_budgets.csv")).contains("125.00").doesNotContain("225.00");

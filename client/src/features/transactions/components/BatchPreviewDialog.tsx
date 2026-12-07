@@ -28,8 +28,10 @@ export function BatchPreviewDialog({
 }: {
   readonly open: boolean
   readonly request: {
-    mode: 'SIMILAR' | 'SELECTION' | 'ALL_FILTER' | 'RULE'
-    categoryId: string
+    mode: 'SIMILAR' | 'SELECTION' | 'ALL_FILTER' | 'RULE' | 'SET_EXCLUDED'
+    categoryId?: string
+    targetExcludedFromAnalysis?: boolean
+    selectionMode?: 'SELECTION' | 'ALL_FILTER'
     transactionIds?: string[]
     excludedTransactionIds?: string[]
     referenceTransactionId?: string
@@ -59,7 +61,9 @@ export function BatchPreviewDialog({
     queryFn: () =>
       categorizationApi.preview({
         mode: request?.mode ?? 'SELECTION',
-        categoryId: request?.categoryId ?? '',
+        categoryId: request?.categoryId,
+        targetExcludedFromAnalysis: request?.targetExcludedFromAnalysis,
+        selectionMode: request?.selectionMode,
         transactionIds: request?.transactionIds,
         excludedTransactionIds: request?.excludedTransactionIds,
         referenceTransactionId: request?.referenceTransactionId,
@@ -79,7 +83,11 @@ export function BatchPreviewDialog({
         maxAmount: request?.maxAmount,
         includeProtected,
       }),
-    enabled: open && Boolean(request?.categoryId),
+    enabled:
+      open &&
+      (request?.mode === 'SET_EXCLUDED'
+        ? request.targetExcludedFromAnalysis !== undefined
+        : Boolean(request?.categoryId)),
   })
   const apply = useMutation({
     mutationFn: (id: string) => categorizationApi.apply(id),
@@ -150,9 +158,16 @@ export function BatchPreviewDialog({
             </div>
           </dl>
           <p className="text-caption text-ink-muted">
-            Categoria: {batchView.categoryName ?? batchView.categoryId} · Origem:{' '}
-            {batchView.mode === 'RULE' ? 'regra local' : 'correção manual'} · Expira em{' '}
-            {formatDate(batchView.previewExpiresAt ?? '')}
+            {batchView.mode === 'SET_EXCLUDED'
+              ? `Estado: ${batchView.targetExcludedFromAnalysis ? 'ignorar nas análises' : 'incluir nas análises'}`
+              : `Categoria: ${batchView.categoryName ?? batchView.categoryId}`}{' '}
+            · Origem:{' '}
+            {batchView.mode === 'RULE'
+              ? 'regra local'
+              : batchView.mode === 'SET_EXCLUDED'
+                ? 'escolha de análise'
+                : 'correção manual'}{' '}
+            · Expira em {formatDate(batchView.previewExpiresAt ?? '')}
           </p>
           {batchView.similarityCriterion ? (
             <p className="rounded-control border border-line bg-surface-muted p-3 text-caption text-ink-muted">
@@ -245,6 +260,9 @@ export function BatchPreviewDialog({
                         : ''}
                       {item.previousCategorySource
                         ? ` · origem anterior: ${item.previousCategorySource}`
+                        : ''}
+                      {item.previousExcludedFromAnalysis != null
+                        ? ` · análise anterior: ${item.previousExcludedFromAnalysis ? 'ignorada' : 'incluída'}`
                         : ''}
                     </span>
                     {item.errorCode ? (

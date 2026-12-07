@@ -57,6 +57,26 @@ describe('barra de lote', () => {
     expect(onPreview).toHaveBeenCalledWith('cat-1')
   })
 
+  it('oferece ignorar e incluir sem exigir categoria', async () => {
+    stub()
+    const user = userEvent.setup()
+    const onPreviewExcluded = vi.fn()
+    renderWithProviders(
+      <BatchToolbar
+        selectedCount={2}
+        totalCount={5}
+        onClear={vi.fn()}
+        onPreview={vi.fn()}
+        onPreviewExcluded={onPreviewExcluded}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Ignorar nas análises' }))
+    expect(onPreviewExcluded).toHaveBeenCalledWith(true)
+    await user.click(screen.getByRole('button', { name: 'Incluir nas análises' }))
+    expect(onPreviewExcluded).toHaveBeenCalledWith(false)
+  })
+
   it('seleciona todos os N resultados pelo filtro', async () => {
     stub()
     const user = userEvent.setup()

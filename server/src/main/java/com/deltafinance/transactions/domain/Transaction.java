@@ -115,6 +115,10 @@ public class Transaction extends BaseEntity {
   @Column(name = "reconciliation_state", nullable = false, length = 24)
   private ReconciliationState reconciliationState;
 
+  /** Preferência pessoal de análise; não altera valor, status, saldo nem fatura. */
+  @Column(name = "excluded_from_analysis", nullable = false)
+  private boolean excludedFromAnalysis;
+
   @Column(name = "installment_number")
   private Integer installmentNumber;
 
@@ -411,6 +415,15 @@ public class Transaction extends BaseEntity {
 
   public ReconciliationState getReconciliationState() {
     return reconciliationState;
+  }
+
+  public boolean isExcludedFromAnalysis() {
+    return excludedFromAnalysis;
+  }
+
+  /** Troca a escolha; repetir o mesmo estado é no-op e não marca campo editado. */
+  public void setExcludedFromAnalysis(boolean excludedFromAnalysis) {
+    this.excludedFromAnalysis = excludedFromAnalysis;
   }
 
   public Integer getInstallmentNumber() {

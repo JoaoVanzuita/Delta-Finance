@@ -75,6 +75,11 @@ class TransactionSummaryServiceTest {
     when(assembler.entries(any(), any())).thenAnswer(invocation -> new ArrayList<>(entries));
     when(assembler.monthlyEntries(any(), any())).thenAnswer(invocation -> new ArrayList<>(entries));
     when(assembler.exclusions(any(), any())).thenAnswer(invocation -> new ArrayList<>(exclusions));
+    when(assembler.analyze(any(), any()))
+        .thenAnswer(
+            invocation ->
+                new com.deltafinance.reporting.application.ReportEntryAssembler.Analysis(
+                    new ArrayList<>(entries), new ArrayList<>(exclusions)));
 
     entries.add(entry(COFFEE_TX, "-12.00", Direction.EXPENSE));
     entries.add(entry(OTHER_TX, "-40.00", Direction.EXPENSE));

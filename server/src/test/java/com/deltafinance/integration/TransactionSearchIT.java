@@ -437,6 +437,37 @@ class TransactionSearchIT extends PostgresTestBase {
     assertThat(capped.ids()).hasSize(3);
   }
 
+  @Test
+  void filtroPorMarcaCombinaComBuscaEPaginacao() throws Exception {
+    String ignored =
+        create(alice, aliceAccount, "DEBIT", "-10.00", "Mercado marca", "2026-11-01", null)
+            .path("id")
+            .asString();
+    String included =
+        create(alice, aliceAccount, "DEBIT", "-20.00", "Mercado outro", "2026-11-02", null)
+            .path("id")
+            .asString();
+    create(alice, aliceAccount, "DEBIT", "-30.00", "Padaria", "2026-11-03", null);
+    alice
+        .patch("/api/v1/transactions/" + ignored, Map.of("excludedFromAnalysis", true))
+        .andExpect(status().isOk());
+
+    JsonNode onlyIgnored =
+        get(alice, "/api/v1/transactions?q=mercado&excludedFromAnalysis=true&limit=1");
+    assertThat(onlyIgnored.path("total").asInt()).isEqualTo(1);
+    assertThat(onlyIgnored.path("items")).hasSize(1);
+    assertThat(onlyIgnored.path("items").get(0).path("id").asString()).isEqualTo(ignored);
+
+    JsonNode onlyIncluded =
+        get(alice, "/api/v1/transactions?q=mercado&excludedFromAnalysis=false&limit=1");
+    assertThat(onlyIncluded.path("total").asInt()).isEqualTo(1);
+    assertThat(onlyIncluded.path("items").get(0).path("id").asString()).isEqualTo(included);
+
+    JsonNode both = get(alice, "/api/v1/transactions?q=mercado&limit=1");
+    assertThat(both.path("total").asInt()).isEqualTo(2);
+    assertThat(both.path("hasMore").asBoolean()).isTrue();
+  }
+
   private void completaBackfill() {
     for (int attempt = 0; attempt < 20; attempt++) {
       if (backfillService.runTick() == 0) {

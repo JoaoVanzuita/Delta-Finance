@@ -79,8 +79,10 @@ export function TransactionsPage() {
   const [excludedIds, setExcludedIds] = useState<Set<string>>(new Set())
   const [selectAllResults, setSelectAllResults] = useState(false)
   const [batchRequest, setBatchRequest] = useState<{
-    mode: 'SIMILAR' | 'SELECTION' | 'ALL_FILTER'
-    categoryId: string
+    mode: 'SIMILAR' | 'SELECTION' | 'ALL_FILTER' | 'SET_EXCLUDED'
+    categoryId?: string
+    targetExcludedFromAnalysis?: boolean
+    selectionMode?: 'SELECTION' | 'ALL_FILTER'
     transactionIds?: string[]
     excludedTransactionIds?: string[]
     referenceTransactionId?: string
@@ -97,6 +99,7 @@ export function TransactionsPage() {
     prefix?: boolean
     minAmount?: string
     maxAmount?: string
+    excludedFromAnalysis?: boolean
   } | null>(null)
   const [ruleSeed, setRuleSeed] = useState<RuleSeed | null>(null)
 
@@ -533,6 +536,12 @@ export function TransactionsPage() {
             {toConfirmActive ? (
               <FilterChip label="A confirmar" onRemove={() => removeFilter('toConfirm')} />
             ) : null}
+            {filters.excludedFromAnalysis === 'true' ? (
+              <FilterChip
+                label="Ignoradas nas análises"
+                onRemove={() => removeFilter('excludedFromAnalysis')}
+              />
+            ) : null}
             {filters.q ? (
               <FilterChip label={`Busca: ${filters.q}`} onRemove={() => removeFilter('q')} />
             ) : null}
@@ -773,6 +782,41 @@ export function TransactionsPage() {
                     : {
                         mode: 'SELECTION',
                         categoryId,
+                        transactionIds: [...selectedIds],
+                      },
+                )
+              }
+              onPreviewExcluded={(excluded) =>
+                setBatchRequest(
+                  selectAllResults
+                    ? {
+                        mode: 'SET_EXCLUDED',
+                        targetExcludedFromAnalysis: excluded,
+                        selectionMode: 'ALL_FILTER',
+                        excludedTransactionIds: [...excludedIds],
+                        excludedFromAnalysis: normalizedFilters.excludedFromAnalysis,
+                        accountId: filters.accountId,
+                        categoryFilterId: filters.categoryId,
+                        uncategorized: filters.uncategorized === 'true',
+                        type: filters.type,
+                        status: filters.status,
+                        origin: filters.origin,
+                        from: normalizedFilters.from,
+                        to: normalizedFilters.to,
+                        currency: filters.currency,
+                        q: filters.q?.trim() || undefined,
+                        prefix: filters.prefix === 'false' ? false : true,
+                        minAmount: filters.minAmount
+                          ? normalizeAmountInput(filters.minAmount)
+                          : undefined,
+                        maxAmount: filters.maxAmount
+                          ? normalizeAmountInput(filters.maxAmount)
+                          : undefined,
+                      }
+                    : {
+                        mode: 'SET_EXCLUDED',
+                        targetExcludedFromAnalysis: excluded,
+                        selectionMode: 'SELECTION',
                         transactionIds: [...selectedIds],
                       },
                 )

@@ -25,6 +25,7 @@ const PURCHASE = {
   reconciliationState: 'NONE',
   invoiceId: 'inv-1',
   invoiceDueDate: '2026-11-05',
+  excludedFromAnalysis: false,
 }
 
 const SUMMARY = {
@@ -39,6 +40,7 @@ const SUMMARY = {
     { reason: 'OWN_TRANSFER', count: 1, amount: '200.00' },
     { reason: 'INVOICE_PAYMENT', count: 1, amount: '122.00' },
     { reason: 'FOREIGN_CURRENCY', count: 1, amount: null },
+    { reason: 'IGNORED_BY_USER', count: 2, amount: null },
   ],
   otherCurrencies: [{ currency: 'USD', count: 1, income: '0.00', expenses: '20.00' }],
   carriedInstallments: { count: 1, amount: '100.00' },
@@ -225,4 +227,48 @@ test('aplica mês, intervalo e histórico às requisições de lista e resumo', 
   await expect(page.getByText('Últimos 12 meses', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: /Remover.*Todo o histórico/ }).click()
   await expect(page.getByRole('button', { name: /Escolher mês, novembro de 2026/ })).toBeVisible()
+})
+
+test('linha ignorada aparece na barra e o filtro vai para a URL e para a consulta', async ({
+  page,
+}) => {
+  await installStub(page)
+  const ignored = {
+    ...PURCHASE,
+    id: 'tx-ignored',
+    description: 'Compra de terceiro',
+    excludedFromAnalysis: true,
+  }
+  await page.route('**/api/v1/transactions**', (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/transactions')) {
+      return route.fulfill({ json: { items: [ignored], hasMore: false, total: 1 } })
+    }
+    return route.fulfill({ json: SUMMARY })
+  })
+  const observed: URL[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname.startsWith('/api/v1/transactions')) observed.push(url)
+  })
+
+  await page.goto('/transactions?month=2026-11')
+  await expect(page.getByText('Ignorada').first()).toBeVisible()
+  const totals = page.getByRole('region', { name: 'Totais do filtro' })
+  await expect(totals).toContainText('2 ignoradas nas análises')
+
+  await page.getByRole('button', { name: 'Mais filtros' }).click()
+  await page.getByLabel('Ignoradas nas análises').check()
+  await page.getByRole('button', { name: 'Aplicar filtros' }).click()
+
+  await expect(page).toHaveURL(/excludedFromAnalysis=true/)
+  await expect
+    .poll(() =>
+      observed.some(
+        (url) =>
+          url.pathname === '/api/v1/transactions' &&
+          url.searchParams.get('excludedFromAnalysis') === 'true',
+      ),
+    )
+    .toBe(true)
 })
