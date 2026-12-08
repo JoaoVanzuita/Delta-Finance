@@ -2,7 +2,10 @@ package com.deltafinance.investments.api;
 
 import com.deltafinance.investments.application.InvestmentContributionService;
 import com.deltafinance.investments.application.InvestmentHoldingView;
+import com.deltafinance.investments.application.InvestmentPerimeterSuggestionService;
 import com.deltafinance.investments.application.InvestmentQueryService;
+import com.deltafinance.investments.application.InvestmentReturnService;
+import com.deltafinance.investments.application.InvestmentReturnView;
 import com.deltafinance.security.AuthenticatedUser;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -13,21 +16,27 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Leitura de investimentos importados, cobertura e proventos do provedor. */
+/** Leitura de investimentos importados, cobertura, proventos, rendimento e perímetro. */
 @RestController
 @RequestMapping("/api/v1/investments")
 public class InvestmentDashboardController {
 
   private final InvestmentQueryService queryService;
   private final InvestmentContributionService contributionService;
+  private final InvestmentReturnService returnService;
+  private final InvestmentPerimeterSuggestionService perimeterSuggestionService;
   private final AuthenticatedUser authenticatedUser;
 
   public InvestmentDashboardController(
       InvestmentQueryService queryService,
       InvestmentContributionService contributionService,
+      InvestmentReturnService returnService,
+      InvestmentPerimeterSuggestionService perimeterSuggestionService,
       AuthenticatedUser authenticatedUser) {
     this.queryService = queryService;
     this.contributionService = contributionService;
+    this.returnService = returnService;
+    this.perimeterSuggestionService = perimeterSuggestionService;
     this.authenticatedUser = authenticatedUser;
   }
 
@@ -70,5 +79,19 @@ public class InvestmentDashboardController {
       @RequestParam(required = false) UUID connectionId) {
     return InvestmentContributionResponse.from(
         contributionService.contributions(authenticatedUser.requireId(), from, to, connectionId));
+  }
+
+  @GetMapping("/returns")
+  public InvestmentReturnView returns(
+      @RequestParam(required = false) String from,
+      @RequestParam(required = false) String to,
+      @RequestParam(required = false) String assetClass) {
+    return returnService.returns(authenticatedUser.requireId(), from, to, assetClass);
+  }
+
+  @GetMapping("/perimeter-suggestions")
+  public InvestmentPerimeterSuggestionListResponse perimeterSuggestions() {
+    return InvestmentPerimeterSuggestionListResponse.from(
+        perimeterSuggestionService.suggestions(authenticatedUser.requireId()));
   }
 }

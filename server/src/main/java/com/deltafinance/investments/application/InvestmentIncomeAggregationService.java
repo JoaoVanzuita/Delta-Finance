@@ -67,21 +67,24 @@ public class InvestmentIncomeAggregationService {
   public ResolvedIncomeLedger ledger(UUID userId) {
     Map<UUID, Position> positions = positions(userId);
     List<BankIncomeMatcher.Reference> references = new ArrayList<>();
-    List<InvestmentIncomeView.Item> provider = providerItems(userId, positions, references);
-    List<InvestmentIncomeView.Item> manual = manualItems(userId, positions, references);
-    List<InvestmentIncomeView.Item> bank = bankItems(userId, positions);
+    List<ResolvedIncomeLedger.Entry> provider = providerItems(userId, positions, references);
+    List<ResolvedIncomeLedger.Entry> manual = manualItems(userId, positions, references);
+    List<ResolvedIncomeLedger.Entry> bank = bankItems(userId, positions);
     // Sobre o histórico completo, para que a borda de um período não esconda o par.
     BankIncomeMatcher.Result matched =
         BankIncomeMatcher.match(
             references,
             bank.stream().map(InvestmentIncomeAggregationService::matchCandidate).toList());
 
-    List<InvestmentIncomeView.Item> items = new ArrayList<>(provider);
-    manual.forEach(item -> items.add(withPossibleDuplicate(item, matched)));
+    List<ResolvedIncomeLedger.Entry> entries = new ArrayList<>(provider);
+    manual.forEach(entry -> entries.add(withPossibleDuplicate(entry, matched)));
     bank.stream()
-        .filter(item -> !matched.suppressed().contains(item.transactionId()))
-        .forEach(items::add);
-    return new ResolvedIncomeLedger(items);
+        .filter(
+            entry ->
+                entry.item().transactionId() == null
+                    || !matched.suppressed().contains(entry.item().transactionId()))
+        .forEach(entries::add);
+    return new ResolvedIncomeLedger(entries);
   }
 
   private Map<UUID, Position> positions(UUID userId) {
@@ -99,9 +102,9 @@ public class InvestmentIncomeAggregationService {
     return positions;
   }
 
-  private List<InvestmentIncomeView.Item> providerItems(
+  private List<ResolvedIncomeLedger.Entry> providerItems(
       UUID userId, Map<UUID, Position> positions, List<BankIncomeMatcher.Reference> references) {
-    List<InvestmentIncomeView.Item> items = new ArrayList<>();
+    List<ResolvedIncomeLedger.Entry> items = new ArrayList<>();
     for (ProviderInvestmentTransaction transaction :
         transactionRepository.findByUserIdAndTypeAndRemovedAtIsNull(userId, INTEREST)) {
       UUID id = transaction.getId();
@@ -113,6 +116,7 @@ public class InvestmentIncomeAggregationService {
       Position position = positions.get(transaction.getProviderInvestmentId());
       String description =
           decrypt(userId, TRANSACTION_TABLE, "description", id, transaction.getDescriptionEnc());
+      String currency = position == null ? null : position.investment().getCurrency();
       references.add(
           new BankIncomeMatcher.Reference(
               id.toString(),
@@ -123,35 +127,39 @@ public class InvestmentIncomeAggregationService {
                   decrypt(
                       userId, TRANSACTION_TABLE, "net_amount", id, transaction.getNetAmountEnc())),
               BankIncomeClassifier.mentionsJcp(description),
-              false));
-      items.add(
-          new InvestmentIncomeView.Item(
-              null,
-              transaction.getProviderInvestmentId(),
-              position == null ? null : position.name(),
-              position == null ? null : position.code(),
-              position == null ? null : position.investment().getType(),
-              INTEREST,
-              date(transaction),
-              Money.plain(amount),
-              description,
-              "PROVIDER",
               false,
-              null,
-              null));
+              currency));
+      items.add(
+          new ResolvedIncomeLedger.Entry(
+              new InvestmentIncomeView.Item(
+                  null,
+                  transaction.getProviderInvestmentId(),
+                  position == null ? null : position.name(),
+                  position == null ? null : position.code(),
+                  position == null ? null : position.investment().getType(),
+                  INTEREST,
+                  date(transaction),
+                  Money.plain(amount),
+                  description,
+                  "PROVIDER",
+                  false,
+                  null,
+                  null),
+              currency));
     }
     return items;
   }
 
-  private List<InvestmentIncomeView.Item> manualItems(
+  private List<ResolvedIncomeLedger.Entry> manualItems(
       UUID userId, Map<UUID, Position> positions, List<BankIncomeMatcher.Reference> references) {
-    List<InvestmentIncomeView.Item> items = new ArrayList<>();
+    List<ResolvedIncomeLedger.Entry> items = new ArrayList<>();
     for (InvestmentIncomeEntryView entry : incomeService.list(userId, null, null)) {
       BigDecimal amount = decimal(entry.amount());
       if (amount == null) {
         continue;
       }
       Position target = positions.get(entry.targetId());
+      String currency = target == null ? "BRL" : target.investment().getCurrency();
       references.add(
           new BankIncomeMatcher.Reference(
               entry.id().toString(),
@@ -160,59 +168,67 @@ public class InvestmentIncomeAggregationService {
               amount,
               null,
               "JCP".equals(entry.incomeType()),
-              true));
-      items.add(
-          new InvestmentIncomeView.Item(
-              entry.id(),
-              entry.targetId(),
-              entry.targetName(),
-              entry.targetCode(),
-              target == null ? null : target.investment().getType(),
-              entry.incomeType(),
-              entry.incomeDate(),
-              Money.plain(amount),
-              entry.description(),
-              "MANUAL",
               true,
-              null,
-              null));
+              currency));
+      items.add(
+          new ResolvedIncomeLedger.Entry(
+              new InvestmentIncomeView.Item(
+                  entry.id(),
+                  entry.targetId(),
+                  entry.targetName(),
+                  entry.targetCode(),
+                  target == null ? null : target.investment().getType(),
+                  entry.incomeType(),
+                  entry.incomeDate(),
+                  Money.plain(amount),
+                  entry.description(),
+                  "MANUAL",
+                  true,
+                  null,
+                  null),
+              currency));
     }
     return items;
   }
 
-  private static BankIncomeMatcher.Candidate matchCandidate(InvestmentIncomeView.Item item) {
+  private static BankIncomeMatcher.Candidate matchCandidate(ResolvedIncomeLedger.Entry entry) {
+    InvestmentIncomeView.Item item = entry.item();
     return new BankIncomeMatcher.Candidate(
         item.transactionId(),
         item.investmentId(),
         item.date(),
         new BigDecimal(item.amount()),
-        "JCP".equals(item.incomeType()));
+        "JCP".equals(item.incomeType()),
+        entry.currency());
   }
 
-  private static InvestmentIncomeView.Item withPossibleDuplicate(
-      InvestmentIncomeView.Item item, BankIncomeMatcher.Result matched) {
+  private static ResolvedIncomeLedger.Entry withPossibleDuplicate(
+      ResolvedIncomeLedger.Entry entry, BankIncomeMatcher.Result matched) {
+    InvestmentIncomeView.Item item = entry.item();
     BankIncomeMatcher.Candidate credit = matched.possibleDuplicates().get(item.id().toString());
     if (credit == null) {
-      return item;
+      return entry;
     }
-    return new InvestmentIncomeView.Item(
-        item.id(),
-        item.investmentId(),
-        item.investmentName(),
-        item.code(),
-        item.type(),
-        item.incomeType(),
-        item.date(),
-        item.amount(),
-        item.description(),
-        item.source(),
-        item.editable(),
-        null,
-        new InvestmentIncomeView.PossibleDuplicate(
-            credit.transactionId(), credit.date(), Money.plain(credit.amount())));
+    return new ResolvedIncomeLedger.Entry(
+        new InvestmentIncomeView.Item(
+            item.id(),
+            item.investmentId(),
+            item.investmentName(),
+            item.code(),
+            item.type(),
+            item.incomeType(),
+            item.date(),
+            item.amount(),
+            item.description(),
+            item.source(),
+            item.editable(),
+            null,
+            new InvestmentIncomeView.PossibleDuplicate(
+                credit.transactionId(), credit.date(), Money.plain(credit.amount()))),
+        entry.currency());
   }
 
-  private List<InvestmentIncomeView.Item> bankItems(UUID userId, Map<UUID, Position> positions) {
+  private List<ResolvedIncomeLedger.Entry> bankItems(UUID userId, Map<UUID, Position> positions) {
     UUID categoryId = categoryService.predefinedCategoryId(userId, "rendimentos");
     if (categoryId == null) {
       return List.of();
@@ -221,7 +237,7 @@ public class InvestmentIncomeAggregationService {
     Map<UUID, UUID> connections = accountQueryService.connectionIdsByAccount(userId);
     List<BankIncomeClassifier.Position> candidates =
         positions.values().stream().map(InvestmentIncomeAggregationService::candidate).toList();
-    List<InvestmentIncomeView.Item> items = new ArrayList<>();
+    List<ResolvedIncomeLedger.Entry> items = new ArrayList<>();
     for (AccountView account : accountQueryService.list(userId)) {
       if (!BankIncomeEligibility.isEligibleAccount(account)) {
         continue;
@@ -245,7 +261,7 @@ public class InvestmentIncomeAggregationService {
     return items;
   }
 
-  private static InvestmentIncomeView.Item bankItem(
+  private static ResolvedIncomeLedger.Entry bankItem(
       TransactionView transaction,
       UUID connectionId,
       List<BankIncomeClassifier.Position> candidates,
@@ -254,20 +270,22 @@ public class InvestmentIncomeAggregationService {
     BankIncomeClassifier.Position chosen =
         BankIncomeClassifier.choose(code, connectionId, candidates);
     Position position = chosen == null ? null : positions.get(chosen.id());
-    return new InvestmentIncomeView.Item(
-        null,
-        chosen == null ? null : chosen.id(),
-        position == null ? null : position.name(),
-        position == null ? code : position.code(),
-        position == null ? null : position.investment().getType(),
-        BankIncomeClassifier.incomeType(transaction.description(), code),
-        transaction.postedOn(),
-        Money.plain(new BigDecimal(transaction.amount())),
-        transaction.description(),
-        "BANK",
-        false,
-        transaction.id(),
-        null);
+    return new ResolvedIncomeLedger.Entry(
+        new InvestmentIncomeView.Item(
+            null,
+            chosen == null ? null : chosen.id(),
+            position == null ? null : position.name(),
+            position == null ? code : position.code(),
+            position == null ? null : position.investment().getType(),
+            BankIncomeClassifier.incomeType(transaction.description(), code),
+            transaction.postedOn(),
+            Money.plain(new BigDecimal(transaction.amount())),
+            transaction.description(),
+            "BANK",
+            false,
+            transaction.id(),
+            null),
+        transaction.currency());
   }
 
   private static BankIncomeClassifier.Position candidate(Position position) {

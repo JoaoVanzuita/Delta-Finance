@@ -28,10 +28,12 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -186,30 +188,16 @@ public class WealthSnapshotService {
       accounts.put(account.id(), account);
     }
     Map<UUID, InvestmentHoldingView> holdings = new HashMap<>();
-    for (InvestmentHoldingView holding : investmentQueryService.holdings(userId, "ACTIVE", null)) {
+    for (InvestmentHoldingView holding : investmentQueryService.holdings(userId, "ALL", null)) {
       holdings.put(holding.id(), holding);
     }
 
     UUID snapshotId = UUID.randomUUID();
     Instant capturedAt = clock.now();
     WealthCompleteness completeness = WealthCompleteness.valueOf(overview.completeness());
-    String coverage = coverage(overview.items());
-
-    WealthSnapshot snapshot =
-        new WealthSnapshot(
-            snapshotId,
-            userId,
-            effectiveDate,
-            capturedAt,
-            trigger,
-            completeness,
-            encrypt(userId, SNAPSHOT_TABLE, "gross_assets", snapshotId, overview.grossAssets()),
-            encrypt(userId, SNAPSHOT_TABLE, "liabilities", snapshotId, overview.liabilities()),
-            encrypt(userId, SNAPSHOT_TABLE, "net_worth", snapshotId, overview.netWorth()),
-            coverage);
-    snapshotRepository.save(snapshot);
 
     List<WealthSnapshotItem> items = new ArrayList<>();
+    Set<UUID> observedInvestments = new HashSet<>();
     for (WealthItemView item : overview.items()) {
       WealthSourceType sourceType = WealthSourceType.valueOf(item.sourceType());
       UUID itemId = UUID.randomUUID();
@@ -221,6 +209,9 @@ public class WealthSnapshotService {
           item.description() == null || item.description().isBlank()
               ? "Sem descrição"
               : item.description();
+      if (sourceType == WealthSourceType.INVESTMENT) {
+        observedInvestments.add(item.sourceId());
+      }
       items.add(
           new WealthSnapshotItem(
               itemId,
@@ -237,6 +228,63 @@ public class WealthSnapshotService {
               item.referenceDate(),
               item.stale()));
     }
+    // A visão patrimonial omite posições encerradas e indisponíveis. A captura preserva a
+    // evidência datada em itens excluídos, sem alterar totais nem o histórico já gravado.
+    for (InvestmentHoldingView holding : holdings.values()) {
+      if (observedInvestments.contains(holding.id())) {
+        continue;
+      }
+      if (holding.unavailableAt() == null && !"CLOSED".equals(holding.status())) {
+        continue;
+      }
+      UUID itemId = UUID.randomUUID();
+      String name =
+          holding.name() == null || holding.name().isBlank()
+              ? "Posição de investimento importada"
+              : holding.name();
+      String description =
+          holding.code() == null || holding.code().isBlank()
+              ? name
+              : name + " (" + holding.code() + ")";
+      String value =
+          holding.balance() == null || holding.balance().isBlank() ? "0.00" : holding.balance();
+      String reason =
+          holding.unavailableAt() != null
+              ? "Posição indisponível na última leitura."
+              : "Posição encerrada.";
+      items.add(
+          new WealthSnapshotItem(
+              itemId,
+              snapshotId,
+              userId,
+              WealthSourceType.INVESTMENT,
+              holding.id(),
+              holding.assetClass(),
+              encrypt(userId, ITEM_TABLE, "description", itemId, description),
+              encrypt(userId, ITEM_TABLE, "value", itemId, value),
+              holding.currency() == null || holding.currency().isBlank()
+                  ? "BRL"
+                  : holding.currency(),
+              false,
+              truncate(reason, 240),
+              holding.referenceDate(),
+              holding.stale()));
+    }
+    String coverage = coverage(items);
+
+    WealthSnapshot snapshot =
+        new WealthSnapshot(
+            snapshotId,
+            userId,
+            effectiveDate,
+            capturedAt,
+            trigger,
+            completeness,
+            encrypt(userId, SNAPSHOT_TABLE, "gross_assets", snapshotId, overview.grossAssets()),
+            encrypt(userId, SNAPSHOT_TABLE, "liabilities", snapshotId, overview.liabilities()),
+            encrypt(userId, SNAPSHOT_TABLE, "net_worth", snapshotId, overview.netWorth()),
+            coverage);
+    snapshotRepository.save(snapshot);
     itemRepository.saveAll(items);
 
     auditService.record(
@@ -408,8 +456,8 @@ public class WealthSnapshotService {
         itemViews);
   }
 
-  private static String coverage(List<WealthItemView> items) {
-    int included = (int) items.stream().filter(WealthItemView::included).count();
+  private static String coverage(List<WealthSnapshotItem> items) {
+    int included = (int) items.stream().filter(WealthSnapshotItem::isIncluded).count();
     return "{\"itemCount\":"
         + items.size()
         + ",\"includedItemCount\":"

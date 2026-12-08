@@ -37,11 +37,17 @@ public final class BankIncomeMatcher {
       BigDecimal gross,
       BigDecimal net,
       boolean jcp,
-      boolean manual) {}
+      boolean manual,
+      String currency) {}
 
   /** Crédito da conta já atribuído (ou não) a uma posição. */
   public record Candidate(
-      UUID transactionId, UUID investmentId, LocalDate date, BigDecimal amount, boolean jcp) {}
+      UUID transactionId,
+      UUID investmentId,
+      LocalDate date,
+      BigDecimal amount,
+      boolean jcp,
+      String currency) {}
 
   /** Créditos suprimidos e, por manual sem par, o crédito exibido que pode ser o mesmo. */
   public record Result(Set<UUID> suppressed, Map<String, Candidate> possibleDuplicates) {}
@@ -59,7 +65,7 @@ public final class BankIncomeMatcher {
     List<Pair> pairs = new ArrayList<>();
     for (Reference reference : references) {
       for (Candidate candidate : nearby(reference, byInvestment)) {
-        if (sameValue(reference, candidate)) {
+        if (sameCurrency(reference, candidate) && sameValue(reference, candidate)) {
           pairs.add(new Pair(reference, candidate));
         }
       }
@@ -86,6 +92,7 @@ public final class BankIncomeMatcher {
         continue;
       }
       nearby(reference, byInvestment).stream()
+          .filter(candidate -> sameCurrency(reference, candidate))
           .filter(candidate -> !suppressed.contains(candidate.transactionId()))
           .min(
               Comparator.comparingLong((Candidate candidate) -> distance(reference, candidate))
@@ -105,6 +112,13 @@ public final class BankIncomeMatcher {
     return byInvestment.getOrDefault(reference.investmentId(), List.of()).stream()
         .filter(candidate -> distance(reference, candidate) <= WINDOW_DAYS)
         .toList();
+  }
+
+  /** O mesmo valor em moedas diferentes não é o mesmo pagamento. */
+  private static boolean sameCurrency(Reference reference, Candidate candidate) {
+    String left = reference.currency() == null ? "BRL" : reference.currency();
+    String right = candidate.currency() == null ? "BRL" : candidate.currency();
+    return left.equalsIgnoreCase(right);
   }
 
   private static boolean sameValue(Reference reference, Candidate candidate) {

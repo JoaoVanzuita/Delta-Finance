@@ -138,9 +138,7 @@ test('tablet usa lateral e mantém o destino ativo em subrota', async ({ page })
     'title',
     'Contas e cartões',
   )
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Confirmar transferências' }),
-  ).toBeVisible()
+  await expect(page).toHaveURL(/transactions\?toConfirm=true/)
 })
 
 test('mobile usa barra inferior sem acionador de gaveta', async ({ page }) => {

@@ -21,6 +21,13 @@ async function region(name: string): Promise<HTMLElement> {
   return screen.findByRole('region', { name })
 }
 
+async function openTab(name: string) {
+  const user = userEvent.setup()
+  await screen.findByRole('tab', { name })
+  await user.click(screen.getByRole('tab', { name }))
+  return user
+}
+
 describe('dashboard de investimentos', () => {
   beforeEach(() => {
     document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
@@ -31,17 +38,21 @@ describe('dashboard de investimentos', () => {
     document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
   })
 
-  it('mostra resumo, alocação e resultado informado pelo provedor', async () => {
+  it('mostra resumo, alocação e resultado no detalhe da posição', async () => {
     stubInvestmentsApi()
     renderPage()
+    await openTab('Resumo')
 
     await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
     const summary = await screen.findByRole('region', { name: 'Resumo' })
     expect(within(summary).getByText('R$ 1.750,00')).toBeInTheDocument()
     expect(within(summary).getByText('Instituição')).toBeInTheDocument()
     expect(summary).not.toHaveTextContent(/Não são receita do Dashboard|Inclui|Não informado/)
-    expect(within(summary).getAllByText('R$ 50,00').length).toBeGreaterThanOrEqual(2)
-    expect(within(summary).getByText(/informado para 1 de 3 posições ativas/i)).toBeInTheDocument()
+    expect(
+      within(summary).getByText(
+        /Resultado informado pela instituição e estimativa ficam no detalhe/i,
+      ),
+    ).toBeInTheDocument()
 
     const allocation = await region('Alocação')
     expect(within(allocation).getAllByText('Fundos imobiliários').length).toBeGreaterThan(0)
@@ -56,6 +67,7 @@ describe('dashboard de investimentos', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
     expect(screen.queryByText('Planejar')).not.toBeInTheDocument()
+    await openTab('Resumo')
     const allocation = await region('Alocação')
     expect(
       within(allocation).getByRole('img', { name: /Alocação por classe de investimento/i }),
@@ -76,6 +88,7 @@ describe('dashboard de investimentos', () => {
     renderPage()
 
     await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
+    await openTab('Resumo')
     const history = await screen.findByRole('region', { name: 'Evolução dos investimentos' })
     expect(
       await within(history).findByRole('img', { name: /Evolução do valor investido/i }),
@@ -176,6 +189,7 @@ describe('dashboard de investimentos', () => {
   ] as const)('resume a origem %s sem avisos', async (incomeSource, label) => {
     stubInvestmentsApi({ overview: { ...FILLED_OVERVIEW, incomeSource } })
     renderPage()
+    await openTab('Resumo')
 
     const summary = await region('Resumo')
     const card = within(summary).getByText('Proventos recebidos (12 meses)').parentElement!
@@ -192,6 +206,7 @@ describe('dashboard de investimentos', () => {
       overview: { ...OVERVIEW, incomeLast12Months: '0.00', incomeSource: 'UNAVAILABLE' },
     })
     renderPage()
+    await openTab('Resumo')
 
     const summary = await region('Resumo')
     const card = within(summary).getByText('Proventos recebidos (12 meses)').parentElement!
@@ -207,11 +222,13 @@ describe('dashboard de investimentos', () => {
     expect(
       await screen.findByRole('heading', { name: 'Dados compartilhados da importação' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Compartilha investimentos')).toBeInTheDocument()
-    expect(screen.getByText('Não compartilha investimentos')).toBeInTheDocument()
+    expect(screen.getAllByText('Compartilha investimentos').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Não compartilha investimentos').length).toBeGreaterThan(0)
     expect(screen.queryByText(/nenhuma posição foi inventada/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/A instituição declarou recursos/i)).not.toBeInTheDocument()
-    const notShared = screen.getByText('Não compartilha investimentos').closest('li') as HTMLElement
+    const notShared = screen
+      .getAllByText('Não compartilha investimentos')[0]!
+      .closest('li') as HTMLElement
     expect(within(notShared).queryByText('Recursos')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Posições manuais' })).not.toBeInTheDocument()
   })

@@ -66,6 +66,7 @@ public class InvestmentContributionService {
   private final AccountQueryService accountQueryService;
   private final CategoryService categoryService;
   private final InvestmentQueryService investmentQueryService;
+  private final InvestmentFlowService flowService;
   private final EncryptedValueReader encryptedValueReader;
   private final Clock clock;
 
@@ -77,6 +78,7 @@ public class InvestmentContributionService {
       AccountQueryService accountQueryService,
       CategoryService categoryService,
       InvestmentQueryService investmentQueryService,
+      InvestmentFlowService flowService,
       EncryptedValueReader encryptedValueReader,
       Clock clock) {
     this.investmentRepository = investmentRepository;
@@ -86,6 +88,7 @@ public class InvestmentContributionService {
     this.accountQueryService = accountQueryService;
     this.categoryService = categoryService;
     this.investmentQueryService = investmentQueryService;
+    this.flowService = flowService;
     this.encryptedValueReader = encryptedValueReader;
     this.clock = clock;
   }
@@ -415,14 +418,69 @@ public class InvestmentContributionService {
     Map<YearMonth, BigDecimal> incomeByMonth = new HashMap<>();
     Map<YearMonth, BigDecimal> expensesByMonth = new HashMap<>();
 
+    for (InvestmentFlowService.Flow flow :
+        flowService.assetFlows(userId, from.minusDays(1), to).flows()) {
+      if (!selectedConnections.contains(flow.connectionId())) {
+        continue;
+      }
+      // O relatório é consolidado em BRL. Fluxos de posições em outra moeda não podem ser somados
+      // como reais; a conversão cambial não é inferida.
+      if (!"BRL".equalsIgnoreCase(flow.currency())) {
+        continue;
+      }
+      if (flow.date() == null || flow.date().isBefore(from) || flow.date().isAfter(to)) {
+        continue;
+      }
+      YearMonth month = YearMonth.from(flow.date());
+      BigDecimal amount = flow.signedAmount();
+      if (amount == null) {
+        continue;
+      }
+      if ("BUY".equals(flow.type())) {
+        applied = applied.add(amount);
+        appliedByMonth.merge(month, amount, BigDecimal::add);
+        applicationCount++;
+        flows.add(
+            new InvestmentContributionView.Flow(
+                flow.date(),
+                "APPLICATION",
+                format(amount.negate()),
+                flow.description(),
+                null,
+                flow.connectionId(),
+                null,
+                flow.investmentId(),
+                decryptInvestment(userId, investmentsById.get(flow.investmentId()), "name"),
+                decryptInvestment(userId, investmentsById.get(flow.investmentId()), "code"),
+                "PROVIDER",
+                "PROVIDER"));
+      } else if ("SELL".equals(flow.type()) || "AMORTIZATION".equals(flow.type())) {
+        BigDecimal redeemedAmount = amount.negate();
+        redeemed = redeemed.add(redeemedAmount);
+        redeemedByMonth.merge(month, redeemedAmount, BigDecimal::add);
+        flows.add(
+            new InvestmentContributionView.Flow(
+                flow.date(),
+                "REDEMPTION",
+                format(redeemedAmount),
+                flow.description(),
+                null,
+                flow.connectionId(),
+                null,
+                flow.investmentId(),
+                decryptInvestment(userId, investmentsById.get(flow.investmentId()), "name"),
+                decryptInvestment(userId, investmentsById.get(flow.investmentId()), "code"),
+                "PROVIDER",
+                "PROVIDER"));
+      }
+    }
+
     for (ProviderInvestmentTransaction transaction :
         transactionRepository.findByUserIdAndRemovedAtIsNull(userId)) {
       ProviderInvestment investment = investmentsById.get(transaction.getProviderInvestmentId());
       if (investment == null || !selectedConnections.contains(investment.getConnectionId())) {
         continue;
       }
-      // O relatório é consolidado em BRL. Fluxos de posições em outra moeda não podem ser somados
-      // como reais; a conversão cambial não é inferida.
       if (!"BRL".equalsIgnoreCase(investment.getCurrency())) {
         continue;
       }
@@ -445,42 +503,7 @@ public class InvestmentContributionService {
       }
       String name = decryptInvestment(userId, investment, "name");
       String code = decryptInvestment(userId, investment, "code");
-      if ("BUY".equals(type)) {
-        applied = applied.add(amount);
-        appliedByMonth.merge(month, amount, BigDecimal::add);
-        applicationCount++;
-        flows.add(
-            new InvestmentContributionView.Flow(
-                date,
-                "APPLICATION",
-                format(amount.negate()),
-                decryptTransaction(userId, transaction, "description"),
-                null,
-                investment.getConnectionId(),
-                null,
-                investment.getId(),
-                name,
-                code,
-                "PROVIDER",
-                "PROVIDER"));
-      } else if ("SELL".equals(type) || "AMORTIZATION".equals(type)) {
-        redeemed = redeemed.add(amount);
-        redeemedByMonth.merge(month, amount, BigDecimal::add);
-        flows.add(
-            new InvestmentContributionView.Flow(
-                date,
-                "REDEMPTION",
-                format(amount),
-                decryptTransaction(userId, transaction, "description"),
-                null,
-                investment.getConnectionId(),
-                null,
-                investment.getId(),
-                name,
-                code,
-                "PROVIDER",
-                "PROVIDER"));
-      } else if ("INTEREST".equals(type)) {
+      if ("INTEREST".equals(type)) {
         income = income.add(amount);
         incomeByMonth.merge(month, amount, BigDecimal::add);
         flows.add(

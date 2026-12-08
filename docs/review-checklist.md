@@ -181,3 +181,34 @@ testes automatizados e o `verify`.
 - [ ] Compreensão da prévia com cinco pessoas (SC-002).
 - [ ] Planos de consulta em extrato denso.
 - [ ] Smoke integrado com API e banco reais pela interface.
+
+## F17 — Rendimento dos investimentos
+
+- [x] Leitura e escrita usam o titular da sessão; IDs de posição, conta e conexão alheios
+      retornam 404 indistinguível (`InvestmentReturnIT`, `InvestmentPerimeterSuggestionIT`).
+- [x] Migração V038 aditiva, única por titular, com FK em cascata; banco vazio e upgrade da
+      V037 cobertos por `MigrationIT`.
+- [x] Rótulo e taxa cifrados com o UUID persistido no AAD, incluídos em exportação,
+      exclusão e rotação (`ExportIT`, `AccountLifecycleIT`, `KeyRotationIT`).
+- [x] Upsert concorrente mantém uma linha e um UUID vencedor; repetição e alteração são
+      cobertas por `InvestmentPreferenceIT`.
+- [x] Auditoria `INVESTMENT_PREFERENCE_UPDATED` sem rótulo ou taxa em claro.
+- [x] GET `/investments/returns` não escreve, aceita no máximo 36 meses e rejeita mês
+      futuro, intervalo invertido e classe desconhecida com 422.
+- [x] Dietz calculado no servidor com `BigDecimal`; o cliente só formata e mascara.
+- [x] Zero conhecido (`0.000000`) e indisponível (`null`) são distintos; base inválida não
+      vira 0,00%.
+- [x] Posição estrangeira fica fora do BRL; deduplicação compara moeda e a moeda de origem
+      não é descartada (`InvestmentReturnIncomeIT`).
+- [x] Paridade ao centavo entre Proventos e Rendimento no mesmo recorte BRL.
+- [x] Crédito BRL sem posição entra no total e recebe `CLASS_UNATTRIBUTED` no filtro.
+- [x] Captura de snapshot preserva posições encerradas e indisponíveis como itens
+      excluídos, sem alterar totais (`WealthSnapshotIT`).
+- [x] `queryKey`, datas, moeda e máscara usam `lib/query-keys`, `lib/format` e
+      `useValueVisibility`; sem cálculo financeiro no cliente.
+- [x] Aba Rendimento tem estados de carregamento, erro, vazio, parcial, indisponível e
+      sessão expirada (erro da consulta).
+- [x] Tabela equivalente ao gráfico, navegação por teclado e axe em 320–1280 px.
+- [x] Série longa medida: 14 consultas e 18 ms; 36 meses aceitos, 37 rejeitados.
+- [x] OpenAPI e `schema.d.ts` sincronizados; `npm run openapi:check` verde.
+- [x] `./mvnw verify`, `npm run verify` e e2e de investimentos/patrimônio verdes.

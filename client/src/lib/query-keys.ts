@@ -109,6 +109,10 @@ export const queryKeys = {
     ['investments', 'holdings', status ?? '', assetClass ?? '', 'positions'] as const,
   investmentHoldingsActive: ['investments', 'holdings', 'ACTIVE', '', 'active'] as const,
   investmentContributions: (months: unknown) => ['investments', 'contributions', months] as const,
+  investmentReturns: (from: string, to: string, assetClass?: string) =>
+    ['investments', 'returns', from, to, assetClass ?? ''] as const,
+  investmentPreference: ['investments', 'preference'] as const,
+  investmentPerimeterSuggestions: ['investments', 'perimeter-suggestions'] as const,
 
   wealth: ['wealth'] as const,
   wealthOverview: ['wealth', 'overview'] as const,

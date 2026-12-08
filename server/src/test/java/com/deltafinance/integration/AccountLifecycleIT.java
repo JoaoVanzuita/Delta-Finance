@@ -220,6 +220,13 @@ class AccountLifecycleIT extends PostgresTestBase {
     assertThat(count("financial_goal")).isZero();
     assertThat(count("goal_allocation")).isZero();
     assertThat(count("goal_progress_snapshot")).isZero();
+    assertThat(count("investment_preference")).isZero();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from investment_preference where user_id <> ?",
+                Integer.class,
+                aliceId))
+        .isEqualTo(1);
 
     Map<String, Object> deletedUser =
         jdbcTemplate.queryForMap("select status, deleted_at from app_user where id = ?", aliceId);
@@ -268,6 +275,16 @@ class AccountLifecycleIT extends PostgresTestBase {
             "progressRule", "ALLOCATIONS",
             "allocations", java.util.List.of(allocation));
     alice.post("/api/v1/goals", goal).andExpect(status().isCreated());
+
+    alice
+        .put(
+            "/api/v1/investments/preferences",
+            Map.of("referenceLabel", "Cofrinho Alice", "referenceMonthlyRate", "0.80"))
+        .andExpect(status().isOk());
+    bob.put(
+            "/api/v1/investments/preferences",
+            Map.of("referenceLabel", "Cofrinho Bob", "referenceMonthlyRate", "0.50"))
+        .andExpect(status().isOk());
 
     assertThat(count("manual_asset_liability")).isEqualTo(1);
     assertThat(count("financial_goal")).isEqualTo(1);

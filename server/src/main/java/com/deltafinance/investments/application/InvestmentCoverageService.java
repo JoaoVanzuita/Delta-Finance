@@ -34,6 +34,15 @@ public class InvestmentCoverageService {
     return views;
   }
 
+  /** Cobertura de todas as conexões do titular, para a sugestão de perímetro. */
+  public Map<UUID, InvestmentCoverageView> findByUserId(UUID userId) {
+    Map<UUID, InvestmentCoverageView> views = new HashMap<>();
+    for (ProviderInvestmentSync sync : repository.findByUserIdOrderByLastSyncedAtDesc(userId)) {
+      views.put(sync.getConnectionId(), InvestmentCoverageView.from(sync));
+    }
+    return views;
+  }
+
   /** Remove a cobertura do consentimento anterior após a troca de itemId. */
   @Transactional
   public void resetForItemChange(UUID userId, UUID connectionId) {

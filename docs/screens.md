@@ -586,13 +586,21 @@ subrotas. A navegação global não inclui Configurações.
 ### Investimentos (`/investments`)
 
 - **Arquivo:** `features/investments/pages/InvestmentsPage.tsx` · protegida.
-- **Propósito:** acompanhar posições importadas do provedor em quatro abas
-  preservadas em `?tab=`: `Resumo`, `Posições`, `Aportes` e `Proventos`.
-- **Resumo:** valor atual em destaque; proventos dos últimos 12 meses,
-  resultado informado pelo provedor e resultado estimado com cobertura;
-  posições ativas/encerradas/indisponíveis; alocação em donut por classe, com
-  detalhe das posições ao clicar na categoria; evolução mensal do valor
-  investido por classe; cobertura da importação por conexão.
+- **Propósito:** acompanhar o rendimento e as posições importadas do provedor em
+  cinco abas preservadas em `?tab=`: `Rendimento` (padrão), `Resumo`, `Posições`,
+  `Aportes` e `Proventos`. O mês civil é preservado em `?month=` e compartilhado
+  com Patrimônio.
+- **Rendimento:** resumo do mês com ganho, taxa, referência pessoal e diferença
+  em p.p.; aplicado líquido, proventos, valorização e acumulado; filtro de classe;
+  barras mensais com tabela acessível equivalente; motivos de cobertura por mês;
+  formulário para salvar rótulo e taxa mensal; cobertura e frescor por conexão.
+  Mês em curso indica “até hoje” e a data de corte. A máscara de valores cobre o
+  resumo, o gráfico, a tabela e as descrições acessíveis.
+- **Resumo:** valor atual em destaque; proventos dos últimos 12 meses e posições
+  não disponíveis; posições ativas/encerradas/indisponíveis; alocação em donut por
+  classe, com detalhe das posições ao clicar na categoria; evolução mensal do valor
+  investido por classe; cobertura da importação por conexão. Resultado do
+  provedor e estimativa ficam no drawer da posição.
 - **Dados compartilhados:** `overview.coverage` é apresentado com estados
   `AVAILABLE`, `NOT_SHARED`, `PENDING_AUTHORIZATION`, `UNKNOWN` e `ERROR`.
   Ausência de posição não é tratada como saldo zero.
@@ -618,6 +626,9 @@ subrotas. A navegação global não inclui Configurações.
 - **API:** `GET /api/v1/investments/overview`,
   `GET /api/v1/investments/holdings`, `GET /api/v1/investments/history`,
   `GET /api/v1/investments/income`,
+  `GET /api/v1/investments/returns?from&to&assetClass`,
+  `PUT /api/v1/investments/preferences`,
+  `GET /api/v1/investments/perimeter-suggestions`,
   `GET /api/v1/investments/contributions?from&to&connectionId`,
   `PATCH /api/v1/investments/holdings/{id}/cost-basis`,
   `PATCH /api/v1/investments/holdings/{id}/asset-class`,
@@ -629,8 +640,12 @@ subrotas. A navegação global não inclui Configurações.
 
 ### Componentes de investimentos
 
-- **`InvestmentSummary`**: valor atual, proventos, resultado do provedor,
-  resultado estimado e posições não disponíveis, com nomenclatura distinta.
+- **`InvestmentSummary`**: valor atual, proventos e posições não disponíveis.
+  Resultado do provedor e estimativa aparecem no detalhe da posição.
+- **`InvestmentReturnSection`**: resumo do mês, decomposição, referência pessoal,
+  série mensal em barras, tabela acessível, acumulado e cobertura por motivo.
+- **`InvestmentPerimeterSuggestions`**: pergunta contextual com as contas
+  candidatas da conexão, confirmação explícita e nova tentativa em caso de falha.
 - **`InvestmentAllocation`**: donut por classe com total no centro, legenda
   interativa e tabela acessível; percentuais vêm do backend. Cada classe abre o
   `InvestmentClassDrawer` com as posições que compõem a fatia.

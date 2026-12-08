@@ -177,6 +177,52 @@ class WealthSnapshotIT extends PostgresTestBase {
     throw new AssertionError("Item não encontrado: " + sourceType + "/" + assetClass);
   }
 
+  @Test
+  void capturaPreservaPosicaoEncerradaComoEvidenciaSemAlterarTotais() throws Exception {
+    JsonNode holdings =
+        json(
+            alice
+                .get("/api/v1/investments/holdings")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    String closedId = null;
+    for (JsonNode holding : holdings.path("items")) {
+      if ("CDB Alfa".equals(holding.path("name").asString())) {
+        closedId = holding.path("id").asString();
+      }
+    }
+    assertThat(closedId).isNotNull();
+    jdbcTemplate.update(
+        "update provider_investment set status = 'CLOSED' where id = ?",
+        java.util.UUID.fromString(closedId));
+
+    JsonNode created =
+        json(
+            alice
+                .post("/api/v1/wealth/history", Map.of())
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+
+    assertThat(created.path("grossAssets").asString()).isEqualTo("2000.00");
+    assertThat(created.path("itemCount").asInt()).isEqualTo(3);
+    assertThat(created.path("includedItemCount").asInt()).isEqualTo(2);
+    boolean closedObserved = false;
+    for (JsonNode item : created.path("items")) {
+      if ("INVESTMENT".equals(item.path("sourceType").asString())
+          && !item.path("included").asBoolean()
+          && "Posição encerrada.".equals(item.path("exclusionReason").asString())) {
+        closedObserved = true;
+      }
+    }
+    assertThat(closedObserved)
+        .as("posição encerrada continua registrada como item excluído")
+        .isTrue();
+  }
+
   private static Map<String, Object> investment(
       String id,
       String name,

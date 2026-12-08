@@ -8,15 +8,8 @@ interface InvestmentSummaryProps {
   readonly overview: InvestmentOverview
 }
 
-/** Resumo do topo: valor atual em destaque e indicadores secundários sem equivalência. */
+/** Resumo do topo: valor atual e indicadores secundários sem equivalência. */
 export function InvestmentSummary({ overview }: InvestmentSummaryProps) {
-  const profitHint =
-    overview.profitReported == null
-      ? 'A instituição não informou resultado para as posições ativas.'
-      : overview.profitCoverageCount < overview.activeCount
-        ? `Informado para ${overview.profitCoverageCount} de ${overview.activeCount} posições ativas.`
-        : 'Informado pela instituição para todas as posições ativas.'
-
   return (
     <section aria-labelledby="investment-summary-heading" className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -49,7 +42,7 @@ export function InvestmentSummary({ overview }: InvestmentSummaryProps) {
         </p>
       </div>
 
-      <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <dl className="grid gap-3 sm:grid-cols-2">
         <SummaryTile
           label="Proventos recebidos (12 meses)"
           value={
@@ -60,20 +53,6 @@ export function InvestmentSummary({ overview }: InvestmentSummaryProps) {
           hint={summarySourceLabel(overview.incomeSource)}
         />
         <SummaryTile
-          label="Resultado informado pela instituição"
-          value={formatMoney(overview.profitReported, 'BRL')}
-          hint={profitHint}
-        />
-        <SummaryTile
-          label="Resultado estimado"
-          value={formatMoney(overview.estimatedProfit, 'BRL')}
-          hint={
-            overview.estimatedProfit == null
-              ? 'Informe o custo ou sincronize as compras para estimar o resultado.'
-              : `Estimativa com custo e proventos; cobertura de ${overview.estimatedProfitCoverageCount} de ${plural(overview.activeCount, 'posição ativa', 'posições ativas')}.`
-          }
-        />
-        <SummaryTile
           label="Posições não disponíveis"
           value={String(overview.unavailableCount)}
           hint="Posições não devolvidas pela instituição na última leitura."
@@ -81,9 +60,10 @@ export function InvestmentSummary({ overview }: InvestmentSummaryProps) {
       </dl>
 
       <p className="text-caption text-ink-muted">
-        Última sincronização:{' '}
+        Resultado informado pela instituição e estimativa ficam no detalhe de cada posição. Última
+        sincronização:{' '}
         <span className="font-medium text-ink">{formatDateTime(overview.lastSyncedAt)}</span>. O
-        resultado estimado não é rendimento realizado e não substitui o resultado da instituição.
+        resultado estimado não é rendimento realizado.
       </p>
     </section>
   )

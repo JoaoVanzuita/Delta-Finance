@@ -76,6 +76,7 @@ class ExportIT extends PostgresTestBase {
           "provider_investment_transactions",
           "provider_investment_syncs",
           "investment_incomes",
+          "investment_preferences",
           "invoice_item_corrections",
           "transaction_corrections",
           "internal_matches",
@@ -240,6 +241,16 @@ class ExportIT extends PostgresTestBase {
         .delete("/api/v1/connections/" + connectionId + "?deleteHistory=true")
         .andExpect(status().isNoContent());
 
+    alice
+        .put(
+            "/api/v1/investments/preferences",
+            Map.of("referenceLabel", "Cofrinho Alice", "referenceMonthlyRate", "0.80"))
+        .andExpect(status().isOk());
+    bob.put(
+            "/api/v1/investments/preferences",
+            Map.of("referenceLabel", "Cofrinho Bob", "referenceMonthlyRate", "0.50"))
+        .andExpect(status().isOk());
+
     MvcResult result = alice.get("/api/v1/me/export").andExpect(status().isOk()).andReturn();
     if (result.getRequest().isAsyncStarted()) {
       result = mockMvc.perform(asyncDispatch(result)).andExpect(status().isOk()).andReturn();
@@ -328,6 +339,16 @@ class ExportIT extends PostgresTestBase {
     // Arquivar depois de vincular preserva a associação e exporta a tag arquivada.
     alice.patch("/api/v1/tags/" + archived, Map.of("archived", true)).andExpect(status().isOk());
 
+    alice
+        .put(
+            "/api/v1/investments/preferences",
+            Map.of("referenceLabel", "Cofrinho Alice", "referenceMonthlyRate", "0.80"))
+        .andExpect(status().isOk());
+    bob.put(
+            "/api/v1/investments/preferences",
+            Map.of("referenceLabel", "Cofrinho Bob", "referenceMonthlyRate", "0.50"))
+        .andExpect(status().isOk());
+
     MvcResult result = alice.get("/api/v1/me/export").andExpect(status().isOk()).andReturn();
     if (result.getRequest().isAsyncStarted()) {
       result = mockMvc.perform(asyncDispatch(result)).andExpect(status().isOk()).andReturn();
@@ -399,6 +420,9 @@ class ExportIT extends PostgresTestBase {
         .doesNotContain("Meta Bob");
     assertThat(files.get("goal_allocations.jsonl")).isNotBlank();
     assertThat(files.get("goal_progress_snapshots.jsonl")).isNotBlank();
+    assertThat(files.get("investment_preferences.jsonl"))
+        .contains("Cofrinho Alice", "0.800000")
+        .doesNotContain("Cofrinho Bob", "0.500000");
     assertThat(files.get("financial_goals.jsonl"))
         .doesNotContain("initialValue", "DEBT_REDUCTION", "MANUAL_LIABILITY");
 

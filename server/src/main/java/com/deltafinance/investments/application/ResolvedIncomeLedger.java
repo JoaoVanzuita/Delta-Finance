@@ -15,24 +15,39 @@ import java.util.UUID;
 /**
  * Livro de proventos resolvido de um titular: todo o histórico, já sem duplicidade entre origens.
  *
- * <p>Todos os totais de proventos saem daqui, para que período, resumo e posição não divirjam.
+ * <p>Cada item carrega a moeda de origem para que a seleção BRL seja comum a Proventos e
+ * Rendimento. Todos os totais de proventos saem daqui, para que período, resumo e posição não
+ * divirjam.
  */
-public record ResolvedIncomeLedger(List<InvestmentIncomeView.Item> items) {
+public record ResolvedIncomeLedger(List<Entry> entries) {
 
   public ResolvedIncomeLedger {
-    items = List.copyOf(items);
+    entries = List.copyOf(entries);
+  }
+
+  /** Item do livro com a moeda preservada internamente, fora do contrato público de Proventos. */
+  public record Entry(InvestmentIncomeView.Item item, String currency) {}
+
+  /** Itens públicos, na ordem do livro, sem a moeda interna. */
+  public List<InvestmentIncomeView.Item> items() {
+    return entries.stream().map(Entry::item).toList();
+  }
+
+  /** Entradas do período com moeda, bordas inclusivas, da mais recente para a mais antiga. */
+  public List<Entry> entriesForPeriod(LocalDate from, LocalDate to) {
+    return entries.stream()
+        .filter(entry -> entry.item().date() != null)
+        .filter(entry -> !entry.item().date().isBefore(from) && !entry.item().date().isAfter(to))
+        .sorted(
+            Comparator.comparing((Entry entry) -> entry.item().date())
+                .reversed()
+                .thenComparing(entry -> text(entry.item().investmentName())))
+        .toList();
   }
 
   /** Itens do período, com bordas inclusivas, do mais recente para o mais antigo. */
   public List<InvestmentIncomeView.Item> forPeriod(LocalDate from, LocalDate to) {
-    return items.stream()
-        .filter(item -> item.date() != null)
-        .filter(item -> !item.date().isBefore(from) && !item.date().isAfter(to))
-        .sorted(
-            Comparator.comparing(InvestmentIncomeView.Item::date)
-                .reversed()
-                .thenComparing(item -> text(item.investmentName())))
-        .toList();
+    return entriesForPeriod(from, to).stream().map(Entry::item).toList();
   }
 
   /** Agrupa o período por posição; sem posição, por código; sem os dois, em um único grupo. */
@@ -61,9 +76,9 @@ public record ResolvedIncomeLedger(List<InvestmentIncomeView.Item> items) {
   /** Soma de todo o histórico por posição; itens sem posição não entram em nenhuma. */
   public Map<UUID, BigDecimal> totalByInvestment() {
     Map<UUID, BigDecimal> totals = new HashMap<>();
-    for (InvestmentIncomeView.Item item : items) {
-      if (item.investmentId() != null) {
-        totals.merge(item.investmentId(), amount(item), BigDecimal::add);
+    for (Entry entry : entries) {
+      if (entry.item().investmentId() != null) {
+        totals.merge(entry.item().investmentId(), amount(entry.item()), BigDecimal::add);
       }
     }
     return totals;

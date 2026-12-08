@@ -578,6 +578,54 @@ class MigrationIT extends PostgresTestBase {
   }
 
   @Test
+  void v038CriaPreferenciaUnicaPorTitularComCifraObrigatoria() {
+    cleanDatabase();
+    migrateTo("037");
+    UUID userId = UUID.randomUUID();
+    insertUser(userId, "migration.preference");
+
+    migrate();
+
+    assertThat(tableExists("investment_preference")).isTrue();
+    assertThat(columnExists("investment_preference", "reference_label_enc")).isTrue();
+    assertThat(columnExists("investment_preference", "reference_monthly_rate_enc")).isTrue();
+    assertThat(columnExists("investment_preference", "updated_at")).isTrue();
+    assertThat(constraintDefinition("investment_preference", "investment_preference_user_fk"))
+        .contains("ON DELETE CASCADE");
+
+    UUID first = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into investment_preference (id, user_id, reference_label_enc,"
+            + " reference_monthly_rate_enc, version, created_at, updated_at)"
+            + " values (?, ?, ?, ?, 0, now(), now())",
+        first,
+        userId,
+        new byte[] {1},
+        new byte[] {2});
+    assertThatThrownBy(
+            () ->
+                jdbcTemplate.update(
+                    "insert into investment_preference (id, user_id, reference_label_enc,"
+                        + " reference_monthly_rate_enc, version, created_at, updated_at)"
+                        + " values (?, ?, ?, ?, 0, now(), now())",
+                    UUID.randomUUID(),
+                    userId,
+                    new byte[] {3},
+                    new byte[] {4}))
+        .hasMessageContaining("investment_preference_user_uk");
+    UUID other = UUID.randomUUID();
+    insertUser(other, "migration.preference.other");
+    jdbcTemplate.update(
+        "insert into investment_preference (id, user_id, reference_label_enc,"
+            + " reference_monthly_rate_enc, version, created_at, updated_at)"
+            + " values (?, ?, ?, ?, 0, now(), now())",
+        UUID.randomUUID(),
+        other,
+        new byte[] {5},
+        new byte[] {6});
+  }
+
+  @Test
   void v037AdicionaTagsEVinculosComUnicidadeECascata() {
     cleanDatabase();
     migrateTo("036");

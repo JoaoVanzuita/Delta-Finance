@@ -226,6 +226,52 @@ const INCOME = {
   ],
 }
 
+/** Série de rendimento com mês completo, parcial e sem referência inicial. */
+const RETURNS = {
+  from: '2026-09',
+  to: '2026-10',
+  assetClass: null,
+  currency: 'BRL',
+  preference: null,
+  months: [
+    {
+      month: '2026-09',
+      startDate: '2026-08-31',
+      endDate: '2026-09-30',
+      throughToday: false,
+      startValue: '50000.00',
+      endValue: '50400.00',
+      netApplied: '0.00',
+      income: '400.00',
+      appreciation: '0.00',
+      gain: '400.00',
+      rate: '0.800000',
+      reference: null,
+      differencePp: null,
+      quality: 'COMPLETE',
+      reasons: [],
+    },
+    {
+      month: '2026-10',
+      startDate: '2026-09-30',
+      endDate: TODAY,
+      throughToday: true,
+      startValue: '50400.00',
+      endValue: '50400.00',
+      netApplied: '0.00',
+      income: '400.00',
+      appreciation: '0.00',
+      gain: '400.00',
+      rate: '0.800000',
+      reference: null,
+      differencePp: null,
+      quality: 'PARTIAL',
+      reasons: ['PARTIAL_PERIOD', 'FOREIGN_CURRENCY'],
+    },
+  ],
+  accumulated: { from: '2026-09', to: '2026-10', rate: '0.800000', quality: 'PARTIAL' },
+}
+
 /** Proventos sintéticos com as três origens e um manual marcado pelo servidor. */
 const BANK_INCOME = {
   ...INCOME,
@@ -324,6 +370,12 @@ interface Overrides {
   readonly overview?: typeof OVERVIEW
   readonly holdings?: typeof HOLDINGS
   readonly income?: typeof INCOME
+  readonly suggestions?: {
+    items: Array<{
+      connectionId: string
+      accounts: Array<{ accountId: string; displayName: string }>
+    }>
+  }
 }
 
 async function installStub(page: Page, overrides: Overrides = {}): Promise<void> {
@@ -337,6 +389,24 @@ async function installStub(page: Page, overrides: Overrides = {}): Promise<void>
   let manualIncomes: Array<Record<string, unknown>> = baseItems.filter(
     (item) => item.source === 'MANUAL',
   )
+  let preference: { referenceLabel: string; referenceMonthlyRate: string } | null = null
+  let perimeterConfirmed = false
+
+  function currentReturns() {
+    const reference = preference?.referenceMonthlyRate ?? null
+    return {
+      ...RETURNS,
+      preference,
+      months: RETURNS.months.map((month) => ({
+        ...month,
+        reference,
+        differencePp:
+          reference == null || month.rate == null
+            ? null
+            : (Number(month.rate) - Number(reference)).toFixed(6),
+      })),
+    }
+  }
 
   function currentIncome() {
     const items = [...importedItems, ...manualIncomes].sort((left, right) =>
@@ -405,6 +475,42 @@ async function installStub(page: Page, overrides: Overrides = {}): Promise<void>
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(overview),
+      })
+    }
+    if (path === '/investments/returns') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(currentReturns()),
+      })
+    }
+    if (path === '/investments/preferences' && method === 'PUT') {
+      const body = request.postDataJSON() as Record<string, string>
+      const label = String(body.referenceLabel ?? '').trim()
+      const rate = Number(String(body.referenceMonthlyRate ?? '').replace(',', '.'))
+      if (!label || Number.isNaN(rate)) return route.fulfill({ status: 422, body: '{}' })
+      preference = { referenceLabel: label, referenceMonthlyRate: rate.toFixed(6) }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(preference),
+      })
+    }
+    if (path === '/investments/perimeter-suggestions') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          perimeterConfirmed ? { items: [] } : (overrides.suggestions ?? { items: [] }),
+        ),
+      })
+    }
+    if (path.startsWith('/accounts/') && path.endsWith('/investment') && method === 'PUT') {
+      perimeterConfirmed = true
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: path.split('/')[2] }),
       })
     }
     if (path === '/investments/income' && method === 'GET') {
@@ -559,9 +665,12 @@ test('mostra resumo, filtros e proventos sem recomendação', async ({ page }) =
   await page.goto('/investments')
 
   await expect(page.getByRole('heading', { level: 1, name: 'Investimentos' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Rendimento do mês' })).toBeVisible()
   await expect(
     page.getByRole('heading', { name: 'Dados compartilhados da importação' }),
   ).toBeVisible()
+  await expect(page.getByText('0,80% no mês').first()).toBeVisible()
+  await page.getByRole('tab', { name: 'Resumo' }).click()
   await expect(page.getByText('R$ 1.500,00').first()).toBeVisible()
 
   await page.getByRole('tab', { name: 'Posições' }).click()
@@ -640,7 +749,9 @@ test('mostra o período quando não há proventos', async ({ page }) => {
   })
   await page.goto('/investments')
 
-  await expect(page.getByText('Dados compartilhados de investimentos não informados')).toBeVisible()
+  await expect(
+    page.getByText('Dados compartilhados de investimentos não informados').first(),
+  ).toBeVisible()
   await page.getByRole('tab', { name: 'Proventos' }).click()
   await expect(page.getByText('Nenhum provento entre 27/10/2025 e 27/10/2026.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Posições manuais' })).toHaveCount(0)
@@ -663,6 +774,8 @@ for (const width of [375, 768, 1280]) {
     })
     await page.goto('/investments')
 
+    await expect(page.getByRole('heading', { name: 'Rendimento do mês' })).toBeVisible()
+    await page.getByRole('tab', { name: 'Resumo' }).click()
     await expect(page.getByText('Mais de uma origem')).toBeVisible()
     await page.getByRole('tab', { name: 'Proventos' }).click()
     const income = page.getByRole('region', { name: 'Proventos', exact: true })
@@ -696,5 +809,73 @@ for (const width of [375, 768, 1280]) {
       'aria-selected',
       'true',
     )
+  })
+}
+
+test('salva referência pessoal e mostra a diferença em pontos percentuais', async ({ page }) => {
+  await installStub(page)
+  await page.goto('/investments')
+
+  await expect(page.getByRole('heading', { name: 'Rendimento do mês' })).toBeVisible()
+  await expect(page.getByText('Sem referência pessoal cadastrada.')).toBeVisible()
+  await page.getByLabel('Rótulo').fill('Cofrinho')
+  await page.getByLabel('Taxa mensal (% a.m.)').fill('0,80')
+  await page.getByRole('button', { name: 'Salvar referência' }).click()
+
+  await expect(page.getByText(/0,00 p\.p\. vs\. referência/).first()).toBeVisible()
+  await expect(page.getByLabel('Rótulo')).toHaveValue('Cofrinho')
+})
+
+test('confirma a conta sugerida e remove a pergunta da conexão', async ({ page }) => {
+  await installStub(page, {
+    suggestions: {
+      items: [
+        {
+          connectionId: 'connection-1',
+          accounts: [
+            { accountId: 'account-bank-1', displayName: 'Conta Corrente Alfa' },
+            { accountId: 'account-bank-2', displayName: 'Conta Investimento Alfa' },
+          ],
+        },
+        {
+          connectionId: 'connection-2',
+          accounts: [{ accountId: 'account-bank-3', displayName: 'Conta Beta' }],
+        },
+      ],
+    },
+  })
+  await page.goto('/investments')
+
+  const prompt = page.getByRole('region', {
+    name: 'Qual conta é a sua conta de investimento?',
+  })
+  await expect(prompt).toBeVisible()
+  await expect(prompt.getByText('Conta Corrente Alfa')).toBeVisible()
+  await expect(prompt.getByText('Conta Investimento Alfa')).toBeVisible()
+  await prompt.getByRole('radio').first().check()
+  await prompt.getByRole('button', { name: 'Confirmar conta' }).first().click()
+
+  await expect(prompt).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Rendimento do mês' })).toBeVisible()
+})
+
+for (const width of [320, 375, 768, 1280]) {
+  test(`rendimento acessível e sem overflow em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await installStub(page)
+    await page.goto('/investments')
+
+    await expect(page.getByRole('heading', { name: 'Rendimento do mês' })).toBeVisible()
+    await expect(page.getByRole('table', { name: 'Rendimento por mês' })).toBeVisible()
+    await expect(page.getByText('0,80% no mês').first()).toBeVisible()
+    await expectNoViolations(page)
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(overflow).toBeLessThanOrEqual(0)
+    await page.screenshot({
+      path: test.info().outputPath(`rendimento-${width}.png`),
+      fullPage: true,
+    })
   })
 }

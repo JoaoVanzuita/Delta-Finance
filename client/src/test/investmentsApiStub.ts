@@ -6,6 +6,9 @@ import type {
   InvestmentIncome,
   InvestmentIncomeItem,
   InvestmentOverview,
+  InvestmentPerimeterSuggestionList,
+  InvestmentPreference,
+  InvestmentReturnSeries,
 } from '@/lib/api/finance'
 
 export const USER = {
@@ -379,6 +382,105 @@ interface StubOptions {
   readonly overview?: InvestmentOverview
   readonly income?: InvestmentIncome
   readonly contributions?: InvestmentContribution
+  readonly returns?: InvestmentReturnSeries
+  readonly preference?: InvestmentPreference | null
+  readonly suggestions?: InvestmentPerimeterSuggestionList
+}
+
+/** Meses completo, parcial e indisponível, com referência inicialmente ausente. */
+export const RETURN_SERIES: InvestmentReturnSeries = {
+  from: '2026-08',
+  to: '2026-11',
+  assetClass: null,
+  currency: 'BRL',
+  preference: null,
+  months: [
+    {
+      month: '2026-08',
+      startDate: null,
+      endDate: '2026-08-31',
+      throughToday: false,
+      startValue: null,
+      endValue: '50000.00',
+      netApplied: '0.00',
+      income: '0.00',
+      appreciation: null,
+      gain: null,
+      rate: null,
+      reference: null,
+      differencePp: null,
+      quality: 'UNAVAILABLE',
+      reasons: ['NO_OPENING_VALUE'],
+    },
+    {
+      month: '2026-09',
+      startDate: '2026-08-31',
+      endDate: '2026-09-30',
+      throughToday: false,
+      startValue: '50000.00',
+      endValue: '50400.00',
+      netApplied: '0.00',
+      income: '400.00',
+      appreciation: '0.00',
+      gain: '400.00',
+      rate: '0.800000',
+      reference: null,
+      differencePp: null,
+      quality: 'COMPLETE',
+      reasons: [],
+    },
+    {
+      month: '2026-10',
+      startDate: '2026-09-30',
+      endDate: '2026-10-31',
+      throughToday: false,
+      startValue: '50400.00',
+      endValue: '50400.00',
+      netApplied: '0.00',
+      income: '0.00',
+      appreciation: '0.00',
+      gain: '0.00',
+      rate: '0.000000',
+      reference: null,
+      differencePp: null,
+      quality: 'PARTIAL',
+      reasons: ['FOREIGN_CURRENCY'],
+    },
+    {
+      month: '2026-11',
+      startDate: '2026-10-31',
+      endDate: '2026-11-30',
+      throughToday: false,
+      startValue: '50000.00',
+      endValue: '50000.00',
+      netApplied: '0.00',
+      income: '400.00',
+      appreciation: '0.00',
+      gain: '400.00',
+      rate: '0.800000',
+      reference: null,
+      differencePp: null,
+      quality: 'COMPLETE',
+      reasons: [],
+    },
+  ],
+  accumulated: { from: '2026-09', to: '2026-11', rate: '1.606400', quality: 'PARTIAL' },
+}
+
+export const PERIMETER_SUGGESTIONS: InvestmentPerimeterSuggestionList = {
+  items: [
+    {
+      connectionId: 'connection-1',
+      accounts: [
+        { accountId: 'account-bank-1', displayName: 'Conta Corrente Alfa' },
+        { accountId: 'account-bank-2', displayName: 'Conta Investimento Alfa' },
+      ],
+    },
+    {
+      connectionId: 'connection-2',
+      accounts: [{ accountId: 'account-bank-3', displayName: 'Conta Beta' }],
+    },
+  ],
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -551,6 +653,24 @@ export function stubInvestmentsApi(options: StubOptions = {}) {
   let manualIncomes: InvestmentIncomeItem[] = baseItems
     .filter((item) => item.source === 'MANUAL')
     .map((item) => ({ ...item }))
+  let preference: InvestmentPreference | null = options.preference ?? null
+
+  function currentReturns(): InvestmentReturnSeries {
+    const base = options.returns ?? RETURN_SERIES
+    const reference = preference?.referenceMonthlyRate ?? null
+    return {
+      ...base,
+      preference,
+      months: base.months.map((month) => ({
+        ...month,
+        reference,
+        differencePp:
+          reference == null || month.rate == null
+            ? null
+            : (Number(month.rate) - Number(reference)).toFixed(6),
+      })),
+    }
+  }
 
   function incomeItems(): InvestmentIncomeItem[] {
     return [...importedItems, ...manualIncomes].sort((left, right) =>
@@ -635,6 +755,27 @@ export function stubInvestmentsApi(options: StubOptions = {}) {
     if (path === '/investments/overview') return jsonResponse(overview)
     if (path === '/investments/contributions')
       return jsonResponse(options.contributions ?? CONTRIBUTIONS)
+    if (path === '/investments/returns' && method === 'GET') return jsonResponse(currentReturns())
+    if (path === '/investments/preferences' && method === 'PUT') {
+      const body = JSON.parse(String(init.body)) as Record<string, string>
+      const label = String(body.referenceLabel ?? '').trim()
+      const rateText = String(body.referenceMonthlyRate ?? '')
+        .trim()
+        .replace(',', '.')
+      const rate = Number(rateText)
+      if (!label || rateText === '' || Number.isNaN(rate)) return jsonResponse({}, 422)
+      preference = {
+        referenceLabel: label,
+        referenceMonthlyRate: rate.toFixed(6),
+      }
+      return jsonResponse(preference)
+    }
+    if (path === '/investments/perimeter-suggestions') {
+      return jsonResponse(options.suggestions ?? PERIMETER_SUGGESTIONS)
+    }
+    if (path.startsWith('/accounts/') && path.endsWith('/investment') && method === 'PUT') {
+      return jsonResponse({})
+    }
     if (path === '/investments/history') return jsonResponse(INVESTMENT_HISTORY)
     if (path.startsWith('/wealth/history/')) return jsonResponse(SNAPSHOT_DETAIL)
     if (path === '/investments/income' && method === 'GET') {

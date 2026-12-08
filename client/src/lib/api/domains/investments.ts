@@ -20,6 +20,14 @@ export type InvestmentCostBasisInput = components['schemas']['InvestmentCostBasi
 export type InvestmentAssetClassInput = components['schemas']['InvestmentAssetClassRequest']
 export type InvestmentHistoryPoint = components['schemas']['InvestmentHistoryPoint']
 export type InvestmentClassSlice = components['schemas']['InvestmentClassSlice']
+export type InvestmentReturnSeries = components['schemas']['InvestmentReturnSeries']
+export type InvestmentReturnMonth = components['schemas']['InvestmentReturnMonth']
+export type InvestmentPreference = components['schemas']['InvestmentPreference']
+export type InvestmentPreferenceInput = components['schemas']['InvestmentPreferenceRequest']
+export type InvestmentPerimeterSuggestionList =
+  components['schemas']['InvestmentPerimeterSuggestionList']
+export type InvestmentPerimeterSuggestion = components['schemas']['InvestmentPerimeterSuggestion']
+export type InvestmentPerimeterAccount = components['schemas']['InvestmentPerimeterAccount']
 
 export const investmentsApi = {
   investmentOverview: () => api.get<InvestmentOverview>('/investments/overview'),
@@ -63,4 +71,16 @@ export const investmentsApi = {
     const query = params.toString()
     return api.get<InvestmentHistoryPoint[]>(`/investments/history${query ? `?${query}` : ''}`)
   },
+  investmentReturns: (from?: string, to?: string, assetClass?: string) => {
+    const params = new URLSearchParams()
+    if (from) params.set('from', from)
+    if (to) params.set('to', to)
+    if (assetClass) params.set('assetClass', assetClass)
+    const query = params.toString()
+    return api.get<InvestmentReturnSeries>(`/investments/returns${query ? `?${query}` : ''}`)
+  },
+  saveInvestmentPreference: (input: InvestmentPreferenceInput) =>
+    api.put<InvestmentPreference>('/investments/preferences', input),
+  investmentPerimeterSuggestions: () =>
+    api.get<InvestmentPerimeterSuggestionList>('/investments/perimeter-suggestions'),
 }

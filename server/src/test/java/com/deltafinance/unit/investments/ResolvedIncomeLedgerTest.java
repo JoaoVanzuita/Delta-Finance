@@ -113,21 +113,23 @@ class ResolvedIncomeLedgerTest {
     assertThat(ledger.totalByInvestment().get(ALFA)).isEqualByComparingTo("0.30");
   }
 
-  private static InvestmentIncomeView.Item item(
+  private static ResolvedIncomeLedger.Entry item(
       UUID investmentId, String name, String code, String date, String amount) {
-    return new InvestmentIncomeView.Item(
-        null,
-        investmentId,
-        name,
-        code,
-        null,
-        "OTHER",
-        date == null ? null : LocalDate.parse(date),
-        amount,
-        null,
-        "BANK",
-        false,
-        UUID.randomUUID(),
-        null);
+    return new ResolvedIncomeLedger.Entry(
+        new InvestmentIncomeView.Item(
+            null,
+            investmentId,
+            name,
+            code,
+            null,
+            "OTHER",
+            date == null ? null : LocalDate.parse(date),
+            amount,
+            null,
+            "BANK",
+            false,
+            UUID.randomUUID(),
+            null),
+        "BRL");
   }
 }

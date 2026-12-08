@@ -2688,6 +2688,105 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
       operationId: deleteInvestmentsIncomeId
+  /investments/returns:
+    x-phase: post-mvp
+    get:
+      tags:
+        - Investments
+      summary: Série mensal de rendimento da carteira
+      description: >
+        Combina valores de fechamento observados, fluxos de principal datados e proventos em BRL.
+        O mês em curso é observado até hoje. Um mês sem base observada devolve os componentes
+        conhecidos com cobertura explícita; valor ausente nunca vira zero.
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: >
+            Mês civil inclusivo no formato YYYY-MM. Quando omitido, começa no primeiro mês
+            calculável dentro dos 36 meses anteriores a `to`.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+        - name: to
+          in: query
+          required: false
+          description: Mês civil inclusivo no formato YYYY-MM; o padrão é o mês corrente.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+        - name: assetClass
+          in: query
+          required: false
+          description: >
+            Classe de ativo. Aceita as classes conhecidas e classes personalizadas do titular.
+            Omitir para a carteira inteira.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Série mensal e acumulado do intervalo efetivo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvestmentReturnSeries"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          description: Falha operacional de leitura.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      operationId: getInvestmentsReturns
+  /investments/preferences:
+    x-phase: post-mvp
+    put:
+      tags:
+        - Investments
+      summary: Salva ou substitui a referência pessoal mensal
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvestmentPreferenceRequest"
+      responses:
+        "200":
+          description: Referência normalizada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvestmentPreference"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+      operationId: putInvestmentsPreferences
+  /investments/perimeter-suggestions:
+    x-phase: post-mvp
+    get:
+      tags:
+        - Investments
+      summary: Contas bancárias candidatas ao perímetro de investimento
+      description: >
+        Só considera conexões com cobertura de investimento verificada e recursos coletados, sem
+        conta já marcada. `products` declarado não é prova de cobertura.
+      responses:
+        "200":
+          description: Contas candidatas agrupadas por conexão.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvestmentPerimeterSuggestionList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      operationId: getInvestmentsPerimeterSuggestions
   /investments/holdings/{id}/cost-basis:
     x-phase: post-mvp
     parameters:
@@ -9437,6 +9536,198 @@ components:
             - UNAVAILABLE
         stale:
           type: boolean
+    InvestmentReturnSeries:
+      type: object
+      required:
+        - from
+        - to
+        - assetClass
+        - currency
+        - preference
+        - months
+        - accumulated
+      properties:
+        from:
+          type: string
+          description: Mês efetivo inicial no formato YYYY-MM.
+        to:
+          type: string
+          description: Mês final consultado no formato YYYY-MM.
+        assetClass:
+          type: [string, "null"]
+          description: Classe filtrada; nulo para a carteira inteira.
+        currency:
+          type: string
+          enum:
+            - BRL
+        preference:
+          oneOf:
+            - $ref: "#/components/schemas/InvestmentPreference"
+            - type: "null"
+          description: Referência vigente; nula até o titular salvar uma.
+        months:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvestmentReturnMonth"
+        accumulated:
+          $ref: "#/components/schemas/InvestmentReturnAccumulated"
+    InvestmentPreference:
+      type: object
+      required:
+        - referenceLabel
+        - referenceMonthlyRate
+      properties:
+        referenceLabel:
+          type: string
+          minLength: 1
+          maxLength: 80
+        referenceMonthlyRate:
+          type: string
+          description: Taxa mensal em pontos percentuais, até seis casas decimais.
+    InvestmentPreferenceRequest:
+      type: object
+      required:
+        - referenceLabel
+        - referenceMonthlyRate
+      properties:
+        referenceLabel:
+          type: string
+          minLength: 1
+          maxLength: 80
+        referenceMonthlyRate:
+          type: string
+          description: >
+            Decimal finito em pontos percentuais, até seis casas e maior ou igual a -100.
+            A escrita substitui o par completo.
+    InvestmentReturnMonth:
+      type: object
+      required:
+        - month
+        - startDate
+        - endDate
+        - throughToday
+        - startValue
+        - endValue
+        - netApplied
+        - income
+        - appreciation
+        - gain
+        - rate
+        - reference
+        - differencePp
+        - quality
+        - reasons
+      properties:
+        month:
+          type: string
+          description: Mês civil no formato YYYY-MM.
+        startDate:
+          type: [string, "null"]
+          format: date
+          description: Observação inicial efetiva; nula sem valor de abertura.
+        endDate:
+          type: string
+          format: date
+          description: Corte civil do mês, limitado a hoje.
+        throughToday:
+          type: boolean
+        startValue:
+          type: [string, "null"]
+        endValue:
+          type: [string, "null"]
+        netApplied:
+          type: string
+          description: Compras menos vendas e resgates de principal no intervalo.
+        income:
+          type: string
+        appreciation:
+          type: [string, "null"]
+        gain:
+          type: [string, "null"]
+        rate:
+          type: [string, "null"]
+          description: >
+            Taxa em pontos percentuais com seis casas. Nula é indisponível; 0.000000 é zero
+            conhecido.
+        reference:
+          type: [string, "null"]
+        differencePp:
+          type: [string, "null"]
+          description: "`rate - reference` em pontos percentuais; positivo supera a referência."
+        quality:
+          type: string
+          enum:
+            - COMPLETE
+            - PARTIAL
+            - UNAVAILABLE
+        reasons:
+          type: array
+          items:
+            type: string
+            enum:
+              - NO_OPENING_VALUE
+              - MISSING_SNAPSHOT
+              - PARTIAL_PERIOD
+              - POSITION_UNAVAILABLE
+              - FOREIGN_CURRENCY
+              - INCOMPLETE_FLOWS
+              - CLASS_UNATTRIBUTED
+              - STALE_POSITION
+              - INVALID_RATE_BASE
+    InvestmentReturnAccumulated:
+      type: object
+      required:
+        - from
+        - to
+        - rate
+        - quality
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        rate:
+          type: [string, "null"]
+        quality:
+          type: string
+          enum:
+            - COMPLETE
+            - PARTIAL
+            - UNAVAILABLE
+    InvestmentPerimeterSuggestionList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvestmentPerimeterSuggestion"
+    InvestmentPerimeterSuggestion:
+      type: object
+      required:
+        - connectionId
+        - accounts
+      properties:
+        connectionId:
+          type: string
+          format: uuid
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvestmentPerimeterAccount"
+    InvestmentPerimeterAccount:
+      type: object
+      required:
+        - accountId
+        - displayName
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+          description: Nome de exibição do titular; nunca o número integral da conta.
     InvestmentHoldingList:
       type: object
       required:

@@ -119,6 +119,8 @@ public class KeyRotationJob {
           new Field("provider_investment_transaction", "expenses"),
           new Field("investment_income", "amount"),
           new Field("investment_income", "description"),
+          new Field("investment_preference", "reference_label"),
+          new Field("investment_preference", "reference_monthly_rate"),
           new Field("invoice_item_correction", "old_value"),
           new Field("invoice_item_correction", "new_value"),
           new Field("invoice_item_correction", "reason"),

@@ -1,0 +1,75 @@
+# Tarefas — Rendimento dos investimentos
+
+**F17 · 021-rendimento-investimentos** · [Especificação](spec.md) · [Plano](plan.md) · [Modelo de dados](data-model.md) · [Contrato](contracts/api.md) · [Roteiro de validação](quickstart.md)
+
+Caminhos relativos à raiz. Nas tarefas Java, `main/` representa `server/src/main/java/com/deltafinance/` e `test/` representa `server/src/test/java/com/deltafinance/`. Os itens [P] admitem execução simultânea nos grupos indicados ao final.
+
+## Fase 1 — Preparação
+
+- [X] T001 [P] Registrar em `specs/021-rendimento-investimentos/evidence/antes.md` as rotas, destinos, passos para ver rendimento e conceitos na primeira dobra de Investimentos. Usar dados de teste e registrar a ausência de uma taxa mensal quando aplicável.
+- [X] T002 [P] Documentar em `docs/adr/0022-rendimento-mensal-dietz.md` a convenção de fim do dia, pesos, taxa em pontos percentuais, base zero, zero versus indisponível, sinal de `differencePp`, limites da série, janela máxima de 36 meses, limiar de `STALE_POSITION`, moedas e cálculo do acumulado. Confirmar a numeração livre antes de criar.
+- [X] T003 [P] Integrar as três rotas propostas e seus campos, valores conhecidos e classes aceitas, validações, unidades, nulabilidade, exemplos, autenticação e erros estáveis em `specs/001-finance/contracts/openapi.yaml`, preservando o PUT de Contas.
+- [X] T004 Regenerar `client/src/lib/api/schema.d.ts` pelo script openapi:types e validar o contrato com openapi:check em `client/package.json`.
+
+## Fase 2 — Fundação comum
+
+- [X] T005 [P] Declarar em `main/investments/application/InvestmentReturnSnapshotReader.java` o contrato interno de leitura por titular, limites inclusivos de busca, fechamento anterior, observação intramês, classe, moeda, posição, valor e evidência de exclusão. Diferenciar zero observado de ausência.
+- [X] T006 [P] Adicionar métodos tipados para returns, preferences e perimeter-suggestions em `client/src/lib/api/domains/investments.ts` e chaves de consulta em `client/src/lib/query-keys.ts`, incluindo período e classe para a série. Reaproveitar o cliente HTTP e o tratamento de CSRF.
+- [X] T007 [P] Preparar `client/src/test/investmentsApiStub.ts` com meses completos, parcial, indisponível, referência opcional e sugestões de duas conexões, compatíveis com os tipos gerados.
+
+## Fase 3 — US1 · Consultar o rendimento do mês (P1, MVP)
+
+**Objetivo e teste independente.** Abrir Investimentos e ler R$ 400 e 0,80% para as posições de R$ 50.000 do exemplo da especificação. Mudar mês e classe, conferir o aplicado líquido e reproduzir os casos de resgate e indisponibilidade.
+
+- [X] T008 [P] [US1] Escrever os vetores de Dietz em `test/unit/investments/InvestmentReturnCalculatorTest.java` para ausência de fluxos, aporte no meio/fim do mês, resgate total, apenas proventos, ganho negativo, início zero, capital ponderado não positivo e acumulação de taxas sem arredondamento intermediário. Incluir `rate = null` (base zero) versus `0.000000` (resgate total) no acumulado, `differencePp = rate − reference` e transferência entre contas próprias sem alterar o ganho.
+- [X] T009 [P] [US1] Especificar em `test/integration/InvestmentReturnIT.java` o GET por mês/classe, isolamento, exemplos do quickstart, limites civis, consulta histórica por lote, legados, saldo zero comprovado e qualidade para mês inicial, lacuna, USD, posição indisponível e reclassificação. Cobrir `accumulated.from` quando `from` é posterior ao primeiro mês calculável; `STALE_POSITION`, `INCOMPLETE_FLOWS`, `CLASS_UNATTRIBUTED`, `INVALID_RATE_BASE` e `PARTIAL_PERIOD`; classe personalizada no filtro; transferência e saldo em BANK fora da carteira.
+- [X] T010 [P] [US1] Cobrir em `test/integration/InvestmentBankIncomeIT.java` a igualdade ao centavo entre Proventos e Rendimento, conciliação na borda da janela, crédito em BRL sem posição, fontes manuais e juros estrangeiros inclusive com valor igual ao de um crédito BRL. Cobrir crédito bancário elegível com status `POSTED`/`RECONCILED`, com e sem vínculo, e `CLASS_UNATTRIBUTED` no filtro de classe.
+- [X] T011 [P] [US1] Implementar a porta T005 no módulo `main/wealth/application/InvestmentReturnSnapshotAdapter.java`. Buscar snapshots/itens em lote com escopo de titular. Em `main/wealth/application/WealthSnapshotService.java` preservar cobertura de investimentos nas novas capturas, respeitando imutabilidade, totals e consumidores de histórico. Verificar esses casos em `test/integration/WealthSnapshotIT.java`.
+- [X] T012 [P] [US1] Extrair de `main/investments/application/InvestmentContributionService.java` a leitura datada comum para BUY, SELL e AMORTIZATION, mantendo moeda, data efetiva, netAmount/amount, sinal e evidências de fluxo incompleto. Incluir posições liquidadas no mês sem exigir conta marcada. Preservar o contrato de Aportes em `test/integration/InvestmentContributionIT.java`.
+- [X] T013 [US1] Compartilhar entre Proventos e Rendimento a seleção BRL após resolver origens em `main/investments/application/InvestmentIncomeAggregationService.java`, `main/investments/application/ResolvedIncomeLedger.java` e `main/investments/application/InvestmentQueryService.java`. Preservar a moeda na deduplicação e a leitura por posição, aplicar datas após conciliar e sinalizar crédito sem classe.
+- [X] T014 [US1] Implementar cálculo decimal puro em `main/investments/application/InvestmentReturnCalculator.java` conforme o modelo. Computar valorização, ganho, Dietz, ganho apurável com `rate = null`, série encadeada e motivos de interrupção.
+- [X] T015 [US1] Montar `main/investments/application/InvestmentReturnService.java` com dados atuais, adapter de snapshots, fluxos e uma leitura do livro por consulta. Resolver intervalo padrão, janela máxima de 36 meses, recorte de classe, ativos comparáveis, prévia intramês, lacunas e cobertura. Retornar referência opcional ausente enquanto a US2 não estiver integrada.
+- [X] T016 [US1] Publicar GET /investments/returns em `main/investments/api/InvestmentDashboardController.java` conforme T003, com titular da sessão, validação de mês, intervalo e classe contra os valores conhecidos e as classes do titular, campos nulos e ProblemDetail com `VALIDATION_FAILED` (422) e `INTERNAL_ERROR` (500).
+- [X] T017 [P] [US1] Criar `client/src/features/investments/components/InvestmentReturnSection.tsx` com resumo do mês, aplicado líquido, decomposição, filtro de classe, barras, tabela, acumulado e cobertura por motivo. Usar duas casas na taxa exibida, indicar datas efetivas e aplicar máscara ao texto, gráfico, tabela e descrições acessíveis. Reutilizar `InvestmentCoverage` ou equivalente na aba Rendimento, exibindo escopo, `lastSyncedAt` como última tentativa, `resourcesCollectedAt` como última sincronização bem-sucedida e frescor por conexão. Cobrir interações em `client/src/features/investments/__tests__/InvestmentReturnSection.test.tsx`.
+- [X] T018 [US1] Integrar a seção e MonthStepper à navegação em `client/src/features/investments/pages/InvestmentsPage.tsx`, `client/src/app/section-layouts.tsx` e `client/src/components/layout/navigation.ts`. Usar useMonthParam e ValueVisibilityProvider, manter /wealth e links com tab e month, tornar Aportes acessível até F21 e preservar histórico, alocação e cobertura. Manter a cobertura e o frescor visíveis na aba Rendimento, sem movê-los exclusivamente para Patrimônio. Resolver carregamento, vazio, erro, sessão expirada e sincronização pendente.
+- [X] T019 [US1] Ajustar `client/src/features/investments/components/InvestmentSummary.tsx` e conferir `client/src/features/investments/components/InvestmentHoldingDrawer.tsx` para concentrar os dois resultados no detalhe da posição. Atualizar as expectativas de entrada em `client/src/features/investments/__tests__/InvestmentsDashboard.test.tsx`.
+
+## Fase 4 — US2 · Comparar com a referência pessoal (P2)
+
+**Objetivo e teste independente.** Salvar 0,80%, recarregar a série da US1 e conferir diferença de 0,00 p.p. Alterar para 1,00% e verificar −0,20 p.p. Confirmar exportação e isolamento.
+
+- [X] T020 [P] [US2] Cobrir primeira escrita concorrente, repetição, alteração, entrada inválida, CSRF, ausência de sessão, dois titulares, referência lida pelo GET e evento de auditoria `INVESTMENT_PREFERENCE_UPDATED` sem rótulo/taxa em claro em `test/integration/InvestmentPreferenceIT.java`.
+- [X] T021 [P] [US2] Criar `server/src/main/resources/db/migration/V038__investment_reference_rate.sql` após confirmar a versão livre. Campos id UUID PK estável, user_id UUID obrigatório único FK app_user, reference_label_enc e reference_monthly_rate_enc bytea obrigatórios, updated_at obrigatório. Validar banco vazio e upgrade da versão anterior em `test/integration/MigrationIT.java`.
+- [X] T022 [US2] Criar persistência em `main/investments/domain/InvestmentPreference.java` e upsert transacional em `main/investments/application/InvestmentPreferenceService.java`. Validar rótulo após trim de 1 a 80 caracteres e decimal finito em pontos percentuais, até 6 casas, maior ou igual a −100. Cifrar ambos com UUID persistido no AAD e substituir o par atomicamente. Registrar auditoria sanitizada `INVESTMENT_PREFERENCE_UPDATED` após o upsert e adicionar o evento ao enum de auditoria.
+- [X] T023 [P] [US2] Incluir os dois campos em `main/privacy/application/ExportDatasetCatalog.java` e a linha em `main/privacy/application/AccountDeletionService.java`. Testar exportação autorizada e remoção antes do tombstone, preservando o outro titular, em `test/integration/ExportIT.java` e `test/integration/AccountLifecycleIT.java`.
+- [X] T024 [P] [US2] Registrar os dois campos no catálogo de `main/shared/crypto/KeyRotationJob.java` e validar rotação, leitura com novo material e atualização concorrente em `test/integration/KeyRotationIT.java`.
+- [X] T025 [US2] Expor PUT /investments/preferences em `main/investments/api/InvestmentCommandController.java` e ler a preferência vigente em `main/investments/application/InvestmentReturnService.java`. Incluir referência e `differencePp = rate − reference` para cada mês, inclusive o estado sem base ou preferência. Garantir que a escrita passe pelo serviço auditado e não duplique o evento.
+- [X] T026 [US2] Integrar edição, gravação, invalidação, diferença, linha mensal e coluna equivalente da tabela em `client/src/features/investments/components/InvestmentReturnSection.tsx`. Testar ausência, taxa zero, falha de escrita, recarga, duas casas, máscara e leitura por teclado em `client/src/features/investments/__tests__/InvestmentReturnSection.test.tsx`.
+
+## Fase 5 — US3 · Confirmar a conta da corretora (P2)
+
+**Objetivo e teste independente.** Em duas conexões elegíveis, confirmar uma BANK e verificar que apenas a outra conexão permanece na lista. Ser capaz de ler o rendimento sem fazer a confirmação.
+
+- [X] T027 [P] [US3] Cobrir em `test/integration/InvestmentPerimeterSuggestionIT.java` múltiplas candidatas por conexão, recursos sem posição, conexão sem recursos, já configurada, cartões/manuais, conta inativa, leitura com dois usuários, 404 indistinguível na confirmação; efeito da desmarcação; `products` presente sem recursos verificados; e `scope` `UNKNOWN`, `ERROR`, `NOT_SHARED` e `PENDING_AUTHORIZATION`, além de recurso verificado sem posição importada.
+- [X] T028 [P] [US3] Implementar a leitura em `main/investments/application/InvestmentPerimeterSuggestionService.java`, cruzando `InvestmentCoverageService` (`ProviderInvestmentScope.AVAILABLE` e `resourceCount > 0`) e contas importadas BANK ativas do mesmo titular e conexão. `products` não é prova. Uma conta já marcada na conexão elimina seu grupo. Listar IDs locais e nome de exibição, omitir grupos vazios.
+- [X] T029 [US3] Expor GET /investments/perimeter-suggestions em `main/investments/api/InvestmentDashboardController.java` e exercitar o PUT já existente em `main/accounts/application/AccountInvestmentService.java` no teste de integração da história.
+- [X] T030 [US3] Adicionar pergunta contextual com múltiplas candidatas, confirmação explícita e retry em `client/src/features/investments/components/InvestmentPerimeterSuggestions.tsx`, integrá-la em `client/src/features/investments/pages/InvestmentsPage.tsx` e invalidar sugestões, contas, proventos, aportes e rendimento em `client/src/lib/invalidation.ts`. Usar updateAccountInvestment e verificar reabertura em `client/e2e/investments.spec.ts`.
+
+## Fase 6 — Validação transversal e documentação
+
+- [X] T031 [P] Exercitar `client/e2e/investments.spec.ts`, `client/e2e/wealth.spec.ts`, `client/e2e/month-navigation.spec.ts` e `client/e2e/navigation.spec.ts` nos quatro breakpoints, temas, máscara, navegação por teclado e axe. Conferir links antigos, mês compartilhado, ausência de recomendação financeira, cobertura, última tentativa, última sincronização bem-sucedida e frescor na aba Rendimento.
+- [X] T032 [P] Atualizar `docs/features.md` e `docs/screens.md` com bases, leitura parcial, comparação pessoal, conta sugerida e limites do histórico. Registrar o passo de backup pré-release conforme `docs/runbooks/backup.md`.
+- [X] T033 Medir consultas e tempo da série longa, verificar logs sem dados sensíveis, regressões de Patrimônio/Aportes e totais de Transações, Dashboard e Orçamento para a mesma fixture em `specs/021-rendimento-investimentos/evidence/verificacao.md`. Executar gates do quickstart, aplicar `docs/review-checklist.md` e registrar resultados, inclusive falhas conhecidas identificadas separadamente. Validar o limite de 36 meses e a rejeição de intervalo excessivo, medindo a janela máxima.
+- [X] T034 Comparar as medições e screenshots com T001 em `specs/021-rendimento-investimentos/evidence/depois.md`. Conferir SC-001 a SC-005 e a cobertura das dez exigências funcionais contra os resultados da implementação. Asseverar `gain − appreciation = income` ao centavo em cada mês verificável.
+
+## Dependências e paralelismo
+
+T001–T003 podem avançar juntas. T004 consome T003. A fundação T005–T007 usa o contrato estabelecido e antecede as histórias. US1 entrega a leitura completa por si só. US2 consome a série e a seção visual de US1. O serviço e a prova de elegibilidade da US3 dependem somente da fundação e das APIs de contas existentes. Integrar US3 à tela e ao controller após a US1. As validações transversais encerram a entrega.
+
+| História | Exemplo de divisão em paralelo | Ponto de integração |
+| --- | --- | --- |
+| US1 | T008–T010 formalizam provas distintas. T011 e T012 tratam fontes diferentes. T017 pode usar o stub de T007 durante os serviços. | T015 reúne fontes e cálculo. T018 integra a página. |
+| US2 | T020 e T021 cobrem contrato e migração. Após T022, T023 e T024 cobrem privacidade e rotação em arquivos distintos. | T025 e T026 entregam a comparação ponta a ponta. |
+| US3 | T027 descreve a prova de isolamento enquanto T028 prepara a leitura de recursos e contas. | T029 publica a consulta e T030 confirma pela UI. |
+
+**Estratégia de entrega.** Demonstrar primeiro US1 no exemplo de novembro, inclusive mês sem dados e resgate total. Acrescentar US2 e US3 em incrementos verificáveis. Encerrar com as medições e os gates da fase 6.

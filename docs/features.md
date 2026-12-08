@@ -592,12 +592,32 @@ evolução, o donut e as distribuições ficam em “Ver análise”.
 **Módulo backend:** `investments` · **Frontend:** `features/investments`
 
 Importação automática de posições e proventos; complemento manual de proventos e
-custo informado. Sem recomendação de investimento.
+custo informado; rendimento mensal da carteira sem recomendação de investimento.
+A aba inicial é Rendimento, com `GET /api/v1/investments/returns?from&to&assetClass`.
+A série usa fechamentos datados, fluxos de principal e o livro de proventos em
+BRL; a convenção de Dietz modificado, os motivos de cobertura e o limite de 36
+meses estão no [ADR-0022](adr/0022-rendimento-mensal-dietz.md).
 
+- **Rendimento** (`GET /api/v1/investments/returns?from&to&assetClass`): uma linha
+  por mês civil, com início/fim efetivos, aplicado líquido, proventos,
+  valorização, ganho, taxa, referência, diferença em pontos percentuais, qualidade
+  (`COMPLETE`, `PARTIAL`, `UNAVAILABLE`) e motivos. `rate = null` é indisponível;
+  `0.000000` é zero conhecido. O acumulado compõe apenas taxas conhecidas e para
+  em uma lacuna. Mês em curso é observado até hoje.
+- **Referência pessoal** (`PUT /api/v1/investments/preferences`): rótulo de 1 a 80
+  caracteres e taxa mensal em pontos percentuais, até seis casas, maior ou igual a
+  −100. Rótulo e taxa são cifrados e exportados/excluídos com o titular. A
+  diferença é `taxa − referência`.
+- **Conta sugerida** (`GET /api/v1/investments/perimeter-suggestions`): contas
+  `BANK` importadas e ativas de conexão com cobertura de investimento verificada
+  (`AVAILABLE` e `resourceCount > 0`), sem conta já marcada. `products` declarado
+  não é prova; `UNKNOWN`, `ERROR`, `NOT_SHARED` e `PENDING_AUTHORIZATION` não
+  sugerem. A confirmação usa `PUT /api/v1/accounts/{id}/investment`.
 - **Origens de provento**: instituição (`INTEREST`), manual e créditos da
   categoria `rendimentos` em conta marcada como investimento (`BANK`). O item
   `BANK` é somente leitura, traz `transactionId` e é derivado a cada leitura.
-  Instituição e manual prevalecem sobre o crédito correspondente.
+  Instituição e manual prevalecem sobre o crédito correspondente. A seleção comum
+  a Proventos e Rendimento é BRL; a moeda de origem permanece na deduplicação.
   `GET /api/v1/investments/income` também entrega `possibleDuplicate` nos manuais
   e o agrupamento `byAsset`. Ver
   [ADR-0015](adr/0015-proventos-conta-investimento.md).
@@ -606,7 +626,10 @@ custo informado. Sem recomendação de investimento.
   (`GET /api/v1/investments/holdings?status&assetClass`),
   **detalhe** (`GET /api/v1/investments/holdings/{id}`),
   **fontes/cobertura** (`GET /api/v1/investments/sources`),
-  **proventos** (`GET /api/v1/investments/income?from&to`).
+  **proventos** (`GET /api/v1/investments/income?from&to`),
+  **rendimento** (`GET /api/v1/investments/returns?from&to&assetClass`),
+  **referência** (`PUT /api/v1/investments/preferences`),
+  **conta sugerida** (`GET /api/v1/investments/perimeter-suggestions`).
 - **Importação** (`InvestmentImportService`): somente para itens cujos
   `/items/{id}/resources` declaram recursos de investimento; valor atual = `balance`
   do provedor; posições `TOTAL_WITHDRAWAL`/`RETIRADA_TOTAL` normalizadas para
@@ -637,7 +660,8 @@ custo informado. Sem recomendação de investimento.
   em drawer ao clicar na legenda.
 - **Histórico** (`GET /api/v1/investments/history`): série mensal derivada dos
   snapshots patrimoniais, com total e alocação por classe; não calcula
-  rentabilidade.
+  rentabilidade. O rendimento usa a porta interna de fechamentos, que preserva
+  zero conhecido, exclusões e posições encerradas como evidência datada.
 - Cobertura por conexão (`ProviderInvestmentScope`): `AVAILABLE`, `NOT_SHARED`,
   `PENDING_AUTHORIZATION`, `UNKNOWN`, `ERROR`.
 

@@ -39,3 +39,28 @@ export function incomeTransactionHref(transactionId: string): string {
   const params = new URLSearchParams({ transactionId, returnTo: '/investments?tab=income' })
   return `/transactions?${params.toString()}`
 }
+
+/** Taxa mensal em pontos percentuais, com duas casas na apresentação. */
+export function formatReturnRate(value: string | null | undefined): string {
+  if (value == null) return 'Indisponível'
+  return `${formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+}
+
+/** Diferença em pontos percentuais, com sinal explícito quando diferente de zero. */
+export function formatPoints(value: string | null | undefined): string {
+  if (value == null) return 'Indisponível'
+  const positive = !value.startsWith('-') && Number(value) > 0
+  return `${formatNumber(value, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    signDisplay: positive ? 'always' : 'auto',
+  })} p.p.`
+}
+
+/** Soma mensal para os rótulos do gráfico, sem arredondar o valor autoritativo. */
+export function monthLabel(month: string): string {
+  const [year, number] = month.split('-')
+  const names = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+  const index = Number(number) - 1
+  return index >= 0 && index < 12 ? `${names[index]}/${year}` : month
+}

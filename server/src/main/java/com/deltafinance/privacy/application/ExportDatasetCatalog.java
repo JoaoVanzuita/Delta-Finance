@@ -1679,6 +1679,35 @@ class ExportDatasetCatalog {
               return row;
             }),
         new ExportDataset(
+            "investment_preferences",
+            List.of("id", "referenceLabel", "referenceMonthlyRate", "updatedAt"),
+            "select id, user_id, reference_label_enc, reference_monthly_rate_enc, updated_at"
+                + " from investment_preference where user_id = ? order by id",
+            rs -> {
+              UUID id = uuid(rs, "id");
+              UUID userId = rs.getObject("user_id", UUID.class);
+              Map<String, Object> row = new LinkedHashMap<>();
+              row.put("id", id);
+              row.put(
+                  "referenceLabel",
+                  decrypt(
+                      userId,
+                      "investment_preference",
+                      "reference_label",
+                      id,
+                      rs.getBytes("reference_label_enc")));
+              row.put(
+                  "referenceMonthlyRate",
+                  decrypt(
+                      userId,
+                      "investment_preference",
+                      "reference_monthly_rate",
+                      id,
+                      rs.getBytes("reference_monthly_rate_enc")));
+              row.put("updatedAt", instant(rs, "updated_at"));
+              return row;
+            }),
+        new ExportDataset(
             "recurring_rules",
             List.of(
                 "id",

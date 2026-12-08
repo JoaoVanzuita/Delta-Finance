@@ -53,6 +53,7 @@ class KeyRotationIT extends PostgresTestBase {
   private UUID recurringOccurrenceId;
   private UUID recurringMatchId;
   private UUID recurringHistoryId;
+  private UUID preferenceId;
 
   @BeforeEach
   void setUp() {
@@ -63,6 +64,7 @@ class KeyRotationIT extends PostgresTestBase {
     transactionId = UUID.randomUUID();
     ruleId = UUID.randomUUID();
     correctionId = UUID.randomUUID();
+    preferenceId = UUID.randomUUID();
     Timestamp now = Timestamp.from(Instant.now());
     jdbcTemplate.update(
         """
@@ -233,6 +235,19 @@ class KeyRotationIT extends PostgresTestBase {
   }
 
   private void insertPostMvpRows(Timestamp now) {
+    jdbcTemplate.update(
+        """
+        insert into investment_preference
+          (id, user_id, reference_label_enc, reference_monthly_rate_enc, version,
+           created_at, updated_at)
+        values (?, ?, ?, ?, 0, ?, ?)
+        """,
+        preferenceId,
+        user.id(),
+        encrypt(preferenceId, "investment_preference", "reference_label", "Cofrinho"),
+        encrypt(preferenceId, "investment_preference", "reference_monthly_rate", "0.80"),
+        now,
+        now);
     jdbcTemplate.update(
         """
         insert into monthly_budget_limit
@@ -555,6 +570,8 @@ class KeyRotationIT extends PostgresTestBase {
         "last_twelve_months_rate",
         "manual_cost_basis");
     assertRotated(investmentIncomeId, "investment_income", "amount", "description");
+    assertRotated(
+        preferenceId, "investment_preference", "reference_label", "reference_monthly_rate");
     assertRotated(budgetLimitId, "monthly_budget_limit", "limit_amount");
     assertRotated(recurringRuleId, "recurring_rule", "name");
     // Estimativa ausente continua ausente após a rotação.

@@ -115,6 +115,14 @@ public class InvestmentQueryService {
         coverage);
   }
 
+  /**
+   * Posições atuais sem montar o livro de proventos. Usado pelo rendimento, que já lê o livro uma
+   * vez por consulta; evita reconstruir a mesma projeção duas vezes.
+   */
+  public List<InvestmentHoldingView> currentHoldings(UUID userId) {
+    return holdingsAll(userId, clock.today(), new ResolvedIncomeLedger(List.of()));
+  }
+
   public List<InvestmentHoldingView> holdings(UUID userId, String status, String assetClass) {
     LocalDate today = clock.today();
     String normalizedStatus = normalize(status);
@@ -163,7 +171,14 @@ public class InvestmentQueryService {
 
   private InvestmentIncomeView incomeView(
       ResolvedIncomeLedger ledger, LocalDate start, LocalDate end) {
-    List<InvestmentIncomeView.Item> items = ledger.forPeriod(start, end);
+    // Proventos exibidos na carteira usam a mesma seleção BRL do rendimento; a moeda de origem
+    // permanece preservada no livro para deduplicação e leitura por posição.
+    ResolvedIncomeLedger brl =
+        new ResolvedIncomeLedger(
+            ledger.entriesForPeriod(start, end).stream()
+                .filter(entry -> "BRL".equalsIgnoreCase(entry.currency()))
+                .toList());
+    List<InvestmentIncomeView.Item> items = brl.items();
     TreeMap<YearMonth, BigDecimal> byMonth = new TreeMap<>();
     Map<YearMonth, Integer> monthCounts = new HashMap<>();
     BigDecimal total = BigDecimal.ZERO;
@@ -184,7 +199,7 @@ public class InvestmentQueryService {
                         monthCounts.getOrDefault(entry.getKey(), 0)))
             .toList();
     return new InvestmentIncomeView(
-        start, end, format(total), incomeSource(items), months, ledger.byAsset(start, end), items);
+        start, end, format(total), incomeSource(items), months, brl.byAsset(start, end), items);
   }
 
   /** Uma origem é a própria; duas ou mais, {@code MIXED}; nenhuma, {@code UNAVAILABLE}. */

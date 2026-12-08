@@ -31,15 +31,27 @@ export function PlanningLayout() {
 /**
  * Casca de Investimentos.
  *
- * Mantém a página existente (com Resumo, Posições, Proventos e Aportes) e expõe
- * Patrimônio como aba irmã, sem duplicar consultas nem formulários.
+ * Mantém a página existente (Rendimento, Resumo, Posições, Aportes e Proventos) e expõe
+ * Patrimônio como aba irmã, preservando o mês e a aba ao alternar.
  */
 export function InvestmentsLayout() {
+  const location = useLocation()
+  const params = new URLSearchParams(location.search)
+  const month = params.get('month')
+  const tab = params.get('tab')
+  const monthQuery = isCivilMonth(month) ? `month=${month}` : ''
+  const investmentsTab =
+    tab === 'summary' || tab === 'positions' || tab === 'contributions' || tab === 'income'
+      ? `tab=${tab}`
+      : ''
+  const investmentsQuery = [monthQuery, investmentsTab].filter(Boolean).join('&')
   return (
     <div className="space-y-6">
       <TabNav label="Seções de investimentos">
-        <TabLink to="/investments">Investimentos</TabLink>
-        <TabLink to="/wealth">Patrimônio</TabLink>
+        <TabLink to={`/investments${investmentsQuery ? `?${investmentsQuery}` : ''}`}>
+          Investimentos
+        </TabLink>
+        <TabLink to={`/wealth${monthQuery ? `?${monthQuery}` : ''}`}>Patrimônio</TabLink>
       </TabNav>
       <Outlet />
     </div>

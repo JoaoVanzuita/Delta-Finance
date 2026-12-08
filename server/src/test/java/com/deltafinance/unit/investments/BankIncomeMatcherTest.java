@@ -199,16 +199,17 @@ class BankIncomeMatcherTest {
         new BigDecimal(gross),
         net == null ? null : new BigDecimal(net),
         jcp,
-        false);
+        false,
+        "BRL");
   }
 
   private static Reference manual(String key, UUID position, LocalDate date, String amount) {
-    return new Reference(key, position, date, new BigDecimal(amount), null, false, true);
+    return new Reference(key, position, date, new BigDecimal(amount), null, false, true, "BRL");
   }
 
   private static Candidate credit(
       int number, UUID position, LocalDate date, String amount, boolean jcp) {
-    return new Candidate(id(number), position, date, new BigDecimal(amount), jcp);
+    return new Candidate(id(number), position, date, new BigDecimal(amount), jcp, "BRL");
   }
 
   private static UUID id(int number) {

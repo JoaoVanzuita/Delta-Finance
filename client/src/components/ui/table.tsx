@@ -13,7 +13,7 @@ export interface TableProps extends TableHTMLAttributes<HTMLTableElement> {
  */
 export function Table({ caption, captionClassName, className, children, ...props }: TableProps) {
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="w-full overflow-x-auto" role="region" aria-label={caption} tabIndex={0}>
       <table className={cn('w-full border-collapse text-body-sm', className)} {...props}>
         <caption className={cn('sr-only', captionClassName)}>{caption}</caption>
         {children}

@@ -14,6 +14,17 @@ function scopeVariant(scope: InvestmentSource['scope']) {
   return 'neutral' as const
 }
 
+/** Frescor da última sincronização bem-sucedida, sem prometer atualização em tempo real. */
+function freshnessLabel(timestamp: string): string {
+  const collected = new Date(timestamp).getTime()
+  if (Number.isNaN(collected)) return 'Não informado'
+  const days = Math.floor((Date.now() - collected) / 86_400_000)
+  if (days <= 0) return 'Atualizado hoje'
+  if (days === 1) return 'Atualizado ontem'
+  if (days <= 7) return `Atualizado há ${days} dias`
+  return 'Desatualizado'
+}
+
 /**
  * Dados compartilhados da importação por conexão. Ausência de posição não é saldo zero e
  * cada estado tem uma próxima ação explícita.
@@ -100,7 +111,19 @@ export function InvestmentCoverage({
                   </dl>
                 ) : null}
                 <p className="mt-2 text-caption text-ink-muted">
-                  Última leitura: {formatDateTime(source.lastSyncedAt)}
+                  Última tentativa: {formatDateTime(source.lastSyncedAt)}
+                </p>
+                <p className="text-caption text-ink-muted">
+                  Última sincronização bem-sucedida:{' '}
+                  {source.resourcesCollectedAt
+                    ? formatDateTime(source.resourcesCollectedAt)
+                    : 'Não informada'}
+                </p>
+                <p className="text-caption text-ink-muted">
+                  Frescor:{' '}
+                  {source.resourcesCollectedAt
+                    ? freshnessLabel(source.resourcesCollectedAt)
+                    : 'Sem sincronização bem-sucedida'}
                 </p>
                 {source.scope !== 'AVAILABLE' ? (
                   <Link

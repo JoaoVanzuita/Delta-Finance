@@ -1345,6 +1345,63 @@ export interface paths {
         patch: operations["patchInvestmentsIncomeId"];
         trace?: never;
     };
+    "/investments/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Série mensal de rendimento da carteira
+         * @description Combina valores de fechamento observados, fluxos de principal datados e proventos em BRL. O mês em curso é observado até hoje. Um mês sem base observada devolve os componentes conhecidos com cobertura explícita; valor ausente nunca vira zero.
+         */
+        get: operations["getInvestmentsReturns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/investments/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Salva ou substitui a referência pessoal mensal */
+        put: operations["putInvestmentsPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/investments/perimeter-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contas bancárias candidatas ao perímetro de investimento
+         * @description Só considera conexões com cobertura de investimento verificada e recursos coletados, sem conta já marcada. `products` declarado não é prova de cobertura.
+         */
+        get: operations["getInvestmentsPerimeterSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/investments/holdings/{id}/cost-basis": {
         parameters: {
             query?: never;
@@ -4121,6 +4178,81 @@ export interface components {
             /** @enum {string} */
             profitSource: "PROVIDER" | "UNAVAILABLE";
             stale: boolean;
+        };
+        InvestmentReturnSeries: {
+            /** @description Mês efetivo inicial no formato YYYY-MM. */
+            from: string;
+            /** @description Mês final consultado no formato YYYY-MM. */
+            to: string;
+            /** @description Classe filtrada; nulo para a carteira inteira. */
+            assetClass: string | null;
+            /** @enum {string} */
+            currency: "BRL";
+            /** @description Referência vigente; nula até o titular salvar uma. */
+            preference: components["schemas"]["InvestmentPreference"] | null;
+            months: components["schemas"]["InvestmentReturnMonth"][];
+            accumulated: components["schemas"]["InvestmentReturnAccumulated"];
+        };
+        InvestmentPreference: {
+            referenceLabel: string;
+            /** @description Taxa mensal em pontos percentuais, até seis casas decimais. */
+            referenceMonthlyRate: string;
+        };
+        InvestmentPreferenceRequest: {
+            referenceLabel: string;
+            /** @description Decimal finito em pontos percentuais, até seis casas e maior ou igual a -100. A escrita substitui o par completo. */
+            referenceMonthlyRate: string;
+        };
+        InvestmentReturnMonth: {
+            /** @description Mês civil no formato YYYY-MM. */
+            month: string;
+            /**
+             * Format: date
+             * @description Observação inicial efetiva; nula sem valor de abertura.
+             */
+            startDate: string | null;
+            /**
+             * Format: date
+             * @description Corte civil do mês, limitado a hoje.
+             */
+            endDate: string;
+            throughToday: boolean;
+            startValue: string | null;
+            endValue: string | null;
+            /** @description Compras menos vendas e resgates de principal no intervalo. */
+            netApplied: string;
+            income: string;
+            appreciation: string | null;
+            gain: string | null;
+            /** @description Taxa em pontos percentuais com seis casas. Nula é indisponível; 0.000000 é zero conhecido. */
+            rate: string | null;
+            reference: string | null;
+            /** @description `rate - reference` em pontos percentuais; positivo supera a referência. */
+            differencePp: string | null;
+            /** @enum {string} */
+            quality: "COMPLETE" | "PARTIAL" | "UNAVAILABLE";
+            reasons: ("NO_OPENING_VALUE" | "MISSING_SNAPSHOT" | "PARTIAL_PERIOD" | "POSITION_UNAVAILABLE" | "FOREIGN_CURRENCY" | "INCOMPLETE_FLOWS" | "CLASS_UNATTRIBUTED" | "STALE_POSITION" | "INVALID_RATE_BASE")[];
+        };
+        InvestmentReturnAccumulated: {
+            from: string;
+            to: string;
+            rate: string | null;
+            /** @enum {string} */
+            quality: "COMPLETE" | "PARTIAL" | "UNAVAILABLE";
+        };
+        InvestmentPerimeterSuggestionList: {
+            items: components["schemas"]["InvestmentPerimeterSuggestion"][];
+        };
+        InvestmentPerimeterSuggestion: {
+            /** Format: uuid */
+            connectionId: string;
+            accounts: components["schemas"]["InvestmentPerimeterAccount"][];
+        };
+        InvestmentPerimeterAccount: {
+            /** Format: uuid */
+            accountId: string;
+            /** @description Nome de exibição do titular; nunca o número integral da conta. */
+            displayName: string;
         };
         InvestmentHoldingList: {
             items: components["schemas"]["InvestmentHolding"][];
@@ -7426,6 +7558,91 @@ export interface operations {
             };
             404: components["responses"]["NotFound"];
             422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getInvestmentsReturns: {
+        parameters: {
+            query?: {
+                /** @description Mês civil inclusivo no formato YYYY-MM. Quando omitido, começa no primeiro mês calculável dentro dos 36 meses anteriores a `to`. */
+                from?: string;
+                /** @description Mês civil inclusivo no formato YYYY-MM; o padrão é o mês corrente. */
+                to?: string;
+                /** @description Classe de ativo. Aceita as classes conhecidas e classes personalizadas do titular. Omitir para a carteira inteira. */
+                assetClass?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Série mensal e acumulado do intervalo efetivo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentReturnSeries"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
+            /** @description Falha operacional de leitura. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putInvestmentsPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestmentPreferenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Referência normalizada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentPreference"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getInvestmentsPerimeterSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Contas candidatas agrupadas por conexão. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentPerimeterSuggestionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     patchInvestmentsHoldingsIdCostBasis: {
