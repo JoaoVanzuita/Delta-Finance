@@ -11,7 +11,7 @@ import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table'
 import { ApiError } from '@/lib/api/problem'
 import { formatPercent, toFiniteNumber } from '@/lib/format'
 import { queryKeys } from '@/lib/query-keys'
-import { WealthSnapshotDrawer } from '@/features/wealth/components/WealthSnapshotDrawer'
+import { InvestmentPositionDrawer } from '@/features/investments/components/InvestmentPositionDrawer'
 import { COMPLETENESS_LABELS } from '@/features/wealth/format'
 
 import { assetClassLabel } from '../labels'
@@ -172,7 +172,7 @@ export function InvestmentHistorySection() {
         </>
       ) : null}
 
-      <WealthSnapshotDrawer
+      <InvestmentPositionDrawer
         open={snapshotId != null}
         snapshotId={snapshotId}
         onClose={() => setSnapshotId(null)}

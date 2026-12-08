@@ -175,7 +175,9 @@ interface StubState {
   manualItems: Array<Record<string, unknown>>
 }
 
-function stubApi(): {
+function stubApi({
+  snapshots = SNAPSHOTS,
+}: { readonly snapshots?: readonly Record<string, unknown>[] } = {}): {
   mock: ReturnType<typeof vi.fn>
   state: StubState
 } {
@@ -188,7 +190,7 @@ function stubApi(): {
       return jsonResponse(SNAPSHOT_DETAIL)
     }
     if (url.includes('/wealth/history') && method === 'GET') {
-      return jsonResponse(SNAPSHOTS)
+      return jsonResponse(snapshots)
     }
     if (url.includes('/wealth/history') && method === 'POST') {
       return jsonResponse(SNAPSHOT_DETAIL, 201)
@@ -260,9 +262,8 @@ describe('visão patrimonial', () => {
     expect(within(composition).getByText('Conta sem saldo')).toBeInTheDocument()
   })
 
-  it('mostra evolução, abre o detalhe e registra snapshot manual', async () => {
+  it('mostra a série automática sem captura nem detalhe de registro', async () => {
     stubApi()
-    const user = userEvent.setup()
     renderPage()
 
     await screen.findByRole('heading', { level: 1, name: 'Patrimônio' })
@@ -271,14 +272,25 @@ describe('visão patrimonial', () => {
       await within(history).findByRole('img', { name: /Evolução patrimonial/i }),
     ).toBeInTheDocument()
     expect(within(history).getAllByText(/R\$\s*1\.200,00/).length).toBeGreaterThan(0)
+    // A série vem dos registros que o produto já produz.
+    expect(within(history).getByText(/Registrada automaticamente/)).toBeInTheDocument()
+    expect(within(history).queryByRole('button', { name: /Registrar posição/ })).toBeNull()
+    expect(within(history).queryByRole('button', { name: 'Detalhe' })).toBeNull()
+  })
 
-    await user.click(within(history).getAllByRole('button', { name: 'Detalhe' })[0]!)
-    const detail = await screen.findByRole('dialog', { name: /Posição de 31\/10\/2026/ })
-    expect(within(detail).getByText('Conta Alfa')).toBeInTheDocument()
-    expect(within(detail).getByText(/Saldo não informado/)).toBeInTheDocument()
+  it('apresenta mês sem registro como ausência com a data do último conhecido', async () => {
+    stubApi({ snapshots: [SNAPSHOTS[1]!] })
+    renderPage()
 
-    await user.click(within(history).getByRole('button', { name: /Registrar posição/ }))
-    expect(await screen.findByText('Registro criado.')).toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1, name: 'Patrimônio' })
+    const history = await screen.findByRole('region', { name: 'Evolução patrimonial' })
+    expect(
+      await within(history).findByText(
+        /Sem registro neste mês\. Último registro conhecido: 30\/09\/2026\./,
+      ),
+    ).toBeInTheDocument()
+    // Ausência de dado não vira zero: o último valor conhecido continua identificado.
+    expect(within(history).getAllByText(/R\$\s*1\.150,00/).length).toBeGreaterThan(0)
   })
 
   it('cria item manual como ativo com valor e data de referência', async () => {

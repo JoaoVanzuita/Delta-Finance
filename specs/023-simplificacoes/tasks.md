@@ -88,9 +88,9 @@ Os caminhos partem da raiz do repositório. Cada área começa com testes que re
 
 **Entrega verificável:** Patrimônio apresenta a série mensal sem captura manual e sem drawer de registro; mês sem registro mostra ausência com a data do último conhecido; itens manuais continuam editáveis.
 
-- [ ] T038 [P] [US8] Cobrir série automática, ausência de captura, mês sem registro e itens manuais em `client/src/features/wealth/__tests__/WealthOverview.test.tsx`.
-- [ ] T039 [US8] Remover a mutação de captura de `client/src/features/wealth/components/WealthHistorySection.tsx`, remover `client/src/features/wealth/components/WealthSnapshotDrawer.tsx` e manter `WealthComposition.tsx`, `ManualItemForm.tsx` e `client/src/features/wealth/pages/WealthPage.tsx` sem alteração de dados.
-- [ ] T040 [P] [US8] Cobrir em `server/src/test/java/com/deltafinance/integration/WealthIT.java` e `WealthSnapshotIT.java` que a série e os registros permanecem iguais com a captura manual ainda disponível na API.
+- [X] T038 [P] [US8] Cobrir série automática, ausência de captura, mês sem registro e itens manuais em `client/src/features/wealth/__tests__/WealthOverview.test.tsx`.
+- [X] T039 [US8] Remover a mutação de captura de `client/src/features/wealth/components/WealthHistorySection.tsx`, remover `client/src/features/wealth/components/WealthSnapshotDrawer.tsx` e manter `WealthComposition.tsx`, `ManualItemForm.tsx` e `client/src/features/wealth/pages/WealthPage.tsx` sem alteração de dados.
+- [X] T040 [P] [US8] Cobrir em `server/src/test/java/com/deltafinance/integration/WealthIT.java` e `WealthSnapshotIT.java` que a série e os registros permanecem iguais com a captura manual ainda disponível na API.
 
 ## Fase 11 — Release e transversais
 

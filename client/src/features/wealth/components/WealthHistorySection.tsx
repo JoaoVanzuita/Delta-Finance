@@ -2,8 +2,7 @@ import { wealthApi, type WealthSnapshotSummary } from '@/lib/api/finance'
 import { formatCompactCurrency } from '@/lib/format'
 import { useMemo, useState } from 'react'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -11,11 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table'
 import { ApiError } from '@/lib/api/problem'
-import { invalidateWealthViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
 import { toFiniteNumber } from '@/lib/format'
 import { COMPLETENESS_LABELS, formatDate, formatMoney } from '../format'
-import { WealthSnapshotDrawer } from './WealthSnapshotDrawer'
 
 const RANGES = [
   { months: 12, label: '12 meses' },
@@ -32,31 +29,24 @@ function localDate(monthsAgo: number): string {
   return `${year}-${month}-${day}`
 }
 
-/** Histórico mensal de patrimônio; só existe a partir do primeiro snapshot real. */
+/**
+ * Histórico mensal de patrimônio.
+ *
+ * <p>A série é produzida pelo fechamento mensal do produto: não existe captura manual nem detalhe
+ * de um registro. Mês sem registro é ausência de dado, nunca zero.
+ */
 export function WealthHistorySection() {
-  const queryClient = useQueryClient()
   const [range, setRange] = useState<(typeof RANGES)[number]['months']>(12)
-  const [snapshotId, setSnapshotId] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
 
   const historyQuery = useQuery({
     queryKey: queryKeys.wealthHistoryRange(range),
     queryFn: () => wealthApi.wealthHistory(localDate(range - 1)),
   })
-  const capture = useMutation({
-    mutationFn: () => wealthApi.createWealthSnapshot({}),
-    onSuccess: async () => {
-      setMessage('Registro criado.')
-      await invalidateWealthViews(queryClient)
-    },
-    onError: (caught) => {
-      setMessage(
-        caught instanceof ApiError ? caught.message : 'Não foi possível registrar a posição.',
-      )
-    },
-  })
 
   const points = useMemo(() => [...(historyQuery.data ?? [])].reverse(), [historyQuery.data])
+  const latestKnown = points[0]
+  const currentMonth = localDate(0).slice(0, 7)
+  const registeredThisMonth = latestKnown?.referenceDate.startsWith(currentMonth) ?? false
 
   return (
     <section aria-labelledby="wealth-history-heading" className="space-y-4">
@@ -66,42 +56,31 @@ export function WealthHistorySection() {
             Evolução patrimonial
           </h2>
           <p className="text-caption text-ink-muted">
-            O histórico começa no primeiro registro mensal.
+            Registrada automaticamente no fechamento de cada mês, a partir dos saldos e itens
+            conhecidos.
           </p>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="flex flex-wrap gap-1" aria-label="Período do histórico">
-            {RANGES.map((option) => (
-              <Button
-                key={option.months}
-                type="button"
-                size="sm"
-                variant={range === option.months ? 'primary' : 'secondary'}
-                aria-pressed={range === option.months}
-                onClick={() => setRange(option.months)}
-              >
-                {option.label}
-              </Button>
-            ))}
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            loading={capture.isPending}
-            loadingLabel="Registrando…"
-            leadingIcon={<Camera aria-hidden="true" className="size-4" />}
-            onClick={() => capture.mutate()}
-          >
-            Registrar posição
-          </Button>
+        <div className="flex flex-wrap gap-1" aria-label="Período do histórico">
+          {RANGES.map((option) => (
+            <Button
+              key={option.months}
+              type="button"
+              size="sm"
+              variant={range === option.months ? 'primary' : 'secondary'}
+              aria-pressed={range === option.months}
+              onClick={() => setRange(option.months)}
+            >
+              {option.label}
+            </Button>
+          ))}
         </div>
       </div>
 
-      {message ? (
-        <Alert variant="info" role="status">
-          {message}
-        </Alert>
+      {latestKnown && !registeredThisMonth ? (
+        <p role="status" className="text-caption text-ink-muted">
+          Sem registro neste mês. Último registro conhecido: {formatDate(latestKnown.referenceDate)}
+          .
+        </p>
       ) : null}
       {historyQuery.isLoading ? (
         <div className="space-y-3" role="status" aria-live="polite">
@@ -118,8 +97,7 @@ export function WealthHistorySection() {
       ) : null}
       {historyQuery.isSuccess && points.length === 0 ? (
         <p className="rounded-card border border-dashed border-line-strong bg-surface p-4 text-body-sm text-ink-muted">
-          Ainda não há histórico. O primeiro registro é criado no próximo fechamento mensal ou em
-          “Registrar posição”.
+          Ainda não há histórico. O primeiro registro é criado no próximo fechamento mensal.
         </p>
       ) : null}
 
@@ -139,7 +117,6 @@ export function WealthHistorySection() {
                     <TH className="text-right">Passivos</TH>
                     <TH className="text-right">Patrimônio líquido</TH>
                     <TH>Completude</TH>
-                    <TH />
                   </TR>
                 </THead>
                 <TBody>
@@ -166,16 +143,6 @@ export function WealthHistorySection() {
                           {COMPLETENESS_LABELS[point.completeness] ?? point.completeness}
                         </Badge>
                       </TD>
-                      <TD className="text-right">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setSnapshotId(point.id)}
-                        >
-                          Detalhe
-                        </Button>
-                      </TD>
                     </TR>
                   ))}
                 </TBody>
@@ -184,12 +151,6 @@ export function WealthHistorySection() {
           </details>
         </>
       ) : null}
-
-      <WealthSnapshotDrawer
-        open={snapshotId != null}
-        snapshotId={snapshotId}
-        onClose={() => setSnapshotId(null)}
-      />
     </section>
   )
 }

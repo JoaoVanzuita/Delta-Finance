@@ -12,16 +12,30 @@ import { queryKeys } from '@/lib/query-keys'
 import { ApiError } from '@/lib/api/problem'
 import { assetClassLabel } from '@/features/investments/labels'
 
-import { COMPLETENESS_LABELS, SOURCE_LABELS, formatDate, formatMoney } from '../format'
+import {
+  COMPLETENESS_LABELS,
+  SOURCE_LABELS,
+  formatDate,
+  formatMoney,
+} from '@/features/wealth/format'
 
-interface WealthSnapshotDrawerProps {
+interface InvestmentPositionDrawerProps {
   readonly open: boolean
   readonly snapshotId: string | null
   readonly onClose: () => void
 }
 
-/** Detalhe de um snapshot: totais, composição e itens fora do cálculo. */
-export function WealthSnapshotDrawer({ open, snapshotId, onClose }: WealthSnapshotDrawerProps) {
+/**
+ * Detalhe de um registro datado de patrimônio, usado no histórico de investimentos.
+ *
+ * <p>A tela de Patrimônio não abre mais este detalhe (F21/US8); o histórico de investimentos
+ * continua lendo a posição que originou cada ponto da série.
+ */
+export function InvestmentPositionDrawer({
+  open,
+  snapshotId,
+  onClose,
+}: InvestmentPositionDrawerProps) {
   const query = useQuery({
     queryKey: queryKeys.wealthSnapshot(snapshotId),
     queryFn: () => wealthApi.wealthSnapshot(snapshotId as string),

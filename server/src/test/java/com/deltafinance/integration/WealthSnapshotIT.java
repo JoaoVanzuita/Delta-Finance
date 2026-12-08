@@ -167,6 +167,68 @@ class WealthSnapshotIT extends PostgresTestBase {
         .andExpect(status().isUnprocessableEntity());
   }
 
+  /**
+   * A tela de Patrimônio deixa de capturar posição (F21/US8), mas a API continua disponível: a
+   * série e os registros existentes permanecem iguais e nenhum valor do resumo muda.
+   */
+  @Test
+  void serieERegistrosPermanecemComCapturaManualAindaNaApi() throws Exception {
+    JsonNode overviewBefore =
+        json(
+            alice
+                .get("/api/v1/wealth/overview")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+
+    JsonNode created =
+        json(
+            alice
+                .post("/api/v1/wealth/history", Map.of())
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+
+    JsonNode overviewAfter =
+        json(
+            alice
+                .get("/api/v1/wealth/overview")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(overviewAfter.path("netWorth").asString())
+        .isEqualTo(overviewBefore.path("netWorth").asString());
+    assertThat(overviewAfter.path("grossAssets").asString())
+        .isEqualTo(overviewBefore.path("grossAssets").asString());
+
+    JsonNode history =
+        json(
+            alice
+                .get("/api/v1/wealth/history")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(history).hasSize(1);
+    assertThat(history.get(0).path("id").asString()).isEqualTo(created.path("id").asString());
+    assertThat(history.get(0).path("netWorth").asString())
+        .isEqualTo(created.path("netWorth").asString());
+
+    // A exportação pessoal continua entregando os registros existentes.
+    JsonNode export =
+        json(
+            alice
+                .get("/api/v1/wealth/history/" + created.path("id").asString())
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(export.path("items")).hasSize(3);
+  }
+
   private static JsonNode item(JsonNode snapshot, String sourceType, String assetClass) {
     for (JsonNode item : snapshot.path("items")) {
       if (sourceType.equals(item.path("sourceType").asString())
