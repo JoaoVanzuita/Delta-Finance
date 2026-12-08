@@ -15,8 +15,8 @@ Os caminhos partem da raiz do repositório. Cada área começa com testes que re
 
 ## Fase 2 — Fundação comum
 
-- [ ] T005 [P] Criar `client/src/components/ui/disclosure.tsx` como bloco recolhível controlado, com `aria-expanded`, `aria-controls`, foco preservado e alvo de 44 px, cobrindo abertura, fechamento e estado vazio em `client/src/components/ui/__tests__/disclosure.test.tsx`.
-- [ ] T006 [P] Criar `client/src/lib/transaction-links.ts` com o construtor do recorte `{ categoria, tag, conta, mês }` para `/transactions`, preservando `month`, e teste de tabela em `client/src/lib/__tests__/transaction-links.test.ts`. Manter `client/src/components/layout/navigation.ts` intacto, porque é a navegação e não o construtor de links.
+- [X] T005 [P] Criar `client/src/components/ui/disclosure.tsx` como bloco recolhível controlado, com `aria-expanded`, `aria-controls`, foco preservado e alvo de 44 px, cobrindo abertura, fechamento e estado vazio em `client/src/components/ui/__tests__/disclosure.test.tsx`.
+- [X] T006 [P] Criar `client/src/lib/transaction-links.ts` com o construtor do recorte `{ categoria, tag, conta, mês }` para `/transactions`, preservando `month`, e teste de tabela em `client/src/lib/__tests__/transaction-links.test.ts`. Manter `client/src/components/layout/navigation.ts` intacto, porque é a navegação e não o construtor de links.
 
 ## Fase 3 — US3 · Detalhe da transação sem jargão (P2)
 
