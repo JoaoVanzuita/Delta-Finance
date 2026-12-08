@@ -59,10 +59,10 @@ Os caminhos partem da raiz do repositório. Cada área começa com testes que re
 
 **Entrega verificável:** corrigir a categoria de um lançamento com descrição oferece a regra, criar só após confirmação e sem retroatividade; a página de regras continua em Configurações.
 
-- [ ] T024 [P] [US5] Cobrir oferta, aceite, recusa, ausência da oferta em transferência e pagamento de fatura, categoria limpa e regra equivalente em `client/src/features/transactions/__tests__/CategoryQuickEdit.test.tsx`.
-- [ ] T025 [US5] Implementar a oferta em `client/src/features/transactions/components/CategoryQuickEdit.tsx`, reutilizando o payload de `client/src/lib/api/domains/categorization.ts` e o serviço de regras existente. Não aplicar retroativamente e informar o efeito para lançamentos futuros.
-- [ ] T026 [US5] Confirmar que `client/src/features/categorization/pages/CategorizationRulesPage.tsx` continua acessível em Configurações e remover dela apenas a duplicação de caminho, preservando `RuleFormDialog.tsx` e `RulePreviewDialog.tsx`.
-- [ ] T027 [P] [US5] Cobrir em `server/src/test/java/com/deltafinance/integration/CategorizationRuleIT.java` a criação a partir da descrição, a rejeição de regra equivalente e a ausência de aplicação retroativa.
+- [X] T024 [P] [US5] Cobrir oferta, aceite, recusa, ausência da oferta em transferência e pagamento de fatura, categoria limpa e regra equivalente em `client/src/features/transactions/__tests__/CategoryQuickEdit.test.tsx`.
+- [X] T025 [US5] Implementar a oferta em `client/src/features/transactions/components/CategoryQuickEdit.tsx`, reutilizando o payload de `client/src/lib/api/domains/categorization.ts` e o serviço de regras existente. Não aplicar retroativamente e informar o efeito para lançamentos futuros.
+- [X] T026 [US5] Confirmar que `client/src/features/categorization/pages/CategorizationRulesPage.tsx` continua acessível em Configurações e remover dela apenas a duplicação de caminho, preservando `RuleFormDialog.tsx` e `RulePreviewDialog.tsx`.
+- [X] T027 [P] [US5] Cobrir em `server/src/test/java/com/deltafinance/integration/CategorizationRuleIT.java` a criação a partir da descrição, a rejeição de regra equivalente e a ausência de aplicação retroativa.
 
 ## Fase 8 — US4 · Lote sem prévia obrigatória (P2)
 

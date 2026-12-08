@@ -68,49 +68,32 @@ export function CategorizationRulesPage({
   })
 
   const rules = rulesQuery.data ?? []
+  // Um único conjunto de ações: a página embutida em Configurações não repete o caminho de volta
+  // para Categorias, que já está na mesma seção.
+  const actions = (
+    <div className="flex flex-wrap gap-2">
+      {embedded ? null : (
+        <Link
+          to="/categories"
+          className="inline-flex min-h-11 items-center gap-2 text-body-sm font-medium text-ink"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          Categorias
+        </Link>
+      )}
+      <Button
+        type="button"
+        onClick={() => setEditing(null)}
+        leadingIcon={<Plus aria-hidden="true" className="size-4" />}
+      >
+        Nova regra
+      </Button>
+    </div>
+  )
 
   return (
     <div className="space-y-6">
-      {embedded ? (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Link
-            to="/categories"
-            className="inline-flex min-h-11 items-center gap-2 text-body-sm font-medium text-ink"
-          >
-            <ArrowLeft aria-hidden="true" className="size-4" />
-            Categorias
-          </Link>
-          <Button
-            type="button"
-            onClick={() => setEditing(null)}
-            leadingIcon={<Plus aria-hidden="true" className="size-4" />}
-          >
-            Nova regra
-          </Button>
-        </div>
-      ) : (
-        <PageHeader
-          title="Regras de categorização"
-          actions={
-            <div className="flex flex-wrap gap-2">
-              <Link
-                to="/categories"
-                className="inline-flex min-h-11 items-center gap-2 text-body-sm font-medium text-ink"
-              >
-                <ArrowLeft aria-hidden="true" className="size-4" />
-                Categorias
-              </Link>
-              <Button
-                type="button"
-                onClick={() => setEditing(null)}
-                leadingIcon={<Plus aria-hidden="true" className="size-4" />}
-              >
-                Nova regra
-              </Button>
-            </div>
-          }
-        />
-      )}
+      {embedded ? actions : <PageHeader title="Regras de categorização" actions={actions} />}
 
       {error ? <Alert variant="danger">{error}</Alert> : null}
       {rulesQuery.isError ? (

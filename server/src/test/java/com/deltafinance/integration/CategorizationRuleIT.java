@@ -116,6 +116,78 @@ class CategorizationRuleIT extends PostgresTestBase {
     assertThat(transaction.path("categoryName").asString()).isEqualTo(originalCategory);
   }
 
+  /**
+   * A oferta da F21 cria a regra a partir da descrição do lançamento, com o mesmo payload de `POST
+   * /categorization-rules`. A regra só vale para a importação seguinte: o lançamento que motivou a
+   * decisão não é reescrito.
+   */
+  @Test
+  void regraCriadaAPartirDaDescricaoValeSoParaAImportacaoSeguinte() throws Exception {
+    connect();
+    String existingId = onlyTransaction().path("id").asString();
+    String existingCategory = onlyTransaction().path("categoryName").asString();
+
+    // Mesmo payload que a edição rápida oferece ao titular depois de corrigir a categoria.
+    String ruleId =
+        createRule("Regra Mercado Central", "PHRASE", "padaria central", padariaCategory, 500);
+
+    JsonNode before = transactionById(existingId);
+    assertThat(before.path("categorySource").asString()).isEqualTo("PROVIDER");
+    assertThat(before.path("categoryName").asString()).isEqualTo(existingCategory);
+
+    PLUGGY.addTransaction(
+        "acc-alice",
+        new TransactionFixture(
+            "ext-rule-next-import",
+            "acc-alice",
+            "Padaria Central nova",
+            "-12.00",
+            "2026-10-20",
+            "POSTED",
+            "Padaria Central nova"));
+    sync();
+
+    JsonNode applied = transactionByDescription("Padaria Central nova");
+    assertThat(applied.path("categorySource").asString()).isEqualTo("USER_RULE");
+    assertThat(applied.path("categoryRuleId").asString()).isEqualTo(ruleId);
+    assertThat(applied.path("categoryName").asString()).isEqualTo("Padaria");
+  }
+
+  /**
+   * Regra equivalente é uma decisão do cliente: a oferta não aparece quando já existe regra ativa
+   * para o mesmo trecho e categoria. A API mantém o comportamento atual, e a aplicação não duplica
+   * histórico nem muda a classificação de um lançamento já corrigido.
+   */
+  @Test
+  void regraEquivalenteNaoReaplicaNemDuplicaHistorico() throws Exception {
+    String first = createRule("Padaria A", "PHRASE", "padaria central", padariaCategory, 500);
+    connect();
+    assertThat(onlyTransaction().path("categoryRuleId").asString()).isEqualTo(first);
+
+    String second = createRule("Padaria B", "PHRASE", "padaria central", padariaCategory, 500);
+    sync();
+
+    JsonNode transaction = onlyTransaction();
+    assertThat(transaction.path("categorySource").asString()).isEqualTo("USER_RULE");
+    assertThat(transaction.path("categoryName").asString()).isEqualTo("Padaria");
+    // A versão da regra original continua sendo a aplicada: a equivalente não reescreve o fato.
+    assertThat(transaction.path("categoryRuleId").asString()).isNotEqualTo(second);
+
+    JsonNode history =
+        json(
+            alice
+                .get(
+                    "/api/v1/transactions/"
+                        + transaction.path("id").asString()
+                        + "/category-history")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    // A aplicação da regra na importação não é uma mudança manual: o histórico fica sem entradas.
+    assertThat(history.path("items")).isEmpty();
+  }
+
   @Test
   void regraComDestinoOutrosNaoRemoveNaturezaDeTransferenciaImportada() throws Exception {
     PLUGGY.addTransaction(
@@ -795,6 +867,15 @@ class CategorizationRuleIT extends PostgresTestBase {
 
   private JsonNode onlyTransaction() throws Exception {
     return transactions().path("items").get(0);
+  }
+
+  private JsonNode transactionById(String id) throws Exception {
+    for (JsonNode item : transactions().path("items")) {
+      if (id.equals(item.path("id").asString())) {
+        return item;
+      }
+    }
+    throw new AssertionError("Transação não encontrada: " + id);
   }
 
   private JsonNode transactionByDescription(String description) throws Exception {
