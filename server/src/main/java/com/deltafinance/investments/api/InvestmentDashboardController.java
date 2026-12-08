@@ -72,6 +72,14 @@ public class InvestmentDashboardController {
         queryService.income(authenticatedUser.requireId(), from, to));
   }
 
+  /**
+   * Aportes, resgates e aplicações do perímetro de investimento.
+   *
+   * @deprecated a partir da F21 o valor aplicado no mês é lido em {@code GET /investments/returns},
+   *     no campo {@code netApplied}. A operação continua respondendo como antes e sai junto das
+   *     colunas que perdem uso na limpeza da fase seguinte.
+   */
+  @Deprecated(since = "0.2.0")
   @GetMapping("/contributions")
   public InvestmentContributionResponse contributions(
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

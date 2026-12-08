@@ -42,6 +42,9 @@ describe('rendimento dos investimentos', () => {
     expect(within(summary).getByText('0,80% no mês')).toBeInTheDocument()
     expect(within(summary).getAllByText('R$ 0,00').length).toBeGreaterThanOrEqual(1)
     expect(within(summary).getByText('Sem referência pessoal cadastrada.')).toBeInTheDocument()
+    // O aplicado no mês chegou em Rendimento no lugar da aba Aportes removida na F21.
+    expect(within(summary).getByText('Aplicado no mês')).toBeInTheDocument()
+    expect(within(summary).getByText(/Aplicações menos resgates/)).toBeInTheDocument()
   })
 
   it('mantém tabela acessível equivalente ao gráfico', async () => {

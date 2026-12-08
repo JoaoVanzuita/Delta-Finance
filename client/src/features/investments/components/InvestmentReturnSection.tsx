@@ -162,7 +162,11 @@ export function InvestmentReturnSection({
             </div>
 
             <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <Tile label="Aplicado líquido" value={money(selected.netApplied)} />
+              <Tile
+                label="Aplicado no mês"
+                value={money(selected.netApplied)}
+                hint="Aplicações menos resgates. Não é receita nem despesa."
+              />
               <Tile label="Proventos recebidos" value={money(selected.income)} />
               <Tile label="Valorização" value={money(selected.appreciation)} />
               <Tile

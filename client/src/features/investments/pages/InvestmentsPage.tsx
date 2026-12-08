@@ -26,7 +26,6 @@ import { invalidateAccountViews, invalidateInvestmentViews } from '@/lib/invalid
 import { useMonthParam } from '@/lib/month/useMonthParam'
 import { queryKeys } from '@/lib/query-keys'
 import { InvestmentAllocation } from '../components/InvestmentAllocation'
-import { InvestmentContributionsSection } from '../components/InvestmentContributionsSection'
 import { InvestmentCoverage } from '../components/InvestmentCoverage'
 import { InvestmentHoldingDrawer } from '../components/InvestmentHoldingDrawer'
 import { InvestmentHistorySection } from '../components/InvestmentHistorySection'
@@ -46,36 +45,16 @@ const STATUS_OPTIONS = [
   { value: 'ALL', label: 'Todas' },
 ] as const
 
-const CONTRIBUTION_RANGES = [
-  { months: 1, label: 'Mês atual' },
-  { months: 3, label: '3 meses' },
-  { months: 6, label: '6 meses' },
-  { months: 12, label: '12 meses' },
-] as const
+type InvestmentsTab = 'returns' | 'summary' | 'positions' | 'income'
 
-function isoDate(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
-    date.getDate(),
-  ).padStart(2, '0')}`
-}
+const TABS: readonly InvestmentsTab[] = ['returns', 'summary', 'positions', 'income']
 
-function contributionRange(months: number): { from: string; to: string } {
-  const today = new Date()
-  const from = new Date(today.getFullYear(), today.getMonth() - (months - 1), 1)
-  return { from: isoDate(from), to: isoDate(today) }
-}
-
-type InvestmentsTab = 'returns' | 'summary' | 'positions' | 'contributions' | 'income'
-
-const TABS: readonly InvestmentsTab[] = [
-  'returns',
-  'summary',
-  'positions',
-  'contributions',
-  'income',
-]
-
+/**
+ * A aba `contributions` deixou de existir na F21: o valor aplicado no mês passou a ser lido em
+ * Rendimento. O link antigo abre Rendimento, sem 404 nem estado vazio.
+ */
 function parseTab(value: string | null): InvestmentsTab {
+  if (value === 'contributions') return 'returns'
   return TABS.includes(value as InvestmentsTab) ? (value as InvestmentsTab) : 'returns'
 }
 
@@ -86,7 +65,7 @@ function searchParamsWithTab(params: URLSearchParams, tab: InvestmentsTab): URLS
   return next
 }
 
-/** Investimentos importados: rendimento, resumo, posições, aportes e proventos, sem recomendação. */
+/** Investimentos importados: rendimento, resumo, posições e proventos, sem recomendação. */
 export function InvestmentsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const queryClient = useQueryClient()
@@ -97,7 +76,6 @@ export function InvestmentsPage() {
   const [returnAssetClass, setReturnAssetClass] = useState<string>('')
   const [search, setSearch] = useState('')
   const [visibleCount, setVisibleCount] = useState(12)
-  const [contributionMonths, setContributionMonths] = useState<number>(3)
   const [openHolding, setOpenHolding] = useState<InvestmentHolding | null>(null)
   const [incomeForm, setIncomeForm] = useState<'new' | InvestmentIncomeItem | null>(null)
 
@@ -136,15 +114,6 @@ export function InvestmentsPage() {
     queryFn: () => investmentsApi.investmentIncome(),
     enabled: tab === 'income',
   })
-  const contributionsQuery = useQuery({
-    queryKey: queryKeys.investmentContributions(contributionMonths),
-    queryFn: () => {
-      const range = contributionRange(contributionMonths)
-      return investmentsApi.investmentContributions(range.from, range.to)
-    },
-    enabled: tab === 'contributions',
-  })
-
   const overview = overviewQuery.data
   const connectionNames = new Map(
     (connectionsQuery.data?.items ?? []).map((connection) => [
@@ -178,6 +147,11 @@ export function InvestmentsPage() {
     setSearchParams(searchParamsWithTab(searchParams, next as InvestmentsTab), {
       replace: false,
     })
+  }
+
+  // Link antigo com a aba removida: normaliza a URL para Rendimento, sem estado intermediário.
+  if (searchParams.get('tab') === 'contributions') {
+    setSearchParams(searchParamsWithTab(searchParams, 'returns'), { replace: true })
   }
 
   return (
@@ -226,7 +200,6 @@ export function InvestmentsPage() {
               <Tab value="returns">Rendimento</Tab>
               <Tab value="summary">Resumo</Tab>
               <Tab value="positions">Posições</Tab>
-              <Tab value="contributions">Aportes</Tab>
               <Tab value="income">Proventos</Tab>
             </TabList>
 
@@ -402,38 +375,6 @@ export function InvestmentsPage() {
                       </Button>
                     ) : null}
                   </>
-                ) : null}
-              </section>
-            </TabPanel>
-
-            <TabPanel value="contributions">
-              <section className="space-y-4">
-                <div className="flex flex-wrap gap-1" aria-label="Período do relatório de aportes">
-                  {CONTRIBUTION_RANGES.map((option) => (
-                    <Button
-                      key={option.months}
-                      type="button"
-                      size="sm"
-                      variant={contributionMonths === option.months ? 'primary' : 'secondary'}
-                      aria-pressed={contributionMonths === option.months}
-                      onClick={() => setContributionMonths(option.months)}
-                    >
-                      {option.label}
-                    </Button>
-                  ))}
-                </div>
-                {contributionsQuery.isLoading ? (
-                  <p role="status" className="text-body-sm text-ink-muted">
-                    Carregando aportes…
-                  </p>
-                ) : null}
-                {contributionsQuery.isError ? (
-                  <Alert variant="danger" title="Aportes indisponíveis">
-                    Não foi possível carregar os aportes do período.
-                  </Alert>
-                ) : null}
-                {contributionsQuery.data ? (
-                  <InvestmentContributionsSection contributions={contributionsQuery.data} />
                 ) : null}
               </section>
             </TabPanel>

@@ -5,7 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { InvestmentsPage } from '@/features/investments/pages/InvestmentsPage'
 import { expectPlainCopy } from '@/test/copy'
-import { FILLED_OVERVIEW, INCOME, OVERVIEW, stubInvestmentsApi } from '@/test/investmentsApiStub'
+import {
+  FILLED_OVERVIEW,
+  INCOME,
+  OVERVIEW,
+  RETURN_SERIES,
+  stubInvestmentsApi,
+} from '@/test/investmentsApiStub'
 import { renderWithProviders } from '@/test/render'
 
 function renderPage() {
@@ -138,23 +144,36 @@ describe('dashboard de investimentos', () => {
     expect(within(income).getAllByText('FII Alfa').length).toBeGreaterThan(0)
   })
 
-  it('mostra aportes, aplicações e conciliação do período', async () => {
-    stubInvestmentsApi()
+  it('não oferece a aba Aportes e mostra o aplicado no mês em Rendimento', async () => {
+    stubInvestmentsApi({
+      returns: {
+        ...RETURN_SERIES,
+        months: RETURN_SERIES.months.map((month) => ({ ...month, netApplied: '1500.00' })),
+      },
+    })
     const user = userEvent.setup()
     renderPage()
 
     await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
-    await screen.findByRole('tab', { name: 'Aportes' })
-    await user.click(screen.getByRole('tab', { name: 'Aportes' }))
-    const contributions = await region('Aportes')
+    await screen.findByRole('tab', { name: 'Rendimento' })
+    expect(screen.queryByRole('tab', { name: 'Aportes' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
+      'Rendimento',
+      'Resumo',
+      'Posições',
+      'Proventos',
+    ])
 
-    expect(within(contributions).getAllByText(/R\$\s*53\.474,02/).length).toBeGreaterThan(0)
-    expect(within(contributions).getAllByText(/R\$\s*53\.427,70/).length).toBeGreaterThan(0)
-    expect(within(contributions).getAllByText(/R\$\s*45,47/).length).toBeGreaterThan(0)
-    expect(within(contributions).getAllByText(/R\$\s*0,85/).length).toBeGreaterThan(0)
-    expect(within(contributions).getByText('Conta marcada')).toBeInTheDocument()
-    expect(within(contributions).getByText(/out.*2026/i)).toBeInTheDocument()
-    expect(within(contributions).getAllByText(/R\$\s*2\.275,63/).length).toBeGreaterThan(0)
+    const summary = await region('Rendimento do mês')
+    expect(within(summary).getByText('Aplicado no mês')).toBeInTheDocument()
+    expect(within(summary).getAllByText(/R\$\s*1\.500,00/).length).toBeGreaterThan(0)
+
+    // O link antigo com a aba removida abre Rendimento.
+    window.history.pushState({}, '', '/investments?tab=contributions')
+    await user.click(screen.getByRole('tab', { name: 'Resumo' }))
+    await user.click(screen.getByRole('tab', { name: 'Rendimento' }))
+    expect(await region('Rendimento do mês')).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Aportes' })).not.toBeInTheDocument()
   })
 
   it('mostra estado vazio quando o provedor não informa proventos', async () => {

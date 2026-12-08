@@ -40,10 +40,10 @@ Os caminhos partem da raiz do repositório. Cada área começa com testes que re
 
 **Entrega verificável:** Investimentos apresenta Rendimento, Posições, Proventos e Patrimônio; o aplicado no mês aparece em Rendimento com o valor que a aba removida exibia; link antigo abre Rendimento.
 
-- [ ] T015 [P] [US7] Cobrir ausência da aba de aportes, presença de `netApplied` em Rendimento e link antigo em `client/src/features/investments/__tests__/InvestmentsDashboard.test.tsx` e `client/src/features/investments/__tests__/InvestmentReturnSection.test.tsx`.
-- [ ] T016 [US7] Remover a aba `contributions` de `client/src/features/investments/pages/InvestmentsPage.tsx`, ajustar `parseTab` e `searchParamsWithTab` para redirecionar o valor antigo a `returns`, e apresentar o valor aplicado no mês em `client/src/features/investments/components/InvestmentReturnSection.tsx`.
-- [ ] T017 [US7] Remover `client/src/features/investments/components/InvestmentContributionsSection.tsx` e o consumo em `InvestmentHistorySection.tsx`, e marcar `GET /investments/contributions` como `deprecated` em `server/src/main/java/com/deltafinance/investments/api/InvestmentDashboardController.java`, mantendo a resposta atual.
-- [ ] T018 [P] [US7] Retirar os métodos sem consumidor de `client/src/lib/api/domains/investments.ts` e `client/src/lib/api/finance.ts`, e atualizar `client/e2e/investments.spec.ts` para a nova ordem de abas.
+- [X] T015 [P] [US7] Cobrir ausência da aba de aportes, presença de `netApplied` em Rendimento e link antigo em `client/src/features/investments/__tests__/InvestmentsDashboard.test.tsx` e `client/src/features/investments/__tests__/InvestmentReturnSection.test.tsx`.
+- [X] T016 [US7] Remover a aba `contributions` de `client/src/features/investments/pages/InvestmentsPage.tsx`, ajustar `parseTab` e `searchParamsWithTab` para redirecionar o valor antigo a `returns`, e apresentar o valor aplicado no mês em `client/src/features/investments/components/InvestmentReturnSection.tsx`.
+- [X] T017 [US7] Remover `client/src/features/investments/components/InvestmentContributionsSection.tsx` e o consumo em `InvestmentHistorySection.tsx`, e marcar `GET /investments/contributions` como `deprecated` em `server/src/main/java/com/deltafinance/investments/api/InvestmentDashboardController.java`, mantendo a resposta atual.
+- [X] T018 [P] [US7] Retirar os métodos sem consumidor de `client/src/lib/api/domains/investments.ts` e `client/src/lib/api/finance.ts`, e atualizar `client/e2e/investments.spec.ts` para a nova ordem de abas.
 
 ## Fase 6 — US6 · Saldo reservado em uma linha (P3)
 

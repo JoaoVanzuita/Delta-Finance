@@ -670,6 +670,20 @@ test('mostra resumo, filtros e proventos sem recomendação', async ({ page }) =
     page.getByRole('heading', { name: 'Dados compartilhados da importação' }),
   ).toBeVisible()
   await expect(page.getByText('0,80% no mês').first()).toBeVisible()
+
+  // Quatro abas, na ordem fixa: a aba Aportes deixou de existir na F21.
+  await expect(page.getByRole('tab')).toHaveText(['Rendimento', 'Resumo', 'Posições', 'Proventos'])
+  await expect(page.getByText('Aplicado no mês')).toBeVisible()
+
+  // Link antigo com a aba removida abre Rendimento.
+  await page.goto('/investments?tab=contributions')
+  await expect(page.getByRole('tab', { name: 'Rendimento' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await expect(page).not.toHaveURL(/tab=contributions/)
+  await expect(page.getByRole('tab', { name: 'Aportes' })).toHaveCount(0)
+
   await page.getByRole('tab', { name: 'Resumo' }).click()
   await expect(page.getByText('R$ 1.500,00').first()).toBeVisible()
 
