@@ -35,7 +35,7 @@ describe('barra de lote', () => {
     vi.unstubAllGlobals()
   })
 
-  it('só abre o preview depois de escolher categoria', async () => {
+  it('só dispara o lote depois de escolher categoria', async () => {
     stub()
     const user = userEvent.setup()
     const onPreview = vi.fn()
@@ -49,11 +49,11 @@ describe('barra de lote', () => {
       />,
     )
 
-    const review = screen.getByRole('button', { name: 'Revisar e aplicar' })
-    expect(review).toBeDisabled()
+    const apply = screen.getByRole('button', { name: 'Aplicar categoria' })
+    expect(apply).toBeDisabled()
     await screen.findByRole('option', { name: 'Casa' })
     await user.selectOptions(screen.getByLabelText('Categoria de destino'), 'cat-1')
-    await user.click(review)
+    await user.click(apply)
     expect(onPreview).toHaveBeenCalledWith('cat-1')
   })
 

@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.deltafinance.support.AuthTestClient;
 import com.deltafinance.support.PostgresTestBase;
 import com.deltafinance.transactions.config.CategorizationProperties;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -646,6 +647,130 @@ class CategorizationBatchIT extends PostgresTestBase {
     alice
         .post("/api/v1/transactions/category-batches/preview", ambiguous)
         .andExpect(status().isUnprocessableEntity());
+  }
+
+  /**
+   * O fluxo direto da F21 (até 50 itens, sem etapa de confirmação) depende do mesmo desfazer já
+   * vigente. Ele precisa devolver inclusive os itens que estavam sem categoria antes do lote.
+   */
+  @Test
+  void desfazerRestauraCategoriaAnteriorInclusiveDeItemSemCategoria() throws Exception {
+    String semCategoria = createTransaction("Sem categoria", "10.00", "2026-10-05");
+    String comOutraCategoria = createTransaction("Com outra", "20.00", "2026-10-06");
+    String outra = createCategory("Mercado");
+    alice
+        .patch("/api/v1/transactions/" + comOutraCategoria, Map.of("categoryId", outra))
+        .andExpect(status().isOk());
+
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("mode", "SELECTION");
+    body.put("categoryId", categoryId);
+    body.put("transactionIds", List.of(semCategoria, comOutraCategoria));
+    body.put("includeProtected", true);
+    JsonNode preview = previewBody(body);
+    assertThat(preview.path("affectedCount").asInt()).isEqualTo(2);
+
+    JsonNode applied = apply(preview.path("id").asString());
+    assertThat(applied.path("appliedCount").asInt()).isEqualTo(2);
+    assertThat(detail(semCategoria).path("categoryId").asString()).isEqualTo(categoryId);
+    assertThat(detail(comOutraCategoria).path("categoryId").asString()).isEqualTo(categoryId);
+
+    JsonNode undone = undo(preview.path("id").asString());
+    assertThat(undone.path("status").asString()).isEqualTo("REVERTED");
+    assertThat(detail(semCategoria).path("categoryId").isNull()).isTrue();
+    assertThat(detail(comOutraCategoria).path("categoryId").asString()).isEqualTo(outra);
+  }
+
+  @Test
+  void desfazerRestauraTagsAdicionadasERemovidas() throws Exception {
+    String transaction = createTransaction("Com tag", "10.00", "2026-10-07");
+    String tag = createTag("café");
+
+    Map<String, Object> addTag = new LinkedHashMap<>();
+    addTag.put("mode", "ADD_TAG");
+    addTag.put("targetTagId", tag);
+    addTag.put("selectionMode", "SELECTION");
+    addTag.put("transactionIds", List.of(transaction));
+    JsonNode addPreview = previewBody(addTag);
+    assertThat(addPreview.path("affectedCount").asInt()).isEqualTo(1);
+
+    apply(addPreview.path("id").asString());
+    assertThat(tagIdsOf(transaction)).containsExactly(tag);
+
+    JsonNode addUndo = undo(addPreview.path("id").asString());
+    assertThat(addUndo.path("status").asString()).isEqualTo("REVERTED");
+    assertThat(tagIdsOf(transaction)).isEmpty();
+
+    alice
+        .put("/api/v1/transactions/" + transaction + "/tags", Map.of("tagIds", List.of(tag)))
+        .andExpect(status().isOk());
+
+    Map<String, Object> removeTag = new LinkedHashMap<>();
+    removeTag.put("mode", "REMOVE_TAG");
+    removeTag.put("targetTagId", tag);
+    removeTag.put("selectionMode", "SELECTION");
+    removeTag.put("transactionIds", List.of(transaction));
+    JsonNode removePreview = previewBody(removeTag);
+    assertThat(removePreview.path("affectedCount").asInt()).isEqualTo(1);
+
+    apply(removePreview.path("id").asString());
+    assertThat(tagIdsOf(transaction)).isEmpty();
+
+    JsonNode removeUndo = undo(removePreview.path("id").asString());
+    assertThat(removeUndo.path("status").asString()).isEqualTo("REVERTED");
+    assertThat(tagIdsOf(transaction)).containsExactly(tag);
+  }
+
+  @Test
+  void desfazerRestauraCategoriaNosModosSimilarEAllFilter() throws Exception {
+    String reference = createTransaction("Padaria Central", "10.00", "2026-10-08");
+    String similar = createTransaction("Padaria Central", "15.00", "2026-10-09");
+
+    // SIMILAR aplica às transações semelhantes à referência, nunca a ela própria.
+    Map<String, Object> similarBody = new LinkedHashMap<>();
+    similarBody.put("mode", "SIMILAR");
+    similarBody.put("categoryId", categoryId);
+    similarBody.put("referenceTransactionId", reference);
+    JsonNode similarPreview = previewBody(similarBody);
+    assertThat(similarPreview.path("candidateCount").asInt()).isEqualTo(1);
+    apply(similarPreview.path("id").asString());
+    assertThat(detail(similar).path("categoryId").asString()).isEqualTo(categoryId);
+
+    JsonNode similarUndo = undo(similarPreview.path("id").asString());
+    assertThat(similarUndo.path("status").asString()).isEqualTo("REVERTED");
+    assertThat(detail(similar).path("categoryId").isNull()).isTrue();
+
+    Map<String, Object> allFilter = new LinkedHashMap<>();
+    allFilter.put("mode", "ALL_FILTER");
+    allFilter.put("categoryId", categoryId);
+    JsonNode allPreview = previewBody(allFilter);
+    assertThat(allPreview.path("affectedCount").asInt()).isEqualTo(2);
+    apply(allPreview.path("id").asString());
+    assertThat(detail(reference).path("categoryId").asString()).isEqualTo(categoryId);
+
+    JsonNode allUndo = undo(allPreview.path("id").asString());
+    assertThat(allUndo.path("status").asString()).isEqualTo("REVERTED");
+    assertThat(detail(reference).path("categoryId").isNull()).isTrue();
+    assertThat(detail(similar).path("categoryId").isNull()).isTrue();
+  }
+
+  private List<String> tagIdsOf(String transactionId) throws Exception {
+    List<String> ids = new ArrayList<>();
+    for (JsonNode tag : detail(transactionId).path("tags")) {
+      ids.add(tag.path("id").asString());
+    }
+    return ids;
+  }
+
+  private String createTag(String name) throws Exception {
+    return json(alice
+            .post("/api/v1/tags", Map.of("name", name))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString())
+        .path("id")
+        .asString();
   }
 
   private JsonNode previewBody(Map<String, Object> body) throws Exception {

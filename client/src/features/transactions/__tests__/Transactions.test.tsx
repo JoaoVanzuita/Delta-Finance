@@ -510,7 +510,7 @@ describe('exclusão de lançamento manual', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Selecionar Compra importada' }))
     expect(screen.getByRole('checkbox', { name: 'Selecionar Compra importada' })).not.toBeChecked()
     await user.selectOptions(screen.getByLabelText('Categoria de destino'), 'cat-1')
-    await user.click(screen.getByRole('button', { name: 'Revisar e aplicar' }))
+    await user.click(screen.getByRole('button', { name: 'Aplicar categoria' }))
 
     await waitFor(() => {
       const preview = fetchMock.mock.calls.find(([url]) =>

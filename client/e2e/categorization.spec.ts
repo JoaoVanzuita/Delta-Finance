@@ -56,6 +56,7 @@ const BATCH = {
   candidateCount: 2,
   affectedCount: 2,
   protectedCount: 0,
+  overrideCount: 0,
   appliedCount: 0,
   failedCount: 0,
   previewExpiresAt: '2026-11-24T23:59:59Z',
@@ -73,6 +74,7 @@ const BATCH = {
 }
 
 async function installStub(page: Page) {
+  let lastBatch: Record<string, unknown> = BATCH
   let current = transaction()
   await page
     .context()
@@ -145,7 +147,7 @@ async function installStub(page: Page) {
       return json({ countedCount: 0, excluded: [], otherCurrencies: [], months: [] })
     }
     if (path === '/transactions' && method === 'GET') {
-      return json({ items: [current], hasMore: false, total: null, coverage: null })
+      return json({ items: [current], hasMore: false, total: 2, coverage: null })
     }
     if (path.startsWith('/transactions/') && path.endsWith('/category-history')) {
       return json({ items: [], hasMore: false })
@@ -162,7 +164,7 @@ async function installStub(page: Page) {
     if (path === '/transactions/category-batches/preview') {
       const body = request.postDataJSON() as Record<string, unknown>
       if (body.mode === 'SET_EXCLUDED') {
-        return json({
+        lastBatch = {
           ...BATCH,
           mode: 'SET_EXCLUDED',
           categoryId: null,
@@ -173,15 +175,23 @@ async function installStub(page: Page) {
             ...item,
             previousExcludedFromAnalysis: false,
           })),
-        })
+        }
+        return json(lastBatch)
       }
+      if (body.mode === 'ALL_FILTER') {
+        // Mesmo com dois lançamentos no filtro, o conjunto do lote é grande o bastante para
+        // exigir revisão antes de aplicar.
+        lastBatch = { ...BATCH, mode: 'ALL_FILTER', candidateCount: 60, affectedCount: 60 }
+        return json(lastBatch)
+      }
+      lastBatch = BATCH
       return json(BATCH)
     }
     if (path === '/transactions/category-batches/batch-1/apply') {
-      return json({ ...BATCH, status: 'APPLIED', appliedCount: 2 })
+      return json({ ...lastBatch, status: 'APPLIED', appliedCount: lastBatch.affectedCount })
     }
     if (path === '/transactions/category-batches/batch-1/undo') {
-      return json({ ...BATCH, status: 'REVERTED', appliedCount: 2 })
+      return json({ ...lastBatch, status: 'REVERTED', appliedCount: lastBatch.affectedCount })
     }
     if (path === '/categorization-rules' && method === 'GET') return json([RULE])
     if (path === '/categorization-rules' && method === 'POST') {
@@ -221,7 +231,9 @@ test('corrige e limpa categoria sem sair da transação', async ({ page }) => {
   await page.waitForLoadState('networkidle')
   await page.getByText('Padaria Central').first().click()
   const drawer = page.getByRole('dialog', { name: 'Detalhes da transação' })
-  await expect(drawer.getByText('Origem da categoria')).toBeVisible()
+  // A proveniência fica recolhida nos detalhes técnicos, fora da primeira camada.
+  await drawer.getByRole('button', { name: 'Detalhes técnicos' }).click()
+  await expect(drawer.getByText('Proveniência da categoria')).toBeVisible()
   await expect(drawer.getByText('Instituição', { exact: true })).toBeVisible()
   await drawer.getByLabel('Categoria', { exact: true }).selectOption('cat-2')
   await drawer.getByRole('button', { name: 'Salvar categoria' }).click()
@@ -232,17 +244,16 @@ test('corrige e limpa categoria sem sair da transação', async ({ page }) => {
   await expect(drawer.getByText('Correção manual').first()).toBeVisible()
 })
 
-test('preview de lote confirma, desfaz e mantém acessibilidade', async ({ page }) => {
+test('lote pequeno aplica direto, desfaz e mantém acessibilidade', async ({ page }) => {
   await installStub(page)
   await page.goto('/transactions')
   await page.waitForLoadState('networkidle')
   await page.getByLabel('Selecionar Padaria Central').check()
   await page.getByLabel('Categoria de destino').selectOption('cat-2')
-  await page.getByRole('button', { name: 'Revisar e aplicar' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Prévia do lote' })
-  await expect(dialog.getByText('Padaria Central')).toBeVisible()
-  await dialog.getByRole('button', { name: /Confirmar 2 alterações/ }).click()
-  await expect(dialog.getByRole('button', { name: 'Desfazer' })).toBeVisible({ timeout: 5_000 })
+  await page.getByRole('button', { name: 'Aplicar categoria' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Aplicação em lote' })
+  await expect(dialog.getByText(/Aplicado a 2 lançamentos/)).toBeVisible()
+  await expect(dialog.getByRole('button', { name: /Confirmar/ })).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Desfazer' }).click()
   await expect(dialog.getByText(/2 aplicadas/)).toBeVisible()
   await expect(dialog.getByText(/Reversão concluída/)).toBeVisible()
@@ -253,16 +264,36 @@ test('preview de lote confirma, desfaz e mantém acessibilidade', async ({ page 
   expect(audit.violations, JSON.stringify(audit.violations, null, 2)).toEqual([])
 })
 
+test('lote acima de 50 lançamentos exige revisão antes de aplicar', async ({ page }) => {
+  await installStub(page)
+  await page.goto('/transactions')
+  await page.waitForLoadState('networkidle')
+  let applied = false
+  page.on('request', (request) => {
+    if (request.url().includes('/category-batches/batch-1/apply')) applied = true
+  })
+  await page.getByLabel('Selecionar Padaria Central').check()
+  await page
+    .getByRole('button', { name: /Selecionar todos os/ })
+    .first()
+    .click()
+  await page.getByLabel('Categoria de destino').selectOption('cat-2')
+  await page.getByRole('button', { name: 'Aplicar categoria' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Prévia do lote' })
+  await expect(dialog.getByText('Candidatos')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: /Confirmar 60 alterações/ })).toBeVisible()
+  expect(applied).toBe(false)
+})
+
 test('lote de análise ignora e inclui a seleção pela barra', async ({ page }) => {
   await installStub(page)
   await page.goto('/transactions')
   await page.waitForLoadState('networkidle')
   await page.getByLabel('Selecionar Padaria Central').check()
   await page.getByRole('button', { name: 'Ignorar nas análises' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Prévia do lote' })
+  const dialog = page.getByRole('dialog', { name: 'Aplicação em lote' })
   await expect(dialog.getByText(/Estado: ignorar nas análises/)).toBeVisible()
-  await expect(dialog.getByText(/análise anterior: incluída/)).toBeVisible()
-  await dialog.getByRole('button', { name: /Confirmar 2 alterações/ }).click()
+  await expect(dialog.getByText(/Aplicado a 2 lançamentos/)).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Desfazer' })).toBeVisible({ timeout: 5_000 })
 })
 

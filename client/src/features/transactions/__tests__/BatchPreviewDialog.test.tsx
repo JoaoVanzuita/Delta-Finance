@@ -45,6 +45,8 @@ type BatchFixture = Omit<typeof BATCH, 'sample'> & {
   sample: ((typeof BATCH.sample)[number] & { errorCode?: string })[]
   similarityCriterion?: string
   currencies?: { key: string; count: number; total: string }[]
+  undoExpiresAt?: string
+  failedCount?: number
 }
 
 function stub(batch: BatchFixture = BATCH) {
@@ -54,7 +56,7 @@ function stub(batch: BatchFixture = BATCH) {
       return jsonResponse({
         ...batch,
         status: 'APPLIED',
-        appliedCount: 2,
+        appliedCount: batch.affectedCount,
         sample: batch.sample.map((item) => ({ ...item, result: 'APPLIED' })),
       })
     if (url.endsWith('/undo'))
@@ -67,6 +69,16 @@ function stub(batch: BatchFixture = BATCH) {
   })
   vi.stubGlobal('fetch', mock)
   return mock
+}
+
+const DIRECT_BATCH = {
+  ...BATCH,
+  candidateCount: 3,
+  affectedCount: 3,
+  protectedCount: 0,
+  overrideCount: 0,
+  undoExpiresAt: '2099-01-01T00:00:00Z',
+  sample: [BATCH.sample[0]!],
 }
 
 describe('preview de lote', () => {
@@ -295,5 +307,84 @@ describe('preview de lote', () => {
     expect(screen.getByText(/USD \(1\)/)).toBeInTheDocument()
     // As moedas permanecem separadas; nenhum total somado entre elas é exibido.
     expect(screen.queryByText(/50,00/)).not.toBeInTheDocument()
+  })
+
+  it('aplica direto até 50 lançamentos, com aviso e desfazer', async () => {
+    const fetchMock = stub(DIRECT_BATCH)
+    document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
+    renderWithProviders(
+      <BatchPreviewDialog
+        open
+        request={{ mode: 'SELECTION', categoryId: 'cat-1', transactionIds: ['tx-1', 'tx-2'] }}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByRole('dialog', { name: 'Aplicação em lote' })).toBeInTheDocument()
+    expect(await screen.findByText(/Aplicado a 3 lançamentos/)).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/apply'))).toBe(true)
+    expect(screen.getByRole('button', { name: 'Desfazer' })).toBeInTheDocument()
+    // Sem etapa de confirmação: a prévia não é exibida para conjuntos pequenos.
+    expect(screen.queryByRole('button', { name: /Confirmar/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Candidatos')).not.toBeInTheDocument()
+  })
+
+  it('mantém a prévia acima de 50 lançamentos', async () => {
+    const fetchMock = stub({
+      ...BATCH,
+      candidateCount: 60,
+      affectedCount: 60,
+      overrideCount: 0,
+    })
+    document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
+    renderWithProviders(
+      <BatchPreviewDialog
+        open
+        request={{ mode: 'ALL_FILTER', categoryId: 'cat-1', q: 'mercado' }}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByRole('dialog', { name: 'Prévia do lote' })).toBeInTheDocument()
+    expect(await screen.findByText('Candidatos')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Confirmar 60 alterações/ })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/apply'))).toBe(false)
+  })
+
+  it('informa a falha parcial e mantém o desfazer do que foi aplicado', async () => {
+    const fetchMock = stub({ ...DIRECT_BATCH, appliedCount: 0, failedCount: 2 })
+    document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
+    const user = userEvent.setup()
+    renderWithProviders(
+      <BatchPreviewDialog
+        open
+        request={{ mode: 'SELECTION', categoryId: 'cat-1', transactionIds: ['tx-1', 'tx-2'] }}
+        onClose={vi.fn()}
+      />,
+    )
+
+    const retry = await screen.findByRole('button', { name: 'Repetir 2 falhas' })
+    expect(screen.getByRole('button', { name: 'Desfazer' })).toBeInTheDocument()
+    await user.click(retry)
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/apply'))).toHaveLength(2)
+  })
+
+  it('remove o aviso de desfazer quando o prazo termina', async () => {
+    stub({ ...DIRECT_BATCH, undoExpiresAt: '2020-01-01T00:00:00Z' })
+    document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
+    renderWithProviders(
+      <BatchPreviewDialog
+        open
+        request={{ mode: 'SELECTION', categoryId: 'cat-1', transactionIds: ['tx-1', 'tx-2'] }}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByText('Prazo para desfazer encerrado.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Desfazer' })).not.toBeInTheDocument()
+    })
+    // O resultado aplicado continua visível: a lista não fica inconsistente.
+    expect(screen.getByText(/Aplicado a 3 lançamentos/)).toBeInTheDocument()
   })
 })

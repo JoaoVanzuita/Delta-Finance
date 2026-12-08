@@ -68,9 +68,9 @@ Os caminhos partem da raiz do repositório. Cada área começa com testes que re
 
 **Entrega verificável:** aplicar categoria a 3 lançamentos conclui com uma confirmação e desfazer; aplicar a 60 mantém a prévia.
 
-- [ ] T028 [P] [US4] Cobrir o limiar de 50, o aviso com desfazer, a falha parcial e a expiração do desfazer em `client/src/features/transactions/__tests__/BatchPreviewDialog.test.tsx` e `BatchToolbar.test.tsx`.
-- [ ] T029 [US4] Aplicar direto até 50 lançamentos em `client/src/features/transactions/pages/TransactionsPage.tsx`, mantendo `BatchPreviewDialog` para conjuntos acima do limiar e preservando `client/src/features/transactions/components/BatchPreviewDialog.tsx` como prévia.
-- [ ] T030 [US4] Cobrir em `server/src/test/java/com/deltafinance/integration/CategorizationBatchIT.java` a reversão de todos os modos usados com o novo fluxo e a restauração de itens que estavam sem categoria, sem mudar `server/src/main/java/com/deltafinance/transactions/domain/BatchMode.java`.
+- [X] T028 [P] [US4] Cobrir o limiar de 50, o aviso com desfazer, a falha parcial e a expiração do desfazer em `client/src/features/transactions/__tests__/BatchPreviewDialog.test.tsx` e `BatchToolbar.test.tsx`.
+- [X] T029 [US4] Aplicar direto até 50 lançamentos em `client/src/features/transactions/pages/TransactionsPage.tsx`, mantendo `BatchPreviewDialog` para conjuntos acima do limiar e preservando `client/src/features/transactions/components/BatchPreviewDialog.tsx` como prévia.
+- [X] T030 [US4] Cobrir em `server/src/test/java/com/deltafinance/integration/CategorizationBatchIT.java` a reversão de todos os modos usados com o novo fluxo e a restauração de itens que estavam sem categoria, sem mudar `server/src/main/java/com/deltafinance/transactions/domain/BatchMode.java`.
 
 ## Fase 9 — US1 · Fatura do cartão importado reflete o banco (P1)
 

@@ -11,8 +11,9 @@ import { queryKeys } from '@/lib/query-keys'
 /**
  * Barra de ação para a seleção múltipla.
  *
- * <p>Não altera nada por si só: escolher categoria e confirmar abre o preview. A seleção nunca
- * inclui IDs fora do filtro/usuário porque é montada apenas com os itens retornados pelo backend.
+ * <p>Não altera nada por si só: escolher categoria e confirmar abre o lote, que aplica direto
+ * conjuntos pequenos e pede revisão apenas acima do limite. A seleção nunca inclui IDs fora do
+ * filtro/usuário porque é montada apenas com os itens retornados pelo backend.
  */
 export function BatchToolbar({
   selectedCount,
@@ -73,7 +74,7 @@ export function BatchToolbar({
         disabled={!categoryId}
         onClick={() => categoryId && onPreview(categoryId)}
       >
-        Revisar e aplicar
+        Aplicar categoria
       </Button>
       {onPreviewTag ? (
         <>

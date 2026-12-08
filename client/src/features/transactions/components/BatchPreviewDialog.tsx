@@ -1,5 +1,5 @@
 import { categorizationApi, type CategoryBatch } from '@/lib/api/finance'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -15,11 +15,26 @@ import { queryKeys } from '@/lib/query-keys'
 type BatchGroup = NonNullable<CategoryBatch['currencies']>[number]
 
 /**
- * Preview, aplicação e undo de lote.
+ * Acima deste tamanho o lote exige revisão antes de aplicar.
+ *
+ * <p>Até o limite, aplicar categoria, tag ou estado de análise em um conjunto pequeno é uma ação
+ * direta: o lote é aplicado e o aviso oferece desfazer pelo prazo já vigente no servidor.
+ */
+const DIRECT_APPLY_LIMIT = 50
+
+/** Maior atraso aceito por `setTimeout`; acima disso o navegador dispara na hora. */
+const MAX_TIMEOUT = 2_147_483_647
+
+/**
+ * Prévia, aplicação e undo de lote.
  *
  * <p>Mostra o conjunto completo (não apenas a amostra), grupos de moeda/status/natureza,
  * protegidos e overrides. Incluir overrides exige ação explícita. Falhas parciais são
  * reportadas por transação e podem ser repetidas sem reaplicar o que já foi aplicado.
+ *
+ * <p>Conjuntos de até {@link DIRECT_APPLY_LIMIT} itens são aplicados sem etapa de confirmação,
+ * a menos que haja correção manual a sobrescrever: sobrescrever correção manual continua exigindo
+ * inclusão explícita.
  */
 export function BatchPreviewDialog({
   open,
@@ -131,11 +146,43 @@ export function BatchPreviewDialog({
   const fullItems = itemsQuery.data?.pages.flatMap((page) => page.items) ?? []
   const displayItems = showAll ? fullItems : (batchView?.sample ?? [])
 
+  const [direct, setDirect] = useState(false)
+  const [undoExpiredFor, setUndoExpiredFor] = useState<string | null>(null)
+  const appliedDirectly = useRef<string | null>(null)
+  const directEligible =
+    !result &&
+    preview.data != null &&
+    preview.data.status === 'PREVIEW' &&
+    (preview.data.candidateCount ?? 0) <= DIRECT_APPLY_LIMIT &&
+    (preview.data.overrideCount ?? 0) === 0
+
+  useEffect(() => {
+    const batchId = preview.data?.id
+    if (!directEligible || !batchId || appliedDirectly.current === batchId) return
+    appliedDirectly.current = batchId
+    setDirect(true)
+    apply.mutate(batchId)
+  }, [directEligible, preview.data?.id, apply])
+
+  // O aviso de desfazer respeita a janela informada pelo servidor e desaparece quando ela acaba.
+  const undoDeadline = result?.undoExpiresAt ? Date.parse(result.undoExpiresAt) : Number.NaN
+  const resultId = result?.id ?? null
+  useEffect(() => {
+    if (resultId == null || Number.isNaN(undoDeadline)) return
+    const remaining = Math.max(undoDeadline - Date.now(), 0) + 50
+    // Acima do maior atraso aceito por setTimeout, a janela é longa o bastante para o aviso ficar.
+    if (remaining > MAX_TIMEOUT) return
+    const timer = window.setTimeout(() => setUndoExpiredFor(resultId), remaining)
+    return () => window.clearTimeout(timer)
+  }, [resultId, undoDeadline])
+  const undoOpen = resultId != null && undoExpiredFor !== resultId
+  const canUndo = Boolean(result) && !undo.data && undoOpen
+
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title="Prévia do lote"
+      title={direct ? 'Aplicação em lote' : 'Prévia do lote'}
       size="lg"
       busy={apply.isPending || undo.isPending}
     >
@@ -146,24 +193,13 @@ export function BatchPreviewDialog({
       ) : null}
       {batchView ? (
         <div className="space-y-4">
-          <dl className="grid gap-2 text-body-sm sm:grid-cols-4">
-            <div>
-              <dt className="text-ink-muted">Candidatos</dt>
-              <dd className="font-semibold text-ink">{batchView.candidateCount}</dd>
-            </div>
-            <div>
-              <dt className="text-ink-muted">Serão alterados</dt>
-              <dd className="font-semibold text-ink">{batchView.affectedCount}</dd>
-            </div>
-            <div>
-              <dt className="text-ink-muted">Protegidos</dt>
-              <dd className="font-semibold text-ink">{batchView.protectedCount}</dd>
-            </div>
-            <div>
-              <dt className="text-ink-muted">Mantidos por correção manual</dt>
-              <dd className="font-semibold text-ink">{batchView.overrideCount ?? 0}</dd>
-            </div>
-          </dl>
+          {direct ? (
+            <p role="status" className="text-body-sm text-ink">
+              {result
+                ? `Aplicado a ${plural(result.appliedCount, 'lançamento', 'lançamentos')}.`
+                : `Aplicando ${plural(batchView.affectedCount, 'alteração', 'alterações')}…`}
+            </p>
+          ) : null}
           <p className="text-caption text-ink-muted">
             {batchView.mode === 'SET_EXCLUDED'
               ? `Estado: ${batchView.targetExcludedFromAnalysis ? 'ignorar nas análises' : 'incluir nas análises'}`
@@ -173,137 +209,161 @@ export function BatchPreviewDialog({
               ? 'regra local'
               : batchView.mode === 'SET_EXCLUDED'
                 ? 'escolha de análise'
-                : 'correção manual'}{' '}
-            · Expira em {formatDate(batchView.previewExpiresAt ?? '')}
+                : 'correção manual'}
+            {direct ? null : <> · Expira em {formatDate(batchView.previewExpiresAt ?? '')}</>}
           </p>
-          {batchView.similarityCriterion ? (
-            <p className="rounded-control border border-line bg-surface-muted p-3 text-caption text-ink-muted">
-              <span className="font-medium text-ink">Critério de semelhança:</span>{' '}
-              {batchView.similarityCriterion}
-            </p>
-          ) : null}
-          {batchView.coverage && batchView.coverage.status !== 'FULL' ? (
-            <Alert variant="warning" title="Busca parcial">
-              A prévia usa a busca disponível ({batchView.coverage.indexedCount} de{' '}
-              {batchView.coverage.totalCount}). Resultados ainda não atualizados não entram no lote.
-            </Alert>
-          ) : null}
-          <div className="grid gap-2 text-caption text-ink-muted sm:grid-cols-3">
-            <p>
-              <span className="font-medium text-ink">Campos afetados:</span>{' '}
-              {(batchView.affectedFields ?? []).join(', ') || 'categoria e origem'}
-            </p>
-            <p>
-              <span className="font-medium text-ink">Moedas:</span>{' '}
-              {groups(batchView.currencies)
-                .map((group) =>
-                  group.total
-                    ? `${group.key} (${group.count}) ${formatMoney(group.total, group.key)}`
-                    : `${group.key} (${group.count})`,
-                )
-                .join(' · ') || 'não informadas'}
-            </p>
-            <p>
-              <span className="font-medium text-ink">Status:</span>{' '}
-              {groups(batchView.statuses)
-                .map((group) => `${group.key} (${group.count})`)
-                .join(' · ') || 'não informado'}
-            </p>
-            <p>
-              <span className="font-medium text-ink">Naturezas:</span>{' '}
-              {groups(batchView.natures)
-                .map((group) => `${group.key} (${group.count})`)
-                .join(' · ') || 'não informadas'}
-            </p>
-            <p>
-              <span className="font-medium text-ink">Tipos:</span>{' '}
-              {groups(batchView.types)
-                .map((group) => `${group.key} (${group.count})`)
-                .join(' · ') || 'não informados'}
-            </p>
-          </div>
-          {(batchView.overrideCount ?? 0) > 0 ? (
-            <label className="flex min-h-11 items-start gap-2 rounded-control border border-warning/40 bg-warning-soft p-3 text-body-sm text-ink">
-              <input
-                type="checkbox"
-                className="mt-1 size-5 rounded border-line"
-                checked={includeProtected}
-                onChange={(event) => setIncludeProtected(event.target.checked)}
-              />
-              <span>
-                Incluir {plural(batchView.overrideCount, 'transação', 'transações')} com correção
-                manual. Elas serão sobrescritas de forma explícita e identificadas na lista.
-              </span>
-            </label>
-          ) : null}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-caption text-ink-muted">
-              {showAll
-                ? `${fullItems.length} de ${plural(batchView.candidateCount, 'item carregado', 'itens carregados')}`
-                : 'Amostra do conjunto'}
-            </p>
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11"
-              onClick={() => setShowAll((current) => !current)}
-            >
-              {showAll ? 'Mostrar amostra' : 'Ver lista completa'}
-            </Button>
-          </div>
-          <div className="max-h-72 overflow-auto rounded-card border border-line">
-            <ul className="divide-y divide-line">
-              {displayItems.map((item) => (
-                <li
-                  key={item.transactionId}
-                  className="flex flex-wrap items-center gap-2 px-3 py-2"
-                >
-                  <span className="min-w-0 flex-1 text-body-sm text-ink">
-                    {item.description ?? item.transactionId}
-                    <span className="block text-caption text-ink-muted">
-                      {item.accountName ?? 'Conta'} · {item.postedOn ?? '—'}
-                      {item.previousCategoryId
-                        ? ` · categoria anterior: ${item.previousCategoryName ?? item.previousCategoryId}`
-                        : ''}
-                      {item.previousCategorySource
-                        ? ` · origem anterior: ${item.previousCategorySource}`
-                        : ''}
-                      {item.previousExcludedFromAnalysis != null
-                        ? ` · análise anterior: ${item.previousExcludedFromAnalysis ? 'ignorada' : 'incluída'}`
-                        : ''}
-                    </span>
-                    {item.errorCode ? (
-                      <span className="block text-caption text-expense">
-                        {CATEGORY_BATCH_PROTECTION_LABELS[item.errorCode] ?? item.errorCode}
-                      </span>
-                    ) : null}
+          {!direct ? (
+            <>
+              <dl className="grid gap-2 text-body-sm sm:grid-cols-4">
+                <div>
+                  <dt className="text-ink-muted">Candidatos</dt>
+                  <dd className="font-semibold text-ink">{batchView.candidateCount}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink-muted">Serão alterados</dt>
+                  <dd className="font-semibold text-ink">{batchView.affectedCount}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink-muted">Protegidos</dt>
+                  <dd className="font-semibold text-ink">{batchView.protectedCount}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink-muted">Mantidos por correção manual</dt>
+                  <dd className="font-semibold text-ink">{batchView.overrideCount ?? 0}</dd>
+                </div>
+              </dl>
+              {batchView.similarityCriterion ? (
+                <p className="rounded-control border border-line bg-surface-muted p-3 text-caption text-ink-muted">
+                  <span className="font-medium text-ink">Critério de semelhança:</span>{' '}
+                  {batchView.similarityCriterion}
+                </p>
+              ) : null}
+              {batchView.coverage && batchView.coverage.status !== 'FULL' ? (
+                <Alert variant="warning" title="Busca parcial">
+                  A prévia usa a busca disponível ({batchView.coverage.indexedCount} de{' '}
+                  {batchView.coverage.totalCount}). Resultados ainda não atualizados não entram no
+                  lote.
+                </Alert>
+              ) : null}
+              <div className="grid gap-2 text-caption text-ink-muted sm:grid-cols-3">
+                <p>
+                  <span className="font-medium text-ink">Campos afetados:</span>{' '}
+                  {(batchView.affectedFields ?? []).join(', ') || 'categoria e origem'}
+                </p>
+                <p>
+                  <span className="font-medium text-ink">Moedas:</span>{' '}
+                  {groups(batchView.currencies)
+                    .map((group) =>
+                      group.total
+                        ? `${group.key} (${group.count}) ${formatMoney(group.total, group.key)}`
+                        : `${group.key} (${group.count})`,
+                    )
+                    .join(' · ') || 'não informadas'}
+                </p>
+                <p>
+                  <span className="font-medium text-ink">Status:</span>{' '}
+                  {groups(batchView.statuses)
+                    .map((group) => `${group.key} (${group.count})`)
+                    .join(' · ') || 'não informado'}
+                </p>
+                <p>
+                  <span className="font-medium text-ink">Naturezas:</span>{' '}
+                  {groups(batchView.natures)
+                    .map((group) => `${group.key} (${group.count})`)
+                    .join(' · ') || 'não informadas'}
+                </p>
+                <p>
+                  <span className="font-medium text-ink">Tipos:</span>{' '}
+                  {groups(batchView.types)
+                    .map((group) => `${group.key} (${group.count})`)
+                    .join(' · ') || 'não informados'}
+                </p>
+              </div>
+              {(batchView.overrideCount ?? 0) > 0 ? (
+                <label className="flex min-h-11 items-start gap-2 rounded-control border border-warning/40 bg-warning-soft p-3 text-body-sm text-ink">
+                  <input
+                    type="checkbox"
+                    className="mt-1 size-5 rounded border-line"
+                    checked={includeProtected}
+                    onChange={(event) => setIncludeProtected(event.target.checked)}
+                  />
+                  <span>
+                    Incluir {plural(batchView.overrideCount, 'transação', 'transações')} com
+                    correção manual. Elas serão sobrescritas de forma explícita e identificadas na
+                    lista.
                   </span>
-                  <span className="text-caption text-ink-muted">{item.result}</span>
-                  {item.amount ? (
-                    <span className="numeric text-body-sm text-ink">
-                      {formatMoney(item.amount, item.currency ?? 'BRL')}
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
-          {showAll && itemsQuery.hasNextPage ? (
-            <Button
-              type="button"
-              variant="secondary"
-              loading={itemsQuery.isFetchingNextPage}
-              loadingLabel="Carregando…"
-              onClick={() => void itemsQuery.fetchNextPage()}
-            >
-              Carregar mais itens
-            </Button>
+                </label>
+              ) : null}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-caption text-ink-muted">
+                  {showAll
+                    ? `${fullItems.length} de ${plural(batchView.candidateCount, 'item carregado', 'itens carregados')}`
+                    : 'Amostra do conjunto'}
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="min-h-11"
+                  onClick={() => setShowAll((current) => !current)}
+                >
+                  {showAll ? 'Mostrar amostra' : 'Ver lista completa'}
+                </Button>
+              </div>
+              <div className="max-h-72 overflow-auto rounded-card border border-line">
+                <ul className="divide-y divide-line">
+                  {displayItems.map((item) => (
+                    <li
+                      key={item.transactionId}
+                      className="flex flex-wrap items-center gap-2 px-3 py-2"
+                    >
+                      <span className="min-w-0 flex-1 text-body-sm text-ink">
+                        {item.description ?? item.transactionId}
+                        <span className="block text-caption text-ink-muted">
+                          {item.accountName ?? 'Conta'} · {item.postedOn ?? '—'}
+                          {item.previousCategoryId
+                            ? ` · categoria anterior: ${item.previousCategoryName ?? item.previousCategoryId}`
+                            : ''}
+                          {item.previousCategorySource
+                            ? ` · origem anterior: ${item.previousCategorySource}`
+                            : ''}
+                          {item.previousExcludedFromAnalysis != null
+                            ? ` · análise anterior: ${item.previousExcludedFromAnalysis ? 'ignorada' : 'incluída'}`
+                            : ''}
+                        </span>
+                        {item.errorCode ? (
+                          <span className="block text-caption text-expense">
+                            {CATEGORY_BATCH_PROTECTION_LABELS[item.errorCode] ?? item.errorCode}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="text-caption text-ink-muted">{item.result}</span>
+                      {item.amount ? (
+                        <span className="numeric text-body-sm text-ink">
+                          {formatMoney(item.amount, item.currency ?? 'BRL')}
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {showAll && itemsQuery.hasNextPage ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={itemsQuery.isFetchingNextPage}
+                  loadingLabel="Carregando…"
+                  onClick={() => void itemsQuery.fetchNextPage()}
+                >
+                  Carregar mais itens
+                </Button>
+              ) : null}
+            </>
           ) : null}
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="secondary" onClick={onClose}>
-              Cancelar
+              {result ? 'Fechar' : 'Cancelar'}
             </Button>
-            {result && !undo.data ? (
+            {result && canUndo ? (
               <>
                 {(result.failedCount ?? 0) > 0 ? (
                   <Button
@@ -335,6 +395,11 @@ export function BatchPreviewDialog({
               </Button>
             ) : null}
           </div>
+          {result && !undo.data && !undoOpen ? (
+            <p role="status" className="text-caption text-ink-muted">
+              Prazo para desfazer encerrado.
+            </p>
+          ) : null}
           {result ? (
             <p role="status" className="text-caption text-ink-muted">
               {plural(result.appliedCount, 'aplicada', 'aplicadas')},{' '}
