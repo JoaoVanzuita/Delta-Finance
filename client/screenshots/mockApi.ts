@@ -1427,7 +1427,10 @@ export async function installMockApi(
       const id = path.split('/')[2]
       const goal = db.goals.find((item) => item.id === id)
       return goal
-        ? json(route, 200, { items: goal.progressHistory, hasMore: false })
+        ? json(route, 200, {
+            basis: goal.sourceType === 'MANUAL' ? 'MANUAL' : 'WEALTH_SNAPSHOT',
+            items: goal.progressHistory,
+          })
         : notFound(route)
     }
     if (/^\/goals\/[^/]+$/.test(path) && method === 'GET') {
@@ -1437,6 +1440,9 @@ export async function installMockApi(
     }
     if (path === '/goals' && method === 'POST') {
       return json(route, 201, db.goals[0])
+    }
+    if (path.startsWith('/goals/') && path.endsWith('/migration-notice/acknowledgement')) {
+      return noContent(route)
     }
     if (path.startsWith('/goals/') && path.endsWith('/status') && method === 'POST') {
       return json(route, 200, db.goals[0])

@@ -25,6 +25,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -32,6 +33,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -143,6 +145,96 @@ public class WealthSnapshotService {
         .sorted(Comparator.comparing(ReservedBalanceHistoryPointView::referenceDate).reversed())
         .toList();
   }
+
+  /**
+   * Observações mensais de uma fonte patrimonial para a vigência do vínculo.
+   *
+   * <p>Seleciona a última captura de cada mês fechado e o item exato da fonte naquela captura.
+   * Meses sem captura ou sem o item produzem lacuna; item excluído ou ilegível preserva a data de
+   * captura com valor nulo. Nenhum valor é inferido de outro mês.
+   */
+  public List<SourceObservation> sourceObservations(
+      UUID userId,
+      WealthSourceType sourceType,
+      UUID sourceId,
+      LocalDate sourceSince,
+      LocalDate notAfter) {
+    if (sourceSince == null || sourceId == null) {
+      return List.of();
+    }
+    YearMonth lastClosed = YearMonth.from(clock.today()).minusMonths(1);
+    if (notAfter != null) {
+      YearMonth freezeLimit = YearMonth.from(notAfter);
+      if (freezeLimit.isBefore(lastClosed)) {
+        lastClosed = freezeLimit;
+      }
+    }
+    YearMonth retentionStart = YearMonth.from(clock.today().minusMonths(retentionMonths));
+    YearMonth start = YearMonth.from(sourceSince);
+    if (start.isBefore(retentionStart)) {
+      start = retentionStart;
+    }
+    if (lastClosed.isBefore(start)) {
+      return List.of();
+    }
+
+    List<WealthSnapshot> snapshots =
+        snapshotRepository.findByUserIdAndReferenceDateBetweenOrderByReferenceDateDesc(
+            userId, start.atDay(1), lastClosed.atEndOfMonth());
+    Map<YearMonth, WealthSnapshot> latestByMonth = new LinkedHashMap<>();
+    for (WealthSnapshot snapshot : snapshots) {
+      latestByMonth.putIfAbsent(YearMonth.from(snapshot.getReferenceDate()), snapshot);
+    }
+    Map<UUID, List<WealthSnapshotItem>> items = itemsBySnapshot(userId, snapshots);
+
+    List<SourceObservation> observations = new ArrayList<>();
+    for (YearMonth month = start; !month.isAfter(lastClosed); month = month.plusMonths(1)) {
+      WealthSnapshot snapshot = latestByMonth.get(month);
+      if (snapshot == null) {
+        observations.add(new SourceObservation(month, null, null, null, "UNAVAILABLE"));
+        continue;
+      }
+      WealthSnapshotItem item =
+          items.getOrDefault(snapshot.getId(), List.of()).stream()
+              .filter(candidate -> candidate.getSourceType() == sourceType)
+              .filter(candidate -> Objects.equals(candidate.getSourceId(), sourceId))
+              .findFirst()
+              .orElse(null);
+      if (item == null) {
+        observations.add(
+            new SourceObservation(month, snapshot.getCapturedAt(), null, null, "UNAVAILABLE"));
+        continue;
+      }
+      String value = null;
+      String quality = "UNAVAILABLE";
+      if (item.isIncluded() && "BRL".equalsIgnoreCase(item.getCurrency())) {
+        Optional<String> read =
+            encryptedValueReader.tryRead(
+                userId, ITEM_TABLE, "value", item.getId(), item.getValueEnc());
+        if (read.isPresent() && !read.get().isBlank()) {
+          try {
+            value = format(new BigDecimal(read.get()));
+            quality = item.isStale() ? "STALE" : "AVAILABLE";
+          } catch (NumberFormatException invalid) {
+            value = null;
+            quality = "UNAVAILABLE";
+          }
+        }
+      }
+      observations.add(
+          new SourceObservation(
+              month, snapshot.getCapturedAt(), item.getSourceReferenceDate(), value, quality));
+    }
+    return observations;
+  }
+
+  /** Ponto mensal de uma fonte patrimonial; {@code month} em {@code YYYY-MM}. */
+  public record SourceObservation(
+      YearMonth month,
+      Instant capturedOn,
+      LocalDate referenceDate,
+      String currentValue,
+      String quality) {}
 
   @Transactional
   public CaptureResult captureScheduled(UUID userId, LocalDate referenceDate) {

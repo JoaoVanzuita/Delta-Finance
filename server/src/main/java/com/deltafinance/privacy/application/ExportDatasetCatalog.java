@@ -413,11 +413,21 @@ class ExportDatasetCatalog {
                 "targetDate",
                 "status",
                 "progressRule",
+                "sourceType",
+                "sourceId",
+                "manualAmount",
+                "sourceSince",
+                "frozenAmount",
+                "frozenAt",
+                "migrationNoticeReason",
+                "migrationNoticeAckAt",
                 "changedAt",
                 "createdAt",
                 "updatedAt"),
             "select id, user_id, name_enc, description_enc, notes_enc, type, target_amount_enc,"
-                + " target_date, status, progress_rule, changed_at, created_at, updated_at"
+                + " target_date, status, progress_rule, source_type, source_id, manual_amount_enc,"
+                + " source_since, frozen_amount_enc, frozen_at, migration_notice_reason,"
+                + " migration_notice_ack_at, changed_at, created_at, updated_at"
                 + " from financial_goal where user_id = ? order by created_at, id",
             rs -> {
               UUID id = uuid(rs, "id");
@@ -445,6 +455,28 @@ class ExportDatasetCatalog {
               row.put("targetDate", date(rs, "target_date"));
               row.put("status", rs.getString("status"));
               row.put("progressRule", rs.getString("progress_rule"));
+              row.put("sourceType", rs.getString("source_type"));
+              row.put("sourceId", uuid(rs, "source_id"));
+              row.put(
+                  "manualAmount",
+                  tryDecrypt(
+                      userId,
+                      "financial_goal",
+                      "manual_amount",
+                      id,
+                      rs.getBytes("manual_amount_enc")));
+              row.put("sourceSince", date(rs, "source_since"));
+              row.put(
+                  "frozenAmount",
+                  tryDecrypt(
+                      userId,
+                      "financial_goal",
+                      "frozen_amount",
+                      id,
+                      rs.getBytes("frozen_amount_enc")));
+              row.put("frozenAt", date(rs, "frozen_at"));
+              row.put("migrationNoticeReason", rs.getString("migration_notice_reason"));
+              row.put("migrationNoticeAckAt", instant(rs, "migration_notice_ack_at"));
               row.put("changedAt", instant(rs, "changed_at"));
               row.put("createdAt", instant(rs, "created_at"));
               row.put("updatedAt", instant(rs, "updated_at"));
@@ -1901,6 +1933,10 @@ class ExportDatasetCatalog {
 
   private String decrypt(UUID userId, String table, String column, UUID recordId, byte[] value) {
     return encryptedValueReader.read(userId, table, column, recordId, value);
+  }
+
+  private String tryDecrypt(UUID userId, String table, String column, UUID recordId, byte[] value) {
+    return encryptedValueReader.tryRead(userId, table, column, recordId, value).orElse(null);
   }
 
   private static UUID uuid(ResultSet rs, String column) throws SQLException {

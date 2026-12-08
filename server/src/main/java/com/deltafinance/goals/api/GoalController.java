@@ -1,11 +1,9 @@
 package com.deltafinance.goals.api;
 
-import com.deltafinance.goals.application.GoalProgressEntryView;
+import com.deltafinance.goals.application.GoalProgressResponse;
 import com.deltafinance.goals.application.GoalService;
 import com.deltafinance.goals.application.GoalView;
 import com.deltafinance.security.AuthenticatedUser;
-import com.deltafinance.shared.pagination.CursorPage;
-import com.deltafinance.shared.pagination.PageRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -14,9 +12,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -24,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Metas financeiras.
  *
  * <p>Nenhum endpoint move dinheiro, cria ordem ou executa ação bancária; as metas apenas calculam
- * progresso sobre alocações explícitas ou patrimônio líquido.
+ * progresso sobre uma fonte exclusiva ou a quantia manual informada.
  */
 @RestController
 @RequestMapping("/api/v1/goals")
@@ -49,12 +47,8 @@ public class GoalController {
   }
 
   @GetMapping("/{id}/progress")
-  public CursorPage<GoalProgressEntryView> progress(
-      @PathVariable UUID id,
-      @RequestParam(required = false) String cursor,
-      @RequestParam(defaultValue = "50") int limit) {
-    return goalService.progressHistory(
-        authenticatedUser.requireId(), id, PageRequest.of(limit, cursor));
+  public GoalProgressResponse progress(@PathVariable UUID id) {
+    return goalService.progress(authenticatedUser.requireId(), id);
   }
 
   @PostMapping
@@ -72,6 +66,12 @@ public class GoalController {
   public GoalView updateStatus(
       @PathVariable UUID id, @Valid @RequestBody GoalStatusRequest request) {
     return goalService.updateStatus(authenticatedUser.requireId(), id, request.status());
+  }
+
+  @PutMapping("/{id}/migration-notice/acknowledgement")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void acknowledgeMigrationNotice(@PathVariable UUID id) {
+    goalService.acknowledgeMigrationNotice(authenticatedUser.requireId(), id);
   }
 
   @DeleteMapping("/{id}")

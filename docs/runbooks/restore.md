@@ -124,3 +124,16 @@ ring do backup separado. O ensaio `BackupRestoreIT` comprova essa propriedade.
 - Rode o backup pós-restauração.
 - Registre no incidente: backup usado, key ring, horário, contagens, versões de
   índice e validações.
+
+## 8. Verificação após restaurar metas (F20)
+
+1. Confirme que `financial_goal`, `goal_allocation` e `goal_progress_snapshot`
+   foram restaurados e que `V039` consta como aplicada.
+2. Abra a lista de metas e confira por ID: nome, alvo, prazo, estado, fonte e
+   valor congelado das pausadas/arquivadas.
+3. Abra uma meta de conta e confira que o valor corresponde ao saldo da fonte; se
+   a fonte estiver indisponível, a leitura deve mostrar qualidade, não zero.
+4. Abra uma meta convertida para manual e confirme que o aviso ainda aparece até
+   “Entendi”. A confirmação deve sobreviver a um novo acesso.
+5. Se a restauração for anterior ao corte, rode novamente o conversor com
+   `delta.goals.migration=true` somente após o backup do passo atual.

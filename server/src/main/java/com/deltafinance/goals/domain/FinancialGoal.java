@@ -12,10 +12,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Meta financeira.
+ * Meta financeira com uma fonte exclusiva de progresso.
  *
- * <p>Nome, descrição e valor-alvo são cifrados. Tipo, estado, regra, prazo e {@code changed_at}
- * ficam em claro. A meta nunca movimenta dinheiro, cria ordens ou executa ação bancária.
+ * <p>Nome, alvo e os novos montantes são cifrados. O tipo e a regra antigos permanecem apenas para
+ * exportação e diagnóstico das linhas legadas; novas metas os deixam nulos. A meta nunca movimenta
+ * dinheiro, cria ordens ou executa ação bancária.
  */
 @Entity
 @Table(name = "financial_goal")
@@ -27,14 +28,17 @@ public class FinancialGoal extends BaseEntity {
   @Column(name = "name_enc", nullable = false, columnDefinition = "bytea")
   private byte[] nameEnc;
 
+  /** Campo legado preservado para exportação; novas metas não o preenchem. */
   @Column(name = "description_enc", columnDefinition = "bytea")
   private byte[] descriptionEnc;
 
+  /** Campo legado preservado para exportação; novas metas não o preenchem. */
   @Column(name = "notes_enc", columnDefinition = "bytea")
   private byte[] notesEnc;
 
+  /** Campo legado; nulo em metas novas. */
   @Enumerated(EnumType.STRING)
-  @Column(name = "type", nullable = false, length = 32)
+  @Column(name = "type", length = 32)
   private GoalType type;
 
   @Column(name = "target_amount_enc", nullable = false, columnDefinition = "bytea")
@@ -47,12 +51,39 @@ public class FinancialGoal extends BaseEntity {
   @Column(name = "status", nullable = false, length = 16)
   private GoalStatus status;
 
+  /** Campo legado; nulo em metas novas. */
   @Enumerated(EnumType.STRING)
-  @Column(name = "progress_rule", nullable = false, length = 24)
+  @Column(name = "progress_rule", length = 24)
   private GoalProgressRule progressRule;
 
   @Column(name = "changed_at")
   private Instant changedAt;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "source_type", length = 16)
+  private GoalSourceType sourceType;
+
+  @Column(name = "source_id")
+  private UUID sourceId;
+
+  @Column(name = "manual_amount_enc", columnDefinition = "bytea")
+  private byte[] manualAmountEnc;
+
+  @Column(name = "source_since")
+  private LocalDate sourceSince;
+
+  @Column(name = "frozen_amount_enc", columnDefinition = "bytea")
+  private byte[] frozenAmountEnc;
+
+  @Column(name = "frozen_at")
+  private LocalDate frozenAt;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "migration_notice_reason", length = 24)
+  private GoalMigrationNoticeReason migrationNoticeReason;
+
+  @Column(name = "migration_notice_ack_at")
+  private Instant migrationNoticeAckAt;
 
   protected FinancialGoal() {
     // Hibernate
@@ -68,21 +99,49 @@ public class FinancialGoal extends BaseEntity {
     this.status = GoalStatus.ACTIVE;
   }
 
-  public void apply(
-      byte[] nameEnc,
-      byte[] descriptionEnc,
-      byte[] notesEnc,
-      GoalType type,
-      byte[] targetAmountEnc,
-      LocalDate targetDate,
-      GoalProgressRule progressRule) {
+  public void apply(byte[] nameEnc, byte[] targetAmountEnc, LocalDate targetDate) {
     this.nameEnc = Objects.requireNonNull(nameEnc, "nameEnc");
-    this.descriptionEnc = descriptionEnc;
-    this.notesEnc = notesEnc;
-    this.type = Objects.requireNonNull(type, "type");
     this.targetAmountEnc = Objects.requireNonNull(targetAmountEnc, "targetAmountEnc");
     this.targetDate = targetDate;
-    this.progressRule = Objects.requireNonNull(progressRule, "progressRule");
+  }
+
+  public void assignSource(
+      GoalSourceType sourceType, UUID sourceId, byte[] manualAmountEnc, LocalDate sourceSince) {
+    this.sourceType = Objects.requireNonNull(sourceType, "sourceType");
+    this.sourceId = sourceId;
+    this.manualAmountEnc = manualAmountEnc;
+    this.sourceSince = Objects.requireNonNull(sourceSince, "sourceSince");
+  }
+
+  public void freeze(byte[] frozenAmountEnc, LocalDate frozenAt) {
+    this.frozenAmountEnc = frozenAmountEnc;
+    this.frozenAt = Objects.requireNonNull(frozenAt, "frozenAt");
+  }
+
+  public void clearFreeze() {
+    this.frozenAmountEnc = null;
+    this.frozenAt = null;
+  }
+
+  public void markMigratedManual(
+      byte[] manualAmountEnc,
+      GoalMigrationNoticeReason reason,
+      byte[] frozenAmountEnc,
+      LocalDate frozenAt,
+      LocalDate sourceSince) {
+    this.sourceType = GoalSourceType.MANUAL;
+    this.sourceId = null;
+    this.manualAmountEnc = Objects.requireNonNull(manualAmountEnc, "manualAmountEnc");
+    this.sourceSince = Objects.requireNonNull(sourceSince, "sourceSince");
+    this.migrationNoticeReason = Objects.requireNonNull(reason, "reason");
+    this.migrationNoticeAckAt = null;
+    if (frozenAt != null) {
+      freeze(frozenAmountEnc, frozenAt);
+    }
+  }
+
+  public void acknowledgeMigrationNotice(Instant acknowledgedAt) {
+    this.migrationNoticeAckAt = Objects.requireNonNull(acknowledgedAt, "acknowledgedAt");
   }
 
   public void markChanged(Instant changedAt) {
@@ -101,6 +160,18 @@ public class FinancialGoal extends BaseEntity {
 
   public void changeStatus(GoalStatus status) {
     this.status = Objects.requireNonNull(status, "status");
+  }
+
+  public boolean isFrozen() {
+    return status == GoalStatus.PAUSED || status == GoalStatus.ARCHIVED;
+  }
+
+  public boolean isLegacyPending() {
+    return sourceType == null;
+  }
+
+  public boolean hasPendingMigrationNotice() {
+    return migrationNoticeReason != null && migrationNoticeAckAt == null;
   }
 
   public UUID getUserId() {
@@ -141,5 +212,37 @@ public class FinancialGoal extends BaseEntity {
 
   public Instant getChangedAt() {
     return changedAt;
+  }
+
+  public GoalSourceType getSourceType() {
+    return sourceType;
+  }
+
+  public UUID getSourceId() {
+    return sourceId;
+  }
+
+  public byte[] getManualAmountEnc() {
+    return manualAmountEnc;
+  }
+
+  public LocalDate getSourceSince() {
+    return sourceSince;
+  }
+
+  public byte[] getFrozenAmountEnc() {
+    return frozenAmountEnc;
+  }
+
+  public LocalDate getFrozenAt() {
+    return frozenAt;
+  }
+
+  public GoalMigrationNoticeReason getMigrationNoticeReason() {
+    return migrationNoticeReason;
+  }
+
+  public Instant getMigrationNoticeAckAt() {
+    return migrationNoticeAckAt;
   }
 }

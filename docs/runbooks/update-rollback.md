@@ -127,3 +127,31 @@ código da versão correspondente.
 - Atualize o registro de versão e digests no `docs/release-checklist.md`.
 - Mantenha o backup anterior por pelo menos 30 dias.
 - Mantenha as imagens/tags anteriores no GHCR para permitir novo rollback.
+
+## 6. F20 — corte de metas para fonte exclusiva
+
+A `V039` expande `financial_goal` e cria restrições `NOT VALID`. Em instalação já
+populada, o novo fluxo só pode ser liberado depois da conversão completa.
+
+1. Faça backup cifrado do banco e preserve o key ring em canal separado.
+2. Pare `client` e `server`; mantenha o acesso HTTP fechado durante o corte.
+3. Suba apenas o processo de manutenção da mesma versão, sem tráfego:
+
+```bash
+docker compose run --rm server \
+  --delta.goals.migration=true \
+  --spring.main.web-application-type=none
+```
+
+4. Confira no log sanitizado: `titulares`, `convertidas`, `vinculadas`,
+   `manuais`, `falhas=0`, `pendentes=0` e `restricoesValidadas=true`.
+5. Saída diferente de zero significa lote não confirmado. Não libere tráfego:
+   corrija a causa (backup/key ring) e repita. Reexecutar preserva metas já
+   convertidas, valores e avisos confirmados.
+6. Só então suba `server` e `client` normalmente e valide login, lista de metas,
+   uma meta de conta e uma meta manual.
+
+Rollback: pare o stack e restaure o backup da seção 4.2 com o mesmo key ring. A
+versão anterior continua compatível com o schema expandido, mas escritas novas
+após o corte não existem no dump; por isso a instância deve permanecer parada até
+a decisão entre restaurar o backup ou concluir a atualização.

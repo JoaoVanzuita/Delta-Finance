@@ -1,70 +1,56 @@
 package com.deltafinance.goals.application;
 
-import com.deltafinance.goals.api.GoalAllocationRequest;
 import com.deltafinance.goals.api.GoalRequest;
-import com.deltafinance.goals.domain.AllocationMode;
-import com.deltafinance.goals.domain.AllocationSourceType;
 import com.deltafinance.goals.domain.FinancialGoal;
 import com.deltafinance.goals.domain.FinancialGoalRepository;
-import com.deltafinance.goals.domain.GoalAllocation;
 import com.deltafinance.goals.domain.GoalAllocationRepository;
-import com.deltafinance.goals.domain.GoalProgressRule;
-import com.deltafinance.goals.domain.GoalProgressSnapshot;
 import com.deltafinance.goals.domain.GoalProgressSnapshotRepository;
+import com.deltafinance.goals.domain.GoalSourceType;
 import com.deltafinance.goals.domain.GoalStatus;
-import com.deltafinance.goals.domain.GoalType;
 import com.deltafinance.shared.audit.AuditEventType;
 import com.deltafinance.shared.audit.AuditService;
 import com.deltafinance.shared.crypto.CryptoContext;
 import com.deltafinance.shared.crypto.CryptoService;
 import com.deltafinance.shared.crypto.EncryptedValueReader;
+import com.deltafinance.shared.errors.ConflictException;
 import com.deltafinance.shared.errors.NotFoundException;
 import com.deltafinance.shared.errors.ValidationException;
 import com.deltafinance.shared.money.Money;
-import com.deltafinance.shared.pagination.CursorPage;
-import com.deltafinance.shared.pagination.PageRequest;
 import com.deltafinance.shared.time.Clock;
+import com.deltafinance.wealth.application.WealthSnapshotService;
+import com.deltafinance.wealth.domain.WealthSourceType;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.nio.charset.StandardCharsets;
-import java.sql.Timestamp;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Base64;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * CRUD de metas e composição da visão com progresso e histórico.
+ * CRUD de metas e composição da visão com progresso e série mensal.
  *
- * <p>Não há qualquer efeito financeiro: metas apenas leem agregações e alocações explícitas. As
- * únicas escritas são a própria meta, suas alocações e o snapshot de progresso (um por meta/dia,
- * gravado sob demanda).
+ * <p>Não há qualquer efeito financeiro: metas apenas leem saldos, posições e observações
+ * patrimoniais. As únicas escritas são a própria meta e a confirmação do aviso de conversão. O GET
+ * não grava snapshot.
  */
 @Service
 public class GoalService {
 
   private static final String GOAL_TABLE = "financial_goal";
-  private static final String ALLOCATION_TABLE = "goal_allocation";
-  private static final String SNAPSHOT_TABLE = "goal_progress_snapshot";
-  private static final String RULE_VERSION = "v1";
-  private static final BigDecimal HUNDRED = new BigDecimal("100");
 
   private final FinancialGoalRepository goalRepository;
   private final GoalAllocationRepository allocationRepository;
   private final GoalProgressSnapshotRepository snapshotRepository;
   private final GoalProgressService progressService;
+  private final WealthSnapshotService wealthSnapshotService;
   private final CryptoService cryptoService;
   private final EncryptedValueReader encryptedValueReader;
   private final AuditService auditService;
-  private final JdbcTemplate jdbcTemplate;
   private final Clock clock;
 
   public GoalService(
@@ -72,106 +58,151 @@ public class GoalService {
       GoalAllocationRepository allocationRepository,
       GoalProgressSnapshotRepository snapshotRepository,
       GoalProgressService progressService,
+      WealthSnapshotService wealthSnapshotService,
       CryptoService cryptoService,
       EncryptedValueReader encryptedValueReader,
       AuditService auditService,
-      JdbcTemplate jdbcTemplate,
       Clock clock) {
     this.goalRepository = goalRepository;
     this.allocationRepository = allocationRepository;
     this.snapshotRepository = snapshotRepository;
     this.progressService = progressService;
+    this.wealthSnapshotService = wealthSnapshotService;
     this.cryptoService = cryptoService;
     this.encryptedValueReader = encryptedValueReader;
     this.auditService = auditService;
-    this.jdbcTemplate = jdbcTemplate;
     this.clock = clock;
   }
 
   @Transactional
   public List<GoalView> list(UUID userId) {
+    GoalProgressService.SourceContext context = progressService.sourceContext(userId);
     return goalRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
-        .map(goal -> toView(userId, goal))
+        .map(goal -> toView(userId, goal, context))
         .toList();
   }
 
   @Transactional
   public GoalView get(UUID userId, UUID goalId) {
-    return toView(userId, requireGoal(userId, goalId));
+    FinancialGoal goal = requireGoal(userId, goalId);
+    return toView(userId, goal, progressService.sourceContext(userId));
   }
 
   @Transactional
   public GoalView create(UUID userId, GoalRequest request) {
     ParsedGoal parsed = parse(request);
-    FinancialGoal goal = new FinancialGoal(userId);
-    apply(goal, parsed);
-    goalRepository.save(goal);
+    progressService.validateSource(userId, parsed.sourceType(), parsed.sourceId());
+    if (parsed.sourceType() != GoalSourceType.MANUAL) {
+      requireSourceAvailable(userId, parsed.sourceType(), parsed.sourceId(), null);
+    }
 
-    List<GoalAllocation> allocations = saveAllocations(userId, goal.getId(), parsed.allocations());
-    progressService.validateSourceCapacity(userId, goal.getId(), parsed.target(), allocations);
+    FinancialGoal goal = new FinancialGoal(userId);
+    goal.apply(
+        encrypt(goal, "name", parsed.name()),
+        encrypt(goal, "target_amount", format(parsed.target())),
+        parsed.targetDate());
+    goal.assignSource(
+        parsed.sourceType(),
+        parsed.sourceId(),
+        parsed.sourceType() == GoalSourceType.MANUAL
+            ? encrypt(goal, GoalProgressService.MANUAL_AMOUNT_COLUMN, format(parsed.manualAmount()))
+            : null,
+        clock.today());
+    saveAndFlush(goal);
+
     auditService.record(
         userId,
         AuditEventType.GOAL_CREATED,
         GOAL_TABLE,
         goal.getId(),
-        Map.of("type", goal.getType().name()));
-    return toView(userId, goal);
+        Map.of("sourceType", parsed.sourceType().name()));
+    return toView(userId, goal, progressService.sourceContext(userId));
   }
 
   @Transactional
   public GoalView update(UUID userId, UUID goalId, GoalRequest request) {
     FinancialGoal goal = requireGoal(userId, goalId);
     ParsedGoal parsed = parse(request);
+
+    boolean sourceChanged =
+        goal.getSourceType() != parsed.sourceType()
+            || (parsed.sourceType() != GoalSourceType.MANUAL
+                && !Objects.equals(goal.getSourceId(), parsed.sourceId()));
+    boolean manualAmountChanged =
+        parsed.sourceType() == GoalSourceType.MANUAL
+            && !sameManualAmount(goal, parsed.manualAmount());
+
+    if (sourceChanged) {
+      // Fonte já vinculada pode ter ficado indisponível; nesse caso a edição de nome/prazo
+      // continua permitida e a leitura mostra a qualidade. Somente a troca exige validação.
+      progressService.validateSource(userId, parsed.sourceType(), parsed.sourceId());
+      if (parsed.sourceType() != GoalSourceType.MANUAL) {
+        requireSourceAvailable(userId, parsed.sourceType(), parsed.sourceId(), goal.getId());
+      }
+    }
+
     BigDecimal oldTarget = progressService.targetAmount(goal);
-    List<GoalAllocation> previousAllocations =
-        allocationRepository.findByUserIdAndGoalIdOrderByOrdinalAscIdAsc(userId, goalId);
     boolean materialChange =
         oldTarget.compareTo(parsed.target()) != 0
             || !Objects.equals(goal.getTargetDate(), parsed.targetDate())
-            || goal.getType() != parsed.type()
-            || goal.getProgressRule() != parsed.progressRule()
-            || !allocationSignatures(userId, previousAllocations)
-                .equals(plannedSignatures(parsed.allocations()));
+            || sourceChanged
+            || manualAmountChanged;
 
-    apply(goal, parsed);
+    goal.apply(
+        encrypt(goal, "name", parsed.name()),
+        encrypt(goal, "target_amount", format(parsed.target())),
+        parsed.targetDate());
+    byte[] manualAmountEnc =
+        parsed.sourceType() == GoalSourceType.MANUAL
+            ? encrypt(goal, GoalProgressService.MANUAL_AMOUNT_COLUMN, format(parsed.manualAmount()))
+            : null;
+    LocalDate sourceSince =
+        sourceChanged || goal.getSourceSince() == null ? clock.today() : goal.getSourceSince();
+    goal.assignSource(parsed.sourceType(), parsed.sourceId(), manualAmountEnc, sourceSince);
     if (materialChange) {
       goal.markChanged(clock.now());
     }
-    goalRepository.save(goal);
+    saveAndFlush(goal);
 
-    allocationRepository.deleteByUserIdAndGoalId(userId, goalId);
-    List<GoalAllocation> allocations = saveAllocations(userId, goalId, parsed.allocations());
-    progressService.validateSourceCapacity(userId, goalId, parsed.target(), allocations);
     auditService.record(
         userId,
         AuditEventType.GOAL_UPDATED,
         GOAL_TABLE,
         goal.getId(),
         Map.of("changed", materialChange));
-    return toView(userId, goal);
+    return toView(userId, goal, progressService.sourceContext(userId));
   }
 
   @Transactional
   public GoalView updateStatus(UUID userId, UUID goalId, String statusValue) {
     FinancialGoal goal = requireGoal(userId, goalId);
     GoalStatus requested = parseActionStatus(statusValue);
-    boolean wasFrozen =
-        goal.getStatus() == GoalStatus.PAUSED || goal.getStatus() == GoalStatus.ARCHIVED;
+    boolean wasFrozen = goal.isFrozen();
 
     if (requested == GoalStatus.ACTIVE) {
       goal.acknowledgeChange();
+      if (wasFrozen) {
+        // Retomar recalcula a partir da fonte e inicia uma nova vigência.
+        goal.clearFreeze();
+        goal.assignSource(
+            goal.getSourceType(), goal.getSourceId(), goal.getManualAmountEnc(), clock.today());
+      }
       goal.changeStatus(GoalStatus.ACTIVE);
-      goalRepository.save(goal);
     } else {
       if (!wasFrozen) {
-        List<GoalAllocation> allocations =
-            allocationRepository.findByUserIdAndGoalIdOrderByOrdinalAscIdAsc(userId, goalId);
-        persistProgress(
-            userId, goal, progressService.evaluate(userId, goal, allocations), clock.today());
+        GoalProgressService.Evaluation evaluation = progressService.evaluate(userId, goal);
+        byte[] frozen =
+            evaluation.available()
+                ? encrypt(
+                    goal,
+                    GoalProgressService.FROZEN_AMOUNT_COLUMN,
+                    format(evaluation.currentValue()))
+                : null;
+        goal.freeze(frozen, clock.today());
       }
       goal.changeStatus(requested);
-      goalRepository.save(goal);
     }
+    goalRepository.saveAndFlush(goal);
 
     auditService.record(
         userId,
@@ -179,35 +210,59 @@ public class GoalService {
         GOAL_TABLE,
         goal.getId(),
         Map.of("status", goal.getStatus().name()));
-    return toView(userId, goal);
+    return toView(userId, goal, progressService.sourceContext(userId));
   }
 
-  /** Histórico diário em páginas por cursor; a resposta principal não carrega o histórico todo. */
+  /** Série mensal de meses fechados; nunca paginação diária nem snapshot por leitura. */
   @Transactional
-  public CursorPage<GoalProgressEntryView> progressHistory(
-      UUID userId, UUID goalId, PageRequest pageRequest) {
-    requireGoal(userId, goalId);
-    int pageSize = Math.min(100, Math.max(1, pageRequest.limit()));
-    GoalCursor cursor = decode(pageRequest.cursor());
-    List<GoalProgressSnapshot> rows =
-        cursor == null
-            ? snapshotRepository.findByUserIdAndGoalIdOrderByReferenceDateDescIdDesc(
-                userId, goalId, org.springframework.data.domain.PageRequest.of(0, pageSize + 1))
-            : snapshotRepository.findPageBefore(
-                userId,
-                goalId,
-                cursor.referenceDate(),
-                cursor.id(),
-                org.springframework.data.domain.PageRequest.of(0, pageSize + 1));
-    boolean hasMore = rows.size() > pageSize;
-    List<GoalProgressSnapshot> page = hasMore ? rows.subList(0, pageSize) : rows;
-    List<GoalProgressEntryView> views =
-        page.stream().map(snapshot -> toProgressEntry(userId, snapshot)).toList();
-    String nextCursor =
-        hasMore && !page.isEmpty()
-            ? encode(page.getLast().getReferenceDate(), page.getLast().getId())
-            : null;
-    return hasMore ? CursorPage.of(views, nextCursor) : CursorPage.last(views);
+  public GoalProgressResponse progress(UUID userId, UUID goalId) {
+    FinancialGoal goal = requireGoal(userId, goalId);
+    if (goal.getSourceType() == null) {
+      return new GoalProgressResponse("WEALTH_SNAPSHOT", List.of());
+    }
+    if (goal.getSourceType() == GoalSourceType.MANUAL) {
+      return new GoalProgressResponse("MANUAL", List.of());
+    }
+    LocalDate since = goal.getSourceSince() == null ? date(goal) : goal.getSourceSince();
+    WealthSourceType wealthSourceType =
+        goal.getSourceType() == GoalSourceType.ACCOUNT
+            ? WealthSourceType.ACCOUNT
+            : WealthSourceType.INVESTMENT;
+    List<WealthSnapshotService.SourceObservation> observations =
+        wealthSnapshotService.sourceObservations(
+            userId,
+            wealthSourceType,
+            goal.getSourceId(),
+            since,
+            goal.isFrozen() ? goal.getFrozenAt() : null);
+    List<GoalProgressResponse.Point> points =
+        observations.stream()
+            .map(
+                observation ->
+                    new GoalProgressResponse.Point(
+                        observation.month().toString(),
+                        observation.capturedOn(),
+                        observation.referenceDate(),
+                        observation.currentValue(),
+                        observation.quality()))
+            .toList();
+    return new GoalProgressResponse("WEALTH_SNAPSHOT", points);
+  }
+
+  /** Confirmação idempotente do aviso de conversão; não altera estado nem CHANGED. */
+  @Transactional
+  public void acknowledgeMigrationNotice(UUID userId, UUID goalId) {
+    FinancialGoal goal = requireGoal(userId, goalId);
+    if (goal.hasPendingMigrationNotice()) {
+      goal.acknowledgeMigrationNotice(clock.now());
+      goalRepository.save(goal);
+      auditService.record(
+          userId,
+          AuditEventType.GOAL_UPDATED,
+          GOAL_TABLE,
+          goal.getId(),
+          Map.of("migrationNotice", "ACKNOWLEDGED"));
+    }
   }
 
   @Transactional
@@ -219,401 +274,131 @@ public class GoalService {
     auditService.record(userId, AuditEventType.GOAL_DELETED, GOAL_TABLE, goalId);
   }
 
-  private GoalView toView(UUID userId, FinancialGoal goal) {
-    List<GoalAllocation> allocations =
-        allocationRepository.findByUserIdAndGoalIdOrderByOrdinalAscIdAsc(userId, goal.getId());
+  private GoalView toView(
+      UUID userId, FinancialGoal goal, GoalProgressService.SourceContext context) {
     BigDecimal target = progressService.targetAmount(goal);
-    boolean frozen =
-        goal.getStatus() == GoalStatus.PAUSED || goal.getStatus() == GoalStatus.ARCHIVED;
-    GoalProgressService.Evaluation evaluation;
-    BigDecimal current;
-    BigDecimal percentage;
-    BigDecimal remaining;
-
-    if (frozen) {
-      GoalProgressSnapshot latest =
-          snapshotRepository
-              .findFirstByUserIdAndGoalIdOrderByReferenceDateDescIdDesc(userId, goal.getId())
-              .orElse(null);
-      if (latest == null) {
-        evaluation = progressService.evaluate(userId, goal, allocations);
-        persistProgress(userId, goal, evaluation, clock.today());
-        current = evaluation.currentValue();
-        percentage = evaluation.percentage();
-        remaining = evaluation.remaining();
-      } else {
-        current =
-            decryptAmount(
-                userId,
-                latest.getId(),
-                SNAPSHOT_TABLE,
-                "current_value",
-                latest.getCurrentValueEnc());
-        percentage = Money.scaled(latest.getPercentage());
-        remaining =
-            decryptAmount(
-                userId, latest.getId(), SNAPSHOT_TABLE, "remaining", latest.getRemainingEnc());
-        evaluation = null;
-      }
-    } else {
-      evaluation = progressService.evaluate(userId, goal, allocations);
-      persistProgress(userId, goal, evaluation, clock.today());
-      current = evaluation.currentValue();
-      percentage = evaluation.percentage();
-      remaining = evaluation.remaining();
-    }
-
-    GoalStatus status =
-        frozen ? goal.getStatus() : progressService.effectiveStatus(goal, percentage);
-    BigDecimal unallocated = nonNegative(target.subtract(current));
-    BigDecimal excess = nonNegative(current.subtract(target));
-
-    Map<UUID, BigDecimal> contributionByAllocation = new LinkedHashMap<>();
-    Map<UUID, Boolean> capacityByAllocation = new LinkedHashMap<>();
-    for (GoalProgressService.AllocationContribution contribution :
-        progressService.contributionsForProgress(userId, goal, target, allocations)) {
-      contributionByAllocation.put(contribution.allocation().getId(), contribution.contribution());
-      capacityByAllocation.put(contribution.allocation().getId(), contribution.capacityExceeded());
-    }
-
-    List<GoalAllocationView> allocationViews = new ArrayList<>();
-    for (GoalAllocation allocation : allocations) {
-      allocationViews.add(
-          new GoalAllocationView(
-              allocation.getId(),
-              allocation.getSourceType().name(),
-              allocation.getSourceId(),
-              progressService.sourceName(userId, allocation),
-              allocation.getAllocationMode().name(),
-              allocation.getAllocatedAmountEnc() == null
-                  ? null
-                  : format(
-                      decryptAmount(
-                          userId,
-                          allocation.getId(),
-                          ALLOCATION_TABLE,
-                          "allocated_amount",
-                          allocation.getAllocatedAmountEnc())),
-              allocation.getAllocationRatio() == null
-                  ? null
-                  : allocation
-                      .getAllocationRatio()
-                      .multiply(HUNDRED)
-                      .stripTrailingZeros()
-                      .toPlainString(),
-              format(contributionByAllocation.getOrDefault(allocation.getId(), BigDecimal.ZERO)),
-              capacityByAllocation.getOrDefault(allocation.getId(), false)));
+    GoalProgressService.Evaluation evaluation = progressService.evaluate(userId, goal, context);
+    GoalStatus status = progressService.effectiveStatus(goal, evaluation, target);
+    BigDecimal monthly =
+        progressService.monthlyAmount(evaluation, target, goal.getTargetDate(), status);
+    String manualAmount = null;
+    if (goal.getSourceType() == GoalSourceType.MANUAL && goal.getManualAmountEnc() != null) {
+      Optional<BigDecimal> amount =
+          encryptedValueReader.tryReadMoney(
+              userId,
+              GOAL_TABLE,
+              GoalProgressService.MANUAL_AMOUNT_COLUMN,
+              goal.getId(),
+              goal.getManualAmountEnc());
+      manualAmount = amount.map(GoalProgressService::format).orElse(null);
     }
 
     return new GoalView(
         goal.getId(),
-        decryptText(userId, goal.getId(), GOAL_TABLE, "name", goal.getNameEnc()),
-        decryptText(userId, goal.getId(), GOAL_TABLE, "description", goal.getDescriptionEnc()),
-        decryptText(userId, goal.getId(), GOAL_TABLE, "notes", goal.getNotesEnc()),
-        goal.getType().name(),
+        decryptText(goal, "name", goal.getNameEnc()),
         format(target),
         goal.getTargetDate(),
+        goal.getSourceType() == null ? null : goal.getSourceType().name(),
+        goal.getSourceId(),
+        progressService.sourceLabel(goal, context),
+        manualAmount,
         status.name(),
-        goal.getProgressRule().name(),
-        goal.getChangedAt(),
         goal.getCreatedAt(),
-        format(current),
-        format(percentage),
-        format(remaining),
-        format(unallocated),
-        format(excess),
-        allocationViews);
-  }
-
-  private GoalProgressEntryView toProgressEntry(UUID userId, GoalProgressSnapshot snapshot) {
-    return new GoalProgressEntryView(
-        snapshot.getReferenceDate(),
-        format(
-            decryptAmount(
-                userId,
-                snapshot.getId(),
-                SNAPSHOT_TABLE,
-                "current_value",
-                snapshot.getCurrentValueEnc())),
-        format(snapshot.getPercentage()),
-        format(
-            decryptAmount(
-                userId, snapshot.getId(), SNAPSHOT_TABLE, "remaining", snapshot.getRemainingEnc())),
-        snapshot.getRuleVersion());
-  }
-
-  private static String encode(LocalDate referenceDate, UUID id) {
-    String raw = referenceDate + "|" + id;
-    return Base64.getUrlEncoder()
-        .withoutPadding()
-        .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
-  }
-
-  private static GoalCursor decode(String cursor) {
-    if (cursor == null || cursor.isBlank()) {
-      return null;
-    }
-    try {
-      String raw = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
-      String[] parts = raw.split("\\|", 2);
-      return new GoalCursor(LocalDate.parse(parts[0]), UUID.fromString(parts[1]));
-    } catch (RuntimeException invalid) {
-      throw new ValidationException("cursor", "Cursor inválido.");
-    }
-  }
-
-  private void persistProgress(
-      UUID userId,
-      FinancialGoal goal,
-      GoalProgressService.Evaluation evaluation,
-      LocalDate referenceDate) {
-    // O insert nativo abaixo precisa enxergar a meta recém-criada na mesma transação.
-    goalRepository.flush();
-    UUID candidateId = UUID.randomUUID();
-    Timestamp now = Timestamp.from(clock.now());
-    // Inserção tolerante a concorrência: dois GETs no mesmo dia não podem derrubar a leitura com
-    // violação da unicidade (goal_id, reference_date).
-    jdbcTemplate.update(
-        """
-        insert into goal_progress_snapshot
-          (id, user_id, goal_id, reference_date, current_value_enc, percentage, remaining_enc,
-           rule_version, created_at, updated_at)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        on conflict (goal_id, reference_date) do nothing
-        """,
-        candidateId,
-        userId,
-        goal.getId(),
-        referenceDate,
-        encrypt(
-            userId,
-            candidateId,
-            SNAPSHOT_TABLE,
-            "current_value",
-            format(evaluation.currentValue())),
-        evaluation.percentage(),
-        encrypt(userId, candidateId, SNAPSHOT_TABLE, "remaining", format(evaluation.remaining())),
-        RULE_VERSION,
-        now,
-        now);
-
-    GoalProgressSnapshot snapshot =
-        snapshotRepository.findForUpdate(userId, goal.getId(), referenceDate).orElseThrow();
-    snapshot.apply(
-        encrypt(
-            userId,
-            snapshot.getId(),
-            SNAPSHOT_TABLE,
-            "current_value",
-            format(evaluation.currentValue())),
-        evaluation.percentage(),
-        encrypt(
-            userId, snapshot.getId(), SNAPSHOT_TABLE, "remaining", format(evaluation.remaining())),
-        RULE_VERSION);
-    snapshotRepository.save(snapshot);
+        goal.getChangedAt(),
+        GoalProgressService.format(evaluation.currentValue()),
+        GoalProgressService.format(evaluation.percentage()),
+        GoalProgressService.format(evaluation.remaining()),
+        GoalProgressService.format(monthly),
+        evaluation.quality().name(),
+        evaluation.referenceDate(),
+        evaluation.negativeBalance(),
+        goal.hasPendingMigrationNotice()
+            ? new GoalView.MigrationNotice(goal.getMigrationNoticeReason().name())
+            : null);
   }
 
   private ParsedGoal parse(GoalRequest request) {
-    String name = requireText(request.name(), "name", 120, "Informe o nome da meta.");
-    String description = optionalText(request.description(), "description", 500);
-    String notes = optionalText(request.notes(), "notes", 2000);
-    GoalType type = parseEnum(GoalType.class, request.type(), "type", "Tipo de meta inválido.");
-    BigDecimal target = parsePositiveMoney(request.targetAmount(), "targetAmount");
-    GoalProgressRule rule =
-        parseEnum(
-            GoalProgressRule.class,
-            request.progressRule(),
-            "progressRule",
-            "Regra de progresso inválida.");
-    List<PlannedAllocation> allocations = parseAllocations(request.allocations());
-    if (rule == GoalProgressRule.NET_WORTH && !allocations.isEmpty()) {
-      throw new ValidationException(
-          "allocations", "Metas de patrimônio líquido não usam alocações explícitas.");
+    if (!request.getUnknownFields().isEmpty()) {
+      throw new ValidationException("request", "Campos não suportados no formato atual de metas.");
+    }
+    String name = requireText(request.getName(), "name", 120);
+    BigDecimal target = parsePositiveMoney(request.getTargetAmount(), "targetAmount");
+    GoalSourceType sourceType =
+        parseEnum(GoalSourceType.class, request.getSourceType(), "sourceType");
+    BigDecimal manualAmount = null;
+    if (sourceType == GoalSourceType.MANUAL) {
+      if (request.getSourceId() != null) {
+        throw new ValidationException(
+            "sourceId", "Valor manual não aceita identificador de fonte.");
+      }
+      manualAmount = parseNonNegativeMoney(request.getManualAmount(), "manualAmount");
+    } else {
+      if (request.getSourceId() == null) {
+        throw new ValidationException("sourceId", "Informe a fonte da meta.");
+      }
+      if (request.getManualAmount() != null && !request.getManualAmount().isBlank()) {
+        throw new ValidationException("manualAmount", "Fonte externa dispensa a quantia manual.");
+      }
     }
     return new ParsedGoal(
-        name, description, notes, type, target, request.targetDate(), rule, allocations);
+        name, target, request.getTargetDate(), sourceType, request.getSourceId(), manualAmount);
   }
 
-  private List<PlannedAllocation> parseAllocations(List<GoalAllocationRequest> requests) {
-    if (requests == null || requests.isEmpty()) {
-      return List.of();
+  private void requireSourceAvailable(
+      UUID userId, GoalSourceType sourceType, UUID sourceId, UUID excludingGoalId) {
+    Optional<FinancialGoal> existing =
+        excludingGoalId == null
+            ? goalRepository.findFirstByUserIdAndSourceTypeAndSourceId(userId, sourceType, sourceId)
+            : goalRepository.findFirstByUserIdAndSourceTypeAndSourceIdAndIdNot(
+                userId, sourceType, sourceId, excludingGoalId);
+    if (existing.isPresent()) {
+      throw new ConflictException(
+          "GOAL_SOURCE_IN_USE", "Esta fonte já está vinculada a outra meta.");
     }
-    List<PlannedAllocation> result = new ArrayList<>();
-    BigDecimal totalPercentage = BigDecimal.ZERO;
-    for (GoalAllocationRequest request : requests) {
-      AllocationSourceType sourceType =
-          parseEnum(
-              AllocationSourceType.class,
-              request.sourceType(),
-              "allocations",
-              "Origem da alocação inválida.");
-      AllocationMode mode =
-          parseEnum(
-              AllocationMode.class,
-              request.allocationMode(),
-              "allocations",
-              "Modo de alocação inválido.");
-      if (sourceType == AllocationSourceType.MANUAL && request.sourceId() != null) {
-        throw new ValidationException(
-            "allocations", "Alocação MANUAL não aceita identificador de fonte.");
-      }
-      if (sourceType != AllocationSourceType.MANUAL && request.sourceId() == null) {
-        throw new ValidationException("allocations", "Informe a fonte da alocação.");
-      }
+  }
 
-      boolean hasAmount = request.allocatedAmount() != null && !request.allocatedAmount().isBlank();
-      boolean hasPercentage = request.percentage() != null && !request.percentage().isBlank();
-      if (mode == AllocationMode.FIXED_AMOUNT) {
-        if (!hasAmount || hasPercentage) {
-          throw new ValidationException(
-              "allocations", "Alocação FIXED_AMOUNT exige apenas allocatedAmount.");
-        }
-        BigDecimal amount = parseNonNegativeMoney(request.allocatedAmount(), "allocations");
-        result.add(new PlannedAllocation(sourceType, request.sourceId(), mode, amount, null));
-      } else {
-        if (!hasPercentage || hasAmount) {
-          throw new ValidationException(
-              "allocations", "Alocação PERCENTAGE exige apenas percentage.");
-        }
-        BigDecimal percentage;
-        try {
-          percentage = new BigDecimal(request.percentage().trim());
-        } catch (NumberFormatException exception) {
-          throw new ValidationException("allocations", "Percentual inválido.");
-        }
-        if (percentage.signum() < 0 || percentage.compareTo(HUNDRED) > 0) {
-          throw new ValidationException("allocations", "O percentual deve estar entre 0 e 100.");
-        }
-        totalPercentage = totalPercentage.add(percentage);
-        result.add(
-            new PlannedAllocation(
-                sourceType,
-                request.sourceId(),
-                mode,
-                null,
-                percentage.divide(HUNDRED, 6, RoundingMode.HALF_EVEN)));
-      }
+  private boolean sameManualAmount(FinancialGoal goal, BigDecimal amount) {
+    if (goal.getManualAmountEnc() == null) {
+      return false;
     }
-    if (totalPercentage.compareTo(HUNDRED) > 0) {
-      throw new ValidationException("allocations", "A soma dos percentuais não pode exceder 100%.");
+    Optional<BigDecimal> current =
+        encryptedValueReader.tryReadMoney(
+            goal.getUserId(),
+            GOAL_TABLE,
+            GoalProgressService.MANUAL_AMOUNT_COLUMN,
+            goal.getId(),
+            goal.getManualAmountEnc());
+    return current.isPresent() && current.get().compareTo(amount) == 0;
+  }
+
+  private void saveAndFlush(FinancialGoal goal) {
+    try {
+      goalRepository.saveAndFlush(goal);
+    } catch (DataIntegrityViolationException conflict) {
+      throw new ConflictException(
+          "GOAL_SOURCE_IN_USE", "Esta fonte já está vinculada a outra meta.");
     }
-    return result;
-  }
-
-  private void apply(FinancialGoal goal, ParsedGoal parsed) {
-    UUID userId = goal.getUserId();
-    UUID id = goal.getId();
-    goal.apply(
-        encrypt(userId, id, GOAL_TABLE, "name", parsed.name()),
-        parsed.description() == null
-            ? null
-            : encrypt(userId, id, GOAL_TABLE, "description", parsed.description()),
-        parsed.notes() == null ? null : encrypt(userId, id, GOAL_TABLE, "notes", parsed.notes()),
-        parsed.type(),
-        encrypt(userId, id, GOAL_TABLE, "target_amount", format(parsed.target())),
-        parsed.targetDate(),
-        parsed.progressRule());
-  }
-
-  private List<String> allocationSignatures(UUID userId, List<GoalAllocation> allocations) {
-    return allocations.stream()
-        .map(
-            allocation -> {
-              String amount =
-                  allocation.getAllocatedAmountEnc() == null
-                      ? ""
-                      : format(
-                          decryptAmount(
-                              userId,
-                              allocation.getId(),
-                              ALLOCATION_TABLE,
-                              "allocated_amount",
-                              allocation.getAllocatedAmountEnc()));
-              String ratio =
-                  allocation.getAllocationRatio() == null
-                      ? ""
-                      : allocation.getAllocationRatio().stripTrailingZeros().toPlainString();
-              return allocation.getSourceType()
-                  + "|"
-                  + allocation.getSourceId()
-                  + "|"
-                  + allocation.getAllocationMode()
-                  + "|"
-                  + amount
-                  + "|"
-                  + ratio;
-            })
-        .toList();
-  }
-
-  private static List<String> plannedSignatures(List<PlannedAllocation> allocations) {
-    return allocations.stream()
-        .map(
-            allocation ->
-                allocation.sourceType()
-                    + "|"
-                    + allocation.sourceId()
-                    + "|"
-                    + allocation.mode()
-                    + "|"
-                    + (allocation.amount() == null ? "" : format(allocation.amount()))
-                    + "|"
-                    + (allocation.ratio() == null
-                        ? ""
-                        : allocation.ratio().stripTrailingZeros().toPlainString()))
-        .toList();
-  }
-
-  private List<GoalAllocation> saveAllocations(
-      UUID userId, UUID goalId, List<PlannedAllocation> planned) {
-    List<GoalAllocation> saved = new ArrayList<>();
-    for (int index = 0; index < planned.size(); index++) {
-      PlannedAllocation allocation = planned.get(index);
-      GoalAllocation entity = new GoalAllocation(userId, goalId, index);
-      entity.apply(
-          allocation.sourceType(),
-          allocation.sourceId(),
-          allocation.mode(),
-          allocation.amount() == null
-              ? null
-              : encrypt(
-                  userId,
-                  entity.getId(),
-                  ALLOCATION_TABLE,
-                  "allocated_amount",
-                  format(allocation.amount())),
-          allocation.ratio(),
-          clock.today());
-      allocationRepository.save(entity);
-      saved.add(entity);
-    }
-    return saved;
   }
 
   private FinancialGoal requireGoal(UUID userId, UUID goalId) {
     return goalRepository.findByIdAndUserId(goalId, userId).orElseThrow(NotFoundException::new);
   }
 
-  private byte[] encrypt(UUID userId, UUID recordId, String table, String column, String value) {
-    return cryptoService.encrypt(value, new CryptoContext(userId, table, column, recordId));
+  private byte[] encrypt(FinancialGoal goal, String column, String value) {
+    return cryptoService.encrypt(
+        value, new CryptoContext(goal.getUserId(), GOAL_TABLE, column, goal.getId()));
   }
 
-  private String decryptText(
-      UUID userId, UUID recordId, String table, String column, byte[] ciphertext) {
-    return encryptedValueReader.tryRead(userId, table, column, recordId, ciphertext).orElse(null);
+  private String decryptText(FinancialGoal goal, String column, byte[] ciphertext) {
+    return encryptedValueReader
+        .tryRead(goal.getUserId(), GOAL_TABLE, column, goal.getId(), ciphertext)
+        .orElse(null);
   }
 
-  private BigDecimal decryptAmount(
-      UUID userId, UUID recordId, String table, String column, byte[] ciphertext) {
-    String value = decryptText(userId, recordId, table, column, ciphertext);
-    if (value == null) {
-      return BigDecimal.ZERO;
-    }
-    try {
-      return new BigDecimal(value);
-    } catch (NumberFormatException exception) {
-      return BigDecimal.ZERO;
-    }
+  private LocalDate date(FinancialGoal goal) {
+    return goal.getCreatedAt() == null
+        ? clock.today()
+        : LocalDate.ofInstant(goal.getCreatedAt(), clock.zone());
   }
 
   private static BigDecimal parsePositiveMoney(String value, String field) {
@@ -637,24 +422,12 @@ public class GoalService {
     if (parsed.signum() < 0) {
       throw new ValidationException(field, "O valor não pode ser negativo.");
     }
-    return new Money(parsed, Money.BRL).amount();
+    return Money.scaled(parsed);
   }
 
-  private static String requireText(String value, String field, int maxLength, String message) {
+  private static String requireText(String value, String field, int maxLength) {
     if (value == null || value.isBlank()) {
-      throw new ValidationException(field, message);
-    }
-    String trimmed = value.strip();
-    if (trimmed.length() > maxLength) {
-      throw new ValidationException(
-          field, "O valor deve ter no máximo " + maxLength + " caracteres.");
-    }
-    return trimmed;
-  }
-
-  private static String optionalText(String value, String field, int maxLength) {
-    if (value == null || value.isBlank()) {
-      return null;
+      throw new ValidationException(field, "Informe o nome da meta.");
     }
     String trimmed = value.strip();
     if (trimmed.length() > maxLength) {
@@ -665,7 +438,7 @@ public class GoalService {
   }
 
   private static GoalStatus parseActionStatus(String value) {
-    GoalStatus status = parseEnum(GoalStatus.class, value, "status", "Estado inválido.");
+    GoalStatus status = parseEnum(GoalStatus.class, value, "status");
     if (status != GoalStatus.ACTIVE
         && status != GoalStatus.PAUSED
         && status != GoalStatus.ARCHIVED) {
@@ -674,42 +447,26 @@ public class GoalService {
     return status;
   }
 
-  private static <E extends Enum<E>> E parseEnum(
-      Class<E> type, String value, String field, String message) {
+  private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, String field) {
     if (value == null || value.isBlank()) {
-      throw new ValidationException(field, message);
+      throw new ValidationException(field, "Valor inválido.");
     }
     try {
       return Enum.valueOf(type, value.trim().toUpperCase(Locale.ROOT));
     } catch (IllegalArgumentException exception) {
-      throw new ValidationException(field, message);
+      throw new ValidationException(field, "Valor inválido.");
     }
-  }
-
-  private static BigDecimal nonNegative(BigDecimal value) {
-    return value.signum() < 0 ? BigDecimal.ZERO : value;
   }
 
   private static String format(BigDecimal value) {
     return Money.plain(value);
   }
 
-  private record PlannedAllocation(
-      AllocationSourceType sourceType,
-      UUID sourceId,
-      AllocationMode mode,
-      BigDecimal amount,
-      BigDecimal ratio) {}
-
   private record ParsedGoal(
       String name,
-      String description,
-      String notes,
-      GoalType type,
       BigDecimal target,
       LocalDate targetDate,
-      GoalProgressRule progressRule,
-      List<PlannedAllocation> allocations) {}
-
-  private record GoalCursor(LocalDate referenceDate, UUID id) {}
+      GoalSourceType sourceType,
+      UUID sourceId,
+      BigDecimal manualAmount) {}
 }

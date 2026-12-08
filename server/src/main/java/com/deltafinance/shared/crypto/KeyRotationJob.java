@@ -136,6 +136,8 @@ public class KeyRotationJob {
           new Field("financial_goal", "description"),
           new Field("financial_goal", "notes"),
           new Field("financial_goal", "target_amount"),
+          new Field("financial_goal", "manual_amount"),
+          new Field("financial_goal", "frozen_amount"),
           new Field("goal_allocation", "allocated_amount"),
           new Field("goal_progress_snapshot", "current_value"),
           new Field("goal_progress_snapshot", "remaining"),

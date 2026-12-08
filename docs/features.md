@@ -713,24 +713,50 @@ mensais imutáveis.
 
 **Módulo backend:** `goals` · **Frontend:** `features/goals`
 
-Objetivos financeiros com progresso por alocações ou patrimônio líquido. Não
-movimenta dinheiro.
+Objetivos financeiros com uma fonte exclusiva de progresso. Não movimenta
+dinheiro, não cria lançamentos e não altera saldos, investimentos ou patrimônio.
 
-- **CRUD** (`/api/v1/goals`): nome, descrição, observações, tipo
-  (`EMERGENCY_FUND`, `TRAVEL`, `PLANNED_PURCHASE`, `NET_WORTH`), valor-alvo,
-  data-alvo opcional, regra de progresso (`ALLOCATIONS`/`NET_WORTH`) e alocações.
-- **Status** (`POST /api/v1/goals/{id}/status`): `ACTIVE`, `ACHIEVED`, `PAUSED`,
-  `ARCHIVED`, `OVERDUE`, `CHANGED`.
-- **Alocações** (`GoalProgressService`): modo `FIXED_AMOUNT` (exato) ou
-  `PERCENTAGE` (com arredondamento `floor` e resíduo na última parcela); soma das
-  alocações de uma fonte entre metas não excede o saldo da fonte; fontes:
-  `MANUAL`, `ACCOUNT`, `INVESTMENT`, `MANUAL_ASSET`. Fontes `ACCOUNT` e
-  `INVESTMENT` em moeda diferente de BRL são recusadas.
-- **Histórico**: um snapshot de progresso por meta/dia (`goal_progress_snapshot`),
-  lido por `GET /api/v1/goals/{id}/progress?cursor&limit` em páginas de até 100
-  (padrão 50), mais recente primeiro. A resposta da meta não carrega o histórico.
+- **Cadastro** (`POST/PATCH /api/v1/goals`): quatro campos lógicos — nome,
+  valor-alvo positivo em BRL, data opcional e fonte. A fonte é uma conta de saldo
+  ativa em BRL (`BANK`, `CASH` ou `WALLET`), uma posição de investimento ativa e
+  disponível em BRL ou uma quantia manual não negativa. Tipos de objetivo, regras
+  e alocações do formato anterior são rejeitados. O `PATCH` aplica o formulário
+  completo; `targetDate: null` limpa o prazo.
+- **Progresso** (`GoalProgressService`): a totalidade do saldo observado da fonte
+  compõe o guardado, inclusive acima do alvo. A quantia manual é absoluta.
+  `quality` distingue `AVAILABLE`, `STALE`, `FROZEN` e `UNAVAILABLE`; zero
+  conhecido não se confunde com valor ausente. Saldo negativo conhecido produz
+  zero guardado com `negativeBalance=true`. Percentual limitado a 0–100 e
+  restante `max(alvo − guardado, 0)`, ao centavo.
+- **Prazo**: meses civis inclusivos até a data-alvo, com parcela mensal
+  arredondada para cima ao centavo; ausente para meta pausada/arquivada, prazo
+  vencido, progresso indisponível ou sem data.
+- **Estados** (`POST /api/v1/goals/{id}/status`): `ACTIVE`, `ACHIEVED`,
+  `PAUSED`, `ARCHIVED`, `OVERDUE`, `CHANGED`. Pausar/arquivar grava o valor
+  congelado cifrado; reativar limpa o congelamento e inicia nova vigência a partir
+  da fonte.
+- **Exclusividade**: índice único parcial em `(user_id, source_type, source_id)`.
+  A mesma conta ou posição só pode estar vinculada a uma meta do titular; a
+  segunda tentativa recebe 409 `GOAL_SOURCE_IN_USE`. Excluir a meta libera a fonte.
+- **Série mensal** (`GET /api/v1/goals/{id}/progress`): resposta `{basis, items}`
+  com meses fechados da vigência do vínculo. Cada mês usa a última captura
+  patrimonial e o item exato da fonte; mês sem captura ou item vira lacuna, e item
+  excluído preserva a data de captura com valor nulo. Meta manual devolve
+  `basis=MANUAL` e lista vazia. Não há mais paginação diária nem snapshot gravado
+  pelo GET.
+- **Transição**: `V039` expande `financial_goal`, mantém `goal_allocation` e
+  `goal_progress_snapshot` para exportação e exige `GoalMigrationService` antes de
+  liberar tráfego em bases populadas. O conversor vincula apenas a alocação única
+  de 100% elegível mais antiga, converte as demais para manual preservando o valor
+  apurado e registra motivo estável. A confirmação do aviso é idempotente via
+  `PUT /api/v1/goals/{id}/migration-notice/acknowledgement`.
+- **Privacidade**: nome, alvo, quantia manual e valor congelado cifrados com AEAD
+  por meta; exportação inclui os dois formatos, exclusão remove ambos, rotação
+  cobre os novos campos. Consultas e vínculos são escopados pelo titular e
+  recursos alheios respondem 404.
 
 **Telas:** [Metas](screens.md#metas).
+
 
 ---
 

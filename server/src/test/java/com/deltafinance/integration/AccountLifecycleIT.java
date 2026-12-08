@@ -262,18 +262,12 @@ class AccountLifecycleIT extends PostgresTestBase {
                 "referenceDate", "2026-10-01"))
         .andExpect(status().isCreated());
 
-    Map<String, Object> allocation =
-        Map.of(
-            "sourceType", "MANUAL",
-            "allocationMode", "FIXED_AMOUNT",
-            "allocatedAmount", "100.00");
     Map<String, Object> goal =
         Map.of(
             "name", "Meta Alice",
-            "type", "TRAVEL",
             "targetAmount", "1000.00",
-            "progressRule", "ALLOCATIONS",
-            "allocations", java.util.List.of(allocation));
+            "sourceType", "MANUAL",
+            "manualAmount", "100.00");
     alice.post("/api/v1/goals", goal).andExpect(status().isCreated());
 
     alice
@@ -288,8 +282,8 @@ class AccountLifecycleIT extends PostgresTestBase {
 
     assertThat(count("manual_asset_liability")).isEqualTo(1);
     assertThat(count("financial_goal")).isEqualTo(1);
-    assertThat(count("goal_allocation")).isEqualTo(1);
-    assertThat(count("goal_progress_snapshot")).isGreaterThanOrEqualTo(1);
+    assertThat(count("goal_allocation")).isZero();
+    assertThat(count("goal_progress_snapshot")).isZero();
   }
 
   private void createManualAccount(AuthTestClient client, String alias) throws Exception {

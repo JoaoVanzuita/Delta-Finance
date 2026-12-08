@@ -1647,19 +1647,41 @@ export interface paths {
     };
     "/goals/{id}/progress": {
         parameters: {
-            query?: {
-                cursor?: components["parameters"]["Cursor"];
-                limit?: components["parameters"]["Limit"];
-            };
+            query?: never;
             header?: never;
             path: {
                 id: components["parameters"]["PathId"];
             };
             cookie?: never;
         };
-        /** Lista o histórico diário de progresso em páginas */
+        /**
+         * Lê a série mensal de observações da fonte vigente
+         * @description Meses fechados em ordem cronológica. Lacunas aparecem com datas e valor nulos. Meta manual devolve lista vazia. Parâmetros antigos de paginação diária não selecionam série.
+         */
         get: operations["getGoalsIdProgress"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/goals/{id}/migration-notice/acknowledgement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Confirma a ciência da conversão para manual
+         * @description Idempotente, inclusive quando não há aviso pendente. Não altera estado nem a ação de reconhecer CHANGED.
+         */
+        put: operations["putGoalsIdMigrationNoticeAcknowledgement"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4457,87 +4479,74 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
-            description?: string;
-            /** @description Observações livres da meta. */
-            notes?: string;
-            /** @enum {string} */
-            type: "EMERGENCY_FUND" | "TRAVEL" | "PLANNED_PURCHASE" | "NET_WORTH";
             targetAmount: string;
             /** Format: date */
-            targetDate?: string;
+            targetDate?: string | null;
+            /** @enum {string} */
+            sourceType?: "ACCOUNT" | "INVESTMENT" | "MANUAL";
+            /** Format: uuid */
+            sourceId?: string | null;
+            /** @description Nome de exibição da fonte; descrição genérica quando inacessível. */
+            sourceLabel: string;
+            /** @description Quantia informada; aplica-se apenas a fonte MANUAL. */
+            manualAmount?: string | null;
             /** @enum {string} */
             status: "ACTIVE" | "ACHIEVED" | "PAUSED" | "ARCHIVED" | "OVERDUE" | "CHANGED";
-            /** @enum {string} */
-            progressRule: "ALLOCATIONS" | "NET_WORTH";
-            /** Format: date-time */
-            changedAt?: string;
             /** Format: date-time */
             createdAt?: string;
-            currentValue: string;
-            /** @description Percentual de progresso limitado a 100. */
-            percentage: string;
-            remainingAmount: string;
-            /** @description Saldo do alvo não distribuído; nunca redistribuído automaticamente. */
-            unallocatedAmount: string;
-            /** @description Valor acima da meta; o progresso permanece limitado a 100%. */
-            excessAmount: string;
-            allocations: components["schemas"]["GoalAllocation"][];
-        };
-        GoalAllocation: {
-            /** Format: uuid */
-            id: string;
+            /** Format: date-time */
+            changedAt?: string | null;
+            /** @description Nulo quando a qualidade é UNAVAILABLE. */
+            currentValue?: string | null;
+            /** @description Percentual de progresso limitado a 100; nulo quando indisponível. */
+            percentage?: string | null;
+            remainingAmount?: string | null;
+            /** @description Parcela mensal arredondada para cima ao centavo; nula sem prazo vigente. */
+            monthlyAmount?: string | null;
             /** @enum {string} */
-            sourceType: "MANUAL" | "ACCOUNT" | "INVESTMENT" | "MANUAL_ASSET";
-            /** Format: uuid */
-            sourceId?: string;
-            /** @description Nome legível da fonte (conta, investimento ou item manual). */
-            sourceName?: string;
-            /** @enum {string} */
-            allocationMode: "FIXED_AMOUNT" | "PERCENTAGE";
-            allocatedAmount?: string;
-            percentage?: string;
-            /** @description Contribuição efetiva após arredondamento e resíduo. */
-            contributionAmount: string;
-            /** @description Indica que a alocação excede a capacidade da fonte e exige ajuste explícito. */
-            capacityExceeded?: boolean;
-        };
-        GoalProgressEntry: {
+            quality: "AVAILABLE" | "STALE" | "FROZEN" | "UNAVAILABLE";
             /** Format: date */
-            referenceDate: string;
-            currentValue: string;
-            percentage: string;
-            remainingAmount: string;
-            ruleVersion: string;
+            referenceDate?: string | null;
+            /** @description Saldo automático observado abaixo de zero. */
+            negativeBalance: boolean;
+            migrationNotice?: components["schemas"]["GoalMigrationNotice"] | null;
         };
-        GoalProgressPage: {
-            items: components["schemas"]["GoalProgressEntry"][];
-            nextCursor?: string;
-            hasMore: boolean;
+        GoalMigrationNotice: {
+            /** @enum {string} */
+            reason: "NET_WORTH" | "ALLOCATION_PATTERN" | "SOURCE_INELIGIBLE" | "SOURCE_IN_USE";
+        };
+        GoalProgressPoint: {
+            /** @description Mês fechado em YYYY-MM. */
+            month: string;
+            /** Format: date-time */
+            capturedOn?: string | null;
+            /** Format: date */
+            referenceDate?: string | null;
+            currentValue?: string | null;
+            /** @enum {string} */
+            quality: "AVAILABLE" | "STALE" | "UNAVAILABLE";
+        };
+        GoalProgressSeries: {
+            /** @enum {string} */
+            basis: "WEALTH_SNAPSHOT" | "MANUAL";
+            items: components["schemas"]["GoalProgressPoint"][];
         };
         GoalRequest: {
             name: string;
-            description?: string;
-            notes?: string;
-            /** @enum {string} */
-            type: "EMERGENCY_FUND" | "TRAVEL" | "PLANNED_PURCHASE" | "NET_WORTH";
+            /** @description Alvo positivo em BRL. */
             targetAmount: string;
-            /** Format: date */
-            targetDate?: string;
+            /**
+             * Format: date
+             * @description Envie null para limpar o prazo.
+             */
+            targetDate?: string | null;
             /** @enum {string} */
-            progressRule: "ALLOCATIONS" | "NET_WORTH";
-            allocations?: components["schemas"]["GoalAllocationRequest"][];
-        };
-        GoalAllocationRequest: {
-            /** @enum {string} */
-            sourceType: "MANUAL" | "ACCOUNT" | "INVESTMENT" | "MANUAL_ASSET";
+            sourceType: "ACCOUNT" | "INVESTMENT" | "MANUAL";
             /** Format: uuid */
-            sourceId?: string;
-            /** @enum {string} */
-            allocationMode: "FIXED_AMOUNT" | "PERCENTAGE";
-            allocatedAmount?: string;
-            /** @description Percentual do valor-alvo, entre 0 e 100; a soma não pode exceder 100. */
-            percentage?: string;
-        } & (unknown | unknown);
+            sourceId?: string | null;
+            /** @description Quantia não negativa; exigida em MANUAL e ausente nas fontes externas. */
+            manualAmount?: string | null;
+        };
         GoalStatusRequest: {
             /** @enum {string} */
             status: "ACTIVE" | "PAUSED" | "ARCHIVED";
@@ -8245,10 +8254,7 @@ export interface operations {
     };
     getGoalsIdProgress: {
         parameters: {
-            query?: {
-                cursor?: components["parameters"]["Cursor"];
-                limit?: components["parameters"]["Limit"];
-            };
+            query?: never;
             header?: never;
             path: {
                 id: components["parameters"]["PathId"];
@@ -8257,14 +8263,43 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Página do histórico, mais recente primeiro. */
+            /** @description Série mensal do vínculo atual. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GoalProgressPage"];
+                    "application/json": components["schemas"]["GoalProgressSeries"];
                 };
+            };
+            /** @description Erro do cliente. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putGoalsIdMigrationNoticeAcknowledgement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ciência registrada ou já dispensada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Erro do cliente. */
             "4XX": {

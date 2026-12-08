@@ -701,23 +701,27 @@ subrotas. A navegação global não inclui Configurações.
 ### Metas (`/goals`)
 
 - **Arquivo:** `features/goals/pages/GoalsPage.tsx` · protegida.
-- **Propósito:** listar metas com progresso, prazo, valores e status; detalhes e
-  ações em drawer; criação/edição em drawer.
-- **Cards:** nome, tipo, prazo, status, barra de progresso, percentual, alvo,
-  valor atual e restante. O percentual aparece uma única vez no card.
-- **Detalhe:** progresso, alocações planejadas, contribuições, fontes, histórico
-  paginado (50 por página, “Carregar mais”), capacidade excedida, notas e ações
-  de pausar/arquivar/reativar/excluir.
-- **Copy:** alocações são planejamento, não movimentações; progresso por
-  alocações é distinto de progresso por patrimônio líquido.
-- **Formulário:** seções de informações, regra e alocações, com observações em
-  divulgação progressiva e resumo do planejamento.
+- **Propósito:** listar metas com fonte, prazo, valores e status; detalhes e ações
+  em drawer; criação/edição em drawer com quatro campos lógicos.
+- **Cards:** nome, fonte e prazo, status, qualidade, barra de progresso, alvo,
+  guardado, restante e parcela mensal quando houver prazo vigente. Avisos discretos
+  para saldo negativo, indisponibilidade e conversão pendente.
+- **Detalhe:** fonte, qualidade e data de referência, guardado, alvo, falta,
+  parcela mensal, quantia manual, aviso de conversão com “Entendi” e tabela mensal
+  da fonte (mês, captura, referência e valor), com lacunas explícitas. Meta manual
+  explica a ausência de série patrimonial. A máscara de valores cobre cards,
+  detalhe, tabela e textos acessíveis.
+- **Formulário:** nome, valor-alvo, data-alvo e fonte. O seletor reúne contas de
+  saldo ativas em BRL, posições elegíveis e “Valor manual”; a quantia aparece
+  apenas na variante manual. Conflito de fonte em uso retorna alerta acessível.
+- **Ações:** editar, pausar, reativar, arquivar, excluir com confirmação e
+  reconhecer alteração. A URL e a navegação de Planejamento permanecem as mesmas.
 - **API:** `GET /api/v1/goals`, `POST /api/v1/goals`, `PATCH /api/v1/goals/{id}`,
-  `POST /api/v1/goals/{id}/status`, `DELETE /api/v1/goals/{id}`;
-  `GET /api/v1/goals/{id}/progress?cursor&limit` para o histórico; fontes via
-  contas, holdings e ativos manuais.
-- **Estados:** skeleton; erro; vazio; todos os status; erro de formulário no
-  drawer.
+  `POST /api/v1/goals/{id}/status`, `DELETE /api/v1/goals/{id}`,
+  `GET /api/v1/goals/{id}/progress` e
+  `PUT /api/v1/goals/{id}/migration-notice/acknowledgement`.
+- **Estados:** skeleton; erro; vazio; todos os status; qualidade indisponível;
+  valor desatualizado; congelado; série vazia ou com lacunas; erro de formulário.
 - **Funcionalidade:** [Metas](features.md#16-metas).
 
 ---

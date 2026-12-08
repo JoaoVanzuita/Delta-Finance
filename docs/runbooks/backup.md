@@ -119,3 +119,19 @@ um backup com 31 dias e a preservação de um backup atual e do key ring.
 Não há rollback parcial de uma restauração. Se o banco restaurado não passar no
 smoke test, restaure o backup feito no passo 1 e comunique o incidente. Nunca
 edite migração já aplicada nem restaure um dump sem o key ring correspondente.
+
+## 9. Backup na transição de metas (F20)
+
+- A `V039` adiciona `manual_amount_enc`, `frozen_amount_enc` e os demais campos de
+  fonte em `financial_goal`, todos cobertos pelo mesmo key ring do banco.
+- O dump preserva `financial_goal`, `goal_allocation` e
+  `goal_progress_snapshot`. As duas tabelas filhas continuam necessárias para a
+  exportação pessoal do legado durante a transição.
+- Antes de executar a conversão de metas, gere um backup verificável e confirme a
+  presença das três tabelas e de `wealth_snapshot`/`wealth_snapshot_item`, usadas
+  pela série mensal.
+- O key ring deve ser copiado pelo canal separado; sem ele, alvo, nome, quantia
+  manual, valor congelado e o legado ficam ilegíveis.
+- A remoção física de `goal_allocation` e `goal_progress_snapshot` só poderá
+  ocorrer em migração posterior, depois de comprovar a exportação do legado em
+  uma instalação atualizada.

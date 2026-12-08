@@ -3263,19 +3263,20 @@ paths:
     x-phase: post-mvp
     parameters:
       - $ref: "#/components/parameters/PathId"
-      - $ref: "#/components/parameters/Cursor"
-      - $ref: "#/components/parameters/Limit"
     get:
       tags:
         - Goals
-      summary: Lista o histórico diário de progresso em páginas
+      summary: Lê a série mensal de observações da fonte vigente
+      description:
+        Meses fechados em ordem cronológica. Lacunas aparecem com datas e valor nulos. Meta
+        manual devolve lista vazia. Parâmetros antigos de paginação diária não selecionam série.
       responses:
         "200":
-          description: Página do histórico, mais recente primeiro.
+          description: Série mensal do vínculo atual.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GoalProgressPage"
+                $ref: "#/components/schemas/GoalProgressSeries"
         4XX:
           description: Erro do cliente.
           content:
@@ -3283,6 +3284,30 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
       operationId: getGoalsIdProgress
+  /goals/{id}/migration-notice/acknowledgement:
+    x-phase: post-mvp
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    put:
+      tags:
+        - Goals
+      summary: Confirma a ciência da conversão para manual
+      description:
+        Idempotente, inclusive quando não há aviso pendente. Não altera estado nem a ação de
+        reconhecer CHANGED.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Ciência registrada ou já dispensada.
+        4XX:
+          description: Erro do cliente.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      operationId: putGoalsIdMigrationNoticeAcknowledgement
   /budgets/months/{month}:
     get:
       tags:
@@ -10199,39 +10224,37 @@ components:
       required:
         - id
         - name
-        - type
         - targetAmount
         - status
-        - progressRule
-        - currentValue
-        - percentage
-        - remainingAmount
-        - unallocatedAmount
-        - excessAmount
-        - allocations
+        - quality
+        - negativeBalance
+        - sourceLabel
       properties:
         id:
           type: string
           format: uuid
         name:
           type: string
-        description:
-          type: string
-        notes:
-          type: string
-          description: Observações livres da meta.
-        type:
-          type: string
-          enum:
-            - EMERGENCY_FUND
-            - TRAVEL
-            - PLANNED_PURCHASE
-            - NET_WORTH
         targetAmount:
           type: string
         targetDate:
-          type: string
+          type: [string, "null"]
           format: date
+        sourceType:
+          type: string
+          enum:
+            - ACCOUNT
+            - INVESTMENT
+            - MANUAL
+        sourceId:
+          type: [string, "null"]
+          format: uuid
+        sourceLabel:
+          type: string
+          description: Nome de exibição da fonte; descrição genérica quando inacessível.
+        manualAmount:
+          type: [string, "null"]
+          description: Quantia informada; aplica-se apenas a fonte MANUAL.
         status:
           type: string
           enum:
@@ -10241,176 +10264,120 @@ components:
             - ARCHIVED
             - OVERDUE
             - CHANGED
-        progressRule:
-          type: string
-          enum:
-            - ALLOCATIONS
-            - NET_WORTH
-        changedAt:
-          type: string
-          format: date-time
         createdAt:
           type: string
           format: date-time
+        changedAt:
+          type: [string, "null"]
+          format: date-time
         currentValue:
-          type: string
+          type: [string, "null"]
+          description: Nulo quando a qualidade é UNAVAILABLE.
         percentage:
-          type: string
-          description: Percentual de progresso limitado a 100.
+          type: [string, "null"]
+          description: Percentual de progresso limitado a 100; nulo quando indisponível.
         remainingAmount:
-          type: string
-        unallocatedAmount:
-          type: string
-          description: Saldo do alvo não distribuído; nunca redistribuído automaticamente.
-        excessAmount:
-          type: string
-          description: Valor acima da meta; o progresso permanece limitado a 100%.
-        allocations:
-          type: array
-          items:
-            $ref: "#/components/schemas/GoalAllocation"
-    GoalAllocation:
-      type: object
-      required:
-        - id
-        - sourceType
-        - allocationMode
-        - contributionAmount
-      properties:
-        id:
-          type: string
-          format: uuid
-        sourceType:
+          type: [string, "null"]
+        monthlyAmount:
+          type: [string, "null"]
+          description: Parcela mensal arredondada para cima ao centavo; nula sem prazo vigente.
+        quality:
           type: string
           enum:
-            - MANUAL
-            - ACCOUNT
-            - INVESTMENT
-            - MANUAL_ASSET
-        sourceId:
-          type: string
-          format: uuid
-        sourceName:
-          type: string
-          description: Nome legível da fonte (conta, investimento ou item manual).
-        allocationMode:
-          type: string
-          enum:
-            - FIXED_AMOUNT
-            - PERCENTAGE
-        allocatedAmount:
-          type: string
-        percentage:
-          type: string
-        contributionAmount:
-          type: string
-          description: Contribuição efetiva após arredondamento e resíduo.
-        capacityExceeded:
-          type: boolean
-          description: Indica que a alocação excede a capacidade da fonte e exige ajuste explícito.
-    GoalProgressEntry:
-      type: object
-      required:
-        - referenceDate
-        - currentValue
-        - percentage
-        - remainingAmount
-        - ruleVersion
-      properties:
+            - AVAILABLE
+            - STALE
+            - FROZEN
+            - UNAVAILABLE
         referenceDate:
+          type: [string, "null"]
+          format: date
+        negativeBalance:
+          type: boolean
+          description: Saldo automático observado abaixo de zero.
+        migrationNotice:
+          oneOf:
+            - $ref: "#/components/schemas/GoalMigrationNotice"
+            - type: "null"
+    GoalMigrationNotice:
+      type: object
+      required:
+        - reason
+      properties:
+        reason:
           type: string
+          enum:
+            - NET_WORTH
+            - ALLOCATION_PATTERN
+            - SOURCE_INELIGIBLE
+            - SOURCE_IN_USE
+    GoalProgressPoint:
+      type: object
+      required:
+        - month
+        - quality
+      properties:
+        month:
+          type: string
+          description: Mês fechado em YYYY-MM.
+          pattern: "^[0-9]{4}-[0-9]{2}$"
+        capturedOn:
+          type: [string, "null"]
+          format: date-time
+        referenceDate:
+          type: [string, "null"]
           format: date
         currentValue:
+          type: [string, "null"]
+        quality:
           type: string
-        percentage:
-          type: string
-        remainingAmount:
-          type: string
-        ruleVersion:
-          type: string
-    GoalProgressPage:
+          enum:
+            - AVAILABLE
+            - STALE
+            - UNAVAILABLE
+    GoalProgressSeries:
       type: object
       required:
+        - basis
         - items
-        - hasMore
       properties:
+        basis:
+          type: string
+          enum:
+            - WEALTH_SNAPSHOT
+            - MANUAL
         items:
           type: array
           items:
-            $ref: "#/components/schemas/GoalProgressEntry"
-        nextCursor:
-          type: string
-        hasMore:
-          type: boolean
+            $ref: "#/components/schemas/GoalProgressPoint"
     GoalRequest:
       type: object
       required:
         - name
-        - type
         - targetAmount
-        - progressRule
+        - sourceType
       properties:
         name:
           type: string
           maxLength: 120
-        description:
-          type: string
-          maxLength: 500
-        notes:
-          type: string
-          maxLength: 2000
-        type:
-          type: string
-          enum:
-            - EMERGENCY_FUND
-            - TRAVEL
-            - PLANNED_PURCHASE
-            - NET_WORTH
         targetAmount:
           type: string
+          description: Alvo positivo em BRL.
         targetDate:
-          type: string
+          type: [string, "null"]
           format: date
-        progressRule:
-          type: string
-          enum:
-            - ALLOCATIONS
-            - NET_WORTH
-        allocations:
-          type: array
-          items:
-            $ref: "#/components/schemas/GoalAllocationRequest"
-    GoalAllocationRequest:
-      type: object
-      required:
-        - sourceType
-        - allocationMode
-      oneOf:
-        - required:
-            - allocatedAmount
-        - required:
-            - percentage
-      properties:
+          description: Envie null para limpar o prazo.
         sourceType:
           type: string
           enum:
-            - MANUAL
             - ACCOUNT
             - INVESTMENT
-            - MANUAL_ASSET
+            - MANUAL
         sourceId:
-          type: string
+          type: [string, "null"]
           format: uuid
-        allocationMode:
-          type: string
-          enum:
-            - FIXED_AMOUNT
-            - PERCENTAGE
-        allocatedAmount:
-          type: string
-        percentage:
-          type: string
-          description: Percentual do valor-alvo, entre 0 e 100; a soma não pode exceder 100.
+        manualAmount:
+          type: [string, "null"]
+          description: Quantia não negativa; exigida em MANUAL e ausente nas fontes externas.
     GoalStatusRequest:
       type: object
       required:
@@ -10431,6 +10398,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Goal"
+
     BudgetMonth:
       type: object
       required:

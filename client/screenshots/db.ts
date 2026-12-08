@@ -346,45 +346,35 @@ export interface WealthItem {
   stale: boolean
 }
 
-export interface GoalAllocation {
-  id: string
-  sourceType: string
-  sourceId?: string
-  sourceName?: string
-  allocationMode: 'FIXED_AMOUNT' | 'PERCENTAGE'
-  allocatedAmount?: string
-  percentage?: string
-  contributionAmount: string
-  capacityExceeded?: boolean
+export interface GoalProgressPoint {
+  month: string
+  capturedOn?: string | null
+  referenceDate?: string | null
+  currentValue?: string | null
+  quality: 'AVAILABLE' | 'STALE' | 'UNAVAILABLE'
 }
 
 export interface Goal {
   id: string
   name: string
-  description?: string
-  notes?: string
-  type: string
   targetAmount: string
-  targetDate?: string
+  targetDate?: string | null
+  sourceType: 'ACCOUNT' | 'INVESTMENT' | 'MANUAL'
+  sourceId?: string | null
+  sourceLabel: string
+  manualAmount?: string | null
   status: string
-  progressRule: string
-  changedAt?: string
-  createdAt?: string
-  currentValue: string
-  percentage: string
-  remainingAmount: string
-  unallocatedAmount: string
-  excessAmount: string
-  allocations: GoalAllocation[]
-  progressHistory: GoalProgressEntry[]
-}
-
-export interface GoalProgressEntry {
-  referenceDate: string
-  currentValue: string
-  percentage: string
-  remainingAmount: string
-  ruleVersion: string
+  createdAt: string
+  changedAt?: string | null
+  currentValue?: string | null
+  percentage?: string | null
+  remainingAmount?: string | null
+  monthlyAmount?: string | null
+  quality: 'AVAILABLE' | 'STALE' | 'FROZEN' | 'UNAVAILABLE'
+  referenceDate?: string | null
+  negativeBalance: boolean
+  migrationNotice?: { reason: string } | null
+  progressHistory: GoalProgressPoint[]
 }
 
 export interface SyncRun {
@@ -1450,79 +1440,58 @@ function goals(): Goal[] {
     {
       id: 'goal-1',
       name: 'Reserva de emergência',
-      description: 'Seis meses de despesas essenciais.',
-      type: 'EMERGENCY_FUND',
       targetAmount: '20000.00',
       targetDate: '2027-10-01',
+      sourceType: 'ACCOUNT',
+      sourceId: 'acc-bank',
+      sourceLabel: 'Conta Corrente',
       status: 'ACTIVE',
-      progressRule: 'ALLOCATIONS',
       createdAt: '2026-05-01T12:00:00Z',
       currentValue: '10000.00',
       percentage: '50.00',
       remainingAmount: '10000.00',
-      unallocatedAmount: '10000.00',
-      excessAmount: '0.00',
-      allocations: [
-        {
-          id: 'alloc-1',
-          sourceType: 'ACCOUNT',
-          sourceId: 'acc-bank',
-          sourceName: 'Conta Corrente',
-          allocationMode: 'PERCENTAGE',
-          percentage: '30',
-          contributionAmount: '6000.00',
-        },
-        {
-          id: 'alloc-2',
-          sourceType: 'MANUAL',
-          allocationMode: 'PERCENTAGE',
-          percentage: '20',
-          contributionAmount: '4000.00',
-        },
-      ],
+      monthlyAmount: '1000.00',
+      quality: 'AVAILABLE',
+      referenceDate: '2026-10-24',
+      negativeBalance: false,
+      migrationNotice: null,
       progressHistory: [
         {
-          referenceDate: '2026-10-24',
+          month: '2026-08',
+          capturedOn: '2026-09-01T12:00:00Z',
+          referenceDate: '2026-08-31',
+          currentValue: '8000.00',
+          quality: 'AVAILABLE',
+        },
+        {
+          month: '2026-09',
+          capturedOn: '2026-10-01T12:00:00Z',
+          referenceDate: '2026-09-30',
           currentValue: '10000.00',
-          percentage: '50.00',
-          remainingAmount: '10000.00',
-          ruleVersion: 'v1',
+          quality: 'AVAILABLE',
         },
       ],
     },
     {
       id: 'goal-2',
       name: 'Viagem planejada',
-      type: 'TRAVEL',
       targetAmount: '15000.00',
       targetDate: '2027-07-15',
+      sourceType: 'MANUAL',
+      sourceLabel: 'Valor manual',
+      manualAmount: '3000.00',
       status: 'CHANGED',
-      progressRule: 'ALLOCATIONS',
       createdAt: '2026-06-01T12:00:00Z',
       changedAt: '2026-10-20T12:00:00Z',
       currentValue: '3000.00',
       percentage: '20.00',
       remainingAmount: '12000.00',
-      unallocatedAmount: '12000.00',
-      excessAmount: '0.00',
-      allocations: [
-        {
-          id: 'alloc-3',
-          sourceType: 'MANUAL',
-          allocationMode: 'FIXED_AMOUNT',
-          allocatedAmount: '3000.00',
-          contributionAmount: '3000.00',
-        },
-      ],
-      progressHistory: [
-        {
-          referenceDate: '2026-10-24',
-          currentValue: '3000.00',
-          percentage: '20.00',
-          remainingAmount: '12000.00',
-          ruleVersion: 'v1',
-        },
-      ],
+      monthlyAmount: '1000.00',
+      quality: 'AVAILABLE',
+      referenceDate: null,
+      negativeBalance: false,
+      migrationNotice: null,
+      progressHistory: [],
     },
   ]
 }

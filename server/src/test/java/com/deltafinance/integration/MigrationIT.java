@@ -824,6 +824,142 @@ class MigrationIT extends PostgresTestBase {
         editedFields);
   }
 
+  @Test
+  void v039ExpandeMetasComFonteUnicaEmBancoVazioEPopulado() {
+    cleanDatabase();
+    migrateTo("038");
+
+    UUID userId = UUID.randomUUID();
+    UUID legacyGoalId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into app_user (id, username_normalized, username_display, password_hash, status,"
+            + " created_at, updated_at, version) values (?, ?, ?, ?, 'ACTIVE', now(), now(), 0)",
+        userId,
+        "migration.goals",
+        "migration.goals",
+        "hash");
+    jdbcTemplate.update(
+        "insert into financial_goal (id, user_id, name_enc, type, target_amount_enc, status,"
+            + " progress_rule, created_at, updated_at, version)"
+            + " values (?, ?, ?, 'TRAVEL', ?, 'ACTIVE', 'ALLOCATIONS', now(), now(), 0)",
+        legacyGoalId,
+        userId,
+        new byte[] {1},
+        new byte[] {2});
+
+    migrate();
+
+    for (String column :
+        List.of(
+            "source_type",
+            "source_id",
+            "manual_amount_enc",
+            "source_since",
+            "frozen_amount_enc",
+            "frozen_at",
+            "migration_notice_reason",
+            "migration_notice_ack_at")) {
+      assertThat(columnExists("financial_goal", column)).as(column).isTrue();
+    }
+    assertThat(indexExists("financial_goal_source_uk")).isTrue();
+    assertThat(constraintDefinition("financial_goal", "financial_goal_source_ck"))
+        .contains("NOT VALID");
+    assertThat(constraintDefinition("financial_goal", "financial_goal_source_required_ck"))
+        .contains("NOT VALID");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select source_type from financial_goal where id = ?", String.class, legacyGoalId))
+        .isNull();
+
+    // Linhas novas já precisam declarar uma fonte, mesmo antes da validação final.
+    assertThatThrownBy(
+            () ->
+                jdbcTemplate.update(
+                    "insert into financial_goal (id, user_id, name_enc, target_amount_enc, status,"
+                        + " created_at, updated_at, version)"
+                        + " values (?, ?, ?, ?, 'ACTIVE', now(), now(), 0)",
+                    UUID.randomUUID(),
+                    userId,
+                    new byte[] {3},
+                    new byte[] {4},
+                    new byte[] {5}))
+        .isInstanceOf(DataIntegrityViolationException.class);
+
+    // Conversão preenche a fonte manual, mantém o alvo e permite validar a restrição final.
+    jdbcTemplate.update(
+        "update financial_goal set source_type = 'MANUAL', manual_amount_enc = ?,"
+            + " source_since = current_date where id = ?",
+        new byte[] {9},
+        legacyGoalId);
+    jdbcTemplate.execute("alter table financial_goal validate constraint financial_goal_source_ck");
+    jdbcTemplate.execute(
+        "alter table financial_goal validate constraint financial_goal_source_required_ck");
+    assertThat(constraintDefinition("financial_goal", "financial_goal_source_ck"))
+        .doesNotContain("NOT VALID");
+
+    // Combinações mistas e fonte repetida no mesmo titular são rejeitadas no banco.
+    assertThatThrownBy(
+            () ->
+                jdbcTemplate.update(
+                    "insert into financial_goal (id, user_id, name_enc, target_amount_enc, status,"
+                        + " source_type, source_id, manual_amount_enc, source_since,"
+                        + " created_at, updated_at, version)"
+                        + " values (?, ?, ?, ?, 'ACTIVE', 'ACCOUNT', ?, ?, current_date,"
+                        + " now(), now(), 0)",
+                    UUID.randomUUID(),
+                    userId,
+                    new byte[] {6},
+                    new byte[] {7},
+                    UUID.randomUUID(),
+                    new byte[] {8}))
+        .isInstanceOf(DataIntegrityViolationException.class);
+
+    UUID accountId = UUID.randomUUID();
+    for (int index = 0; index < 2; index++) {
+      UUID goalId = UUID.randomUUID();
+      if (index == 1) {
+        assertThatThrownBy(
+                () ->
+                    jdbcTemplate.update(
+                        "insert into financial_goal (id, user_id, name_enc, target_amount_enc,"
+                            + " status, source_type, source_id, source_since,"
+                            + " created_at, updated_at, version)"
+                            + " values (?, ?, ?, ?, 'ACTIVE', 'ACCOUNT', ?, current_date,"
+                            + " now(), now(), 0)",
+                        goalId,
+                        userId,
+                        new byte[] {10},
+                        new byte[] {11},
+                        accountId))
+            .isInstanceOf(DataIntegrityViolationException.class);
+      } else {
+        jdbcTemplate.update(
+            "insert into financial_goal (id, user_id, name_enc, target_amount_enc, status,"
+                + " source_type, source_id, source_since, created_at, updated_at, version)"
+                + " values (?, ?, ?, ?, 'ACTIVE', 'ACCOUNT', ?, current_date, now(), now(), 0)",
+            goalId,
+            userId,
+            new byte[] {10},
+            new byte[] {11},
+            accountId);
+      }
+    }
+  }
+
+  @Test
+  void v039AceitaBaseVaziaDepoisDeMigrarTudo() {
+    cleanDatabase();
+    migrate();
+
+    assertThat(currentVersion()).isEqualTo(ultimaVersao());
+    assertThat(columnExists("financial_goal", "source_type")).isTrue();
+    assertThat(indexExists("financial_goal_source_uk")).isTrue();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from financial_goal where source_type is null", Integer.class))
+        .isZero();
+  }
+
   private boolean indexExists(String index) {
     return Boolean.TRUE.equals(
         jdbcTemplate.queryForObject(

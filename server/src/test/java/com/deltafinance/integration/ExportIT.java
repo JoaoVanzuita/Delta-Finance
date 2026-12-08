@@ -392,9 +392,8 @@ class ExportIT extends PostgresTestBase {
     assertThat(manifest.path("files").path("transactions.jsonl").asInt()).isGreaterThanOrEqualTo(2);
     assertThat(manifest.path("files").path("manual_asset_liabilities.jsonl").asInt()).isEqualTo(1);
     assertThat(manifest.path("files").path("financial_goals.jsonl").asInt()).isEqualTo(1);
-    assertThat(manifest.path("files").path("goal_allocations.jsonl").asInt()).isEqualTo(1);
-    assertThat(manifest.path("files").path("goal_progress_snapshots.jsonl").asInt())
-        .isGreaterThanOrEqualTo(1);
+    assertThat(manifest.path("files").path("goal_allocations.jsonl").asInt()).isZero();
+    assertThat(manifest.path("files").path("goal_progress_snapshots.jsonl").asInt()).isZero();
 
     assertThat(files.get("tags.jsonl")).contains("café", "trabalho", "#FF8800").doesNotContain(BOB);
     assertThat(files.get("transaction_tags.jsonl"))
@@ -416,10 +415,15 @@ class ExportIT extends PostgresTestBase {
         .contains("Apartamento Alice")
         .doesNotContain("Apartamento Bob");
     assertThat(files.get("financial_goals.jsonl"))
-        .contains("Meta Alice", "Observação de Meta Alice")
+        .contains(
+            "Meta Alice",
+            "\"sourceType\":\"MANUAL\"",
+            "\"manualAmount\":\"100.00\"",
+            "\"type\":null",
+            "\"progressRule\":null")
         .doesNotContain("Meta Bob");
-    assertThat(files.get("goal_allocations.jsonl")).isNotBlank();
-    assertThat(files.get("goal_progress_snapshots.jsonl")).isNotBlank();
+    assertThat(files.get("goal_allocations.jsonl")).isBlank();
+    assertThat(files.get("goal_progress_snapshots.jsonl")).isBlank();
     assertThat(files.get("investment_preferences.jsonl"))
         .contains("Cofrinho Alice", "0.800000")
         .doesNotContain("Cofrinho Bob", "0.500000");
@@ -485,18 +489,11 @@ class ExportIT extends PostgresTestBase {
   }
 
   private void createGoal(AuthTestClient client, String name) throws Exception {
-    Map<String, Object> allocation = new LinkedHashMap<>();
-    allocation.put("sourceType", "MANUAL");
-    allocation.put("allocationMode", "FIXED_AMOUNT");
-    allocation.put("allocatedAmount", "100.00");
-
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("name", name);
-    body.put("notes", "Observação de " + name);
-    body.put("type", "TRAVEL");
     body.put("targetAmount", "1000.00");
-    body.put("progressRule", "ALLOCATIONS");
-    body.put("allocations", List.of(allocation));
+    body.put("sourceType", "MANUAL");
+    body.put("manualAmount", "100.00");
     client.post("/api/v1/goals", body).andExpect(status().isCreated());
   }
 

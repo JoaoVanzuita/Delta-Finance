@@ -45,6 +45,8 @@ export async function invalidateAccountViews(queryClient: QueryClient): Promise<
   await Promise.all([
     invalidate(queryClient, queryKeys.accounts),
     invalidate(queryClient, queryKeys.accountPrefix),
+    // Metas com conta como fonte leem o saldo e a vigência da conta.
+    invalidate(queryClient, queryKeys.goals),
     invalidateDashboard(queryClient),
   ])
 }

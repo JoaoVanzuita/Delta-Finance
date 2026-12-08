@@ -196,7 +196,7 @@ test('pagamento integral pelo resumo do cartão atualiza o diálogo e os dois re
   await expect(page.getByText('R$ 0,00').first()).toBeVisible()
 })
 
-test('metas preservam alvo, progresso e alocações planejadas', async ({ page }) => {
+test('metas preservam alvo, progresso e fonte', async ({ page }) => {
   await installMockApi(page)
   await page.goto('/goals')
   await page.waitForLoadState('networkidle')

@@ -288,8 +288,10 @@ class KeyRotationIT extends PostgresTestBase {
         """
         insert into financial_goal
           (id, user_id, name_enc, description_enc, notes_enc, type, target_amount_enc,
-           status, progress_rule, created_at, updated_at, version)
-        values (?, ?, ?, ?, ?, 'TRAVEL', ?, 'ACTIVE', 'ALLOCATIONS', ?, ?, 0)
+           status, progress_rule, source_type, manual_amount_enc, source_since,
+           frozen_amount_enc, frozen_at, created_at, updated_at, version)
+        values (?, ?, ?, ?, ?, 'TRAVEL', ?, 'ACTIVE', 'ALLOCATIONS', 'MANUAL', ?, '2026-10-01',
+                ?, '2026-10-31', ?, ?, 0)
         """,
         goalId,
         user.id(),
@@ -297,6 +299,8 @@ class KeyRotationIT extends PostgresTestBase {
         encrypt(goalId, "financial_goal", "description", "Descrição"),
         encrypt(goalId, "financial_goal", "notes", "Nota"),
         encrypt(goalId, "financial_goal", "target_amount", "1000.00"),
+        encrypt(goalId, "financial_goal", "manual_amount", "450.00"),
+        encrypt(goalId, "financial_goal", "frozen_amount", "400.00"),
         now,
         now);
     jdbcTemplate.update(
@@ -540,7 +544,15 @@ class KeyRotationIT extends PostgresTestBase {
     assertRotated(correctionId, "transaction_correction", "old_value", "new_value", "reason");
     assertRotated(
         manualItemId, "manual_asset_liability", "description", "reference_value", "notes");
-    assertRotated(goalId, "financial_goal", "name", "description", "notes", "target_amount");
+    assertRotated(
+        goalId,
+        "financial_goal",
+        "name",
+        "description",
+        "notes",
+        "target_amount",
+        "manual_amount",
+        "frozen_amount");
     assertRotated(allocationId, "goal_allocation", "allocated_amount");
     assertRotated(snapshotId, "goal_progress_snapshot", "current_value", "remaining");
     assertRotated(idempotencyId, "idempotency_key", "response_body");

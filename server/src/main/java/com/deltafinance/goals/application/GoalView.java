@@ -2,25 +2,35 @@ package com.deltafinance.goals.application;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 
-/** Visão completa de uma meta, já calculada e decifrada. */
+/**
+ * Visão completa de uma meta, já calculada e decifrada.
+ *
+ * <p>Valores monetários e percentuais são nulos quando a qualidade é {@code UNAVAILABLE}; o cliente
+ * usa {@code quality} em vez de inferir zero.
+ */
 public record GoalView(
     UUID id,
     String name,
-    String description,
-    String notes,
-    String type,
     String targetAmount,
     LocalDate targetDate,
+    String sourceType,
+    UUID sourceId,
+    String sourceLabel,
+    String manualAmount,
     String status,
-    String progressRule,
-    Instant changedAt,
     Instant createdAt,
+    Instant changedAt,
     String currentValue,
     String percentage,
     String remainingAmount,
-    String unallocatedAmount,
-    String excessAmount,
-    List<GoalAllocationView> allocations) {}
+    String monthlyAmount,
+    String quality,
+    LocalDate referenceDate,
+    boolean negativeBalance,
+    MigrationNotice migrationNotice) {
+
+  /** Motivo pendente da conversão para manual; nunca contém nome ou valor. */
+  public record MigrationNotice(String reason) {}
+}

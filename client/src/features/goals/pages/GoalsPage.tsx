@@ -12,13 +12,14 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api/problem'
+import { formatPercent } from '@/lib/format'
 import { invalidateGoalViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
+import { MoneyText, ValueVisibilityProvider } from '@/features/dashboard/visibility'
 
 import { GoalDetailDrawer } from '../components/GoalDetailDrawer'
 import { GoalForm } from '../components/GoalForm'
-import { STATUS_LABELS, TYPE_LABELS, formatDate, formatMoney } from '../format'
-import { formatPercent } from '@/lib/format'
+import { QUALITY_LABELS, SOURCE_LABELS, STATUS_LABELS, formatDate } from '../format'
 
 function messageFrom(caught: unknown, fallback: string): string {
   return caught instanceof ApiError ? caught.message : fallback
@@ -26,22 +27,28 @@ function messageFrom(caught: unknown, fallback: string): string {
 
 /**
  * Metas financeiras: listagem enxuta e detalhes em drawer.
- * Nenhuma ação movimenta dinheiro ou altera o GoalProgressService.
+ * Nenhuma ação movimenta dinheiro ou altera saldos.
  */
 export function GoalsPage() {
+  return (
+    <ValueVisibilityProvider>
+      <GoalsContent />
+    </ValueVisibilityProvider>
+  )
+}
+
+function GoalsContent() {
   const queryClient = useQueryClient()
   const goalsQuery = useQuery({ queryKey: queryKeys.goals, queryFn: () => goalsApi.goals() })
   const [form, setForm] = useState<'new' | Goal | null>(null)
   const [detail, setDetail] = useState<Goal | null>(null)
   const [message, setMessage] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
   const save = useMutation({
     mutationFn: (input: GoalInput) =>
       form && form !== 'new' ? goalsApi.updateGoal(form.id, input) : goalsApi.createGoal(input),
     onSuccess: async () => {
-      setError(null)
       setFormError(null)
       setMessage(form === 'new' ? 'Meta criada.' : 'Meta atualizada.')
       setForm(null)
@@ -76,11 +83,6 @@ export function GoalsPage() {
       {message ? (
         <Alert variant="success" role="status">
           {message}
-        </Alert>
-      ) : null}
-      {error ? (
-        <Alert variant="danger" role="alert">
-          {error}
         </Alert>
       ) : null}
 
@@ -129,13 +131,13 @@ export function GoalsPage() {
         busy={save.isPending}
       >
         {formError ? (
-          <Alert variant="danger" className="mb-4">
+          <Alert variant="danger" role="alert" title="Não foi possível salvar a meta">
             {formError}
           </Alert>
         ) : null}
         {form ? (
           <GoalForm
-            key={form === 'new' ? 'new' : form.id}
+            key={form === 'new' ? 'new' : `${form.id}-${form.changedAt ?? ''}`}
             initial={form === 'new' ? undefined : form}
             pending={save.isPending}
             submitLabel={form === 'new' ? 'Criar meta' : 'Salvar meta'}
@@ -161,7 +163,9 @@ export function GoalsPage() {
 }
 
 function GoalCard({ goal, onOpen }: { readonly goal: Goal; readonly onOpen: () => void }) {
-  const percentage = Math.min(100, Math.max(0, Number(goal.percentage)))
+  const percentage =
+    goal.percentage == null ? null : Math.min(100, Math.max(0, Number(goal.percentage)))
+  const available = goal.quality !== 'UNAVAILABLE'
 
   return (
     <article
@@ -174,7 +178,8 @@ function GoalCard({ goal, onOpen }: { readonly goal: Goal; readonly onOpen: () =
             {goal.name}
           </h3>
           <p className="mt-0.5 text-caption text-ink-muted">
-            {TYPE_LABELS[goal.type] ?? goal.type} · prazo {formatDate(goal.targetDate)}
+            {SOURCE_LABELS[goal.sourceType ?? 'MANUAL'] ?? goal.sourceType}
+            {goal.sourceLabel ? ` · ${goal.sourceLabel}` : ''} · prazo {formatDate(goal.targetDate)}
           </p>
         </div>
         <Badge
@@ -192,20 +197,24 @@ function GoalCard({ goal, onOpen }: { readonly goal: Goal; readonly onOpen: () =
 
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between gap-2 text-caption text-ink-muted">
-          <span>
-            {goal.progressRule === 'ALLOCATIONS' ? 'Progresso por alocações' : 'Patrimônio líquido'}
+          <span>{QUALITY_LABELS[goal.quality] ?? goal.quality}</span>
+          <span className="numeric font-semibold text-ink">
+            {available ? formatPercent(goal.percentage) : '—'}
           </span>
-          <span className="numeric font-semibold text-ink">{formatPercent(goal.percentage)}</span>
         </div>
         <div
           role="progressbar"
           aria-label={`Progresso de ${goal.name}`}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-valuenow={Number(goal.percentage)}
+          aria-valuenow={percentage ?? 0}
+          aria-valuetext={available ? undefined : 'Progresso indisponível'}
           className="h-2.5 overflow-hidden rounded-pill bg-surface-muted"
         >
-          <div className="h-full rounded-pill bg-primary" style={{ width: `${percentage}%` }} />
+          <div
+            className="h-full rounded-pill bg-primary"
+            style={{ width: `${percentage ?? 0}%` }}
+          />
         </div>
       </div>
 
@@ -213,24 +222,34 @@ function GoalCard({ goal, onOpen }: { readonly goal: Goal; readonly onOpen: () =
         <div>
           <dt className="text-ink-muted">Alvo</dt>
           <dd className="numeric mt-0.5 font-semibold text-ink">
-            {formatMoney(goal.targetAmount)}
+            <MoneyText value={goal.targetAmount} label={`Alvo de ${goal.name}`} />
           </dd>
         </div>
         <div>
-          <dt className="text-ink-muted">Atual</dt>
+          <dt className="text-ink-muted">Guardado</dt>
           <dd className="numeric mt-0.5 font-semibold text-ink">
-            {formatMoney(goal.currentValue)}
+            <MoneyText value={goal.currentValue} label={`Guardado de ${goal.name}`} />
           </dd>
         </div>
         <div>
-          <dt className="text-ink-muted">Restante</dt>
+          <dt className="text-ink-muted">Falta</dt>
           <dd className="numeric mt-0.5 font-semibold text-ink">
-            {formatMoney(goal.remainingAmount)}
+            <MoneyText value={goal.remainingAmount} label={`Restante de ${goal.name}`} />
           </dd>
         </div>
       </dl>
-      {Number(goal.unallocatedAmount) > 0 ? (
-        <p className="text-caption text-warning">A alocar: {formatMoney(goal.unallocatedAmount)}</p>
+
+      {goal.negativeBalance ? (
+        <p className="text-caption text-warning">A fonte está com saldo negativo.</p>
+      ) : null}
+      {goal.monthlyAmount != null ? (
+        <p className="text-caption text-ink-muted">
+          <MoneyText value={goal.monthlyAmount} label={`Parcela mensal de ${goal.name}`} /> por mês
+          até o prazo.
+        </p>
+      ) : null}
+      {goal.migrationNotice ? (
+        <p className="text-caption text-warning">Há uma conversão para revisar no detalhe.</p>
       ) : null}
 
       <button

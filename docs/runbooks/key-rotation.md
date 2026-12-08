@@ -55,6 +55,9 @@ código 0 se não houver falhas. O job:
   `manual_asset_liability`, `wealth_snapshot`, `wealth_snapshot_item`,
   `financial_goal`, `goal_allocation`,
   `goal_progress_snapshot` e `idempotency_key.response_body`);
+- na F20, `financial_goal` inclui também `manual_amount_enc` (`manual_amount`) e
+  `frozen_amount_enc` (`frozen_amount`), além de `name`, `description`, `notes` e
+  `target_amount`;
 - na F04, inclui também `transaction.provider_category_enc`
   (`provider_category`), `categorization_rule.name_enc` (`name`),
   `categorization_rule.matcher_value_enc` (`matcher_value`) e

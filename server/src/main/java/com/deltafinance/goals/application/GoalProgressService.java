@@ -2,13 +2,8 @@ package com.deltafinance.goals.application;
 
 import com.deltafinance.accounts.application.AccountQueryService;
 import com.deltafinance.accounts.application.AccountView;
-import com.deltafinance.goals.domain.AllocationMode;
-import com.deltafinance.goals.domain.AllocationSourceType;
 import com.deltafinance.goals.domain.FinancialGoal;
-import com.deltafinance.goals.domain.FinancialGoalRepository;
-import com.deltafinance.goals.domain.GoalAllocation;
-import com.deltafinance.goals.domain.GoalAllocationRepository;
-import com.deltafinance.goals.domain.GoalProgressRule;
+import com.deltafinance.goals.domain.GoalSourceType;
 import com.deltafinance.goals.domain.GoalStatus;
 import com.deltafinance.investments.application.InvestmentHoldingView;
 import com.deltafinance.investments.application.InvestmentQueryService;
@@ -17,215 +12,289 @@ import com.deltafinance.shared.errors.NotFoundException;
 import com.deltafinance.shared.errors.ValidationException;
 import com.deltafinance.shared.money.Money;
 import com.deltafinance.shared.time.Clock;
-import com.deltafinance.wealth.application.ManualItemView;
-import com.deltafinance.wealth.application.WealthService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 /**
- * Cálculo de progresso, resíduo, saldo não alocado e capacidade das fontes.
+ * Cálculo autoritativo do progresso de uma meta com fonte exclusiva.
  *
- * <p>Regras:
- *
- * <ul>
- *   <li>{@code FIXED_AMOUNT} é exato; {@code PERCENTAGE} usa {@code floor(valor-alvo × percentual ÷
- *       100, 2)} e o resíduo fica na última alocação percentual;
- *   <li>o excesso é permitido, mas o percentual é limitado a 100;
- *   <li>percentuais abaixo de 100% deixam saldo não alocado visível e não redistribuído;
- *   <li>a soma das alocações de uma mesma fonte entre metas não pode exceder o saldo da fonte;
- *   <li>metas de patrimônio líquido usam a visão patrimonial atual.
- * </ul>
+ * <p>Conta de saldo e posição em BRL usam a totalidade do saldo observado. A meta manual usa a
+ * quantia informada pelo titular. Zero conhecido é diferente de valor indisponível; valores
+ * negativos conhecidos produzem zero guardado com indicação própria. Nenhuma quantia é
+ * redistribuída entre metas.
  */
 @Service
 public class GoalProgressService {
 
-  private static final BigDecimal HUNDRED = new BigDecimal("100");
-  private static final BigDecimal ZERO = Money.scaled(BigDecimal.ZERO);
-  private static final String TABLE = "financial_goal";
+  public static final String TABLE = "financial_goal";
+  public static final String MANUAL_AMOUNT_COLUMN = "manual_amount";
+  public static final String FROZEN_AMOUNT_COLUMN = "frozen_amount";
 
-  private final FinancialGoalRepository goalRepository;
-  private final GoalAllocationRepository allocationRepository;
+  private static final BigDecimal HUNDRED = new BigDecimal("100");
+  private static final Set<String> BALANCE_ACCOUNT_TYPES = Set.of("BANK", "CASH", "WALLET");
+  private static final int STALE_DAYS = 30;
+
   private final AccountQueryService accountQueryService;
   private final InvestmentQueryService investmentQueryService;
-  private final WealthService wealthService;
   private final EncryptedValueReader encryptedValueReader;
   private final Clock clock;
 
   public GoalProgressService(
-      FinancialGoalRepository goalRepository,
-      GoalAllocationRepository allocationRepository,
       AccountQueryService accountQueryService,
       InvestmentQueryService investmentQueryService,
-      WealthService wealthService,
       EncryptedValueReader encryptedValueReader,
       Clock clock) {
-    this.goalRepository = goalRepository;
-    this.allocationRepository = allocationRepository;
     this.accountQueryService = accountQueryService;
     this.investmentQueryService = investmentQueryService;
-    this.wealthService = wealthService;
     this.encryptedValueReader = encryptedValueReader;
     this.clock = clock;
   }
 
-  public record AllocationContribution(
-      GoalAllocation allocation, BigDecimal contribution, boolean capacityExceeded) {}
+  /** Qualidade explícita do valor exibido; nunca confundir ausência com zero. */
+  public enum Quality {
+    AVAILABLE,
+    STALE,
+    FROZEN,
+    UNAVAILABLE
+  }
 
   public record Evaluation(
       BigDecimal currentValue,
       BigDecimal percentage,
       BigDecimal remaining,
-      BigDecimal unallocated,
-      BigDecimal excess,
-      List<AllocationContribution> contributions) {}
+      Quality quality,
+      LocalDate referenceDate,
+      boolean negativeBalance) {
 
-  public Evaluation evaluate(UUID userId, FinancialGoal goal, List<GoalAllocation> allocations) {
-    BigDecimal target = targetAmount(goal);
-    List<AllocationContribution> contributions =
-        contributionsForProgress(userId, goal, target, allocations);
-    BigDecimal current;
-    BigDecimal unallocated;
-
-    if (goal.getProgressRule() == GoalProgressRule.NET_WORTH) {
-      current = nonNegative(parse(wealthService.overview(userId).netWorth()));
-      unallocated = nonNegative(target.subtract(current));
-      contributions = List.of();
-    } else {
-      current = sum(contributions);
-      unallocated = nonNegative(target.subtract(current));
+    public boolean available() {
+      return currentValue != null;
     }
 
-    BigDecimal percentage = percentage(current, target);
-    BigDecimal remaining = nonNegative(target.subtract(current));
-    BigDecimal excess = nonNegative(current.subtract(target));
-    return new Evaluation(
-        scale(current), percentage, remaining, unallocated, excess, contributions);
+    public static Evaluation unavailable() {
+      return new Evaluation(null, null, null, Quality.UNAVAILABLE, null, false);
+    }
   }
 
-  /** Contribuições calculadas na ordem das alocações, com resíduo na última percentual. */
-  public List<AllocationContribution> contributions(
-      BigDecimal target, List<GoalAllocation> allocations) {
-    List<GoalAllocation> ordered =
-        allocations.stream()
-            .sorted(
-                java.util.Comparator.comparingInt(GoalAllocation::getOrdinal)
-                    .thenComparing(GoalAllocation::getId))
-            .toList();
-    List<GoalAllocation> percentages =
-        ordered.stream()
-            .filter(allocation -> allocation.getAllocationMode() == AllocationMode.PERCENTAGE)
-            .toList();
-    BigDecimal totalRatio =
-        percentages.stream()
-            .map(GoalAllocation::getAllocationRatio)
-            .filter(Objects::nonNull)
-            .reduce(BigDecimal.ZERO, BigDecimal::add);
-    BigDecimal totalPercentageValue = target.multiply(totalRatio).setScale(2, RoundingMode.FLOOR);
+  /** Fontes do titular carregadas em lote para evitar uma consulta por meta na listagem. */
+  public record SourceContext(
+      Map<UUID, AccountView> accounts, Map<UUID, InvestmentHoldingView> holdings) {
 
-    List<AllocationContribution> result = new ArrayList<>();
-    BigDecimal accumulatedPercentage = ZERO;
-    int percentageIndex = 0;
-    for (GoalAllocation allocation : ordered) {
-      BigDecimal contribution;
-      if (allocation.getAllocationMode() == AllocationMode.FIXED_AMOUNT) {
-        contribution = allocationAmount(allocation);
-      } else {
-        percentageIndex++;
-        if (percentageIndex == percentages.size()) {
-          contribution = totalPercentageValue.subtract(accumulatedPercentage);
-        } else {
-          contribution =
-              target.multiply(allocation.getAllocationRatio()).setScale(2, RoundingMode.FLOOR);
-        }
-        accumulatedPercentage = accumulatedPercentage.add(contribution);
-      }
-      result.add(new AllocationContribution(allocation, scale(contribution), false));
+    public static SourceContext empty() {
+      return new SourceContext(Map.of(), Map.of());
     }
-    return result;
+  }
+
+  public SourceContext sourceContext(UUID userId) {
+    Map<UUID, AccountView> accounts = new HashMap<>();
+    for (AccountView account : accountQueryService.list(userId)) {
+      accounts.put(account.id(), account);
+    }
+    Map<UUID, InvestmentHoldingView> holdings = new HashMap<>();
+    for (InvestmentHoldingView holding : investmentQueryService.holdings(userId, "ALL", null)) {
+      holdings.put(holding.id(), holding);
+    }
+    return new SourceContext(accounts, holdings);
+  }
+
+  public Evaluation evaluate(UUID userId, FinancialGoal goal, SourceContext context) {
+    if (goal.isFrozen()) {
+      return frozen(goal);
+    }
+    if (goal.getSourceType() == null) {
+      return Evaluation.unavailable();
+    }
+    return switch (goal.getSourceType()) {
+      case MANUAL -> manual(goal);
+      case ACCOUNT -> account(goal, context);
+      case INVESTMENT -> investment(goal, context);
+    };
+  }
+
+  public Evaluation evaluate(UUID userId, FinancialGoal goal) {
+    return evaluate(userId, goal, sourceContext(userId));
+  }
+
+  private Evaluation frozen(FinancialGoal goal) {
+    if (goal.getFrozenAmountEnc() == null) {
+      return Evaluation.unavailable();
+    }
+    Optional<BigDecimal> frozen =
+        encryptedValueReader.tryReadMoney(
+            goal.getUserId(), TABLE, FROZEN_AMOUNT_COLUMN, goal.getId(), goal.getFrozenAmountEnc());
+    if (frozen.isEmpty()) {
+      return Evaluation.unavailable();
+    }
+    BigDecimal current = nonNegative(frozen.get());
+    BigDecimal target = targetAmount(goal);
+    return new Evaluation(
+        current,
+        percentage(current, target),
+        nonNegative(target.subtract(current)),
+        Quality.FROZEN,
+        goal.getFrozenAt(),
+        false);
+  }
+
+  private Evaluation manual(FinancialGoal goal) {
+    if (goal.getManualAmountEnc() == null) {
+      return Evaluation.unavailable();
+    }
+    Optional<BigDecimal> amount =
+        encryptedValueReader.tryReadMoney(
+            goal.getUserId(), TABLE, MANUAL_AMOUNT_COLUMN, goal.getId(), goal.getManualAmountEnc());
+    if (amount.isEmpty()) {
+      return Evaluation.unavailable();
+    }
+    BigDecimal target = targetAmount(goal);
+    BigDecimal current = nonNegative(amount.get());
+    return new Evaluation(
+        current,
+        percentage(current, target),
+        nonNegative(target.subtract(current)),
+        Quality.AVAILABLE,
+        null,
+        amount.get().signum() < 0);
+  }
+
+  private Evaluation account(FinancialGoal goal, SourceContext context) {
+    AccountView account = context.accounts().get(goal.getSourceId());
+    if (account == null || !isEligibleAccount(account)) {
+      return Evaluation.unavailable();
+    }
+    BigDecimal balance = parse(account.currentBalance());
+    if (balance == null) {
+      return Evaluation.unavailable();
+    }
+    LocalDate referenceDate = date(account.balanceReferenceAt());
+    Quality quality =
+        isStale(account.balanceFreshnessState(), referenceDate) ? Quality.STALE : Quality.AVAILABLE;
+    return evaluation(goal, balance, quality, referenceDate);
+  }
+
+  private Evaluation investment(FinancialGoal goal, SourceContext context) {
+    InvestmentHoldingView holding = context.holdings().get(goal.getSourceId());
+    if (holding == null || !isEligibleHolding(holding)) {
+      return Evaluation.unavailable();
+    }
+    BigDecimal balance = parse(holding.balance());
+    if (balance == null) {
+      return Evaluation.unavailable();
+    }
+    Quality quality = holding.stale() ? Quality.STALE : Quality.AVAILABLE;
+    return evaluation(goal, balance, quality, holding.referenceDate());
+  }
+
+  private Evaluation evaluation(
+      FinancialGoal goal, BigDecimal observed, Quality quality, LocalDate referenceDate) {
+    BigDecimal target = targetAmount(goal);
+    BigDecimal current = nonNegative(observed);
+    return new Evaluation(
+        current,
+        percentage(current, target),
+        nonNegative(target.subtract(current)),
+        quality,
+        referenceDate,
+        observed.signum() < 0);
+  }
+
+  private static boolean isEligibleAccount(AccountView account) {
+    return "ACTIVE".equals(account.status())
+        && account.type() != null
+        && BALANCE_ACCOUNT_TYPES.contains(account.type())
+        && "BRL".equalsIgnoreCase(account.currency());
+  }
+
+  private static boolean isEligibleHolding(InvestmentHoldingView holding) {
+    return "ACTIVE".equals(holding.status())
+        && holding.unavailableAt() == null
+        && "BRL".equalsIgnoreCase(holding.currency());
+  }
+
+  private boolean isStale(String freshnessState, LocalDate referenceDate) {
+    if ("POSSIBLY_OUTDATED".equals(freshnessState)) {
+      return true;
+    }
+    return referenceDate != null && referenceDate.isBefore(clock.today().minusDays(STALE_DAYS));
   }
 
   /**
-   * Contribuições efetivas para o progresso.
+   * Valida existência, titularidade e elegibilidade da fonte antes de associá-la.
    *
-   * <p>Cada saldo é consumido na ordem das alocações e reservado primeiro para metas mais antigas,
-   * de modo que o mesmo saldo não seja contado integralmente em várias metas.
+   * <p>Recurso de outro titular produz {@link NotFoundException}; fonte própria inelegível produz
+   * erro de validação. Nenhuma mensagem contém nome ou valor.
    */
-  public List<AllocationContribution> contributionsForProgress(
-      UUID userId, FinancialGoal goal, BigDecimal target, List<GoalAllocation> allocations) {
-    List<AllocationContribution> planned = contributions(target, allocations);
-    Map<SourceKey, BigDecimal> remaining = new LinkedHashMap<>();
-    List<AllocationContribution> result = new ArrayList<>();
-    for (AllocationContribution contribution : planned) {
-      GoalAllocation allocation = contribution.allocation();
-      BigDecimal value = contribution.contribution();
-      boolean capacityExceeded = false;
-      if (allocation.getSourceType() != AllocationSourceType.MANUAL
-          && allocation.getSourceId() != null) {
-        SourceKey key = new SourceKey(allocation.getSourceType(), allocation.getSourceId());
-        BigDecimal available =
-            remaining.computeIfAbsent(
-                key,
-                ignored ->
-                    nonNegative(
-                        sourceBalanceOrDefault(userId, key)
-                            .subtract(reservedForEarlierGoals(userId, goal, key))));
-        capacityExceeded = value.compareTo(available) > 0;
-        if (allocation.getAllocationMode() != AllocationMode.FIXED_AMOUNT) {
-          // Percentual se ajusta ao saldo disponível; valor fixo exige ajuste explícito.
-          value = value.min(available).max(ZERO);
+  public void validateSource(UUID userId, GoalSourceType sourceType, UUID sourceId) {
+    if (sourceType == GoalSourceType.MANUAL) {
+      if (sourceId != null) {
+        throw new ValidationException(
+            "sourceId", "Valor manual não aceita identificador de fonte.");
+      }
+      return;
+    }
+    if (sourceId == null) {
+      throw new ValidationException("sourceId", "Informe a fonte da meta.");
+    }
+    if (sourceType == GoalSourceType.ACCOUNT) {
+      AccountView account = accountQueryService.get(userId, sourceId);
+      if (!isEligibleAccount(account) || blank(account.currentBalance())) {
+        throw new ValidationException(
+            "sourceId", "A conta precisa estar ativa, ser de saldo e usar BRL.");
+      }
+      return;
+    }
+    InvestmentHoldingView holding = investmentQueryService.holding(userId, sourceId);
+    if (!isEligibleHolding(holding) || blank(holding.balance())) {
+      throw new ValidationException(
+          "sourceId", "A posição precisa estar ativa, disponível e usar BRL.");
+    }
+  }
+
+  public BigDecimal targetAmount(FinancialGoal goal) {
+    return decryptRequired(goal, "target_amount", goal.getTargetAmountEnc());
+  }
+
+  public BigDecimal manualAmount(FinancialGoal goal) {
+    return decryptRequired(goal, MANUAL_AMOUNT_COLUMN, goal.getManualAmountEnc());
+  }
+
+  public String sourceLabel(FinancialGoal goal, SourceContext context) {
+    if (goal.getSourceType() == null) {
+      return "Fonte não informada";
+    }
+    return switch (goal.getSourceType()) {
+      case MANUAL -> "Valor manual";
+      case ACCOUNT -> {
+        AccountView account = context.accounts().get(goal.getSourceId());
+        if (account == null) {
+          yield "Fonte indisponível";
         }
-        remaining.put(key, available.subtract(value));
-      }
-      result.add(new AllocationContribution(allocation, scale(value), capacityExceeded));
-    }
-    return result;
-  }
-
-  private BigDecimal reservedForEarlierGoals(UUID userId, FinancialGoal current, SourceKey key) {
-    BigDecimal reserved = ZERO;
-    for (FinancialGoal other : goalRepository.findByUserIdOrderByCreatedAtDesc(userId)) {
-      if (other.getId().equals(current.getId())
-          || other.getProgressRule() == GoalProgressRule.NET_WORTH
-          || other.getCreatedAt() == null
-          || current.getCreatedAt() == null
-          || other.getCreatedAt().isAfter(current.getCreatedAt())
-          || (other.getCreatedAt().equals(current.getCreatedAt())
-              && other.getId().compareTo(current.getId()) >= 0)) {
-        continue;
-      }
-      List<GoalAllocation> otherAllocations =
-          allocationRepository.findByUserIdAndGoalIdOrderByOrdinalAscIdAsc(userId, other.getId());
-      if (otherAllocations.isEmpty()) {
-        continue;
-      }
-      BigDecimal target = targetAmount(other);
-      for (AllocationContribution contribution : contributions(target, otherAllocations)) {
-        GoalAllocation allocation = contribution.allocation();
-        if (allocation.getSourceType() == key.sourceType()
-            && Objects.equals(allocation.getSourceId(), key.sourceId())) {
-          reserved = reserved.add(contribution.contribution());
+        if (!blank(account.alias())) {
+          yield account.alias();
         }
+        yield blank(account.institutionName()) ? "Conta" : account.institutionName();
       }
-    }
-    return reserved;
+      case INVESTMENT -> {
+        InvestmentHoldingView holding = context.holdings().get(goal.getSourceId());
+        if (holding == null) {
+          yield "Fonte indisponível";
+        }
+        String name = blank(holding.name()) ? "Investimento" : holding.name();
+        yield blank(holding.code()) ? name : name + " (" + holding.code() + ")";
+      }
+    };
   }
 
-  private BigDecimal sourceBalanceOrDefault(UUID userId, SourceKey key) {
-    try {
-      return sourceBalance(userId, key);
-    } catch (RuntimeException exception) {
-      return ZERO;
-    }
-  }
-
-  public GoalStatus effectiveStatus(FinancialGoal goal, BigDecimal percentage) {
+  public GoalStatus effectiveStatus(FinancialGoal goal, Evaluation evaluation, BigDecimal target) {
     if (goal.getStatus() == GoalStatus.PAUSED) {
       return GoalStatus.PAUSED;
     }
@@ -235,7 +304,7 @@ public class GoalProgressService {
     if (goal.getChangedAt() != null) {
       return GoalStatus.CHANGED;
     }
-    if (percentage.compareTo(HUNDRED) >= 0) {
+    if (evaluation.available() && evaluation.currentValue().compareTo(target) >= 0) {
       return GoalStatus.ACHIEVED;
     }
     if (goal.getTargetDate() != null && goal.getTargetDate().isBefore(clock.today())) {
@@ -245,189 +314,81 @@ public class GoalProgressService {
   }
 
   /**
-   * Garante que as alocações de uma fonte não excedem o saldo disponível, somando todas as metas.
+   * Parcela mensal do que falta, contando meses civis inclusivos até o prazo.
    *
-   * <p>Fontes {@code MANUAL} não têm saldo associado e não participam desta checagem.
+   * <p>É nula sem prazo vigente, para meta congelada, para progresso indisponível e para prazo
+   * vencido. Meta já atingida com prazo vigente devolve zero.
    */
-  public void validateSourceCapacity(
-      UUID userId, UUID excludingGoalId, BigDecimal target, List<GoalAllocation> allocations) {
-    Map<SourceKey, BigDecimal> required = new LinkedHashMap<>();
-    for (AllocationContribution contribution : contributions(target, allocations)) {
-      GoalAllocation allocation = contribution.allocation();
-      if (allocation.getSourceType() == AllocationSourceType.MANUAL) {
-        continue;
-      }
-      required.merge(
-          new SourceKey(allocation.getSourceType(), allocation.getSourceId()),
-          contribution.contribution(),
-          BigDecimal::add);
+  public BigDecimal monthlyAmount(
+      Evaluation evaluation, BigDecimal target, LocalDate targetDate, GoalStatus status) {
+    if (status == GoalStatus.PAUSED
+        || status == GoalStatus.ARCHIVED
+        || targetDate == null
+        || !evaluation.available()) {
+      return null;
     }
-
-    for (Map.Entry<SourceKey, BigDecimal> entry : required.entrySet()) {
-      SourceKey key = entry.getKey();
-      if (key.sourceId() == null) {
-        throw new ValidationException("allocations", "Informe a fonte da alocação.");
-      }
-      BigDecimal balance = sourceBalance(userId, key);
-      BigDecimal reserved = reservedFromOtherGoals(userId, excludingGoalId, key);
-      if (reserved.add(entry.getValue()).compareTo(balance) > 0) {
-        throw new ValidationException(
-            "allocations",
-            "A soma das alocações da fonte excede o saldo disponível de " + format(balance) + ".");
-      }
+    LocalDate today = clock.today();
+    if (targetDate.isBefore(today)) {
+      return null;
     }
+    BigDecimal remaining = nonNegative(target.subtract(evaluation.currentValue()));
+    if (remaining.signum() == 0) {
+      return Money.scaled(BigDecimal.ZERO);
+    }
+    long months = ChronoUnit.MONTHS.between(YearMonth.from(today), YearMonth.from(targetDate)) + 1;
+    if (months <= 0) {
+      return null;
+    }
+    return Money.scaled(remaining.divide(BigDecimal.valueOf(months), 2, RoundingMode.CEILING));
   }
 
-  public BigDecimal targetAmount(FinancialGoal goal) {
-    return decryptAmount(
-        goal.getUserId(), goal.getId(), TABLE, "target_amount", goal.getTargetAmountEnc());
-  }
-
-  private BigDecimal reservedFromOtherGoals(UUID userId, UUID excludingGoalId, SourceKey key) {
-    BigDecimal total = ZERO;
-    for (FinancialGoal other : goalRepository.findByUserIdOrderByCreatedAtDesc(userId)) {
-      if (other.getId().equals(excludingGoalId)
-          || other.getProgressRule() == GoalProgressRule.NET_WORTH) {
-        continue;
-      }
-      List<GoalAllocation> otherAllocations =
-          allocationRepository.findByUserIdAndGoalIdOrderByOrdinalAscIdAsc(userId, other.getId());
-      if (otherAllocations.isEmpty()) {
-        continue;
-      }
-      BigDecimal target = targetAmount(other);
-      for (AllocationContribution contribution : contributions(target, otherAllocations)) {
-        GoalAllocation allocation = contribution.allocation();
-        if (allocation.getSourceType() == key.sourceType()
-            && Objects.equals(allocation.getSourceId(), key.sourceId())) {
-          total = total.add(contribution.contribution());
-        }
-      }
+  private BigDecimal decryptRequired(FinancialGoal goal, String column, byte[] ciphertext) {
+    if (ciphertext == null) {
+      throw new NotFoundException();
     }
-    return total;
+    String value =
+        encryptedValueReader.read(goal.getUserId(), TABLE, column, goal.getId(), ciphertext);
+    if (blank(value)) {
+      throw new NotFoundException();
+    }
+    return Money.scaled(new BigDecimal(value));
   }
 
-  /** Nome legível da fonte de uma alocação, para rastreabilidade na interface. */
-  public String sourceName(UUID userId, GoalAllocation allocation) {
+  private LocalDate date(Instant instant) {
+    return instant == null ? null : LocalDate.ofInstant(instant, clock.zone());
+  }
+
+  private static BigDecimal parse(String value) {
+    if (blank(value)) {
+      return null;
+    }
     try {
-      return switch (allocation.getSourceType()) {
-        case MANUAL -> "Valor manual";
-        case ACCOUNT -> {
-          AccountView account = accountQueryService.get(userId, allocation.getSourceId());
-          yield account.alias() != null && !account.alias().isBlank()
-              ? account.alias()
-              : account.institutionName() != null && !account.institutionName().isBlank()
-                  ? account.institutionName()
-                  : account.id().toString();
-        }
-        case INVESTMENT -> {
-          InvestmentHoldingView holding =
-              investmentQueryService.holding(userId, allocation.getSourceId());
-          String name =
-              holding.name() == null || holding.name().isBlank() ? "Investimento" : holding.name();
-          yield holding.code() == null || holding.code().isBlank()
-              ? name
-              : name + " (" + holding.code() + ")";
-        }
-        case MANUAL_ASSET ->
-            wealthService.getManual(userId, allocation.getSourceId()).description();
-      };
-    } catch (RuntimeException exception) {
-      // Nome é informativo; a fonte ausente continua sinalizada pela API.
+      return new BigDecimal(value.trim());
+    } catch (NumberFormatException invalid) {
       return null;
     }
   }
 
-  private BigDecimal sourceBalance(UUID userId, SourceKey key) {
-    try {
-      return switch (key.sourceType()) {
-        case ACCOUNT -> {
-          AccountView account = accountQueryService.get(userId, key.sourceId());
-          if (account.currency() != null && !"BRL".equalsIgnoreCase(account.currency())) {
-            throw new ValidationException(
-                "allocations", "Contas em moeda diferente de BRL não podem compor metas.");
-          }
-          if (account.currentBalance() == null || account.currentBalance().isBlank()) {
-            throw new ValidationException("allocations", "Saldo da fonte não informado.");
-          }
-          yield parse(account.currentBalance());
-        }
-        case INVESTMENT -> {
-          InvestmentHoldingView holding = investmentQueryService.holding(userId, key.sourceId());
-          if (holding.currency() != null && !"BRL".equalsIgnoreCase(holding.currency())) {
-            throw new ValidationException(
-                "allocations", "Investimentos em moeda diferente de BRL não podem compor metas.");
-          }
-          if (holding.balance() == null || holding.balance().isBlank()) {
-            throw new ValidationException("allocations", "Valor da fonte não disponível.");
-          }
-          yield parse(holding.balance());
-        }
-        case MANUAL_ASSET -> {
-          ManualItemView item = wealthService.getManual(userId, key.sourceId());
-          if (!"ASSET".equals(item.kind())) {
-            throw new ValidationException(
-                "allocations", "Tipo da fonte não corresponde à alocação.");
-          }
-          yield parse(item.referenceValue());
-        }
-        default -> ZERO;
-      };
-    } catch (NotFoundException exception) {
-      throw new ValidationException("allocations", "Fonte não encontrada.");
-    }
+  private static boolean blank(String value) {
+    return value == null || value.isBlank();
   }
 
-  private BigDecimal allocationAmount(GoalAllocation allocation) {
-    return decryptAmount(
-        allocation.getUserId(),
-        allocation.getId(),
-        "goal_allocation",
-        "allocated_amount",
-        allocation.getAllocatedAmountEnc());
-  }
-
-  private BigDecimal decryptAmount(
-      UUID userId, UUID recordId, String table, String column, byte[] ciphertext) {
-    try {
-      return encryptedValueReader.readMoneyOrZero(userId, table, column, recordId, ciphertext);
-    } catch (RuntimeException unreadable) {
-      return ZERO;
-    }
-  }
-
-  private static BigDecimal parse(String value) {
-    return Money.scaled(new BigDecimal(value));
-  }
-
-  private static BigDecimal percentage(BigDecimal current, BigDecimal denominator) {
-    if (denominator.signum() <= 0) {
-      return ZERO;
+  private static BigDecimal percentage(BigDecimal current, BigDecimal target) {
+    if (target == null || target.signum() <= 0) {
+      return Money.scaled(BigDecimal.ZERO);
     }
     return current
         .multiply(HUNDRED)
-        .divide(denominator, 2, RoundingMode.HALF_EVEN)
-        .max(ZERO)
+        .divide(target, 2, RoundingMode.HALF_EVEN)
+        .max(BigDecimal.ZERO)
         .min(HUNDRED);
   }
 
-  private static BigDecimal sum(List<AllocationContribution> contributions) {
-    return contributions.stream()
-        .map(AllocationContribution::contribution)
-        .reduce(ZERO, BigDecimal::add);
-  }
-
-  private static BigDecimal nonNegative(BigDecimal value) {
-    return value.signum() < 0 ? ZERO : scale(value);
-  }
-
-  private static BigDecimal scale(BigDecimal value) {
-    return Money.scaled(value);
+  static BigDecimal nonNegative(BigDecimal value) {
+    return value.signum() < 0 ? Money.scaled(BigDecimal.ZERO) : Money.scaled(value);
   }
 
   static String format(BigDecimal value) {
-    return scale(value).toPlainString();
+    return value == null ? null : Money.plain(value);
   }
-
-  private record SourceKey(AllocationSourceType sourceType, UUID sourceId) {}
 }
