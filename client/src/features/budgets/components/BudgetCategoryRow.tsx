@@ -1,14 +1,18 @@
+import { Link } from 'react-router'
+
 import type { BudgetGroup } from '@/lib/api/finance'
 import { formatMoney, formatPercent, plural } from '@/lib/format'
+import { transactionsPath } from '@/lib/transaction-links'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 
 export interface BudgetCategoryRowProps {
   readonly group: BudgetGroup
+  /** Mês de referência, preservado no link para Transações. */
+  readonly month: string
   readonly onEdit: (group: BudgetGroup) => void
-  readonly onOpenEntries: (group: BudgetGroup) => void
-  readonly onOpenExclusions: (group: BudgetGroup) => void
 }
 
 const BAND_LABELS: Record<string, string> = {
@@ -18,12 +22,7 @@ const BAND_LABELS: Record<string, string> = {
 }
 
 /** Linha compacta de uma categoria; um único fato por lugar e sem explicar o mesmo valor duas vezes. */
-export function BudgetCategoryRow({
-  group,
-  onEdit,
-  onOpenEntries,
-  onOpenExclusions,
-}: BudgetCategoryRowProps) {
+export function BudgetCategoryRow({ group, month, onEdit }: BudgetCategoryRowProps) {
   const hasLimit = group.limit != null
   const spent = group.spent == null ? null : formatMoney(group.spent)
   const limit = group.limit == null ? null : formatMoney(group.limit)
@@ -33,6 +32,14 @@ export function BudgetCategoryRow({
   const barWidth = percentage == null ? 0 : Math.min(100, Math.max(0, percentage))
   const actionLabel = hasLimit ? 'Editar limite' : 'Definir limite'
   const accessibleTarget = group.scope === 'GENERAL' ? 'do mês inteiro' : `de ${group.categoryName}`
+  // A composição do Orçamento é a própria lista de Transações do recorte: um caminho só.
+  const slice = {
+    month,
+    categoryId: group.scope === 'CATEGORY' ? group.categoryId : undefined,
+    uncategorized: group.scope === 'UNCATEGORIZED',
+  }
+  const entriesHref = transactionsPath(slice)
+  const exclusionsHref = transactionsPath({ ...slice, excludedFromAnalysis: true })
 
   return (
     <article className="rounded-card border border-line bg-surface p-4">
@@ -107,19 +114,21 @@ export function BudgetCategoryRow({
 
       {group.spent != null ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => onOpenEntries(group)}
-            aria-label={`Ver composição ${accessibleTarget}`}
+          <Link
+            to={entriesHref}
+            className={buttonVariants({ size: 'sm', variant: 'ghost' })}
+            aria-label={`Ver lançamentos ${accessibleTarget}`}
           >
-            Ver composição
-          </Button>
+            Ver lançamentos
+          </Link>
           {group.excludedCount != null && group.excludedCount > 0 ? (
-            <Button type="button" size="sm" variant="ghost" onClick={() => onOpenExclusions(group)}>
+            <Link
+              to={exclusionsHref}
+              className={buttonVariants({ size: 'sm', variant: 'ghost' })}
+              aria-label={`${plural(group.excludedCount, 'lançamento fora do gasto', 'lançamentos fora do gasto')} ${accessibleTarget}`}
+            >
               {plural(group.excludedCount, 'lançamento fora do gasto', 'lançamentos fora do gasto')}
-            </Button>
+            </Link>
           ) : null}
         </div>
       ) : null}

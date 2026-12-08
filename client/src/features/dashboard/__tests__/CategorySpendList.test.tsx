@@ -1,6 +1,5 @@
 import { screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import type { DashboardCategory, DashboardFilters } from '@/features/dashboard/api'
 import { CategorySpendList } from '@/features/dashboard/components/CategorySpendList'
@@ -23,7 +22,7 @@ const CATEGORIES: DashboardCategory[] = [
   },
 ]
 
-function renderList(filters: DashboardFilters = {}, onOpenMultiAccount = vi.fn()) {
+function renderList(filters: DashboardFilters = {}) {
   renderWithProviders(
     <ValueVisibilityProvider namespace="category-list-test">
       <CategorySpendList
@@ -34,11 +33,9 @@ function renderList(filters: DashboardFilters = {}, onOpenMultiAccount = vi.fn()
         periodEnd="2026-11-30"
         filters={filters}
         coverage="COMPLETE"
-        onOpenMultiAccount={onOpenMultiAccount}
       />
     </ValueVisibilityProvider>,
   )
-  return onOpenMultiAccount
 }
 
 describe('CategorySpendList', () => {
@@ -66,10 +63,13 @@ describe('CategorySpendList', () => {
     )
   })
 
-  it('abre o detalhe local identificado quando há várias contas', async () => {
-    const onOpen = renderList({ accountIds: ['acc-1', 'acc-2'] })
-    await userEvent.click(screen.getByRole('button', { name: /Alimentação/ }))
-    expect(onOpen).toHaveBeenCalledWith(CATEGORIES[0])
+  it('mantém o link por categoria com várias contas, sem conta no filtro', () => {
+    renderList({ accountIds: ['acc-1', 'acc-2'] })
+    expect(screen.getByRole('link', { name: /Alimentação/ })).toHaveAttribute(
+      'href',
+      '/transactions?month=2026-11&categoryId=cat-food',
+    )
+    expect(screen.queryByRole('button', { name: /Alimentação/ })).not.toBeInTheDocument()
   })
 
   it('explica o vazio sem inventar gastos', () => {
@@ -83,7 +83,6 @@ describe('CategorySpendList', () => {
           periodEnd="2026-11-30"
           filters={{}}
           coverage="COMPLETE"
-          onOpenMultiAccount={() => undefined}
         />
       </ValueVisibilityProvider>,
     )

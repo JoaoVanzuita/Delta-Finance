@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   budgetsApi,
   categoriesApi,
-  type BudgetEntry,
   type BudgetLimitList,
   type BudgetMonth,
   type BudgetQuality,
@@ -63,32 +62,6 @@ function month(overrides: Partial<BudgetMonth> = {}): BudgetMonth {
     quality: COMPLETE,
     ...overrides,
   }
-}
-
-const ENTRY: BudgetEntry = {
-  lineId: 'line-1',
-  sourceType: 'TRANSACTION',
-  sourceId: 'tx-1',
-  transactionId: 'tx-1',
-  invoiceId: null,
-  itemId: null,
-  paymentId: null,
-  occurredOn: '2026-11-02',
-  analysisDate: '2026-11-02',
-  analysisDateSource: 'POSTED' as const,
-  description: 'Compra 100',
-  origin: 'MANUAL',
-  sourceCategoryId: 'cat-food',
-  allocatedCategoryId: 'cat-food',
-  originalAmount: '-100.00',
-  originalCurrency: 'BRL',
-  contribution: '100.00',
-  purchaseId: null,
-  received: null,
-  acceptedAgainstPurchase: null,
-  appliedToMonth: null,
-  unappliedAmount: null,
-  reasonCode: null,
 }
 
 describe('BudgetsPage', () => {
@@ -342,7 +315,10 @@ describe('BudgetsPage', () => {
     expect(screen.getByText('80% do limite')).toBeInTheDocument()
     expect(screen.getByText('Perto do limite')).toBeInTheDocument()
     expect(screen.getByText(/^Restante/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Ver composição/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Ver lançamentos/ })).toHaveAttribute(
+      'href',
+      '/transactions?month=2026-11',
+    )
     expect(screen.queryByText('0% utilizado')).not.toBeInTheDocument()
   })
 
@@ -471,7 +447,7 @@ describe('BudgetsPage', () => {
     await waitFor(() => expect(budgetsApi.month).toHaveBeenCalled())
   })
 
-  it('restaura o drawer e o foco a partir da URL de retorno', async () => {
+  it('leva a categoria do Orçamento à lista de Transações do mesmo recorte', async () => {
     vi.spyOn(budgetsApi, 'month').mockResolvedValue({
       month: month({
         categories: [
@@ -493,76 +469,35 @@ describe('BudgetsPage', () => {
       }),
       revision: 'rev-1',
     })
-    vi.spyOn(budgetsApi, 'entries').mockResolvedValue({
-      items: [ENTRY],
-      hasMore: false,
-      nextCursor: null,
-    })
 
-    renderWithProviders(<BudgetsPage />, {
-      route:
-        '/budgets?month=2026-11&drawer=contributions&scope=CATEGORY&categoryId=cat-food&focusLineId=line-1',
-    })
+    renderWithProviders(<BudgetsPage />, { route: '/budgets?month=2026-11' })
 
-    const link = await screen.findByRole('link', { name: 'Abrir lançamento Compra 100' })
-    await waitFor(() => expect(link).toHaveFocus())
-    expect(link.getAttribute('href')).toContain('returnTo=')
-    expect(link.getAttribute('href')).toContain('focusLineId%3Dline-1')
-    expect(link.getAttribute('href')).toContain('pages%3D1')
+    const entries = await screen.findByRole('link', { name: 'Ver lançamentos de Alimentação' })
+    expect(entries).toHaveAttribute('href', '/transactions?month=2026-11&categoryId=cat-food')
+    expect(
+      screen.getByRole('link', { name: '1 lançamento fora do gasto de Alimentação' }),
+    ).toHaveAttribute(
+      'href',
+      '/transactions?month=2026-11&categoryId=cat-food&excludedFromAnalysis=true',
+    )
+    // A composição com paginação própria não existe mais: nada de drawer na tela.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('recarrega páginas até restaurar a linha focada', async () => {
+  it('preserva o mês no link do mês inteiro e ignora o drawer antigo da URL', async () => {
     vi.spyOn(budgetsApi, 'month').mockResolvedValue({
-      month: month({
-        categories: [
-          {
-            scope: 'CATEGORY',
-            categoryId: 'cat-food',
-            categoryName: 'Alimentação',
-            canSetLimit: true,
-            limitVersion: null,
-            limitWriteToken: null,
-            spent: '140.00',
-            limit: null,
-            remaining: null,
-            percentage: null,
-            band: null,
-            excludedCount: 1,
-          },
-        ],
-      }),
+      month: month({ general: { ...month().general, spent: '120.00' } }),
       revision: 'rev-1',
-    })
-    const entries = vi.spyOn(budgetsApi, 'entries').mockImplementation(async (_month, query) => {
-      if (!query.cursor) {
-        return { items: [ENTRY], hasMore: true, nextCursor: 'cursor-2' }
-      }
-      return {
-        items: [
-          {
-            ...ENTRY,
-            lineId: 'line-2',
-            sourceId: 'tx-2',
-            transactionId: 'tx-2',
-            description: 'Compra 200',
-            contribution: '200.00',
-            originalAmount: '-200.00',
-          },
-        ],
-        hasMore: false,
-        nextCursor: null,
-      }
     })
 
     renderWithProviders(<BudgetsPage />, {
-      route:
-        '/budgets?month=2026-11&drawer=contributions&scope=CATEGORY&categoryId=cat-food&pages=2&focusLineId=line-2',
+      route: '/budgets?month=2026-11&drawer=contributions&scope=GENERAL&focusLineId=line-1',
     })
 
-    const link = await screen.findByRole('link', { name: 'Abrir lançamento Compra 200' })
-    await waitFor(() => expect(link).toHaveFocus())
-    expect(entries).toHaveBeenCalledTimes(2)
-    expect(link.getAttribute('href')).toContain('pages%3D2')
+    expect(
+      await screen.findByRole('link', { name: 'Ver lançamentos do mês inteiro' }),
+    ).toHaveAttribute('href', '/transactions?month=2026-11')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 

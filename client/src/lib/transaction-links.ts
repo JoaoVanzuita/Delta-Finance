@@ -19,6 +19,14 @@ export interface TransactionSlice {
   readonly month?: string | null
   /** Recorte de lançamentos sem categoria, mutuamente exclusivo com `categoryId`. */
   readonly uncategorized?: boolean
+  /** Restringe a lançamentos fora do gasto, como a composição do Orçamento. */
+  readonly excludedFromAnalysis?: boolean
+  /** Início da janela, para recortes que não usam o mês civil. */
+  readonly from?: string | null
+  /** Fim da janela, para recortes que não usam o mês civil. */
+  readonly to?: string | null
+  /** Natureza do lançamento: `DEBIT`, `CREDIT` ou outra aceita pela lista. */
+  readonly type?: string | null
 }
 
 /** Parâmetros de `/transactions` para o recorte, na ordem fixa da URL. */
@@ -32,6 +40,10 @@ export function transactionSliceParams(slice: TransactionSlice): URLSearchParams
   }
   if (slice.tagId) params.set('tagId', slice.tagId)
   if (slice.accountId) params.set('accountId', slice.accountId)
+  if (slice.excludedFromAnalysis) params.set('excludedFromAnalysis', 'true')
+  if (slice.from) params.set('from', slice.from)
+  if (slice.to) params.set('to', slice.to)
+  if (slice.type) params.set('type', slice.type)
   return params
 }
 

@@ -30,11 +30,11 @@ Os caminhos partem da raiz do repositório. Cada área começa com testes que re
 
 **Entrega verificável:** partir de "Ver lançamentos" no Orçamento e de um total no Início e chegar à lista filtrada, com o mesmo total do recorte e os dois drawers removidos.
 
-- [ ] T010 [P] [US2] Cobrir o construtor em teste de tabela: categoria e mês, tag, conta, mês preservado entre rotas e recorte sem filtros. Usar `client/src/lib/__tests__/transaction-links.test.ts`.
-- [ ] T011 [US2] Trocar `BudgetEntriesDrawer` pelo link em `client/src/features/budgets/pages/BudgetsPage.tsx` e `client/src/features/budgets/components/BudgetCategoryRow.tsx`, remover `client/src/features/budgets/components/BudgetEntriesDrawer.tsx` e `client/src/features/budgets/__tests__/BudgetEntriesDrawer.test.tsx`, e atualizar `client/src/features/budgets/__tests__/BudgetCategoryRow.test.tsx`.
-- [ ] T012 [US2] Trocar os drawers de drill-down pelo mesmo link em `client/src/features/dashboard/pages/DashboardPage.tsx`, `client/src/features/dashboard/components/CategorySpendList.tsx` e `client/src/features/dashboard/components/MonthResultCard.tsx`, e remover `DashboardDrillDownDrawer.tsx`, `DashboardCategoryDrawer.tsx` e `client/src/features/dashboard/__tests__/DashboardDrillDownDrawer.test.tsx`.
-- [ ] T013 [P] [US2] Retirar de `client/src/lib/query-keys.ts` e `client/src/lib/invalidation.ts` as chaves que ficarem sem consumidor com a remoção dos drawers, sem tocar nas chaves usadas por Transações, Início e Orçamento.
-- [ ] T014 [US2] Cobrir em `client/e2e/budgets.spec.ts` e `client/e2e/dashboard.spec.ts` o caminho do total até a lista, conferindo que o total da barra da F08 é igual ao total que originou o clique e que a navegação preserva o mês.
+- [X] T010 [P] [US2] Cobrir o construtor em teste de tabela: categoria e mês, tag, conta, mês preservado entre rotas e recorte sem filtros. Usar `client/src/lib/__tests__/transaction-links.test.ts`.
+- [X] T011 [US2] Trocar `BudgetEntriesDrawer` pelo link em `client/src/features/budgets/pages/BudgetsPage.tsx` e `client/src/features/budgets/components/BudgetCategoryRow.tsx`, remover `client/src/features/budgets/components/BudgetEntriesDrawer.tsx` e `client/src/features/budgets/__tests__/BudgetEntriesDrawer.test.tsx`, e atualizar `client/src/features/budgets/__tests__/BudgetCategoryRow.test.tsx`.
+- [X] T012 [US2] Trocar os drawers de drill-down pelo mesmo link em `client/src/features/dashboard/pages/DashboardPage.tsx`, `client/src/features/dashboard/components/CategorySpendList.tsx` e `client/src/features/dashboard/components/MonthResultCard.tsx`, e remover `DashboardDrillDownDrawer.tsx`, `DashboardCategoryDrawer.tsx` e `client/src/features/dashboard/__tests__/DashboardDrillDownDrawer.test.tsx`.
+- [X] T013 [P] [US2] Retirar de `client/src/lib/query-keys.ts` e `client/src/lib/invalidation.ts` as chaves que ficarem sem consumidor com a remoção dos drawers, sem tocar nas chaves usadas por Transações, Início e Orçamento.
+- [X] T014 [US2] Cobrir em `client/e2e/budgets.spec.ts` e `client/e2e/dashboard.spec.ts` o caminho do total até a lista, conferindo que o total da barra da F08 é igual ao total que originou o clique e que a navegação preserva o mês.
 
 ## Fase 5 — US7 · Investimentos sem a aba Aportes (P3)
 

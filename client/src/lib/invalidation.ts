@@ -20,7 +20,6 @@ export async function invalidateDashboard(queryClient: QueryClient): Promise<voi
     invalidate(queryClient, queryKeys.dashboardTimeseries),
     invalidate(queryClient, queryKeys.dashboardEntries),
     invalidate(queryClient, queryKeys.budgets),
-    invalidate(queryClient, queryKeys.budgetEntriesPrefix),
     // Proventos de conta são lidos dos lançamentos, da categoria e da marcação da conta.
     invalidate(queryClient, queryKeys.investments),
     // Contas fixas leem o extrato e a fatura: nenhuma decisão ou candidato antigo sobrevive.
@@ -33,7 +32,6 @@ export async function invalidateDashboard(queryClient: QueryClient): Promise<voi
 export async function invalidateBudgetViews(queryClient: QueryClient): Promise<void> {
   await Promise.all([
     invalidate(queryClient, queryKeys.budgets),
-    invalidate(queryClient, queryKeys.budgetEntriesPrefix),
     invalidate(queryClient, queryKeys.dashboardSummary),
     invalidate(queryClient, queryKeys.dashboardCategories),
     invalidate(queryClient, queryKeys.dashboardTimeseries),

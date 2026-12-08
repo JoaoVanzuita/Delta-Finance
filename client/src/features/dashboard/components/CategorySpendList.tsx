@@ -17,7 +17,6 @@ interface CategorySpendListProps {
   readonly periodEnd: string
   readonly filters: DashboardFilters
   readonly coverage?: 'COMPLETE' | 'PARTIAL' | 'UNKNOWN' | null
-  readonly onOpenMultiAccount: (category: DashboardCategory) => void
 }
 
 function nameOf(category: DashboardCategory): string {
@@ -35,8 +34,9 @@ function sorted(categories: readonly DashboardCategory[]): DashboardCategory[] {
 /**
  * Gastos do mês por categoria, em lista ordenada com barra horizontal.
  *
- * A largura da barra é apenas desenho; o valor vem do servidor. Uma conta é reproduzida na URL;
- * várias contas não cabem no filtro da lista e abrem o detalhe local do recorte.
+ * A largura da barra é apenas desenho; o valor vem do servidor. Cada categoria é um link para a
+ * lista de Transações do mesmo recorte — a lista é o único detalhe, não existe drawer próprio. A
+ * conta entra no link quando o filtro tem exatamente uma, porque a lista aceita uma conta por vez.
  */
 export function CategorySpendList({
   categories,
@@ -46,7 +46,6 @@ export function CategorySpendList({
   periodEnd,
   filters,
   coverage,
-  onOpenMultiAccount,
 }: CategorySpendListProps) {
   const { hidden } = useValueVisibility()
   const items = sorted(categories)
@@ -55,7 +54,6 @@ export function CategorySpendList({
   const multipleAccounts = accountIds.length > 1
 
   function hrefFor(category: DashboardCategory): string | null {
-    if (multipleAccounts) return null
     const params = new URLSearchParams()
     if (monthly) {
       params.set('month', month)
@@ -168,22 +166,12 @@ export function CategorySpendList({
           )
           return (
             <li key={category.categoryId}>
-              {href ? (
-                <Link
-                  to={href}
-                  className="flex min-h-16 items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
-                >
-                  {content}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onOpenMultiAccount(category)}
-                  className="flex min-h-16 w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
-                >
-                  {content}
-                </button>
-              )}
+              <Link
+                to={href ?? monthHref}
+                className="flex min-h-16 items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+              >
+                {content}
+              </Link>
             </li>
           )
         })}

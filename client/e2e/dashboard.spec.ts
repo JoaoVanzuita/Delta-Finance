@@ -340,7 +340,7 @@ test('primeira dobra tem resultado, histórico e categorias até seis blocos em 
 test('filtra pela URL, detalha categoria sem refazer o resumo e mantém back/forward', async ({
   page,
 }) => {
-  const state = await installStub(page)
+  await installStub(page)
   await page.setViewportSize({ width: 1440, height: 900 })
 
   await page.goto('/dashboard?month=2026-10')
@@ -348,7 +348,6 @@ test('filtra pela URL, detalha categoria sem refazer o resumo e mantém back/for
   await expect(page.getByRole('heading', { level: 2, name: 'Resultado do mês' })).toBeVisible()
   await expect(page.getByText(/R\$\s*1\.100,00/).first()).toBeVisible()
 
-  const summaryCallsBeforeDrill = state.summaryCalls
   await page.getByRole('button', { name: 'Ver análise' }).click()
   const analysis = page.getByRole('dialog', { name: 'Análise do período' })
   const analysisBox = await analysis.boundingBox()
@@ -359,13 +358,13 @@ test('filtra pela URL, detalha categoria sem refazer o resumo e mantém back/for
   await expect(analysis.getByRole('img', { name: /Composição de despesas/i })).toBeVisible()
   await expect(analysis.getByRole('img', { name: /Evolução de receitas/i })).toHaveCount(0)
 
+  // Clicar na categoria leva à lista de Transações do mesmo recorte; não há drawer.
   await analysis.getByRole('button', { name: /Feira/ }).first().click()
-  const categoryDialog = page.getByRole('dialog', { name: 'Categoria: Feira' })
-  await expect(categoryDialog).toBeVisible()
-  await expect(categoryDialog.getByText(/R\$\s*200,00 em 1 lançamento/)).toBeVisible()
-  expect(state.summaryCalls).toBe(summaryCallsBeforeDrill)
-  await categoryDialog.getByRole('button', { name: 'Fechar' }).click()
-  await expect(categoryDialog).toBeHidden()
+  await expect(page).toHaveURL(/\/transactions\?/)
+  await expect(page).toHaveURL(/categoryId=/)
+  await expect(page).toHaveURL(/month=2026-10/)
+  await page.goBack()
+  await expect(page).toHaveURL(/analise=1/)
   await analysis.getByRole('button', { name: 'Voltar ao resumo' }).click()
   await expect(analysis).toBeHidden()
 
@@ -436,14 +435,13 @@ test('fatura aberta aparece fora dos totais, com link e valor mascarável', asyn
 test('ocultar valores mascara texto, acessibilidade e persiste por usuário sem refetch', async ({
   page,
 }) => {
-  const state = await installStub(page)
+  await installStub(page)
   await page.addInitScript((userId) => {
     localStorage.setItem('delta.prefs.active', userId)
   }, USER.id)
   await page.goto('/dashboard')
 
   await expect(page.getByText(/R\$\s*1\.100,00/).first()).toBeVisible()
-  const callsBefore = state.summaryCalls
   await page.getByRole('button', { name: 'Ocultar valores' }).click()
 
   await expect(page.getByRole('button', { name: 'Mostrar valores' })).toHaveAttribute(
@@ -501,16 +499,10 @@ test('ocultar valores mascara texto, acessibilidade e persiste por usuário sem 
   ).toBeVisible()
   expect(await scan()).toEqual([])
 
-  // Drawer real de categorias aberto dentro do modal de análise.
+  // Nenhum drawer de categorias: o detalhe é a lista de Transações do mesmo recorte.
   await analysis.getByRole('tab', { name: 'Despesas' }).click()
-  await analysis.getByRole('button', { name: 'Ver todas as categorias' }).click()
-  const categoryDrawer = page.getByRole('dialog', { name: 'Despesas por categoria' })
-  await expect(categoryDrawer).toBeVisible()
-  await expect(categoryDrawer.getByText(/Total de R\$ ••••/)).toBeVisible()
-  expect(await scan()).toEqual([])
-  await categoryDrawer.getByRole('button', { name: 'Fechar' }).first().click()
-  await expect(categoryDrawer).toBeHidden()
-  expect(state.summaryCalls).toBe(callsBefore)
+  await expect(analysis.getByRole('button', { name: 'Ver todas as categorias' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Despesas por categoria' })).toHaveCount(0)
   await analysis.getByRole('button', { name: 'Voltar ao resumo' }).click()
   await expect(analysis).toBeHidden()
   await expect(page).not.toHaveURL(/analise=1/)

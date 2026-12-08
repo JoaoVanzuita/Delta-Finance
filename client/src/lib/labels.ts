@@ -27,6 +27,9 @@ export const RESERVED_BALANCE_TREATMENT_LABEL = USER_TERMS.reservedBalanceTreatm
 export const TECHNICAL_DETAILS_LABEL = 'Detalhes técnicos'
 export const CATEGORY_PROVENANCE_LABEL = 'Proveniência da categoria'
 
+/** Grupo de lançamentos sem categoria na taxonomia pública. */
+export const UNCATEGORIZED_CATEGORY_ID = '00000000-0000-0000-0000-000000000000'
+
 /** Grupo público da fatura oficial sem compras locais (ADR-0016). */
 export const CARD_UNDETAILED_CATEGORY_ID = '00000000-0000-0000-0000-00000000ca7d'
 export const CARD_UNDETAILED_CATEGORY_NAME = 'Cartão sem detalhamento'

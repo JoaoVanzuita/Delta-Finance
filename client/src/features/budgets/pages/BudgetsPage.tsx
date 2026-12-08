@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Calculator } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 
 import {
   budgetsApi,
@@ -9,33 +9,25 @@ import {
   type BudgetGroup,
   type BudgetLimit,
   type BudgetMonth,
-  type BudgetScope,
-  type BudgetEntryView,
 } from '@/lib/api/finance'
 import { ApiError } from '@/lib/api/problem'
 import { formatCivilMonth, formatDateTime, formatMoney, formatPercent } from '@/lib/format'
 import { invalidateBudgetViews } from '@/lib/invalidation'
 import { useMonthParam } from '@/lib/month/useMonthParam'
+import { transactionsPath } from '@/lib/transaction-links'
 import { MonthStepper } from '@/components/ui/month-stepper'
 import { queryKeys } from '@/lib/query-keys'
 
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 
 import { BudgetCategoryRow } from '../components/BudgetCategoryRow'
-import { BudgetEntriesDrawer } from '../components/BudgetEntriesDrawer'
 import { BudgetLimitEditor, type BudgetEditorTarget } from '../components/BudgetLimitEditor'
-
-interface DrawerState {
-  readonly scope: BudgetScope
-  readonly categoryId?: string
-  readonly view: BudgetEntryView
-  readonly targetName: string
-}
 
 function summaryLine(group: BudgetGroup | undefined) {
   if (!group) {
@@ -81,7 +73,6 @@ function groupFromLimit(
 
 /** Orçamento mensal por categoria com limite geral independente. */
 export function BudgetsPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
   const queryClient = useQueryClient()
   const { month, setMonth } = useMonthParam()
   const [message, setMessage] = useState<string | null>(null)
@@ -125,7 +116,6 @@ export function BudgetsPage() {
   }, [month, queryClient])
 
   const data: BudgetMonth | undefined = monthQuery.data?.month
-  const revision = monthQuery.data?.revision ?? undefined
   const general = data?.general
   const groups = data?.categories ?? []
   const summary = summaryLine(general)
@@ -148,43 +138,8 @@ export function BudgetsPage() {
   )
   const editorGroups = data ? [data.general, ...data.categories] : recoveredGroups
 
-  const drawerViewParam = searchParams.get('drawer')
-  const drawerScopeParam = searchParams.get('scope')
-  const drawerCategoryId = searchParams.get('categoryId') ?? undefined
-  const focusLineId = searchParams.get('focusLineId') ?? undefined
-  const requestedPages = Number(searchParams.get('pages'))
-  const initialPages =
-    Number.isInteger(requestedPages) && requestedPages > 1 ? requestedPages : undefined
-  const drawer: DrawerState | null = (() => {
-    if (
-      !data ||
-      (drawerViewParam !== 'contributions' && drawerViewParam !== 'exclusions') ||
-      (drawerScopeParam !== 'GENERAL' &&
-        drawerScopeParam !== 'CATEGORY' &&
-        drawerScopeParam !== 'UNCATEGORIZED')
-    ) {
-      return null
-    }
-    const scope = drawerScopeParam as BudgetScope
-    const group =
-      scope === 'GENERAL'
-        ? data.general
-        : [data.general, ...data.categories].find(
-            (candidate) =>
-              candidate.scope === scope &&
-              (scope === 'UNCATEGORIZED' || candidate.categoryId === drawerCategoryId),
-          )
-    if (!group) return null
-    return {
-      scope,
-      categoryId: scope === 'CATEGORY' ? drawerCategoryId : undefined,
-      view: drawerViewParam === 'exclusions' ? 'EXCLUSIONS' : 'CONTRIBUTIONS',
-      targetName: group.categoryName,
-    }
-  })()
-
   function changeMonth(next: string) {
-    setMonth(next, ['drawer', 'scope', 'categoryId', 'focusLineId', 'pages'])
+    setMonth(next)
   }
 
   function openEditor(target: BudgetGroup | null) {
@@ -194,44 +149,6 @@ export function BudgetsPage() {
         ? { scope: 'GENERAL' }
         : { scope: 'CATEGORY', categoryId: target.categoryId ?? undefined },
     )
-  }
-
-  function openDrawer(group: BudgetGroup, view: BudgetEntryView) {
-    const next = new URLSearchParams(searchParams)
-    next.set('month', month)
-    next.set('drawer', view === 'EXCLUSIONS' ? 'exclusions' : 'contributions')
-    next.set(
-      'scope',
-      group.scope === 'UNCATEGORIZED'
-        ? 'UNCATEGORIZED'
-        : group.scope === 'GENERAL'
-          ? 'GENERAL'
-          : 'CATEGORY',
-    )
-    if (group.scope === 'CATEGORY' && group.categoryId) {
-      next.set('categoryId', group.categoryId)
-    } else {
-      next.delete('categoryId')
-    }
-    next.delete('focusLineId')
-    next.delete('pages')
-    setSearchParams(next, { replace: false })
-  }
-
-  function closeDrawer() {
-    const next = new URLSearchParams(searchParams)
-    next.delete('drawer')
-    next.delete('scope')
-    next.delete('categoryId')
-    next.delete('focusLineId')
-    next.delete('pages')
-    setSearchParams(next, { replace: true })
-  }
-
-  function clearFocusLine() {
-    const next = new URLSearchParams(searchParams)
-    next.delete('focusLineId')
-    setSearchParams(next, { replace: true })
   }
 
   async function saved(successMessage: string) {
@@ -496,15 +413,13 @@ export function BudgetsPage() {
                   ) : null}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {general?.spent != null ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        aria-label="Ver composição do mês inteiro"
-                        onClick={() => general && openDrawer(general, 'CONTRIBUTIONS')}
+                      <Link
+                        to={transactionsPath({ month })}
+                        className={buttonVariants({ size: 'sm', variant: 'ghost' })}
+                        aria-label="Ver lançamentos do mês inteiro"
                       >
-                        Ver composição
-                      </Button>
+                        Ver lançamentos
+                      </Link>
                     ) : null}
                     <Button
                       type="button"
@@ -524,12 +439,7 @@ export function BudgetsPage() {
                   <ul className="grid gap-3 lg:grid-cols-2">
                     {groups.map((group) => (
                       <li key={`${group.scope}-${group.categoryId ?? 'none'}`}>
-                        <BudgetCategoryRow
-                          group={group}
-                          onEdit={openEditor}
-                          onOpenEntries={(selected) => openDrawer(selected, 'CONTRIBUTIONS')}
-                          onOpenExclusions={(selected) => openDrawer(selected, 'EXCLUSIONS')}
-                        />
+                        <BudgetCategoryRow group={group} month={month} onEdit={openEditor} />
                       </li>
                     ))}
                   </ul>
@@ -551,26 +461,6 @@ export function BudgetsPage() {
         onSaved={saved}
         onReloadTarget={reloadTarget}
       />
-
-      {drawer ? (
-        <BudgetEntriesDrawer
-          open
-          month={month}
-          revision={revision}
-          scope={drawer.scope}
-          categoryId={drawer.categoryId}
-          view={drawer.view}
-          targetName={drawer.targetName}
-          categoryNames={categoryNames}
-          focusLineId={focusLineId}
-          initialPages={initialPages}
-          onFocusHandled={clearFocusLine}
-          onClose={closeDrawer}
-          onReload={() => {
-            void monthQuery.refetch()
-          }}
-        />
-      ) : null}
 
       <span className="sr-only" aria-live="polite">
         {monthQuery.isSuccess ? `Orçamento de ${formatCivilMonth(month)} carregado.` : ''}

@@ -1,6 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { seedDb } from '../screenshots/db'
 
 const USER = {
   id: '11111111-1111-1111-1111-111111111111',
@@ -94,18 +93,12 @@ function initialNovember(): MonthState {
 interface StubState {
   months: Record<string, MonthState>
   writes: Array<{ path: string; precondition: string | null; body: unknown }>
-  entriesQueries: string[]
-}
-
-interface StubOptions {
-  pagedEntries?: boolean
 }
 
 async function installStub(
   page: Page,
   user = USER,
   months?: Record<string, MonthState>,
-  options: StubOptions = {},
 ): Promise<StubState> {
   const state: StubState = {
     months: months ?? {
@@ -122,7 +115,6 @@ async function installStub(
       },
     },
     writes: [],
-    entriesQueries: [],
   }
   await page
     .context()
@@ -297,134 +289,6 @@ async function installStub(
       const monthState = state.months[month]
       return json({ month, currency: 'BRL', items: monthState ? [monthState.general] : [] })
     }
-    const entriesMatch = path.match(/^\/budgets\/months\/([^/]+)\/entries$/)
-    if (entriesMatch) {
-      state.entriesQueries.push(url.search)
-      if (options.pagedEntries && url.searchParams.get('view') !== 'EXCLUSIONS') {
-        const cursor = url.searchParams.get('cursor')
-        if (!cursor) {
-          return json({
-            items: [
-              {
-                lineId: 'line-page-1',
-                sourceType: 'TRANSACTION',
-                sourceId: 'tx-page-1',
-                transactionId: 'tx-page-1',
-                occurredOn: '2026-11-02',
-                description: 'Primeira página',
-                sourceCategoryId: 'cat-food',
-                allocatedCategoryId: 'cat-food',
-                origin: 'MANUAL',
-                originalAmount: '-100.00',
-                originalCurrency: 'BRL',
-                contribution: '100.00',
-              },
-            ],
-            hasMore: true,
-            nextCursor: 'cursor-2',
-          })
-        }
-        return json({
-          items: [
-            {
-              lineId: 'line-page-2',
-              sourceType: 'TRANSACTION',
-              sourceId: 'tx-page-2',
-              transactionId: 'tx-page-2',
-              occurredOn: '2026-11-03',
-              description: 'Segunda página',
-              sourceCategoryId: 'cat-food',
-              allocatedCategoryId: 'cat-food',
-              origin: 'MANUAL',
-              originalAmount: '-200.00',
-              originalCurrency: 'BRL',
-              contribution: '200.00',
-            },
-          ],
-          hasMore: false,
-          nextCursor: null,
-        })
-      }
-      if (url.searchParams.get('view') === 'EXCLUSIONS') {
-        return json({
-          items: [
-            {
-              lineId: 'excl-pending',
-              sourceType: 'TRANSACTION',
-              sourceId: 'tx-pending',
-              transactionId: 'tx-pending',
-              occurredOn: '2026-11-05',
-              description: 'Compra pendente',
-              origin: 'MANUAL',
-              originalAmount: '-15.00',
-              originalCurrency: 'BRL',
-              reasonCode: 'PENDING_PURCHASE',
-            },
-            {
-              lineId: 'excl-usd',
-              sourceType: 'TRANSACTION',
-              sourceId: 'tx-usd',
-              transactionId: 'tx-usd',
-              occurredOn: '2026-11-06',
-              description: 'Compra em dólar',
-              origin: 'IMPORTED',
-              originalAmount: '-10.00',
-              originalCurrency: 'USD',
-              reasonCode: 'FOREIGN_CURRENCY',
-            },
-          ],
-          hasMore: false,
-        })
-      }
-      return json({
-        items: [
-          {
-            lineId: 'line-100',
-            sourceType: 'TRANSACTION',
-            sourceId: 'tx-100',
-            transactionId: 'tx-100',
-            occurredOn: '2026-11-02',
-            description: 'Compra 100',
-            sourceCategoryId: 'cat-food',
-            allocatedCategoryId: 'cat-food',
-            origin: 'MANUAL',
-            originalAmount: '-100.00',
-            originalCurrency: 'BRL',
-            contribution: '100.00',
-          },
-          {
-            lineId: 'line-60',
-            sourceType: 'TRANSACTION',
-            sourceId: 'tx-60',
-            transactionId: 'tx-60',
-            occurredOn: '2026-11-03',
-            description: 'Compra 60',
-            sourceCategoryId: 'cat-food',
-            allocatedCategoryId: 'cat-food',
-            origin: 'IMPORTED',
-            originalAmount: '-60.00',
-            originalCurrency: 'BRL',
-            contribution: '60.00',
-          },
-          {
-            lineId: 'line-20',
-            sourceType: 'TRANSACTION',
-            sourceId: 'tx-20',
-            transactionId: 'tx-20',
-            occurredOn: '2026-11-04',
-            description: 'Estorno 20',
-            sourceCategoryId: 'cat-food',
-            allocatedCategoryId: 'cat-food',
-            origin: 'MANUAL',
-            originalAmount: '20.00',
-            originalCurrency: 'BRL',
-            contribution: '-20.00',
-          },
-        ],
-        hasMore: false,
-      })
-    }
-
     const putMatch = path.match(/^\/budgets\/months\/([^/]+)\/limits\/categories\/([^/]+)$/)
     if (putMatch && request.method() === 'PUT') {
       const month = putMatch[1] ?? '2026-11'
@@ -464,7 +328,9 @@ for (const viewport of [
   { name: 'desktop', width: 1440, height: 900 },
   { name: 'celular', width: 390, height: 844 },
 ] as const) {
-  test(`orçamento por categoria, editor e composição — ${viewport.name}`, async ({ page }) => {
+  test(`orçamento por categoria, editor e link de lançamentos — ${viewport.name}`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     const state = await installStub(page)
     await page.goto('/budgets?month=2026-11')
@@ -482,17 +348,19 @@ for (const viewport of [
       .analyze()
     expect(accessibility.violations).toEqual([])
 
-    await page.getByRole('button', { name: 'Ver composição do mês inteiro' }).click()
-    await expect(page.getByRole('dialog', { name: /Composição/ })).toBeVisible()
-    const composition = page.getByRole('dialog', { name: /Composição/ })
-    await expect(composition.getByText('Compra 100')).toBeVisible()
-    await expect(composition.getByText('Alimentação').first()).toBeVisible()
-    await expect(composition.getByText('Carregar mais')).toHaveCount(0)
+    // A composição é a própria lista de Transações do recorte: um link, sem drawer.
     await expect(
-      composition.getByRole('link', { name: /Abrir lançamento/ }).first(),
-    ).toHaveAttribute('href', /transactionId=tx-100/)
-    expect(state.entriesQueries.some((query) => query.includes('expectedRevision='))).toBe(true)
-    await page.keyboard.press('Escape')
+      page.getByRole('link', { name: 'Ver lançamentos do mês inteiro' }),
+    ).toHaveAttribute('href', '/transactions?month=2026-11')
+    await expect(
+      page.getByRole('link', { name: 'Ver lançamentos de Alimentação' }),
+    ).toHaveAttribute('href', '/transactions?month=2026-11&categoryId=cat-food')
+    await expect(
+      page.getByRole('link', { name: '2 lançamentos fora do gasto de Alimentação' }),
+    ).toHaveAttribute(
+      'href',
+      '/transactions?month=2026-11&categoryId=cat-food&excludedFromAnalysis=true',
+    )
 
     await page.getByRole('button', { name: /Editar limite de Alimentação/ }).click()
     const dialog = page.getByRole('dialog')
@@ -508,21 +376,11 @@ for (const viewport of [
     expect(state.writes[0]?.precondition).toBe('token-cat-food')
     await expect(page.getByText(/R\$\s*500,00/).first()).toBeVisible()
 
-    await page.getByRole('button', { name: '2 lançamentos fora do gasto' }).click()
-    const exclusions = page.getByRole('dialog', {
-      name: /Lançamentos fora do gasto de Alimentação/,
-    })
-    await expect(exclusions.getByText('Compra pendente').first()).toBeVisible()
-    await expect(exclusions.getByText('Compra em dólar').first()).toBeVisible()
-    await expect(exclusions.getByText('Sem conversão para reais')).toBeVisible()
-    await expect(exclusions.getByText('2 lançamentos fora do gasto')).toHaveCount(0)
-    await expect(
-      exclusions.getByRole('link', { name: /Abrir lançamento/ }).first(),
-    ).toHaveAttribute('href', /transactionId=tx-pending/)
-    const exclusionsA11y = await new AxeBuilder({ page: page as never })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze()
-    expect(exclusionsA11y.violations).toEqual([])
+    // Clicar no link leva à lista com o mesmo recorte e preserva o mês.
+    await page.getByRole('link', { name: 'Ver lançamentos de Alimentação' }).click()
+    await expect(page).toHaveURL(/\/transactions\?month=2026-11&categoryId=cat-food/)
+    await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 }
 
@@ -556,65 +414,6 @@ for (const viewport of [
   })
 }
 
-for (const viewport of [
-  { name: 'desktop', width: 1440, height: 900 },
-  { name: 'celular', width: 390, height: 844 },
-] as const) {
-  test(`origem indisponível volta à composição com foco — ${viewport.name}`, async ({ page }) => {
-    await page.setViewportSize({ width: viewport.width, height: viewport.height })
-    await installStub(page)
-    await page.goto('/budgets?month=2026-11')
-    await page.getByRole('button', { name: 'Ver composição do mês inteiro' }).click()
-    const composition = page.getByRole('dialog', { name: /Composição/ })
-    await expect(composition.getByText('Compra 100')).toBeVisible()
-
-    const originLink = composition.getByRole('link', { name: /Abrir lançamento/ }).first()
-    await originLink.focus()
-    await page.keyboard.press('Enter')
-    await expect(page.getByText('Lançamento indisponível')).toBeVisible()
-    await page.getByRole('link', { name: 'Voltar à composição' }).click()
-
-    const restored = page.getByRole('dialog', { name: /Composição/ })
-    await expect(restored).toBeVisible()
-    await expect(restored.getByRole('link', { name: /Abrir lançamento/ }).first()).toBeFocused()
-  })
-}
-
-for (const viewport of [
-  { name: 'desktop', width: 1440, height: 900 },
-  { name: 'celular', width: 390, height: 844 },
-] as const) {
-  test(`origem em página posterior restaura páginas e foco — ${viewport.name}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: viewport.width, height: viewport.height })
-    const state = await installStub(page, USER, undefined, { pagedEntries: true })
-    await page.goto('/budgets?month=2026-11')
-    await page.getByRole('button', { name: 'Ver composição do mês inteiro' }).click()
-
-    const composition = page.getByRole('dialog', { name: /Composição/ })
-    await expect(composition.getByText('Primeira página')).toBeVisible()
-    await composition.getByRole('button', { name: 'Carregar mais' }).click()
-
-    const secondPage = composition.getByRole('link', {
-      name: /Abrir lançamento Segunda página/,
-    })
-    await expect(secondPage).toBeVisible()
-    await secondPage.click()
-    await expect(page.getByText('Lançamento indisponível')).toBeVisible()
-    await page.getByRole('link', { name: 'Voltar à composição' }).click()
-
-    const restored = page.getByRole('dialog', { name: /Composição/ })
-    await expect(restored.getByText('Segunda página')).toBeVisible()
-    await expect(
-      restored.getByRole('link', { name: /Abrir lançamento Segunda página/ }),
-    ).toBeFocused()
-    expect(
-      state.entriesQueries.filter((query) => query.includes('cursor=')).length,
-    ).toBeGreaterThan(0)
-  })
-}
-
 test('duas sessões não compartilham o orçamento', async ({ browser }) => {
   const aliceContext = await browser.newContext()
   const bobContext = await browser.newContext()
@@ -641,37 +440,17 @@ test('duas sessões não compartilham o orçamento', async ({ browser }) => {
   await bobContext.close()
 })
 
-test('trocar a competência fecha a composição e Voltar restaura a entrada', async ({ page }) => {
+test('trocar a competência não carrega filtro de categoria nem drawer', async ({ page }) => {
   await installStub(page)
   await page.goto('/budgets?month=2026-11')
-  await page.getByRole('button', { name: /Ver composição.*Alimentação/ }).click()
-  const composition = page.getByRole('dialog', { name: /Composição/ })
-  await expect(composition.getByText('Compra 100')).toBeVisible()
-  // Uma navegação de mês por URL pode acontecer enquanto o foco está no drawer.
-  const detailUrl = page.url()
-  await page.goto('/budgets?month=2026-12')
-  await expect(composition).toHaveCount(0)
-  await page.goBack()
-  await expect(page).toHaveURL(detailUrl)
-  await expect(composition.getByText('Compra 100')).toBeVisible()
-})
+  await expect(page.getByRole('link', { name: 'Ver lançamentos de Alimentação' })).toBeVisible()
 
-test('detalhe fora do mês da lista volta à linha da composição', async ({ page }) => {
-  await installStub(page)
-  const db = seedDb()
-  const entry = db.transactions[0]
-  if (!entry) throw new Error('Fixture de transação ausente')
-  await page.route('**/api/v1/transactions/tx-100', (route) =>
-    route.fulfill({ json: { ...entry, id: 'tx-100', postedOn: '2026-10-30' } }),
-  )
-  await page.goto('/budgets?month=2026-11')
-  await page.getByRole('button', { name: 'Ver composição do mês inteiro' }).click()
-  await page.getByRole('link', { name: /Abrir lançamento Compra 100/ }).click()
+  await page.getByRole('button', { name: /Próximo mês/ }).click()
+  await expect(page.getByRole('button', { name: /Escolher mês, dezembro de 2026/ })).toBeVisible()
+  await expect(page).toHaveURL(/month=2026-12/)
+  await expect(page).not.toHaveURL(/drawer=/)
+
+  await page.goBack()
   await expect(page).toHaveURL(/month=2026-11/)
-  const detail = page.getByRole('dialog', { name: 'Detalhes da transação' })
-  await expect(detail).toBeVisible()
-  await expect(detail.getByText('30/10/2026', { exact: false }).first()).toBeVisible()
-  await detail.getByRole('link', { name: 'Voltar à composição' }).click()
-  const restored = page.getByRole('dialog', { name: /Composição/ })
-  await expect(restored.getByRole('link', { name: /Abrir lançamento Compra 100/ })).toBeFocused()
+  await expect(page.getByRole('link', { name: 'Ver lançamentos do mês inteiro' })).toBeVisible()
 })

@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { BudgetGroup } from '@/lib/api/finance'
+import { renderWithProviders } from '@/test/render'
 
 import { BudgetCategoryRow } from '../components/BudgetCategoryRow'
 
@@ -23,26 +24,28 @@ const EXCEEDED: BudgetGroup = {
 
 describe('BudgetCategoryRow', () => {
   it('mostra gasto, limite, excesso e uma ocorrência de lançamento fora do gasto', () => {
-    render(
-      <BudgetCategoryRow
-        group={EXCEEDED}
-        onEdit={vi.fn()}
-        onOpenEntries={vi.fn()}
-        onOpenExclusions={vi.fn()}
-      />,
-    )
+    renderWithProviders(<BudgetCategoryRow group={EXCEEDED} month="2026-11" onEdit={vi.fn()} />)
 
     expect(screen.getByText('Gasto R$ 410,00 · Limite R$ 400,00')).toBeInTheDocument()
     expect(screen.getByText('102,5% do limite')).toBeInTheDocument()
     expect(screen.getByText('Acima do limite R$ 10,00')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '1 lançamento fora do gasto' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver lançamentos de Alimentação' })).toHaveAttribute(
+      'href',
+      '/transactions?month=2026-11&categoryId=cat-food',
+    )
+    expect(
+      screen.getByRole('link', { name: '1 lançamento fora do gasto de Alimentação' }),
+    ).toHaveAttribute(
+      'href',
+      '/transactions?month=2026-11&categoryId=cat-food&excludedFromAnalysis=true',
+    )
     expect(screen.queryByText('Limite ultrapassado')).not.toBeInTheDocument()
     expect(screen.queryByText('% das despesas')).not.toBeInTheDocument()
   })
 
   it('sem limite usa a ação Definir limite e não inventa percentual', async () => {
     const onEdit = vi.fn()
-    render(
+    renderWithProviders(
       <BudgetCategoryRow
         group={{
           ...EXCEEDED,
@@ -55,9 +58,8 @@ describe('BudgetCategoryRow', () => {
           band: null,
           excludedCount: 0,
         }}
+        month="2026-11"
         onEdit={onEdit}
-        onOpenEntries={vi.fn()}
-        onOpenExclusions={vi.fn()}
       />,
     )
 

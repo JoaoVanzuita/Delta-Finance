@@ -70,14 +70,6 @@ export const queryKeys = {
   budgets: ['budgets'] as const,
   budgetMonth: (month: string) => ['budgets', 'month', month] as const,
   budgetLimits: (month: string) => ['budgets', 'limits', month] as const,
-  budgetEntries: (
-    month: string,
-    scope: string,
-    categoryId: string,
-    view: string,
-    revision: string,
-  ) => ['budgets', 'entries', month, scope, categoryId, view, revision] as const,
-  budgetEntriesPrefix: ['budgets', 'entries'] as const,
 
   recurring: ['recurring'] as const,
   recurringSettings: ['recurring', 'settings'] as const,

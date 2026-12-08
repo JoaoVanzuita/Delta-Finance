@@ -277,10 +277,6 @@ function renderPage(route = '/dashboard') {
   )
 }
 
-function summaryCalls(mock: ReturnType<typeof stubApi>): number {
-  return mock.mock.calls.filter(([url]) => String(url).includes('/dashboard/summary')).length
-}
-
 afterEach(() => {
   vi.unstubAllGlobals()
   window.localStorage.clear()
@@ -484,145 +480,39 @@ describe('dashboard', () => {
     })
   })
 
-  it('abre drill-down por categoria sem refazer o resumo', async () => {
-    const fetchMock = stubApi()
+  it('leva a categoria do gráfico à lista de Transações do mesmo recorte', async () => {
+    stubApi()
     const user = userEvent.setup()
     renderPage()
 
     await user.click(await screen.findByRole('button', { name: 'Ver análise' }))
     await user.click(await screen.findByRole('tab', { name: 'Despesas' }))
-    const callsBefore = summaryCalls(fetchMock)
     await user.click(await screen.findByRole('button', { name: /Feira/ }))
 
     await waitFor(() => {
-      expect(screen.getByRole('dialog', { name: 'Categoria: Feira' })).toBeInTheDocument()
+      const location = screen.getByTestId('location').textContent ?? ''
+      expect(location).toContain('categoryId=cat-1')
+      expect(location).toContain('month=')
     })
-    const categoryDialog = screen.getByRole('dialog', { name: 'Categoria: Feira' })
-    expect(within(categoryDialog).getByText(/das despesas/)).toBeVisible()
-    expect(within(categoryDialog).getByText('Feira da semana')).toBeVisible()
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('categoryId=cat-1'))).toBe(
-      true,
-    )
-    expect(summaryCalls(fetchMock)).toBe(callsBefore)
+    // Sem drawer de composição: o detalhe é a própria lista.
+    expect(screen.queryByRole('dialog', { name: /Categoria:/ })).not.toBeInTheDocument()
   })
 
-  it('drawer de despesa mostra +50/−30, origem e detalhes sem repetir total', async () => {
-    stubApi({
-      entries: {
-        items: [
-          {
-            id: 'line-1',
-            lineId: 'line-1',
-            source: 'TRANSACTION',
-            sourceType: 'TRANSACTION',
-            sourceId: 'tx-1',
-            transactionId: 'tx-1',
-            origin: 'MANUAL',
-            occurredOn: '2026-10-03',
-            amount: '-50.00',
-            contribution: '50.00',
-            originalAmount: '-50.00',
-            originalCurrency: 'BRL',
-            description: 'Compra 50',
-            categoryId: 'cat-1',
-            allocatedCategoryId: 'cat-1',
-            sourceCategoryId: 'cat-1',
-          },
-          {
-            id: 'line-2',
-            lineId: 'line-2',
-            source: 'TRANSACTION',
-            sourceType: 'TRANSACTION',
-            sourceId: 'tx-2',
-            transactionId: 'tx-2',
-            origin: 'MANUAL',
-            occurredOn: '2026-10-04',
-            amount: '30.00',
-            contribution: '-30.00',
-            originalAmount: '30.00',
-            originalCurrency: 'BRL',
-            description: 'Estorno 30',
-            categoryId: 'cat-1',
-            allocatedCategoryId: 'cat-1',
-            sourceCategoryId: 'cat-1',
-            purchaseId: 'tx-1',
-            received: '50.00',
-            acceptedAgainstPurchase: '30.00',
-            appliedToMonth: '30.00',
-            unappliedAmount: '20.00',
-          },
-        ],
-        hasMore: false,
-      },
-    })
+  it('abre todas as categorias na lista, sem drawer de categorias', async () => {
+    stubApi()
     const user = userEvent.setup()
     renderPage()
 
     await user.click(await screen.findByRole('button', { name: 'Ver análise' }))
     await user.click(await screen.findByRole('tab', { name: 'Despesas' }))
-    await user.click(await screen.findByRole('button', { name: /Feira/ }))
-    const dialog = await screen.findByRole('dialog', { name: 'Categoria: Feira' })
+    await user.click(await screen.findByRole('button', { name: 'Ver todas as categorias' }))
 
-    expect(within(dialog).getByText('Compra 50')).toBeVisible()
-    expect(within(dialog).getByText('Estorno 30')).toBeVisible()
-    expect(within(dialog).getByText(/\+R\$\s*50,00/)).toBeVisible()
-    expect(within(dialog).getByText(/[−-]R\$\s*30,00/)).toBeVisible()
-    const details = within(dialog).getAllByText('Detalhes')
-    expect(details.length).toBeGreaterThanOrEqual(1)
-    await user.click(details[details.length - 1] as HTMLElement)
-    expect(within(dialog).getByText('Valor recebido')).toBeInTheDocument()
-    expect(within(dialog).getByText('Excedente')).toBeInTheDocument()
-    expect(within(dialog).queryByText(/total/i)).not.toBeInTheDocument()
-  })
-
-  it('recarrega indicador e primeira página após 409 na composição', async () => {
-    const fetchMock = stubApi({
-      contributionsConflict: true,
-      summaryRevisions: ['rev-1', 'rev-2'],
-      entries: {
-        items: [
-          {
-            id: 'line-1',
-            lineId: 'line-1',
-            source: 'TRANSACTION',
-            sourceType: 'TRANSACTION',
-            sourceId: 'tx-1',
-            transactionId: 'tx-1',
-            origin: 'MANUAL',
-            occurredOn: '2026-10-03',
-            amount: '-50.00',
-            contribution: '50.00',
-            originalAmount: '-50.00',
-            originalCurrency: 'BRL',
-            description: 'Compra 50',
-            categoryId: 'cat-1',
-            allocatedCategoryId: 'cat-1',
-            sourceCategoryId: 'cat-1',
-          },
-        ],
-        hasMore: false,
-      },
+    await waitFor(() => {
+      const location = screen.getByTestId('location').textContent ?? ''
+      expect(location).toContain('month=')
+      expect(location).not.toContain('categoryId=')
     })
-    const user = userEvent.setup()
-    renderPage()
-
-    await user.click(await screen.findByRole('button', { name: 'Ver análise' }))
-    await user.click(await screen.findByRole('tab', { name: 'Despesas' }))
-    await user.click(await screen.findByRole('button', { name: /Feira/ }))
-    expect(
-      await screen.findByText('Os lançamentos mudaram. Abra a composição atualizada.'),
-    ).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Abrir composição atualizada' }))
-
-    await waitFor(() => expect(summaryCalls(fetchMock)).toBeGreaterThanOrEqual(2))
-    expect(
-      await within(screen.getByRole('dialog', { name: 'Categoria: Feira' })).findByText(
-        'Compra 50',
-      ),
-    ).toBeVisible()
-    expect(
-      screen.queryByText('Os lançamentos mudaram. Abra a composição atualizada.'),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Despesas por categoria' })).not.toBeInTheDocument()
   })
 
   it('mantém filtros na URL, aplica período e permite remover chips', async () => {

@@ -128,13 +128,12 @@ describe('invalidação compartilhada', () => {
     }
   })
 
-  it('atualiza resumo, composição e dashboard ao gravar o limite', async () => {
+  it('atualiza resumo e dashboard ao gravar o limite', async () => {
     const { client, spy } = spyClient()
     await invalidateBudgetViews(client)
     const keys = invalidatedPrefixes(spy)
     for (const expected of [
       queryKeys.budgets,
-      queryKeys.budgetEntriesPrefix,
       queryKeys.dashboardSummary,
       queryKeys.dashboardCategories,
       queryKeys.dashboardTimeseries,
@@ -155,7 +154,6 @@ describe('invalidação compartilhada', () => {
     expect(keys.filter((key) => key === JSON.stringify(queryKeys.budgets)).length).toBeGreaterThan(
       3,
     )
-    expect(keys).toContain(JSON.stringify(queryKeys.budgetEntriesPrefix))
   })
 
   it('mantém o contador de Reconciliação atualizado após mutações do dashboard', async () => {

@@ -1,9 +1,9 @@
 import { accountsApi, categoriesApi, syncApi } from '@/lib/api/finance'
 import { useMemo, useState } from 'react'
 
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Eye, EyeOff, RefreshCw } from 'lucide-react'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,18 +17,12 @@ import {
   type DashboardPeriod,
 } from '@/features/dashboard/api'
 import type { ResultPeriodMode } from '@/features/dashboard/format'
-import type { CategoryDirection } from '@/features/dashboard/components/CategoryChart'
 import {
   DashboardLiveRegion,
   DashboardSection,
 } from '@/features/dashboard/components/DashboardAccessibility'
 import { DashboardAttention } from '@/features/dashboard/components/DashboardAttention'
 import { DashboardEmptyOnboarding } from '@/features/dashboard/components/DashboardEmptyOnboarding'
-import { DashboardCategoryDrawer } from '@/features/dashboard/components/DashboardCategoryDrawer'
-import {
-  DashboardDrillDownDrawer,
-  type DrillDescription,
-} from '@/features/dashboard/components/DashboardDrillDownDrawer'
 import { DashboardAnalysisDialog } from '@/features/dashboard/components/DashboardAnalysisDialog'
 import { CategorySpendList } from '@/features/dashboard/components/CategorySpendList'
 import { DashboardCurrentPositions } from '@/features/dashboard/components/DashboardCurrentPositions'
@@ -50,20 +44,15 @@ import {
   DashboardPartialError,
 } from '@/features/dashboard/components/DashboardStates'
 import { useValueVisibility, ValueVisibilityProvider } from '@/features/dashboard/visibility'
-import { categoryDisplayName, formatPeriodLabel } from '@/features/dashboard/format'
-import { formatCivilMonth, formatMoney, shiftCivilMonth, toFiniteNumber } from '@/lib/format'
+import { formatPeriodLabel } from '@/features/dashboard/format'
+import { formatCivilMonth, formatMoney, shiftCivilMonth } from '@/lib/format'
 import { FIRST_MONTH, lastCivilMonths, monthBounds, useMonthParam } from '@/lib/month/useMonthParam'
 import { dateRangeError } from '@/lib/filters'
+import { UNCATEGORIZED_CATEGORY_ID } from '@/lib/labels'
+import { transactionsPath } from '@/lib/transaction-links'
 import { queryKeys } from '@/lib/query-keys'
 
 import { ApiError } from '@/lib/api/problem'
-
-interface DrillDown {
-  readonly kind: 'category' | 'period'
-  readonly title: string
-  readonly filters: DashboardFiltersValue
-  readonly drill: DrillDescription
-}
 
 const PERIODS: readonly DashboardPeriod[] = ['WEEK', 'MONTH', 'YEAR']
 
@@ -159,6 +148,7 @@ function DashboardContent() {
   const queryClient = useQueryClient()
   const { hidden, toggle } = useValueVisibility()
   const reference = useMonthParam('dashboard')
+  const navigate = useNavigate()
   const visibleFilters = useMemo(() => filtersFromSearchParams(searchParams), [searchParams])
   const monthly = reference.mode === 'month'
   const filters = monthly ? { ...visibleFilters, ...monthBounds(reference.month) } : visibleFilters
@@ -182,11 +172,6 @@ function DashboardContent() {
 
   const analysisOpen = searchParams.get('analise') === '1'
   const [chartView, setChartView] = useState<ChartView>('evolution')
-  const [drillDown, setDrillDown] = useState<DrillDown | null>(null)
-  const [drillRevision, setDrillRevision] = useState<string | null>(null)
-  const [categoryDrawerOpen, setCategoryDrawerOpen] = useState(false)
-  const [categoryDrawerDirection, setCategoryDrawerDirection] =
-    useState<CategoryDirection>('EXPENSE')
 
   const summaryQuery = useQuery({
     queryKey: queryKeys.dashboardSummaryFor(filters),
@@ -201,10 +186,7 @@ function DashboardContent() {
   const incomeCategoriesQuery = useQuery({
     queryKey: queryKeys.dashboardCategoriesFor(filters, 'INCOME'),
     queryFn: () => dashboardApi.categories(filters, 'INCOME'),
-    enabled:
-      !dateError &&
-      ((analysisOpen && chartView === 'income') ||
-        (categoryDrawerOpen && categoryDrawerDirection === 'INCOME')),
+    enabled: !dateError && analysisOpen && chartView === 'income',
   })
   const timeseriesQuery = useQuery({
     queryKey: queryKeys.dashboardTimeseriesFor(filters),
@@ -223,50 +205,11 @@ function DashboardContent() {
   })
   const syncStatusQuery = useQuery({ queryKey: queryKeys.syncStatus, queryFn: syncApi.syncStatus })
 
-  const drillFilters = drillDown?.filters
-  const drillContributions =
-    drillDown?.kind === 'category' &&
-    drillDown.drill.kind === 'category' &&
-    drillDown.drill.noun === 'despesas'
-  const drillQuery = useInfiniteQuery({
-    queryKey: queryKeys.dashboardEntriesFor(
-      drillContributions ? `drill:${drillRevision ?? ''}` : 'drill',
-      drillFilters,
-    ),
-    queryFn: ({ pageParam }) =>
-      drillContributions && drillRevision
-        ? dashboardApi.contributions(drillFilters ?? {}, drillRevision, pageParam, 25)
-        : dashboardApi.entries(drillFilters ?? {}, pageParam, 25),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => (last.hasMore ? (last.nextCursor ?? undefined) : undefined),
-    enabled: drillDown !== null && (!drillContributions || Boolean(drillRevision)),
-  })
-
-  const accountNames = useMemo(
-    () =>
-      new Map(
-        (accountsQuery.data?.items ?? []).map((account) => [
-          account.id,
-          account.alias ?? account.institutionName ?? 'Conta',
-        ]),
-      ),
-    [accountsQuery.data],
-  )
-  const categoryNames = useMemo(
-    () =>
-      new Map(
-        (categoryListQuery.data?.items ?? []).map((category) => [category.id, category.name]),
-      ),
-    [categoryListQuery.data],
-  )
-
   const summary = summaryQuery.data?.summary
-  const summaryRevision = summaryQuery.data?.revision ?? null
   const expenseUnknown = summary?.expenseQuality?.coverage === 'UNKNOWN'
   const categories = categoriesQuery.data ?? []
   const incomeCategories = incomeCategoriesQuery.data ?? []
   const buckets = timeseriesQuery.data ?? []
-  const drillEntries = drillQuery.data?.pages.flatMap((page) => page.items) ?? []
 
   const emptyCandidate =
     summary !== undefined &&
@@ -339,7 +282,6 @@ function DashboardContent() {
     params.set('month', reference.month)
     params.delete('analise')
     setSearchParams(params)
-    closeDetails()
   }
 
   function setAnalysisOpen(open: boolean) {
@@ -349,11 +291,6 @@ function DashboardContent() {
       else next.delete('analise')
       return next
     })
-  }
-
-  function closeDetails() {
-    setDrillDown(null)
-    setCategoryDrawerOpen(false)
   }
 
   function clearFilters() {
@@ -368,55 +305,35 @@ function DashboardContent() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus })
   }
 
-  function drillCategory(category: DashboardCategory, direction: CategoryDirection) {
-    const source = direction === 'INCOME' ? incomeCategories : categories
-    const total = source.reduce((sum, item) => sum + toFiniteNumber(item.amount), 0)
-    const share = total > 0 ? (toFiniteNumber(category.amount) / total) * 100 : 0
-    const noun = direction === 'INCOME' ? 'receitas' : 'despesas'
-    setCategoryDrawerOpen(false)
-    setDrillRevision(direction === 'EXPENSE' ? summaryRevision : null)
-    setDrillDown({
-      kind: 'category',
-      title: `Categoria: ${categoryDisplayName(category.categoryName, direction)}`,
-      filters: { ...filters, categoryId: category.categoryId, direction },
-      drill: {
-        kind: 'category',
-        amount: category.amount,
-        count: category.transactionCount,
-        share,
-        noun,
-      },
+  /**
+   * Todo total e toda categoria do Início abre a lista de Transações do mesmo recorte. A lista
+   * já aplica a janela do mês, a categoria e a conta, então o total exibido é o que originou o
+   * clique; o drawer de drill-down não existe mais.
+   */
+  function openTransactions(slice: Parameters<typeof transactionsPath>[0]) {
+    navigate(transactionsPath(slice))
+  }
+
+  function sliceOfPeriod() {
+    return monthly
+      ? { month: reference.month }
+      : { from: summary?.periodStart, to: summary?.periodEnd }
+  }
+
+  function drillCategory(category: DashboardCategory) {
+    const uncategorized = category.categoryId === UNCATEGORIZED_CATEGORY_ID
+    openTransactions({
+      ...sliceOfPeriod(),
+      categoryId: uncategorized ? undefined : category.categoryId,
+      uncategorized,
+      accountId: visibleFilters.accountIds?.length === 1 ? visibleFilters.accountIds[0] : undefined,
+      type: visibleFilters.type,
     })
   }
 
   function drillBucket(bucket: DashboardBucket) {
-    setDrillRevision(null)
-    setDrillDown({
-      kind: 'period',
-      title: `Período: ${bucket.label}`,
-      filters: { ...filters, from: bucket.start, to: previousDay(bucket.end) },
-      drill: {
-        kind: 'period',
-        income: bucket.income,
-        expenses: bucket.expenses,
-        result: bucket.result,
-      },
-    })
+    openTransactions({ from: bucket.start, to: previousDay(bucket.end) })
   }
-
-  async function reloadDrill() {
-    const refreshed = await summaryQuery.refetch()
-    const nextRevision = refreshed.data?.revision ?? null
-    if (!nextRevision) return
-    if (nextRevision === drillRevision) {
-      await drillQuery.refetch()
-      return
-    }
-    setDrillRevision(nextRevision)
-  }
-
-  const drillChanged =
-    drillQuery.error instanceof ApiError && drillQuery.error.code === 'SPENDING_VIEW_CHANGED'
 
   const header = (
     <PageHeader
@@ -456,10 +373,7 @@ function DashboardContent() {
       value={visibleFilters}
       month={reference.month}
       monthly={monthly}
-      onMonthChange={(month) => {
-        reference.setMonth(month)
-        closeDetails()
-      }}
+      onMonthChange={(month) => reference.setMonth(month)}
       accounts={accountsQuery.data?.items ?? []}
       categories={categoryListQuery.data?.items ?? []}
       onApply={applyFilters}
@@ -538,10 +452,7 @@ function DashboardContent() {
         <MonthHistoryBars
           buckets={historyQuery.data ?? []}
           selectedMonth={reference.month}
-          onSelectMonth={(month) => {
-            reference.setMonth(month)
-            closeDetails()
-          }}
+          onSelectMonth={(month) => reference.setMonth(month)}
           isLoading={historyQuery.isLoading}
           isError={historyQuery.isError}
           onRetry={() => void historyQuery.refetch()}
@@ -556,7 +467,6 @@ function DashboardContent() {
         periodEnd={summary.periodEnd}
         filters={visibleFilters}
         coverage={summary.expenseQuality?.coverage}
-        onOpenMultiAccount={(category) => drillCategory(category, 'EXPENSE')}
       />
 
       <DashboardCurrentPositions
@@ -603,8 +513,8 @@ function DashboardContent() {
             buckets={buckets}
             categories={categories}
             incomeCategories={incomeCategories}
-            selectedCategoryId={drillDown?.filters.categoryId}
-            selectedStart={drillDown?.filters.from}
+            selectedCategoryId={visibleFilters.categoryId}
+            selectedStart={visibleFilters.from}
             timeseries={{
               isLoading: timeseriesQuery.isLoading,
               isError: timeseriesQuery.isError,
@@ -622,39 +532,10 @@ function DashboardContent() {
             }}
             onDrillDownBucket={drillBucket}
             onDrillDownCategory={drillCategory}
-            onShowAllCategories={(direction) => {
-              setCategoryDrawerDirection(direction)
-              setCategoryDrawerOpen(true)
-            }}
+            onShowAllCategories={() => openTransactions(sliceOfPeriod())}
           />
         </DashboardSection>
       </DashboardAnalysisDialog>
-
-      <DashboardCategoryDrawer
-        open={categoryDrawerOpen}
-        onClose={() => setCategoryDrawerOpen(false)}
-        categories={categoryDrawerDirection === 'INCOME' ? incomeCategories : categories}
-        direction={categoryDrawerDirection}
-        onSelect={(category) => drillCategory(category, categoryDrawerDirection)}
-      />
-
-      <DashboardDrillDownDrawer
-        open={Boolean(drillDown)}
-        onClose={() => setDrillDown(null)}
-        title={drillDown?.title ?? 'Detalhamento'}
-        drill={drillDown?.drill}
-        entries={drillEntries}
-        accountNames={accountNames}
-        categoryNames={categoryNames}
-        isLoading={drillQuery.isLoading}
-        isError={drillQuery.isError}
-        changed={drillChanged}
-        isFetchingNextPage={drillQuery.isFetchingNextPage}
-        hasMore={Boolean(drillQuery.hasNextPage)}
-        onLoadMore={() => void drillQuery.fetchNextPage()}
-        onRetry={() => void drillQuery.refetch()}
-        onReload={() => void reloadDrill()}
-      />
     </div>
   )
 }
