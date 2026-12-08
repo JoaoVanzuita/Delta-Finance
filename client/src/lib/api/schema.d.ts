@@ -407,7 +407,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Define como o saldo reservado entra no patrimônio */
+        /**
+         * Define como o saldo reservado entra no patrimônio
+         * @deprecated
+         * @description Obsoleto (F21). A escolha de tratamento deixa de existir na interface e o efeito atual na composição do patrimônio é preservado até a limpeza da fase seguinte. A operação continua respondendo e sendo auditada.
+         */
         put: operations["putAccountsIdReservedBalanceTreatment"];
         post?: never;
         delete?: never;
@@ -926,7 +930,8 @@ export interface paths {
         put?: never;
         /**
          * Alinha o total da fatura ao total da Bill oficial
-         * @description Cria um item manual auditado com a diferença entre o total local e o total da Bill oficial. Em fatura paga, o status é preservado e o crédito aplicado é normalizado.
+         * @deprecated
+         * @description Cria um item manual auditado com a diferença entre o total local e o total da Bill oficial. Em fatura paga, o status é preservado e o crédito aplicado é normalizado. Obsoleto (F21): a fatura de cartão importado passa a exibir o total do banco e a divergência vira informação derivada de `providerBill.totalDifference`. A remoção física pertence à limpeza da fase seguinte, com migração própria.
          */
         post: operations["postInvoicesIdReconcileProvider"];
         delete?: never;
@@ -944,7 +949,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Adiciona item manual à fatura */
+        /**
+         * Adiciona item manual à fatura
+         * @description Somente em fatura com `totalSource` `LOCAL_ITEMS`. Em fatura `PROVIDER_BILL` responde 409 `INVOICE_MANAGED_BY_PROVIDER`.
+         */
         post: operations["postInvoicesIdItems"];
         delete?: never;
         options?: never;
@@ -964,11 +972,17 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove logicamente um item de fatura */
+        /**
+         * Remove logicamente um item de fatura
+         * @description Somente em fatura com `totalSource` `LOCAL_ITEMS`. Em fatura `PROVIDER_BILL` responde 409 `INVOICE_MANAGED_BY_PROVIDER`.
+         */
         delete: operations["deleteInvoiceItemsId"];
         options?: never;
         head?: never;
-        /** Edita item manual de fatura */
+        /**
+         * Edita item manual de fatura
+         * @description Somente em fatura com `totalSource` `LOCAL_ITEMS`. Em fatura `PROVIDER_BILL` responde 409 `INVOICE_MANAGED_BY_PROVIDER`.
+         */
         patch: operations["patchInvoiceItemsId"];
         trace?: never;
     };
@@ -1000,7 +1014,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Registra pagamento total ou parcial */
+        /**
+         * Registra pagamento total ou parcial
+         * @description Somente em fatura com `totalSource` `LOCAL_ITEMS`. Em fatura `PROVIDER_BILL` responde 409 `INVOICE_MANAGED_BY_PROVIDER`.
+         */
         post: operations["postInvoicesIdPayments"];
         delete?: never;
         options?: never;
@@ -1296,7 +1313,8 @@ export interface paths {
         };
         /**
          * Aportes, resgates e aplicações do perímetro de investimento
-         * @description Separa o caixa que entra ou sai da conta de investimento das compras e vendas de ativos registradas pelo provedor. Não soma aporte e aplicação como o mesmo evento.
+         * @deprecated
+         * @description Separa o caixa que entra ou sai da conta de investimento das compras e vendas de ativos registradas pelo provedor. Não soma aporte e aplicação como o mesmo evento. Obsoleto (F21): o valor aplicado no mês passa a ser lido em `GET /investments/returns`, no campo `netApplied`. A remoção física pertence à limpeza da fase seguinte.
          */
         get: operations["getInvestmentsContributions"];
         put?: never;
@@ -1777,7 +1795,8 @@ export interface paths {
         };
         /**
          * Composição e exclusões do orçamento
-         * @description Exige exatamente um entre expectedRevision e cursor. A revisão antiga retorna 409 SPENDING_VIEW_CHANGED sem linhas.
+         * @deprecated
+         * @description Exige exatamente um entre expectedRevision e cursor. A revisão antiga retorna 409 SPENDING_VIEW_CHANGED sem linhas. Obsoleto (F21): a composição de lançamentos do Orçamento passa a ser o link `GET /transactions` com `categoryId` e `month`. A remoção física pertence à limpeza da fase seguinte.
          */
         get: operations["getBudgetEntries"];
         put?: never;
@@ -3407,7 +3426,13 @@ export interface components {
             dueDate: string;
             /** @enum {string} */
             status: "OPEN" | "CLOSED" | "PARTIALLY_PAID" | "PAID" | "OVERDUE";
+            /** @description Total exibido da fatura. Em `PROVIDER_BILL` é exatamente o total informado pela instituição; em `LOCAL_ITEMS` é a soma dos itens locais. Nunca cai para o outro lado nem para zero. */
             total: string;
+            /**
+             * @description Origem do valor exibido em `total`. `PROVIDER_BILL` quando a fatura vem do banco e é comparável; `LOCAL_ITEMS` em fatura manual ou enquanto a informação do banco não chegou. Decide quais ações de item e de pagamento a interface oferece.
+             * @enum {string}
+             */
+            totalSource: "PROVIDER_BILL" | "LOCAL_ITEMS";
             paymentsTotal: string;
             /** @description total menos appliedCredit e paymentsTotal, nunca negativo. */
             outstanding: string;
@@ -6737,7 +6762,15 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
+            /** @description Fatura administrada pelo provedor. Código possível: `INVOICE_MANAGED_BY_PROVIDER` (`totalSource` `PROVIDER_BILL`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             422: components["responses"]["UnprocessableEntity"];
         };
     };
@@ -6761,6 +6794,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Fatura administrada pelo provedor. Código possível: `INVOICE_MANAGED_BY_PROVIDER` (`totalSource` `PROVIDER_BILL`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Erro do cliente. */
             "4XX": {
@@ -6798,6 +6840,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceItem"];
+                };
+            };
+            /** @description Fatura administrada pelo provedor. Código possível: `INVOICE_MANAGED_BY_PROVIDER` (`totalSource` `PROVIDER_BILL`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Erro do cliente. */
@@ -6863,6 +6914,15 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            /** @description Fatura administrada pelo provedor. Código possível: `INVOICE_MANAGED_BY_PROVIDER` (`totalSource` `PROVIDER_BILL`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             422: components["responses"]["UnprocessableEntity"];
         };
     };

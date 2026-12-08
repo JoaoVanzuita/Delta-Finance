@@ -771,6 +771,10 @@ paths:
       tags:
         - Accounts
       summary: Define como o saldo reservado entra no patrimônio
+      description: Obsoleto (F21). A escolha de tratamento deixa de existir na interface
+        e o efeito atual na composição do patrimônio é preservado até a limpeza da fase
+        seguinte. A operação continua respondendo e sendo auditada.
+      deprecated: true
       security:
         - sessionCookie: []
           csrfToken: []
@@ -1871,7 +1875,13 @@ paths:
       tags:
         - Invoices
       summary: Alinha o total da fatura ao total da Bill oficial
-      description: Cria um item manual auditado com a diferença entre o total local e o total da Bill oficial. Em fatura paga, o status é preservado e o crédito aplicado é normalizado.
+      description: >-
+        Cria um item manual auditado com a diferença entre o total local e o total da Bill
+        oficial. Em fatura paga, o status é preservado e o crédito aplicado é normalizado.
+        Obsoleto (F21): a fatura de cartão importado passa a exibir o total do banco e a
+        divergência vira informação derivada de `providerBill.totalDifference`. A remoção
+        física pertence à limpeza da fase seguinte, com migração própria.
+      deprecated: true
       security:
         - sessionCookie: []
           csrfToken: []
@@ -1903,6 +1913,8 @@ paths:
       tags:
         - Invoices
       summary: Adiciona item manual à fatura
+      description: Somente em fatura com `totalSource` `LOCAL_ITEMS`. Em fatura
+        `PROVIDER_BILL` responde 409 `INVOICE_MANAGED_BY_PROVIDER`.
       security:
         - sessionCookie: []
           csrfToken: []
@@ -1925,7 +1937,12 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/Conflict"
+          description: "Fatura administrada pelo provedor. Código possível:
+            `INVOICE_MANAGED_BY_PROVIDER` (`totalSource` `PROVIDER_BILL`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
       operationId: postInvoicesIdItems
@@ -1936,6 +1953,8 @@ paths:
       tags:
         - Invoices
       summary: Edita item manual de fatura
+      description: Somente em fatura com `totalSource` `LOCAL_ITEMS`. Em fatura
+        `PROVIDER_BILL` responde 409 `INVOICE_MANAGED_BY_PROVIDER`.
       security:
         - sessionCookie: []
           csrfToken: []
@@ -1954,6 +1973,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/InvoiceItem"
+        "409":
+          description: "Fatura administrada pelo provedor. Código possível:
+            `INVOICE_MANAGED_BY_PROVIDER` (`totalSource` `PROVIDER_BILL`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         4XX:
           description: Erro do cliente.
           content:
@@ -1965,6 +1991,8 @@ paths:
       tags:
         - Invoices
       summary: Remove logicamente um item de fatura
+      description: Somente em fatura com `totalSource` `LOCAL_ITEMS`. Em fatura
+        `PROVIDER_BILL` responde 409 `INVOICE_MANAGED_BY_PROVIDER`.
       security:
         - sessionCookie: []
           csrfToken: []
@@ -1973,6 +2001,13 @@ paths:
       responses:
         "204":
           description: Item removido.
+        "409":
+          description: "Fatura administrada pelo provedor. Código possível:
+            `INVOICE_MANAGED_BY_PROVIDER` (`totalSource` `PROVIDER_BILL`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         4XX:
           description: Erro do cliente.
           content:
@@ -2009,6 +2044,8 @@ paths:
       tags:
         - Invoices
       summary: Registra pagamento total ou parcial
+      description: Somente em fatura com `totalSource` `LOCAL_ITEMS`. Em fatura
+        `PROVIDER_BILL` responde 409 `INVOICE_MANAGED_BY_PROVIDER`.
       security:
         - sessionCookie: []
           csrfToken: []
@@ -2030,6 +2067,13 @@ paths:
                 $ref: "#/components/schemas/InvoicePayment"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          description: "Fatura administrada pelo provedor. Código possível:
+            `INVOICE_MANAGED_BY_PROVIDER` (`totalSource` `PROVIDER_BILL`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
       operationId: postInvoicesIdPayments
@@ -2547,9 +2591,13 @@ paths:
       tags:
         - Investments
       summary: Aportes, resgates e aplicações do perímetro de investimento
-      description: Separa o caixa que entra ou sai da conta de investimento das
-        compras e vendas de ativos registradas pelo provedor. Não soma aporte e
-        aplicação como o mesmo evento.
+      description: >-
+        Separa o caixa que entra ou sai da conta de investimento das compras e vendas de
+        ativos registradas pelo provedor. Não soma aporte e aplicação como o mesmo evento.
+        Obsoleto (F21): o valor aplicado no mês passa a ser lido em
+        `GET /investments/returns`, no campo `netApplied`. A remoção física pertence à
+        limpeza da fase seguinte.
+      deprecated: true
       parameters:
         - name: from
           in: query
@@ -3494,8 +3542,12 @@ paths:
       tags:
         - Budgets
       summary: Composição e exclusões do orçamento
-      description: Exige exatamente um entre expectedRevision e cursor. A revisão antiga
-        retorna 409 SPENDING_VIEW_CHANGED sem linhas.
+      description: >-
+        Exige exatamente um entre expectedRevision e cursor. A revisão antiga retorna 409
+        SPENDING_VIEW_CHANGED sem linhas. Obsoleto (F21): a composição de lançamentos do
+        Orçamento passa a ser o link `GET /transactions` com `categoryId` e `month`. A
+        remoção física pertence à limpeza da fase seguinte.
+      deprecated: true
       operationId: getBudgetEntries
       parameters:
         - name: month
@@ -7736,6 +7788,7 @@ components:
         - dueDate
         - status
         - total
+        - totalSource
         - paymentsTotal
         - outstanding
         - appliedCredit
@@ -7773,6 +7826,18 @@ components:
             - OVERDUE
         total:
           type: string
+          description: Total exibido da fatura. Em `PROVIDER_BILL` é exatamente
+            o total informado pela instituição; em `LOCAL_ITEMS` é a soma dos
+            itens locais. Nunca cai para o outro lado nem para zero.
+        totalSource:
+          type: string
+          enum:
+            - PROVIDER_BILL
+            - LOCAL_ITEMS
+          description: Origem do valor exibido em `total`. `PROVIDER_BILL` quando
+            a fatura vem do banco e é comparável; `LOCAL_ITEMS` em fatura manual
+            ou enquanto a informação do banco não chegou. Decide quais ações de
+            item e de pagamento a interface oferece.
         paymentsTotal:
           type: string
         outstanding:
