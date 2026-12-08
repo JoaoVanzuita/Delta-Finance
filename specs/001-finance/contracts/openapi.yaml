@@ -6130,13 +6130,17 @@ components:
             é somada automaticamente ao saldo disponível.
         reservedBalanceTreatment:
           type: string
+          deprecated: true
           enum:
             - UNKNOWN
             - INCLUDED_IN_BALANCE
             - SEPARATE_ASSET
-          description: Como o saldo reservado entra no patrimônio. UNKNOWN não
-            soma; INCLUDED_IN_BALANCE apenas detalha; SEPARATE_ASSET soma como
-            ativo separado.
+          description: >-
+            Como o saldo reservado entra no patrimônio. UNKNOWN não soma;
+            INCLUDED_IN_BALANCE apenas detalha; SEPARATE_ASSET soma como ativo
+            separado. Obsoleto (F21): continua sendo devolvido com o valor
+            resolvido hoje, mas a interface não lê nem oferece a escolha; o
+            efeito no patrimônio é preservado até a limpeza da fase seguinte.
         reservedBalanceTreatmentSource:
           type: string
           enum:

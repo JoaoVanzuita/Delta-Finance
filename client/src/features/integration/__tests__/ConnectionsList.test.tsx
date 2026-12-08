@@ -151,22 +151,14 @@ describe('remoção de conexão', () => {
     })
   })
 
-  it('define o tratamento padrão de saldos reservados da conexão', async () => {
+  it('não oferece mais o seletor de saldos reservados na conexão', async () => {
     const fetchMock = stubApi()
-    const user = userEvent.setup()
     renderWithProviders(<ConnectionsList connections={[CONNECTION]} configured />)
 
-    await user.selectOptions(screen.getByLabelText('Saldos reservados'), 'SEPARATE_ASSET')
-
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining('/connections/conn-1/reserved-balance-treatment'),
-        expect.objectContaining({
-          method: 'PUT',
-          body: JSON.stringify({ treatment: 'SEPARATE_ASSET' }),
-        }),
-      )
-    })
+    expect(screen.queryByLabelText('Saldos reservados')).not.toBeInTheDocument()
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).includes('/reserved-balance-treatment')),
+    ).toHaveLength(0)
   })
 
   it('renomeia e restaura o item preservando a instituição original', async () => {

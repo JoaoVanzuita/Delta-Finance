@@ -2632,7 +2632,8 @@ export interface components {
             /** @description Soma dos saldos reservados ativos na moeda da conta. Não é somada automaticamente ao saldo disponível. */
             reservedBalanceTotal?: string;
             /**
-             * @description Como o saldo reservado entra no patrimônio. UNKNOWN não soma; INCLUDED_IN_BALANCE apenas detalha; SEPARATE_ASSET soma como ativo separado.
+             * @deprecated
+             * @description Como o saldo reservado entra no patrimônio. UNKNOWN não soma; INCLUDED_IN_BALANCE apenas detalha; SEPARATE_ASSET soma como ativo separado. Obsoleto (F21): continua sendo devolvido com o valor resolvido hoje, mas a interface não lê nem oferece a escolha; o efeito no patrimônio é preservado até a limpeza da fase seguinte.
              * @enum {string}
              */
             reservedBalanceTreatment?: "UNKNOWN" | "INCLUDED_IN_BALANCE" | "SEPARATE_ASSET";

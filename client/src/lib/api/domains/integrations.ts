@@ -49,10 +49,6 @@ export const connectionsApi = {
     api.delete<void>(`/connections/${id}?deleteHistory=${deleteHistory}`),
   syncConnection: (id: string) => api.post<SyncAccepted>(`/connections/${id}/sync`),
   connectionQuality: (id: string) => api.get<ConnectionQualityDetail>(`/connections/${id}/quality`),
-  updateConnectionReservedBalanceTreatment: (
-    id: string,
-    treatment: components['schemas']['Account']['reservedBalanceTreatment'],
-  ) => api.put<Connection>(`/connections/${id}/reserved-balance-treatment`, { treatment }),
 }
 
 export const syncApi = {

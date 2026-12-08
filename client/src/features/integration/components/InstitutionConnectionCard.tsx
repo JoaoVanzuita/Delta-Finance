@@ -8,10 +8,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Select } from '@/components/ui/select'
 import { cn } from '@/lib/cn'
 
-import type { Connection, ReservedBalanceTreatment } from '@/lib/api/finance'
+import type { Connection } from '@/lib/api/finance'
 import { plural } from '@/lib/format'
 import { connectionJourneyState } from '../journeyState'
 import {
@@ -40,7 +39,6 @@ interface InstitutionConnectionCardProps {
   readonly onRemove: () => void
   readonly onRename: (displayName: string) => Promise<unknown>
   readonly onResetName: () => Promise<unknown>
-  readonly onTreatment: (treatment: ReservedBalanceTreatment) => void
   readonly onAction?: (kind: ConnectionIssueKind) => void
 }
 
@@ -63,7 +61,6 @@ export function InstitutionConnectionCard({
   onRemove,
   onRename,
   onResetName,
-  onTreatment,
   onAction,
 }: InstitutionConnectionCardProps) {
   const [editingAuthorization, setEditingAuthorization] = useState(false)
@@ -260,19 +257,6 @@ export function InstitutionConnectionCard({
           ) : null}
         </div>
       ) : null}
-
-      <label className="mt-4 flex flex-col gap-1 text-caption font-medium text-ink-muted">
-        Saldos reservados
-        <Select
-          value={connection.reservedBalanceTreatment ?? 'UNKNOWN'}
-          disabled={busy}
-          onChange={(event) => onTreatment(event.target.value as ReservedBalanceTreatment)}
-        >
-          <option value="UNKNOWN">Herdar / não definido</option>
-          <option value="INCLUDED_IN_BALANCE">Já incluído no saldo</option>
-          <option value="SEPARATE_ASSET">Ativo separado</option>
-        </Select>
-      </label>
 
       {connection.lastErrorCode ? (
         <Alert variant={actionRequired ? 'warning' : 'info'} className="mt-4">

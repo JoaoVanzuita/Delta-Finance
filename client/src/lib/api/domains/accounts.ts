@@ -37,6 +37,4 @@ export const accountsApi = {
     api.delete<ReservedBalance>(`/reserved-balances/${id}/display-name`),
   reservedBalanceHistory: (id: string) =>
     api.get<ReservedBalanceHistory>(`/wealth/reserved-balances/${id}/history`),
-  updateReservedBalanceTreatment: (accountId: string, treatment: ReservedBalanceTreatment) =>
-    api.put<Account>(`/accounts/${accountId}/reserved-balance-treatment`, { treatment }),
 }

@@ -105,6 +105,43 @@ class ReservedBalanceFallbackIT extends PostgresTestBase {
   }
 
   @Test
+  void reservaConhecidaEntraNaComposicaoSoComoAtivoSeparado() throws Exception {
+    PLUGGY.setItemOpenFinance(ITEM, true);
+    PLUGGY.setReservedBalances(ACCOUNT, List.of(reservation("Caixinha Open Finance", "500.00")));
+    connect();
+
+    JsonNode semTratamento = overview();
+    assertThat(semTratamento.path("grossAssets").asString()).isEqualTo("1000.00");
+    assertThat(semTratamento.path("items").toString()).doesNotContain("RESERVED_BALANCE");
+
+    String accountId = account().path("items").get(0).path("id").asString();
+    // Operação obsoleta desde a F21: continua respondendo e o efeito no patrimônio é preservado.
+    alice
+        .put(
+            "/api/v1/accounts/" + accountId + "/reserved-balance-treatment",
+            Map.of("treatment", "SEPARATE_ASSET"))
+        .andExpect(status().isOk());
+
+    JsonNode comAtivoSeparado = overview();
+    assertThat(comAtivoSeparado.path("grossAssets").asString()).isEqualTo("1500.00");
+
+    JsonNode reserva = null;
+    JsonNode conta = null;
+    for (JsonNode item : comAtivoSeparado.path("items")) {
+      if ("RESERVED_BALANCE".equals(item.path("sourceType").asString())) {
+        reserva = item;
+      }
+      if ("ACCOUNT".equals(item.path("sourceType").asString())) {
+        conta = item;
+      }
+    }
+    assertThat(reserva).isNotNull();
+    assertThat(reserva.path("value").asString()).isEqualTo("500.00");
+    assertThat(conta).isNotNull();
+    assertThat(conta.path("value").asString()).isEqualTo("1000.00");
+  }
+
+  @Test
   void naoChamaEndpointDedicadoEmItemMeuPluggy() throws Exception {
     PLUGGY.setReservedBalances(ACCOUNT, List.of(reservation("Não deve aparecer", "500.00")));
     connect();
@@ -160,6 +197,16 @@ class ReservedBalanceFallbackIT extends PostgresTestBase {
     return json(
         alice
             .get("/api/v1/accounts")
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString());
+  }
+
+  private JsonNode overview() throws Exception {
+    return json(
+        alice
+            .get("/api/v1/wealth/overview")
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()

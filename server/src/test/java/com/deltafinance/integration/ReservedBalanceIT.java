@@ -151,6 +151,19 @@ class ReservedBalanceIT extends PostgresTestBase {
     assertThat(reservedItem.path("description").asString()).isEqualTo("Reserva de emergência");
     assertThat(reservedItem.path("value").asString()).isEqualTo("9000.00");
 
+    // Composição preservada: a conta continua valendo o próprio saldo e a reserva entra como ativo
+    // separado, sem duplicar o valor dentro da conta.
+    assertThat(wealth.path("netWorth").asString()).isEqualTo("9759.81");
+    JsonNode accountItem = null;
+    for (JsonNode wealthItem : wealth.path("items")) {
+      if ("ACCOUNT".equals(wealthItem.path("sourceType").asString())) {
+        accountItem = wealthItem;
+      }
+    }
+    assertThat(accountItem).isNotNull();
+    assertThat(accountItem.path("value").asString()).isEqualTo("759.81");
+    assertThat(wealth.path("items").toString()).doesNotContain("9159.81");
+
     JsonNode overridden =
         json(
             alice

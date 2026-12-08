@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.deltafinance.connections.application.SyncJobService;
 import com.deltafinance.integrations.infrastructure.PluggyRateLimiter;
 import com.deltafinance.support.AuthTestClient;
 import com.deltafinance.support.PluggyStub;
@@ -54,6 +55,7 @@ class WealthIT extends PostgresTestBase {
   @Autowired private MockMvc mockMvc;
   @Autowired private JsonMapper jsonMapper;
   @Autowired private PluggyRateLimiter rateLimiter;
+  @Autowired private SyncJobService syncJobService;
 
   private AuthTestClient alice;
   private AuthTestClient bob;
@@ -166,6 +168,76 @@ class WealthIT extends PostgresTestBase {
     assertThat(assetSum.toPlainString()).isEqualTo("1500.00");
     assertThat(liabilitySum.toPlainString()).isEqualTo("300.00");
     assertThat(items.toString()).doesNotContain("1100.00");
+  }
+
+  @Test
+  void somaSaldoReservadoComoAtivoSeparadoSemAlterarOsDemaisItens() throws Exception {
+    JsonNode antes = overview(alice);
+    assertThat(antes.path("grossAssets").asString()).isEqualTo("1000.00");
+
+    // Item de Open Finance com reserva sinalizada e detalhada pelo endpoint dedicado.
+    PLUGGY.setItemOpenFinance("item-alice", true);
+    PLUGGY.setAccounts(
+        "item-alice",
+        List.of(
+            new AccountFixture(
+                "acc-bank",
+                "BANK",
+                "CHECKING_ACCOUNT",
+                "Conta Alfa",
+                "1000.00",
+                null,
+                "BRL",
+                Map.of("hasReservedBalance", true, "reservedBalances", List.of())),
+            new AccountFixture("acc-card", "CREDIT", "CREDIT_CARD", "Cartão Alfa", "0.00", null),
+            new AccountFixture(
+                "acc-card-usd", "CREDIT", "CREDIT_CARD", "Cartão Dólar", "0.00", null, "USD")));
+    PLUGGY.setReservedBalances(
+        "acc-bank",
+        List.of(
+            Map.of(
+                "name",
+                "Cofrinho Vai Brasil",
+                "identification",
+                "rb-wealth",
+                "availableAmounts",
+                List.of(Map.of("amount", 300.00, "currencyCode", "BRL")))));
+    alice
+        .post("/api/v1/connections/" + connectionId() + "/sync", null)
+        .andExpect(status().isAccepted());
+    syncJobService.processNext("worker", "wealth-reserved");
+
+    JsonNode conta = null;
+    for (JsonNode item : overview(alice).path("items")) {
+      if ("ACCOUNT".equals(item.path("sourceType").asString())) {
+        conta = item;
+      }
+    }
+    assertThat(conta).isNotNull();
+    assertThat(conta.path("value").asString()).isEqualTo("1000.00");
+
+    // Operação obsoleta desde a F21: continua respondendo e o efeito no patrimônio é preservado.
+    alice
+        .put(
+            "/api/v1/accounts/" + bankId + "/reserved-balance-treatment",
+            Map.of("treatment", "SEPARATE_ASSET"))
+        .andExpect(status().isOk());
+
+    JsonNode comReserva = overview(alice);
+    assertThat(comReserva.path("grossAssets").asString()).isEqualTo("1300.00");
+    JsonNode reserva = null;
+    for (JsonNode item : comReserva.path("items")) {
+      if ("RESERVED_BALANCE".equals(item.path("sourceType").asString())) {
+        reserva = item;
+      }
+    }
+    assertThat(reserva).isNotNull();
+    assertThat(reserva.path("value").asString()).isEqualTo("300.00");
+    // Nenhum outro item muda de valor com a reserva como ativo separado.
+    assertThat(find(comReserva.path("items"), "ACCOUNT", bankId).path("value").asString())
+        .isEqualTo("1000.00");
+    assertThat(find(comReserva.path("items"), "CARD", cardId).path("value").asString())
+        .isEqualTo("100.00");
   }
 
   @Test
@@ -472,6 +544,18 @@ class WealthIT extends PostgresTestBase {
             .andReturn()
             .getResponse()
             .getContentAsString());
+  }
+
+  private String connectionId() throws Exception {
+    JsonNode connections =
+        json(
+            alice
+                .get("/api/v1/connections")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    return connections.path("items").get(0).path("id").asString();
   }
 
   private JsonNode find(JsonNode items, String sourceType, String sourceId) {

@@ -8,7 +8,7 @@ import { ApiError } from '@/lib/api/problem'
 import { plural } from '@/lib/format'
 import { invalidateIntegrationViews, purgeRecurringViews } from '@/lib/invalidation'
 
-import { connectionsApi, type Connection, type ReservedBalanceTreatment } from '@/lib/api/finance'
+import { connectionsApi, type Connection } from '@/lib/api/finance'
 import { ConnectionQualityDrawer } from './ConnectionQualityDrawer'
 import { ConnectionRemovalDialog } from './ConnectionRemovalDialog'
 import type { ConnectionIssueKind } from './ConnectionIssueAction'
@@ -101,25 +101,7 @@ export function ConnectionsList({
     },
   })
 
-  const treatment = useMutation({
-    mutationFn: (input: { id: string; treatment: ReservedBalanceTreatment }) =>
-      connectionsApi.updateConnectionReservedBalanceTreatment(input.id, input.treatment),
-    onSuccess: () => {
-      setError(null)
-      setMessage('Tratamento padrão de saldos reservados atualizado.')
-      refresh()
-    },
-    onError: (caught) => {
-      setMessage(null)
-      setError(
-        caught instanceof ApiError
-          ? caught.message
-          : 'Não foi possível atualizar o tratamento dos saldos reservados.',
-      )
-    },
-  })
-
-  const busy = sync.isPending || update.isPending || remove.isPending || treatment.isPending
+  const busy = sync.isPending || update.isPending || remove.isPending
 
   async function renameConnection(id: string, displayName: string) {
     const updated = await connectionsApi.renameConnection(id, displayName)
@@ -215,7 +197,6 @@ export function ConnectionsList({
                 }}
                 onRename={(displayName) => renameConnection(connection.id, displayName)}
                 onResetName={() => resetConnectionName(connection.id)}
-                onTreatment={(value) => treatment.mutate({ id: connection.id, treatment: value })}
                 onAction={(kind) => handleIssueAction(connection, kind)}
               />
             </li>

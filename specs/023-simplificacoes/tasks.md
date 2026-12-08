@@ -49,11 +49,11 @@ Os caminhos partem da raiz do repositório. Cada área começa com testes que re
 
 **Entrega verificável:** conta com reserva mostra uma linha, conta sem reserva não mostra, reserva desconhecida é indisponível, e o patrimônio líquido de todas é idêntico ao da linha de base.
 
-- [ ] T019 [P] [US6] Cobrir linha única, ausência da linha, reserva desconhecida, remoção do seletor e patrimônio inalterado em `client/src/features/accounts/__tests__/AccountDetail.test.tsx`.
-- [ ] T020 [US6] Reduzir `client/src/features/accounts/components/ReservedBalancesSection.tsx` a uma linha informativa com `Account.reservedBalanceTotal`, sem seletor de tratamento e sem gráfico, preservando os nomes de exibição.
-- [ ] T021 [US6] Remover `client/src/features/accounts/components/ReservedBalanceHistory.tsx` e seu consumo em `client/src/features/accounts/pages/AccountDetailPage.tsx`, incluindo a mutação de tratamento; retirar o seletor de `client/src/features/integration/components/InstitutionConnectionCard.tsx` e atualizar `client/src/features/integration/__tests__/ConnectionsList.test.tsx`.
-- [ ] T022 [US6] Marcar `PUT /accounts/{id}/reserved-balance-treatment` como `deprecated` em `server/src/main/java/com/deltafinance/accounts/api/AccountController.java` e o campo `reservedBalanceTreatment` como obsoleto no schema, preservando a resposta e a auditoria em `server/src/main/java/com/deltafinance/accounts/application/ReservedBalanceTreatmentService.java`.
-- [ ] T023 [P] [US6] Cobrir em `server/src/test/java/com/deltafinance/integration/ReservedBalanceIT.java`, `ReservedBalanceFallbackIT.java` e `WealthIT.java` que o patrimônio e a composição continuam iguais, inclusive para conta em `SEPARATE_ASSET`.
+- [X] T019 [P] [US6] Cobrir linha única, ausência da linha, reserva desconhecida, remoção do seletor e patrimônio inalterado em `client/src/features/accounts/__tests__/AccountDetail.test.tsx`.
+- [X] T020 [US6] Reduzir `client/src/features/accounts/components/ReservedBalancesSection.tsx` a uma linha informativa com `Account.reservedBalanceTotal`, sem seletor de tratamento e sem gráfico, preservando os nomes de exibição.
+- [X] T021 [US6] Remover `client/src/features/accounts/components/ReservedBalanceHistory.tsx` e seu consumo em `client/src/features/accounts/pages/AccountDetailPage.tsx`, incluindo a mutação de tratamento; retirar o seletor de `client/src/features/integration/components/InstitutionConnectionCard.tsx` e atualizar `client/src/features/integration/__tests__/ConnectionsList.test.tsx`.
+- [X] T022 [US6] Marcar `PUT /accounts/{id}/reserved-balance-treatment` como `deprecated` em `server/src/main/java/com/deltafinance/accounts/api/AccountController.java` e o campo `reservedBalanceTreatment` como obsoleto no schema, preservando a resposta e a auditoria em `server/src/main/java/com/deltafinance/accounts/application/ReservedBalanceTreatmentService.java`.
+- [X] T023 [P] [US6] Cobrir em `server/src/test/java/com/deltafinance/integration/ReservedBalanceIT.java`, `ReservedBalanceFallbackIT.java` e `WealthIT.java` que o patrimônio e a composição continuam iguais, inclusive para conta em `SEPARATE_ASSET`.
 
 ## Fase 7 — US5 · Regra no momento da correção (P3)
 

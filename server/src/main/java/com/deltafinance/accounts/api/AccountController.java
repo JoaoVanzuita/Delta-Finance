@@ -85,6 +85,14 @@ public class AccountController {
         authenticatedUser.requireId(), id, request.investmentAccount());
   }
 
+  /**
+   * Define como o saldo reservado entra no patrimônio.
+   *
+   * @deprecated a partir da F21 a escolha deixa de existir na interface. O efeito atual do
+   *     tratamento continua valendo no patrimônio até a limpeza da fase seguinte; a operação segue
+   *     respondendo e sendo auditada por {@code ReservedBalanceTreatmentService}.
+   */
+  @Deprecated(since = "0.2.0")
   @PutMapping("/{id}/reserved-balance-treatment")
   public AccountView updateReservedBalanceTreatment(
       @PathVariable UUID id, @Valid @RequestBody ReservedBalanceTreatmentRequest request) {

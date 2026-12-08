@@ -255,7 +255,7 @@ describe('detalhe da conta com nome personalizado', () => {
     })
   })
 
-  it('mostra, renomeia e trata o saldo reservado', async () => {
+  it('mostra o saldo reservado em uma linha e mantém o nome editável', async () => {
     currentAccount = {
       ...ACCOUNT,
       hasReservedBalance: true,
@@ -270,8 +270,10 @@ describe('detalhe da conta com nome personalizado', () => {
     await screen.findByRole('heading', { level: 1, name: 'Conta da Casa' })
     const section = await screen.findByRole('region', { name: 'Saldos reservados' })
     expect(within(section).getByText('Cofrinho Vai Brasil')).toBeInTheDocument()
-    expect(within(section).getAllByText(/R\$\s*9\.000,00/).length).toBeGreaterThan(0)
-    expect(within(section).getByText(/Remuneração: CDI · 114,9992%/)).toBeInTheDocument()
+    expect(within(section).getAllByText(/R\$\s*9\.000,00/).length).toBe(1)
+    // Sem seletor de tratamento e sem série mensal: uma linha informativa.
+    expect(within(section).queryByLabelText('Opções avançadas da conta')).not.toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: /histórico/i })).not.toBeInTheDocument()
     expect(screen.queryByText(/R\$\s*9\.100,00/)).not.toBeInTheDocument()
 
     await user.click(within(section).getByRole('button', { name: 'Renomear' }))
@@ -290,18 +292,35 @@ describe('detalhe da conta com nome personalizado', () => {
         }),
       )
     })
+    // O tratamento não é mais editável pela interface: nenhuma chamada ao endpoint obsoleto.
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).includes('/reserved-balance-treatment')),
+    ).toHaveLength(0)
+  })
 
-    const treatment = within(section).getByLabelText('Opções avançadas da conta')
-    await user.selectOptions(treatment, 'UNKNOWN')
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining('/accounts/acc-1/reserved-balance-treatment'),
-        expect.objectContaining({
-          method: 'PUT',
-          body: JSON.stringify({ treatment: 'UNKNOWN' }),
-        }),
-      )
-    })
+  it('não mostra a linha quando a conta não tem saldo reservado', async () => {
+    currentAccount = { ...ACCOUNT, hasReservedBalance: false, reservedBalanceTotal: '0.00' }
+    stubApi()
+    renderPage()
+
+    await screen.findByRole('heading', { level: 1, name: 'Conta da Casa' })
+    expect(screen.queryByRole('region', { name: 'Saldos reservados' })).not.toBeInTheDocument()
+  })
+
+  it('mostra reserva desconhecida como indisponível, nunca como zero', async () => {
+    currentAccount = {
+      ...ACCOUNT,
+      hasReservedBalance: true,
+      reservedBalanceTotal: undefined,
+      reservedBalanceTreatment: 'UNKNOWN',
+    }
+    stubApi()
+    renderPage()
+
+    await screen.findByRole('heading', { level: 1, name: 'Conta da Casa' })
+    const section = await screen.findByRole('region', { name: 'Saldos reservados' })
+    expect(within(section).getByText('Indisponível')).toBeInTheDocument()
+    expect(within(section).queryByText(/R\$\s*0,00/)).not.toBeInTheDocument()
   })
 
   it('mostra saldo, caixa do período e movimentações recentes antes dos dados técnicos', async () => {

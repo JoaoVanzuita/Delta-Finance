@@ -1,4 +1,4 @@
-import { accountsApi, transactionsApi, type ReservedBalanceTreatment } from '@/lib/api/finance'
+import { accountsApi, transactionsApi } from '@/lib/api/finance'
 import { useMemo, useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -139,15 +139,6 @@ export function AccountDetailPage() {
     mutationFn: (id: string) => accountsApi.resetReservedBalanceName(id),
     onSuccess: async () => {
       await reservedBalancesQuery.refetch()
-      await queryClient.invalidateQueries({ queryKey: queryKeys.wealth })
-    },
-  })
-
-  const reservedBalanceTreatment = useMutation({
-    mutationFn: (treatment: ReservedBalanceTreatment) =>
-      accountsApi.updateReservedBalanceTreatment(accountId, treatment),
-    onSuccess: async (updated) => {
-      queryClient.setQueryData(queryKeys.account(accountId), updated)
       await queryClient.invalidateQueries({ queryKey: queryKeys.wealth })
     },
   })
@@ -464,7 +455,6 @@ export function AccountDetailPage() {
                 onReset={(reservedBalanceId) =>
                   resetReservedBalanceName.mutateAsync(reservedBalanceId)
                 }
-                onTreatmentChange={(treatment) => reservedBalanceTreatment.mutateAsync(treatment)}
                 onRetry={() => void reservedBalancesQuery.refetch()}
               />
             ) : null}
