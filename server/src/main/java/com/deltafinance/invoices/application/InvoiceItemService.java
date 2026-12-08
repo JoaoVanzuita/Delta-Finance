@@ -45,6 +45,7 @@ public class InvoiceItemService {
   private static final String CORRECTION_TABLE = "invoice_item_correction";
 
   private final InvoiceRepository invoiceRepository;
+  private final ProviderBillService providerBillService;
   private final InvoiceItemRepository itemRepository;
   private final InvoiceItemCorrectionRepository correctionRepository;
   private final TransactionRepository transactionRepository;
@@ -58,6 +59,7 @@ public class InvoiceItemService {
 
   public InvoiceItemService(
       InvoiceRepository invoiceRepository,
+      ProviderBillService providerBillService,
       InvoiceItemRepository itemRepository,
       InvoiceItemCorrectionRepository correctionRepository,
       TransactionRepository transactionRepository,
@@ -69,6 +71,7 @@ public class InvoiceItemService {
       EncryptedValueReader encryptedValueReader,
       Clock clock) {
     this.invoiceRepository = invoiceRepository;
+    this.providerBillService = providerBillService;
     this.itemRepository = itemRepository;
     this.correctionRepository = correctionRepository;
     this.transactionRepository = transactionRepository;
@@ -85,6 +88,7 @@ public class InvoiceItemService {
   public InvoiceItemView add(UUID userId, UUID invoiceId, InvoiceItemRequest request) {
     Invoice invoice = requireInvoice(userId, invoiceId);
     requireEditable(invoice);
+    requireLocalItems(userId, invoice);
     InvoiceStatus previousStatus = invoice.getStatus();
     InvoiceItemKind kind = parseKind(request.kind());
     ReportingEffect requestedEffect = parseEffect(request.reportingEffect());
@@ -257,6 +261,7 @@ public class InvoiceItemService {
     }
     Invoice invoice = requireInvoice(userId, item.getInvoiceId());
     requireEditable(invoice);
+    requireLocalItems(userId, invoice);
     InvoiceStatus previousStatus = invoice.getStatus();
     InvoiceItemKind kind = parseKind(request.kind());
     ReportingEffect effect = parseEffect(request.reportingEffect());
@@ -355,6 +360,7 @@ public class InvoiceItemService {
     }
     Invoice invoice = requireInvoice(userId, item.getInvoiceId());
     requireEditable(invoice);
+    requireLocalItems(userId, invoice);
     InvoiceStatus previousStatus = invoice.getStatus();
     item.remove(clock.now());
     itemRepository.save(item);
@@ -454,6 +460,18 @@ public class InvoiceItemService {
     return invoiceRepository
         .findByIdAndUserId(invoiceId, userId)
         .orElseThrow(NotFoundException::new);
+  }
+
+  /**
+   * Fatura administrada pelo provedor não aceita item manual: as compras vêm da importação e o
+   * total exibido é o do banco. Correção de categoria, nota e vínculo de estorno continuam aceitos.
+   */
+  private void requireLocalItems(UUID userId, Invoice invoice) {
+    if (providerBillService.managedByProvider(userId, invoice)) {
+      throw new ConflictException(
+          "INVOICE_MANAGED_BY_PROVIDER",
+          "Esta fatura é informada pelo banco. Itens e pagamentos vêm da importação.");
+    }
   }
 
   /** Fatura paga é histórica: itens só mudam por ajuste explícito em fatura posterior. */

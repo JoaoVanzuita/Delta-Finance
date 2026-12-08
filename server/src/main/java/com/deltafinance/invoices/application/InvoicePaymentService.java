@@ -30,6 +30,7 @@ public class InvoicePaymentService {
   private static final String PAYMENT_TABLE = "invoice_payment";
 
   private final InvoiceRepository invoiceRepository;
+  private final ProviderBillService providerBillService;
   private final InvoicePaymentRepository paymentRepository;
   private final FinancialAccountRepository accountRepository;
   private final InvoiceBalanceService balanceService;
@@ -38,12 +39,14 @@ public class InvoicePaymentService {
 
   public InvoicePaymentService(
       InvoiceRepository invoiceRepository,
+      ProviderBillService providerBillService,
       InvoicePaymentRepository paymentRepository,
       FinancialAccountRepository accountRepository,
       InvoiceBalanceService balanceService,
       CryptoService cryptoService,
       EncryptedValueReader encryptedValueReader) {
     this.invoiceRepository = invoiceRepository;
+    this.providerBillService = providerBillService;
     this.paymentRepository = paymentRepository;
     this.accountRepository = accountRepository;
     this.balanceService = balanceService;
@@ -55,6 +58,13 @@ public class InvoicePaymentService {
   public InvoicePaymentView add(UUID userId, UUID invoiceId, InvoicePaymentRequest request) {
     Invoice invoice =
         invoiceRepository.findByIdAndUserId(invoiceId, userId).orElseThrow(NotFoundException::new);
+    // Pagamento manual numa fatura informada pelo banco inventaria um valor que a importação já
+    // traz.
+    if (providerBillService.managedByProvider(userId, invoice)) {
+      throw new ConflictException(
+          "INVOICE_MANAGED_BY_PROVIDER",
+          "Esta fatura é informada pelo banco. Itens e pagamentos vêm da importação.");
+    }
     FinancialAccount account =
         accountRepository
             .findByIdAndUserId(request.paymentAccountId(), userId)

@@ -301,7 +301,8 @@ class ProviderBillIT extends PostgresTestBase {
     syncJobService.processNext("worker", "providerbill");
 
     JsonNode invoice = invoiceForCycle("2026-08-06");
-    assertThat(invoice.path("total").asString()).isEqualTo("100.00");
+    assertThat(invoice.path("total").asString()).isEqualTo("90.00");
+    assertThat(invoice.path("totalSource").asString()).isEqualTo("PROVIDER_BILL");
     assertThat(invoice.path("providerBill").path("total").asString()).isEqualTo("90.00");
     assertThat(invoice.path("providerBill").path("totalDifference").asString()).isEqualTo("10.00");
     assertThat(invoice.path("providerBill").path("paymentsTotal").asString()).isEqualTo("0.00");
@@ -325,12 +326,8 @@ class ProviderBillIT extends PostgresTestBase {
                 "balanceCloseDate", "2026-10-05",
                 "balanceDueDate", "2026-10-15",
                 "creditLimit", "5000.00")));
-    PLUGGY.addBill(
-        sequenceCard,
-        new BillFixture("sequence-2026-09", "2026-09-05", "2026-09-15", "300.00", "30.00"));
-    PLUGGY.addBill(
-        sequenceCard,
-        new BillFixture("sequence-2026-10", "2026-10-05", "2026-10-15", "0.00", "0.00"));
+    // Sem Bill no primeiro sync: o pagamento manual só é aceito enquanto a fatura é local.
+    PLUGGY.setBills(sequenceCard, List.of());
     PLUGGY.addTransaction(
         sequenceCard,
         new TransactionFixture(
@@ -378,7 +375,9 @@ class ProviderBillIT extends PostgresTestBase {
     JsonNode divergent = invoiceDetail(invoiceId);
     assertThat(divergent.path("status").asString()).isEqualTo("PAID");
     assertThat(divergent.path("outstanding").asString()).isEqualTo("0.00");
-    assertThat(divergent.path("total").asString()).isEqualTo("300.00");
+    // O total exibido é o do banco; a divergência com as compras conhecidas segue em providerBill.
+    assertThat(divergent.path("total").asString()).isEqualTo("320.00");
+    assertThat(divergent.path("totalSource").asString()).isEqualTo("PROVIDER_BILL");
     assertThat(divergent.path("providerBill").path("total").asString()).isEqualTo("320.00");
     assertThat(divergent.path("providerBill").path("totalDifference").asString())
         .isEqualTo("-20.00");
@@ -392,36 +391,39 @@ class ProviderBillIT extends PostgresTestBase {
     // A divergência não cria ajuste silencioso: a fatura local continua em 300.
     assertThat(divergent.path("items")).hasSize(1);
 
-    // Parcela tardia em 2x de 20: o crédito de 20 é aplicado no ciclo devido, não no seguinte.
-    String lateTransaction =
-        createCardTransaction(sequenceCardId, "-40.00", "2026-09-20", "Compra tardia");
-    createInstallmentPlan(
-        invoiceIdForTransaction(sequenceCardId, lateTransaction),
-        lateTransaction,
-        "Compra tardia",
-        "20.00",
-        "2026-09-20");
+    // A parcela tardia em 2x de 20 chega pelo provedor: a fatura com Bill não aceita item manual.
+    // O crédito de 20 é aplicado no ciclo devido e o item aparece no detalhamento da Bill.
+    PLUGGY.addTransaction(
+        sequenceCard,
+        new TransactionFixture(
+            "tx-sequence-late",
+            sequenceCard,
+            "Compra tardia",
+            "40.00",
+            "2026-09-20",
+            "POSTED",
+            null));
+    PLUGGY.setCreditCardMetadata("tx-sequence-late", Map.of("billForecastDate", "2026-10"));
+    PLUGGY.setInstallments("tx-sequence-late", 2, 2);
+    sync("providerbill-sequence-late");
+
     JsonNode dueCycle = invoiceForCycle(sequenceCardId, "2026-09-06");
-    JsonNode laterCycle = invoiceForCycle(sequenceCardId, "2026-10-06");
-    assertThat(dueCycle.path("total").asString()).isEqualTo("20.00");
+    String dueCycleId = dueCycle.path("id").asString();
+    // O total exibido é o da Bill (0.00); a parcela aparece no detalhamento e na divergência.
+    assertThat(dueCycle.path("total").asString()).isEqualTo("0.00");
     assertThat(dueCycle.path("appliedCredit").asString()).isEqualTo("20.00");
-    assertThat(dueCycle.path("outstanding").asString()).isEqualTo("0.00");
-    assertThat(laterCycle.path("total").asString()).isEqualTo("20.00");
-    assertThat(laterCycle.path("appliedCredit").asString()).isEqualTo("0.00");
-    assertThat(laterCycle.path("outstanding").asString()).isEqualTo("20.00");
+    JsonNode dueItems = invoiceDetail(dueCycleId).path("items");
+    assertThat(dueItems).hasSize(1);
+    assertThat(dueItems.get(0).path("kind").asString()).isEqualTo("INSTALLMENT");
+    assertThat(dueItems.get(0).path("totalInstallments").asInt()).isEqualTo(2);
 
     // Replay da janela preserva IDs, valores e o crédito aplicado uma única vez.
-    String dueCycleId = dueCycle.path("id").asString();
-    String laterCycleId = laterCycle.path("id").asString();
     sync("providerbill-sequence-replay");
-    assertThat(invoiceForCycle(sequenceCardId, "2026-09-06").path("id").asString())
-        .isEqualTo(dueCycleId);
-    assertThat(invoiceForCycle(sequenceCardId, "2026-10-06").path("id").asString())
-        .isEqualTo(laterCycleId);
-    assertThat(invoiceForCycle(sequenceCardId, "2026-09-06").path("appliedCredit").asString())
-        .isEqualTo("20.00");
-    assertThat(invoiceForCycle(sequenceCardId, "2026-10-06").path("outstanding").asString())
-        .isEqualTo("20.00");
+    JsonNode replayedDue = invoiceForCycle(sequenceCardId, "2026-09-06");
+    assertThat(replayedDue.path("id").asString()).isEqualTo(dueCycleId);
+    assertThat(replayedDue.path("appliedCredit").asString()).isEqualTo("20.00");
+    assertThat(replayedDue.path("total").asString()).isEqualTo("0.00");
+    assertThat(invoiceDetail(dueCycleId).path("items")).hasSize(1);
 
     // Falha da próxima consulta de Bills: o histórico e a última Bill conhecida continuam legíveis.
     PLUGGY.failPath("/bills", 503, 10);
@@ -437,8 +439,8 @@ class ProviderBillIT extends PostgresTestBase {
     assertThat(fallback.path("providerBill").path("reconciled").asBoolean()).isFalse();
     assertThat(invoiceForCycle(sequenceCardId, "2026-09-06").path("appliedCredit").asString())
         .isEqualTo("20.00");
-    assertThat(invoiceForCycle(sequenceCardId, "2026-10-06").path("outstanding").asString())
-        .isEqualTo("20.00");
+    assertThat(invoiceForCycle(sequenceCardId, "2026-09-06").path("total").asString())
+        .isEqualTo("0.00");
 
     // A conexão segue saudável: o produto de cartões é que registra a leitura parcial das Bills.
     JsonNode failedCard = accountView(sequenceCardId);
@@ -540,10 +542,8 @@ class ProviderBillIT extends PostgresTestBase {
                 "balanceCloseDate", "2026-10-05",
                 "balanceDueDate", "2026-10-15",
                 "creditLimit", "5000.00")));
-    PLUGGY.addBill(
-        lateCard, new BillFixture("late-2026-09", "2026-09-05", "2026-09-15", "300.00", "30.00"));
-    PLUGGY.addBill(
-        lateCard, new BillFixture("late-2026-10", "2026-10-05", "2026-10-15", "0.00", "0.00"));
+    // Sem Bill no primeiro sync: o pagamento manual só é aceito enquanto a fatura é local.
+    PLUGGY.setBills(lateCard, List.of());
     PLUGGY.addTransaction(
         lateCard,
         new TransactionFixture(
@@ -600,7 +600,7 @@ class ProviderBillIT extends PostgresTestBase {
 
     JsonNode paid = invoiceDetail(invoiceId);
     assertThat(paid.path("status").asString()).isEqualTo("PAID");
-    assertThat(paid.path("total").asString()).isEqualTo("300.00");
+    assertThat(paid.path("total").asString()).isEqualTo("320.00");
     assertThat(paid.path("outstanding").asString()).isEqualTo("0.00");
     assertThat(paid.path("items")).hasSize(1);
     assertThat(paid.path("items").get(0).path("description").asString())
@@ -610,7 +610,10 @@ class ProviderBillIT extends PostgresTestBase {
     JsonNode dueCycle = invoiceForCycle(lateCardId, "2026-09-06");
     String dueCycleId = dueCycle.path("id").asString();
     JsonNode dueDetail = invoiceDetail(dueCycleId);
-    assertThat(dueDetail.path("total").asString()).isEqualTo("40.00");
+    // A Bill do ciclo informa 0.00: o total exibido é o do banco e a divergência fica explícita.
+    assertThat(dueDetail.path("total").asString()).isEqualTo("0.00");
+    assertThat(dueDetail.path("providerBill").path("totalDifference").asString())
+        .isEqualTo("40.00");
     assertThat(dueDetail.path("appliedCredit").asString()).isEqualTo("20.00");
     assertThat(dueDetail.path("outstanding").asString()).isEqualTo("20.00");
     assertThat(dueDetail.path("items")).hasSize(1);
@@ -636,15 +639,12 @@ class ProviderBillIT extends PostgresTestBase {
     assertThat(replayDue.path("outstanding").asString()).isEqualTo("20.00");
     assertThat(cardCreditBalance(lateCardId)).isEqualTo("0.00");
 
-    // Consumo igual ao detalhamento: o total das faturas do cartão é a soma dos itens.
-    java.math.BigDecimal invoiced =
-        new java.math.BigDecimal(replayPaid.path("total").asString())
-            .add(new java.math.BigDecimal(replayDue.path("total").asString()));
-    java.math.BigDecimal detailed =
-        new java.math.BigDecimal(replayPaid.path("items").get(0).path("amount").asString())
-            .add(
-                new java.math.BigDecimal(replayDue.path("items").get(0).path("amount").asString()));
-    assertThat(detailed).isEqualByComparingTo(invoiced);
+    // Com informação do banco, o total exibido é o da Bill; a soma dos itens aparece na
+    // divergência de cada fatura, nunca como total paralelo.
+    assertThat(replayPaid.path("total").asString())
+        .isEqualTo(replayPaid.path("providerBill").path("total").asString());
+    assertThat(replayDue.path("total").asString())
+        .isEqualTo(replayDue.path("providerBill").path("total").asString());
   }
 
   @Test

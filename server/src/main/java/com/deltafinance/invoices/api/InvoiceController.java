@@ -142,6 +142,14 @@ public class InvoiceController {
     return InvoiceDetailResponse.from(queryService.detail(userId, id));
   }
 
+  /**
+   * Conciliação manual do total local com o total do banco.
+   *
+   * @deprecated a partir da F21 o total exibido já é o do banco e a divergência aparece como aviso.
+   *     Nenhuma tela chama esta rota; ela continua respondendo e sendo auditada até a limpeza
+   *     técnica da fase seguinte.
+   */
+  @Deprecated(since = "0.2.0")
   @PostMapping("/invoices/{id}/reconcile-provider")
   public InvoiceDetailResponse reconcileWithProvider(
       @PathVariable UUID id, @Valid @RequestBody InvoiceReconciliationRequest request) {

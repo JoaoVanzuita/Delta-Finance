@@ -162,6 +162,8 @@ export function InvoiceDetailPage() {
   )
   const paid = invoice.status === 'PAID'
   const officialOnly = invoice.officialOnly === true
+  // Fatura informada pelo banco: total, itens e pagamentos vêm da importação.
+  const managedByProvider = invoice.totalSource === 'PROVIDER_BILL'
   const cardAccount = accounts.find((account) => account.id === invoice.cardAccountId)
   if (!cardAccount) {
     return (
@@ -296,12 +298,7 @@ export function InvoiceDetailPage() {
 
       {invoice.providerBill ? (
         <>
-          <InvoiceProviderComparison
-            invoiceId={invoice.id}
-            invoice={invoice}
-            bill={invoice.providerBill}
-            currency={currency}
-          />
+          <InvoiceProviderComparison bill={invoice.providerBill} currency={currency} />
           {billSyncUnavailable ? (
             <section
               role="alert"
@@ -438,6 +435,7 @@ export function InvoiceDetailPage() {
         highlightItemId={highlightItemId}
         paid={paid}
         officialOnly={officialOnly}
+        managedByProvider={managedByProvider}
         onAdd={() => setItemDialog('new')}
         onEdit={(item) => setItemDialog(item)}
         onRemove={(item) => remove.mutate(item.id)}
@@ -454,6 +452,7 @@ export function InvoiceDetailPage() {
         highlightPaymentId={highlightPaymentId}
         paid={paid}
         officialOnly={officialOnly}
+        managedByProvider={managedByProvider}
         onRegister={() => setPaymentDialog(true)}
         onDecidePair={(pair, decision) => decidePair.mutate({ pair, decision })}
         decidePending={decidePair.isPending}

@@ -1,18 +1,16 @@
-import { useState } from 'react'
 import type { ProviderBill } from '@/lib/api/finance'
 
 import { Alert } from '@/components/ui/alert'
+import { MoneyText } from '@/features/dashboard/visibility'
 import {
   absoluteDecimal,
   formatDate,
   formatMoney,
   isPositiveDecimal,
   isZeroDecimal,
-  negateDecimal,
   plural,
+  subtractDecimals,
 } from '@/lib/format'
-
-import { ProviderReconciliationDialog } from './ProviderReconciliationDialog'
 
 const PAYMENT_MODE_LABELS: Record<string, string> = {
   PIX: 'Pix',
@@ -44,23 +42,18 @@ function attributionLabel(state: string | undefined): string {
 }
 
 /**
- * Comparação entre a fatura local e a Bill oficial.
+ * Comparação entre a fatura exibida e a Bill oficial.
  *
- * A Bill não reescreve compras. Ela expõe total, pagamentos atribuídos, encargos, estado de
- * atribuição e diferenças; a conciliação explícita cria um ajuste auditado quando o titular decide.
+ * A Bill não reescreve compras: o total exibido já é o do banco e a diferença com as compras
+ * conhecidas aparece como aviso. Não existe ação de conciliar o total local com o oficial.
  */
 export function InvoiceProviderComparison({
-  invoiceId,
-  invoice,
   bill,
   currency,
 }: {
-  readonly invoiceId: string
-  readonly invoice: { readonly total: string; readonly paymentsTotal: string }
   readonly bill: ProviderBill
   readonly currency: string
 }) {
-  const [dialog, setDialog] = useState(false)
   if (bill.localDetailComplete === false) {
     return (
       <section
@@ -160,17 +153,13 @@ export function InvoiceProviderComparison({
   const hasTotalDifference = !isZeroDecimal(totalDifference)
   const hasPaymentsDifference = !isZeroDecimal(paymentsDifference)
   const hasDifference = hasTotalDifference || hasPaymentsDifference
-  const totalSide = totalDifference.startsWith('-')
-    ? `Total da instituição ${formatMoney(absoluteDecimal(totalDifference), currency)} maior`
-    : isPositiveDecimal(totalDifference)
-      ? `Total do Delta ${formatMoney(totalDifference, currency)} maior`
-      : null
   const paymentsSide = paymentsDifference.startsWith('-')
     ? `Pago pela instituição ${formatMoney(absoluteDecimal(paymentsDifference), currency)} maior`
     : isPositiveDecimal(paymentsDifference)
       ? `Pago registrado no Delta ${formatMoney(paymentsDifference, currency)} maior`
       : null
-  const adjustment = negateDecimal(totalDifference)
+  // O total das compras conhecidas é o outro lado da diferença informada pelo servidor.
+  const purchasesTotal = subtractDecimals(bill.total, totalDifference)
   return (
     <section
       aria-labelledby="provider-bill-heading"
@@ -201,15 +190,45 @@ export function InvoiceProviderComparison({
         </span>
       </div>
 
+      <dl className="grid gap-2 text-sm sm:grid-cols-3">
+        <div className="rounded-card border border-line bg-surface px-3 py-2">
+          <dt className="text-xs text-ink-muted">Total do banco</dt>
+          <dd className="mt-1 font-semibold text-ink">
+            <MoneyText value={bill.total} currency={currency} />
+          </dd>
+        </div>
+        <div className="rounded-card border border-line bg-surface px-3 py-2">
+          <dt className="text-xs text-ink-muted">Compras conhecidas</dt>
+          <dd className="mt-1 font-semibold text-ink">
+            <MoneyText value={purchasesTotal} currency={currency} />
+          </dd>
+        </div>
+        <div className="rounded-card border border-line bg-surface px-3 py-2">
+          <dt className="text-xs text-ink-muted">Diferença</dt>
+          <dd className="mt-1 font-semibold text-ink">
+            <MoneyText value={absoluteDecimal(totalDifference)} currency={currency} />
+          </dd>
+        </div>
+      </dl>
+
+      {hasTotalDifference ? (
+        <Alert variant="warning" title="Soma das compras difere do banco">
+          <p>
+            A fatura exibe o total informado pelo banco. As compras conhecidas somam{' '}
+            <MoneyText value={purchasesTotal} currency={currency} />, uma diferença de{' '}
+            <MoneyText value={absoluteDecimal(totalDifference)} currency={currency} /> que não é
+            ajustada aqui: ela aparece no detalhamento para conferência.
+          </p>
+        </Alert>
+      ) : null}
+
       <div className="overflow-hidden rounded-card border border-line bg-surface">
         <table className="w-full text-sm">
-          <caption className="sr-only">
-            Comparação entre os valores do Delta e da instituição
-          </caption>
+          <caption className="sr-only">Pagamentos comparados entre o Delta e a instituição</caption>
           <thead>
             <tr className="border-b border-line text-left text-xs text-ink-muted">
               <th scope="col" className="px-3 py-2 font-medium">
-                Valor
+                Pago
               </th>
               <th scope="col" className="px-3 py-2 text-right font-medium">
                 Delta
@@ -225,21 +244,7 @@ export function InvoiceProviderComparison({
           <tbody className="divide-y divide-line">
             <tr>
               <th scope="row" className="px-3 py-2 text-left font-medium text-ink">
-                Total
-              </th>
-              <td className="numeric px-3 py-2 text-right text-ink">
-                {formatMoney(invoice.total, currency)}
-              </td>
-              <td className="numeric px-3 py-2 text-right text-ink">
-                {formatMoney(bill.total, currency)}
-              </td>
-              <td className="numeric px-3 py-2 text-right text-ink">
-                {formatMoney(bill.totalDifference, currency)}
-              </td>
-            </tr>
-            <tr>
-              <th scope="row" className="px-3 py-2 text-left font-medium text-ink">
-                Pago
+                Pagamentos
               </th>
               <td className="numeric px-3 py-2 text-right text-ink">
                 {formatMoney(bill.localPayments, currency)}
@@ -255,7 +260,6 @@ export function InvoiceProviderComparison({
         </table>
       </div>
 
-      {totalSide ? <p className="text-sm font-medium text-ink">{totalSide}.</p> : null}
       {paymentsSide ? <p className="text-sm font-medium text-ink">{paymentsSide}.</p> : null}
 
       <dl className="grid gap-2 text-sm sm:grid-cols-3">
@@ -331,30 +335,6 @@ export function InvoiceProviderComparison({
           {plural(bill.ignoredPayments, 'pagamento ignorado', 'pagamentos ignorados')} da fatura do
           banco: fora deste ciclo ou em outra moeda.
         </p>
-      ) : null}
-
-      {hasTotalDifference ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface p-3">
-          <p className="max-w-xl text-xs leading-relaxed text-ink-muted">
-            Cria um item de ajuste pela diferença. Não altera o status nem o pagamento da fatura.
-          </p>
-          <button
-            type="button"
-            onClick={() => setDialog(true)}
-            className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-muted"
-          >
-            Conciliar fatura
-          </button>
-        </div>
-      ) : null}
-
-      {dialog ? (
-        <ProviderReconciliationDialog
-          invoiceId={invoiceId}
-          adjustment={adjustment}
-          currency={currency}
-          onClose={() => setDialog(false)}
-        />
       ) : null}
     </section>
   )

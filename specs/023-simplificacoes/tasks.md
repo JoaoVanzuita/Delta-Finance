@@ -76,13 +76,13 @@ Os caminhos partem da raiz do repositório. Cada área começa com testes que re
 
 **Entrega verificável:** cartão importado exibe o total do banco, informa a divergência no detalhe sem oferecer conciliação, e não oferece item nem pagamento manual; cartão manual mantém todas as ações.
 
-- [ ] T031 [P] [US1] Cobrir precedência do total, `totalSource`, divergência derivada e ausência de informação do banco em `server/src/test/java/com/deltafinance/integration/InvoiceIT.java` e `FinalInvoiceIT.java`.
-- [ ] T032 [P] [US1] Cobrir recusa de item e pagamento manual em fatura `PROVIDER_BILL` com `409 INVOICE_MANAGED_BY_PROVIDER` e aceitação em `LOCAL_ITEMS` em `server/src/test/java/com/deltafinance/integration/InvoiceIT.java`.
-- [ ] T033 [US1] Implementar `totalSource` e a precedência do total do banco em `server/src/main/java/com/deltafinance/invoices/application/InvoiceQueryService.java` e `InvoiceView.java`, usando `ProviderBillView.totalDifference` como única fonte da divergência e sem persistir valor novo.
-- [ ] T034 [US1] Recusar item e pagamento manual em fatura do provedor em `server/src/main/java/com/deltafinance/invoices/application/InvoiceItemService.java` e `InvoicePaymentService.java`, e manter a conciliação existente funcionando para clientes antigos em `InvoiceReconciliationService.java` e `server/src/main/java/com/deltafinance/invoices/api/InvoiceController.java`.
-- [ ] T035 [US1] Retirar a ação de conciliação de `client/src/features/invoices/components/InvoiceProviderComparison.tsx`, remover `ProviderReconciliationDialog.tsx` e apresentar a divergência como aviso com total do banco, total das compras e diferença, respeitando a máscara.
-- [ ] T036 [US1] Esconder inclusão, edição e exclusão de item e o registro de pagamento manual em `client/src/features/invoices/pages/InvoiceDetailPage.tsx` e `InvoicesPage.tsx` quando `totalSource` é `PROVIDER_BILL`, mantendo-os em `LOCAL_ITEMS` e preservando correção de categoria, nota e vínculo de estorno.
-- [ ] T037 [US1] Atualizar `client/e2e/invoices.spec.ts` e `client/e2e/manual-reconciliation.spec.ts` para o fluxo sem conciliação, cobrindo 375 px e 1280 px.
+- [X] T031 [P] [US1] Cobrir precedência do total, `totalSource`, divergência derivada e ausência de informação do banco em `server/src/test/java/com/deltafinance/integration/InvoiceIT.java` e `FinalInvoiceIT.java`.
+- [X] T032 [P] [US1] Cobrir recusa de item e pagamento manual em fatura `PROVIDER_BILL` com `409 INVOICE_MANAGED_BY_PROVIDER` e aceitação em `LOCAL_ITEMS` em `server/src/test/java/com/deltafinance/integration/InvoiceIT.java`.
+- [X] T033 [US1] Implementar `totalSource` e a precedência do total do banco em `server/src/main/java/com/deltafinance/invoices/application/InvoiceQueryService.java` e `InvoiceView.java`, usando `ProviderBillView.totalDifference` como única fonte da divergência e sem persistir valor novo.
+- [X] T034 [US1] Recusar item e pagamento manual em fatura do provedor em `server/src/main/java/com/deltafinance/invoices/application/InvoiceItemService.java` e `InvoicePaymentService.java`, e manter a conciliação existente funcionando para clientes antigos em `InvoiceReconciliationService.java` e `server/src/main/java/com/deltafinance/invoices/api/InvoiceController.java`.
+- [X] T035 [US1] Retirar a ação de conciliação de `client/src/features/invoices/components/InvoiceProviderComparison.tsx`, remover `ProviderReconciliationDialog.tsx` e apresentar a divergência como aviso com total do banco, total das compras e diferença, respeitando a máscara.
+- [X] T036 [US1] Esconder inclusão, edição e exclusão de item e o registro de pagamento manual em `client/src/features/invoices/pages/InvoiceDetailPage.tsx` e `InvoicesPage.tsx` quando `totalSource` é `PROVIDER_BILL`, mantendo-os em `LOCAL_ITEMS` e preservando correção de categoria, nota e vínculo de estorno.
+- [X] T037 [US1] Atualizar `client/e2e/invoices.spec.ts` e `client/e2e/manual-reconciliation.spec.ts` para o fluxo sem conciliação, cobrindo 375 px e 1280 px.
 
 ## Fase 10 — US8 · Patrimônio automático (P3)
 

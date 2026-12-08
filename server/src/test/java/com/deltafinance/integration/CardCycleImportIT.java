@@ -201,7 +201,9 @@ class CardCycleImportIT extends PostgresTestBase {
     assertThat(localInvoice).isNotNull();
     assertThat(localInvoice.path("closingDate").asString()).isEqualTo("2026-10-12");
     assertThat(localInvoice.path("dueDate").asString()).isEqualTo("2026-10-19");
-    assertThat(localInvoice.path("total").asString()).isEqualTo("50.00");
+    // O total exibido é o da Bill do ciclo; a soma das compras fica na divergência.
+    assertThat(localInvoice.path("total").asString()).isEqualTo("140.00");
+    assertThat(localInvoice.path("totalSource").asString()).isEqualTo("PROVIDER_BILL");
     // Bills sem fatura local continuam no histórico, sem criar compras.
     assertThat(officialOnly).isEqualTo(2);
   }

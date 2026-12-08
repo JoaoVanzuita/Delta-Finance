@@ -62,6 +62,7 @@ class InvoiceCycleLookupTest {
         dueDate == null ? null : LocalDate.parse(dueDate),
         "OPEN",
         "0.00",
+        "LOCAL_ITEMS",
         "0.00",
         "0.00",
         "0.00",

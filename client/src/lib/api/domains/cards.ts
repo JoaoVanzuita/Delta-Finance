@@ -17,7 +17,6 @@ export type InvoicePaymentInput = components['schemas']['InvoicePaymentRequest']
 export type InvoicePaymentPair = components['schemas']['InvoicePaymentPair']
 export type InvoicePaymentPairDecisionInput =
   components['schemas']['InvoicePaymentPairDecisionRequest']
-export type InvoiceReconciliationInput = components['schemas']['InvoiceReconciliationRequest']
 export type CardProfileInput = components['schemas']['CardProfileRequest']
 export type CardProfile = components['schemas']['CardProfile']
 export type CardOverview = components['schemas']['CardOverview']
@@ -49,6 +48,4 @@ export const cardsApi = {
     api.post<InvoicePayment>(`/invoices/${invoiceId}/payments`, input, idempotencyKey),
   decidePaymentPair: (invoiceId: string, input: InvoicePaymentPairDecisionInput) =>
     api.post<InvoiceDetail>(`/invoices/${invoiceId}/payment-pairs/decision`, input),
-  reconcileInvoiceProvider: (invoiceId: string, input: InvoiceReconciliationInput) =>
-    api.post<InvoiceDetail>(`/invoices/${invoiceId}/reconcile-provider`, input),
 }

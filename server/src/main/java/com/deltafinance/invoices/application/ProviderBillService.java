@@ -111,6 +111,27 @@ public class ProviderBillService {
     return result;
   }
 
+  /** Bill oficial casada com a fatura local, ou {@code null} quando o conector não a informou. */
+  public ProviderBillView viewFor(UUID userId, Invoice invoice) {
+    List<ProviderBill> bills = bills(userId, invoice.getCardAccountId());
+    ProviderBill bill = matches(List.of(invoice), bills, null).get(invoice.getId());
+    if (bill == null) {
+      return null;
+    }
+    return view(
+        invoice,
+        attributions(userId, bills).get(bill.getId()),
+        cardCurrency(userId, invoice.getCardAccountId()));
+  }
+
+  /**
+   * Fatura administrada pelo provedor: o total exibido vem do banco e itens e pagamentos são da
+   * importação, não de inclusão manual.
+   */
+  public boolean managedByProvider(UUID userId, Invoice invoice) {
+    return InvoiceTotalSource.of(viewFor(userId, invoice)).isProviderBill();
+  }
+
   /**
    * Bills oficiais sem fatura local. São lidas como histórico oficial, sem criar compra, item ou
    * ajuste e sem habilitar pagamento: o detalhamento local é explicitamente incompleto.
@@ -183,6 +204,7 @@ public class ProviderBillService {
         bill.getDueDate(),
         status.name(),
         providerBill.total(),
+        InvoiceTotalSource.PROVIDER_BILL.name(),
         providerBill.paymentsTotal(),
         format(outstanding),
         format(ZERO),

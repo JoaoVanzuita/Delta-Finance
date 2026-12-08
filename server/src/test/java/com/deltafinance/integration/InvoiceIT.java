@@ -937,7 +937,9 @@ class InvoiceIT extends PostgresTestBase {
     sync();
 
     JsonNode first = invoiceForCycle("2026-09-06");
+    // Sem informação do banco: o total continua sendo a soma dos itens locais.
     assertThat(first.path("total").asString()).isEqualTo("100.00");
+    assertThat(first.path("totalSource").asString()).isEqualTo("LOCAL_ITEMS");
     assertThat(first.path("paymentsTotal").asString()).isEqualTo("120.00");
     assertThat(first.path("outstanding").asString()).isEqualTo("0.00");
     assertThat(first.path("status").asString()).isEqualTo("PAID");
@@ -991,7 +993,8 @@ class InvoiceIT extends PostgresTestBase {
     sync();
 
     JsonNode first = invoiceForCycle("2026-09-06");
-    assertThat(first.path("total").asString()).isEqualTo("100.00");
+    assertThat(first.path("total").asString()).isEqualTo("120.00");
+    assertThat(first.path("totalSource").asString()).isEqualTo("PROVIDER_BILL");
     assertThat(first.path("paymentsTotal").asString()).isEqualTo("120.00");
     assertThat(first.path("providerBill").path("total").asString()).isEqualTo("120.00");
     assertThat(first.path("providerBill").path("totalDifference").asString()).isEqualTo("-20.00");
@@ -1173,7 +1176,9 @@ class InvoiceIT extends PostgresTestBase {
     sync();
 
     JsonNode invoice = invoiceForCycle("2026-09-06");
-    assertThat(invoice.path("total").asString()).isEqualTo("100.00");
+    // O total exibido é o do banco; a soma das compras conhecidas aparece só na divergência.
+    assertThat(invoice.path("total").asString()).isEqualTo("120.00");
+    assertThat(invoice.path("totalSource").asString()).isEqualTo("PROVIDER_BILL");
     assertThat(invoice.path("providerBill").path("total").asString()).isEqualTo("120.00");
     assertThat(invoice.path("providerBill").path("totalDifference").asString()).isEqualTo("-20.00");
 
@@ -1249,7 +1254,8 @@ class InvoiceIT extends PostgresTestBase {
 
     JsonNode invoice = invoiceForCycle("2026-09-06");
     assertThat(invoice.path("status").asString()).isEqualTo("PAID");
-    assertThat(invoice.path("total").asString()).isEqualTo("100.00");
+    assertThat(invoice.path("total").asString()).isEqualTo("120.00");
+    assertThat(invoice.path("totalSource").asString()).isEqualTo("PROVIDER_BILL");
     assertThat(invoice.path("paymentsTotal").asString()).isEqualTo("100.00");
     assertThat(invoice.path("appliedCredit").asString()).isEqualTo("0.00");
 
@@ -1535,6 +1541,203 @@ class InvoiceIT extends PostgresTestBase {
         .patch("/api/v1/transactions/" + purchase, Map.of("excludedFromAnalysis", false))
         .andExpect(status().isOk());
     assertThat(invoiceDetail(invoiceId).path("total").asString()).isEqualTo(totalBefore);
+  }
+
+  @Test
+  void totalExibidoVemDoBancoComDivergenciaDerivada() throws Exception {
+    PLUGGY.addBill(
+        "acc-card",
+        new BillFixture("bill-total-bank", "2026-10-05", "2026-10-15", "830.00", "83.00"));
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-total-bank",
+            "acc-card",
+            "Compras conhecidas",
+            "811.60",
+            "2026-10-03",
+            "POSTED",
+            null));
+    PLUGGY.setCreditCardMetadata("tx-total-bank", Map.of("billForecastDate", "2026-10"));
+    sync();
+
+    JsonNode invoice = invoiceForCycle("2026-09-06");
+    String invoiceId = invoice.path("id").asString();
+    // O total exibido é o do banco; a diferença com as compras conhecidas é derivada, não gravada.
+    assertThat(invoice.path("total").asString()).isEqualTo("830.00");
+    assertThat(invoice.path("totalSource").asString()).isEqualTo("PROVIDER_BILL");
+    assertThat(invoice.path("providerBill").path("total").asString()).isEqualTo("830.00");
+    assertThat(invoice.path("providerBill").path("totalDifference").asString()).isEqualTo("-18.40");
+
+    // Uma nova leitura do detalhe devolve o mesmo valor do banco, sem total persistido à parte.
+    JsonNode detail = invoiceDetail(invoiceId);
+    assertThat(detail.path("total").asString()).isEqualTo("830.00");
+    assertThat(detail.path("totalSource").asString()).isEqualTo("PROVIDER_BILL");
+    assertThat(detail.path("providerBill").path("totalDifference").asString()).isEqualTo("-18.40");
+
+    // O banco corrige o total da mesma Bill no próximo sync: o exibido acompanha sem ajuste manual.
+    PLUGGY.setBills(
+        "acc-card",
+        List.of(new BillFixture("bill-total-bank", "2026-10-05", "2026-10-15", "840.00", "84.00")));
+    sync();
+    JsonNode updated = invoiceDetail(invoiceId);
+    assertThat(updated.path("total").asString()).isEqualTo("840.00");
+    assertThat(updated.path("providerBill").path("totalDifference").asString()).isEqualTo("-28.40");
+  }
+
+  @Test
+  void totalLocalQuandoOBancoNaoInformaAFatura() throws Exception {
+    createCardTransaction("DEBIT", "-100.00", "2026-10-20");
+
+    JsonNode invoice = invoiceForCycle("2026-10-06");
+    assertThat(invoice.path("total").asString()).isEqualTo("100.00");
+    assertThat(invoice.path("totalSource").asString()).isEqualTo("LOCAL_ITEMS");
+    assertThat(
+            invoice.path("providerBill").isMissingNode() || invoice.path("providerBill").isNull())
+        .isTrue();
+  }
+
+  @Test
+  void faturaDoProvedorRecusaItemEPagamentoManualELocalAceita() throws Exception {
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-managed-purchase",
+            "acc-card",
+            "Compra do banco",
+            "100.00",
+            "2026-10-03",
+            "POSTED",
+            null));
+    PLUGGY.setCreditCardMetadata("tx-managed-purchase", Map.of("billForecastDate", "2026-10"));
+    sync();
+
+    // Antes da Bill, a fatura é local e aceita o item manual.
+    JsonNode local = invoiceForCycle("2026-09-06");
+    String localId = local.path("id").asString();
+    assertThat(local.path("totalSource").asString()).isEqualTo("LOCAL_ITEMS");
+    String manualItemId =
+        json(alice
+                .post(
+                    "/api/v1/invoices/" + localId + "/items",
+                    Map.of(
+                        "kind",
+                        "INTEREST",
+                        "reportingEffect",
+                        "EXPENSE_INCREASE",
+                        "description",
+                        "Juros manual",
+                        "amount",
+                        "10.00",
+                        "occurredOn",
+                        "2026-10-04"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+            .path("id")
+            .asString();
+
+    // A Bill chega: o total passa a ser o do banco e as ações de item e pagamento manual fecham.
+    PLUGGY.addBill(
+        "acc-card", new BillFixture("bill-managed", "2026-10-05", "2026-10-15", "120.00", "12.00"));
+    sync();
+
+    JsonNode managed = invoiceForCycle("2026-09-06");
+    String managedId = managed.path("id").asString();
+    assertThat(managed.path("totalSource").asString()).isEqualTo("PROVIDER_BILL");
+    assertThat(managed.path("total").asString()).isEqualTo("120.00");
+
+    alice
+        .post(
+            "/api/v1/invoices/" + managedId + "/items",
+            Map.of(
+                "kind",
+                "INTEREST",
+                "reportingEffect",
+                "EXPENSE_INCREASE",
+                "description",
+                "Juros manual",
+                "amount",
+                "10.00",
+                "occurredOn",
+                "2026-10-04"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVOICE_MANAGED_BY_PROVIDER"));
+
+    alice
+        .patch(
+            "/api/v1/invoice-items/" + manualItemId,
+            Map.of(
+                "kind",
+                "INTEREST",
+                "reportingEffect",
+                "EXPENSE_INCREASE",
+                "description",
+                "Juros revisado",
+                "amount",
+                "12.00",
+                "occurredOn",
+                "2026-10-04"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVOICE_MANAGED_BY_PROVIDER"));
+
+    alice
+        .delete("/api/v1/invoice-items/" + manualItemId)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVOICE_MANAGED_BY_PROVIDER"));
+
+    alice
+        .post(
+            "/api/v1/invoices/" + managedId + "/payments",
+            Map.of("paymentAccountId", bankId, "amount", "10.00", "paidOn", "2026-10-20"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVOICE_MANAGED_BY_PROVIDER"));
+
+    JsonNode untouched = invoiceDetail(managedId);
+    assertThat(untouched.path("paymentsTotal").asString()).isEqualTo("0.00");
+
+    // Um cartão sem Bill continua com o ciclo atual: item e pagamento manuais funcionam.
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-local-purchase",
+            "acc-card",
+            "Compra do ciclo seguinte",
+            "50.00",
+            "2026-10-08",
+            "POSTED",
+            null));
+    PLUGGY.setCreditCardMetadata("tx-local-purchase", Map.of("billForecastDate", "2026-11"));
+    sync();
+
+    JsonNode nextCycle = invoiceForCycle("2026-10-06");
+    String nextId = nextCycle.path("id").asString();
+    assertThat(nextCycle.path("totalSource").asString()).isEqualTo("LOCAL_ITEMS");
+
+    alice
+        .post(
+            "/api/v1/invoices/" + nextId + "/items",
+            Map.of(
+                "kind",
+                "INTEREST",
+                "reportingEffect",
+                "EXPENSE_INCREASE",
+                "description",
+                "Juros manual",
+                "amount",
+                "10.00",
+                "occurredOn",
+                "2026-10-09"))
+        .andExpect(status().isCreated());
+    alice
+        .post(
+            "/api/v1/invoices/" + nextId + "/payments",
+            Map.of("paymentAccountId", bankId, "amount", "10.00", "paidOn", "2026-10-20"))
+        .andExpect(status().isCreated());
+    JsonNode updated = invoiceDetail(nextId);
+    assertThat(updated.path("total").asString()).isEqualTo("60.00");
+    assertThat(updated.path("paymentsTotal").asString()).isEqualTo("10.00");
   }
 
   private JsonNode invoiceForCycle(String cycleStart) throws Exception {

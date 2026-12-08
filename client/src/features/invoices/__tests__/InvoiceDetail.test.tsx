@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ValueVisibilityProvider } from '@/features/dashboard/visibility'
 import { InvoiceDetailPage } from '@/features/invoices/pages/InvoiceDetailPage'
 import { renderWithProviders } from '@/test/render'
 
@@ -15,6 +16,7 @@ const INVOICE = {
   dueDate: '2026-11-15',
   status: 'CLOSED',
   total: '120.00',
+  totalSource: 'LOCAL_ITEMS',
   paymentsTotal: '20.00',
   outstanding: '100.00',
   appliedCredit: '0.00',
@@ -326,13 +328,17 @@ describe('detalhe da fatura', () => {
 
     expect(await screen.findByText('Fatura do banco')).toBeInTheDocument()
     expect(screen.getByText('Divergente')).toBeInTheDocument()
-    expect(screen.getAllByRole('columnheader', { name: 'Delta' }).length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('columnheader', { name: 'Instituição' }).length).toBeGreaterThan(0)
-    expect(screen.getByText('Total do Delta R$ 2,00 maior.')).toBeInTheDocument()
+    // A divergência é um aviso com os dois valores e a diferença; não existe ação de conciliar.
+    expect(screen.getByText('Total do banco')).toBeInTheDocument()
+    expect(screen.getByText('Compras conhecidas')).toBeInTheDocument()
+    expect(screen.getAllByText('Diferença').length).toBeGreaterThan(0)
+    expect(screen.getByText('Soma das compras difere do banco')).toBeInTheDocument()
+    // Total do banco 118,00 menos a diferença de 2,00: compras conhecidas de 116,00.
+    expect(screen.getAllByText(/R\$\s*116,00/).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Conciliar fatura' })).not.toBeInTheDocument()
     expect(screen.getByText('Pagamento mínimo')).toBeInTheDocument()
     expect(screen.getByText('20/10/2026 · Pix · Pagamento parcial')).toBeInTheDocument()
     expect(screen.getByText(/Comparar o total não altera o pagamento/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Conciliar fatura' })).toBeInTheDocument()
   })
 
   it('mostra fatura apenas oficial sem detalhamento local e sem ação de pagamento', async () => {
@@ -440,8 +446,8 @@ describe('detalhe da fatura', () => {
     expect(screen.getByText('Divergente')).toBeInTheDocument()
   })
 
-  it('registra ajuste de conciliação com o total informado pelo provedor', async () => {
-    const fetchMock = stubApi({
+  it('não oferece conciliação: a divergência vira aviso com os dois totais', async () => {
+    stubApi({
       ...INVOICE,
       providerBill: {
         closingDate: '2026-10-05',
@@ -460,25 +466,80 @@ describe('detalhe da fatura', () => {
         payments: [],
       },
     })
-    const user = userEvent.setup()
     renderPage()
 
     await screen.findByText('Divergente')
-    await user.click(screen.getByRole('button', { name: 'Conciliar fatura' }))
-    const dialog = screen.getByRole('dialog')
-    await user.clear(within(dialog).getByLabelText('Motivo do ajuste'))
-    await user.type(within(dialog).getByLabelText('Motivo do ajuste'), 'Compra ausente')
-    await user.click(within(dialog).getByRole('button', { name: 'Registrar ajuste' }))
+    expect(screen.queryByRole('button', { name: 'Conciliar fatura' })).not.toBeInTheDocument()
+    expect(screen.getByText('Soma das compras difere do banco')).toBeInTheDocument()
+    expect(screen.getByText(/R\$\s*120,00/)).toBeInTheDocument()
+    expect(screen.getByText(/R\$\s*140,00/)).toBeInTheDocument()
+  })
 
-    await waitFor(() => {
-      const call = fetchMock.mock.calls.find(
-        ([url, init]) =>
-          String(url).includes('/invoices/invoice-1/reconcile-provider') && init.method === 'POST',
-      )
-      expect(call).toBeDefined()
-      expect(JSON.parse(String(call?.[1].body))).toMatchObject({ reason: 'Compra ausente' })
+  it('mascara os valores da divergência quando a preferência está oculta', async () => {
+    window.localStorage.setItem('delta.dashboard.visibility.invoice-hidden', 'true')
+    stubApi({
+      ...INVOICE,
+      providerBill: {
+        closingDate: '2026-10-05',
+        dueDate: '2026-11-15',
+        total: '140.00',
+        minimumPayment: '24.00',
+        localPayments: '20.00',
+        paymentsTotal: '20.00',
+        financeCharges: '0.00',
+        settled: false,
+        totalDifference: '-20.00',
+        paymentsDifference: '0.00',
+        reconciled: false,
+        ignoredPayments: 0,
+        syncedOn: '2026-10-27',
+        payments: [],
+      },
     })
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    renderWithProviders(
+      <ValueVisibilityProvider namespace="invoice-hidden">
+        <Routes>
+          <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
+        </Routes>
+      </ValueVisibilityProvider>,
+      { route: '/invoices/invoice-1' },
+    )
+
+    expect(await screen.findByText('Soma das compras difere do banco')).toBeInTheDocument()
+    expect(screen.getAllByLabelText('Valor oculto').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/R\$\s*140,00/)).not.toBeInTheDocument()
+    window.localStorage.removeItem('delta.dashboard.visibility.invoice-hidden')
+  })
+
+  it('esconde item e pagamento manual em fatura informada pelo banco', async () => {
+    stubApi({
+      ...INVOICE,
+      total: '140.00',
+      totalSource: 'PROVIDER_BILL',
+      providerBill: {
+        closingDate: '2026-10-05',
+        dueDate: '2026-11-15',
+        total: '140.00',
+        minimumPayment: '24.00',
+        localPayments: '20.00',
+        paymentsTotal: '20.00',
+        financeCharges: '0.00',
+        settled: false,
+        totalDifference: '-20.00',
+        paymentsDifference: '0.00',
+        reconciled: false,
+        ignoredPayments: 0,
+        syncedOn: '2026-10-27',
+        payments: [],
+      },
+    })
+    renderPage()
+
+    expect(await screen.findByText('Itens da fatura')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Adicionar item' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Registrar pagamento' })).not.toBeInTheDocument()
+    // O histórico de correções continua acessível: corrigir categoria não altera o total cobrado.
+    expect(screen.getByRole('button', { name: /Histórico \(2\)/ })).toBeInTheDocument()
   })
 
   it('sinaliza possível duplicidade e confirma a mesma liquidação ou mantém separados', async () => {

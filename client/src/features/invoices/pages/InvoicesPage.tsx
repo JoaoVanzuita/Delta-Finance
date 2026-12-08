@@ -101,6 +101,7 @@ export function InvoicesPage() {
       : (invoices
           .filter((invoice) => invoice.status !== 'PAID' && isPositiveDecimal(invoice.outstanding))
           .sort((left, right) => left.dueDate.localeCompare(right.dueDate))[0] ?? null)
+  // Fatura informada pelo banco não aceita pagamento manual: o valor vem da importação.
   const paymentTarget =
     (nextDueInvoice && isPositiveDecimal(nextDueInvoice.outstanding) ? nextDueInvoice : null) ??
     (currentInvoice && isPositiveDecimal(currentInvoice.outstanding) ? currentInvoice : null) ??
@@ -295,9 +296,12 @@ export function InvoicesPage() {
                   pendingTotal={pendingTotal}
                   pendingCount={pendingCount}
                   pendingUnavailable={overviewQuery.isError}
+                  managedByProvider={currentInvoice.totalSource === 'PROVIDER_BILL'}
                   onPay={() => setPaymentOpen(true)}
                 />
-                {paymentTarget && paymentTarget.id !== currentInvoice.id ? (
+                {paymentTarget &&
+                paymentTarget.id !== currentInvoice.id &&
+                paymentTarget.totalSource !== 'PROVIDER_BILL' ? (
                   <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
                     <p className="text-body-sm text-ink">
                       Fatura pendente:{' '}
@@ -353,7 +357,7 @@ export function InvoicesPage() {
                       Configurar ciclo
                     </Link>
                   ) : null}
-                  {paymentTarget ? (
+                  {paymentTarget && paymentTarget.totalSource !== 'PROVIDER_BILL' ? (
                     <button
                       type="button"
                       onClick={() => setPaymentOpen(true)}
@@ -583,6 +587,7 @@ function CurrentInvoiceSection({
   pendingTotal,
   pendingCount,
   pendingUnavailable,
+  managedByProvider,
   onPay,
 }: {
   readonly invoice: Invoice
@@ -591,6 +596,8 @@ function CurrentInvoiceSection({
   readonly pendingTotal?: string
   readonly pendingCount?: number
   readonly pendingUnavailable?: boolean
+  /** Fatura informada pelo banco: o pagamento vem da importação, sem registro manual. */
+  readonly managedByProvider?: boolean
   readonly onPay: () => void
 }) {
   return (
@@ -639,7 +646,7 @@ function CurrentInvoiceSection({
         <Link to={`/invoices/${invoice.id}`} className={cn(buttonVariants({ variant: 'primary' }))}>
           Abrir fatura atual
         </Link>
-        {isPositiveDecimal(invoice.outstanding) ? (
+        {isPositiveDecimal(invoice.outstanding) && !managedByProvider ? (
           <button
             type="button"
             onClick={onPay}

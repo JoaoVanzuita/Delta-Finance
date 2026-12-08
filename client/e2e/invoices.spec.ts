@@ -51,6 +51,7 @@ async function installStub(page: Page): Promise<State> {
       dueDate: '2026-11-15',
       status: 'OPEN',
       total: '0.00',
+      totalSource: 'LOCAL_ITEMS',
       paymentsTotal: '0.00',
       outstanding: '0.00',
       appliedCredit: '0.00',
@@ -69,6 +70,7 @@ async function installStub(page: Page): Promise<State> {
       dueDate: '2026-11-15',
       status: 'CLOSED',
       total: '100.00',
+      totalSource: 'LOCAL_ITEMS',
       paymentsTotal: '0.00',
       outstanding: '100.00',
       appliedCredit: '0.00',
@@ -98,7 +100,8 @@ async function installStub(page: Page): Promise<State> {
       closingDate: '2026-09-05',
       dueDate: '2026-09-15',
       status: 'PAID',
-      total: '300.00',
+      total: '320.00',
+      totalSource: 'PROVIDER_BILL',
       paymentsTotal: '300.00',
       outstanding: '0.00',
       appliedCredit: '0.00',
@@ -361,24 +364,6 @@ async function installStub(page: Page): Promise<State> {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(state.invoice),
-      })
-    }
-    if (path === '/invoices/invoice-paid/reconcile-provider' && method === 'POST') {
-      state.paidInvoice = {
-        ...state.paidInvoice,
-        total: '320.00',
-        appliedCredit: '20.00',
-        providerBill: {
-          ...(state.paidInvoice.providerBill as Record<string, unknown>),
-          totalDifference: '0.00',
-          paymentsDifference: '0.00',
-          reconciled: true,
-        },
-      }
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(state.paidInvoice),
       })
     }
     if (path === '/transactions' && method === 'GET') {
@@ -785,36 +770,27 @@ test('recupera a mesma intenção após o servidor gravar e perder a resposta', 
   expect(payments).toHaveLength(2)
 })
 
-test('concilia Bill divergente de fatura paga com motivo e preserva a quitação', async ({
-  page,
-}) => {
-  const state = await installStub(page)
+test('mostra a divergência da Bill sem conciliação e preserva a quitação', async ({ page }) => {
+  await installStub(page)
   await page.goto('/invoices/invoice-paid')
   await page.waitForLoadState('networkidle')
 
-  await expect(page.getByText('Total da instituição R$ 20,00 maior.')).toBeVisible()
+  // O total exibido é o do banco; a diferença com as compras conhecidas é um aviso.
   await expect(page.getByText('R$ 320,00').first()).toBeVisible()
-
-  const reconcile = page.getByRole('button', { name: 'Conciliar fatura' })
-  await reconcile.focus()
-  await page.keyboard.press('Enter')
-  let dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: 'Cancelar' }).click()
   await expect(page.getByText('Divergente')).toBeVisible()
-
-  await page.getByRole('button', { name: 'Conciliar fatura' }).click()
-  dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Motivo do ajuste').fill('Total oficial maior que o local')
-  await page.keyboard.press('Tab')
-  await dialog.getByRole('button', { name: 'Registrar ajuste' }).click()
-
-  await expect(page.getByText('Conciliada')).toBeVisible()
+  await expect(page.getByText('Soma das compras difere do banco')).toBeVisible()
+  await expect(page.getByText('Total do banco', { exact: true })).toBeVisible()
+  await expect(page.getByText('Compras conhecidas', { exact: true })).toBeVisible()
+  // A conciliação manual não existe mais nesta fatura.
+  await expect(page.getByRole('button', { name: 'Conciliar fatura' })).toHaveCount(0)
+  // Fatura do banco não oferece item nem pagamento manual.
+  await expect(page.getByRole('button', { name: 'Adicionar item' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Registrar pagamento' })).toHaveCount(0)
   await expect(page.getByText('Paga', { exact: true }).first()).toBeVisible()
-  expect((state.paidInvoice.providerBill as Record<string, unknown>).reconciled).toBe(true)
 
   await page.reload()
   await page.waitForLoadState('networkidle')
-  await expect(page.getByText('Conciliada')).toBeVisible()
+  await expect(page.getByText('Divergente')).toBeVisible()
   await expect(page.getByText('Paga', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('R$ 320,00').first()).toBeVisible()
 })
@@ -959,7 +935,7 @@ test('distingue Bill ausente de falha de sincronização e recupera a evidência
   await page.getByRole('button', { name: 'Tentar novamente' }).click()
   await expect(page.getByRole('heading', { name: 'Fatura do banco' })).toBeVisible()
   await expect(page.getByText('Divergente')).toBeVisible()
-  await expect(page.getByText('Total da instituição R$ 20,00 maior.')).toBeVisible()
+  await expect(page.getByText('Soma das compras difere do banco')).toBeVisible()
 })
 
 test('preserva a fatura do banco anterior quando a consulta oficial seguinte falha', async ({
@@ -999,7 +975,7 @@ test('preserva a fatura do banco anterior quando a consulta oficial seguinte fal
   await expect(page.getByText(/fatura do banco importada em/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Fatura do banco' })).toBeVisible()
   await expect(page.getByText('Paga', { exact: true }).first()).toBeVisible()
-  await expect(page.getByText('Total da instituição R$ 20,00 maior.')).toBeVisible()
+  await expect(page.getByText('Soma das compras difere do banco')).toBeVisible()
   await expect(page.getByText(/Restante/).first()).toBeVisible()
 
   connectionStatus = 'SYNCED'

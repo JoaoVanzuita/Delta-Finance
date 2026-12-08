@@ -551,12 +551,7 @@ export function CardDetailPage() {
 
           {providerBill ? (
             <>
-              <InvoiceProviderComparison
-                invoiceId={detail.id}
-                invoice={detail}
-                bill={providerBill}
-                currency={currency}
-              />
+              <InvoiceProviderComparison bill={providerBill} currency={currency} />
               {billSyncUnavailable ? (
                 <section
                   role="alert"

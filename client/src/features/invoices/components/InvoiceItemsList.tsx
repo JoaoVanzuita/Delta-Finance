@@ -179,6 +179,7 @@ export function InvoiceItemsList({
   highlightItemId,
   paid,
   officialOnly,
+  managedByProvider = false,
   onAdd,
   onEdit,
   onRemove,
@@ -191,6 +192,8 @@ export function InvoiceItemsList({
   readonly highlightItemId: string | null
   readonly paid: boolean
   readonly officialOnly: boolean
+  /** Fatura informada pelo banco: itens vêm da importação, sem inclusão, edição ou remoção. */
+  readonly managedByProvider?: boolean
   readonly onAdd: () => void
   readonly onEdit: (item: InvoiceItem) => void
   readonly onRemove: (item: InvoiceItem) => void
@@ -203,7 +206,7 @@ export function InvoiceItemsList({
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-ink">Itens da fatura</h2>
-        {!paid && !officialOnly ? (
+        {!paid && !officialOnly && !managedByProvider ? (
           <button
             type="button"
             onClick={onAdd}
@@ -265,7 +268,7 @@ export function InvoiceItemsList({
               </div>
 
               <div className="flex flex-wrap gap-2">
-                {!paid && !officialOnly && !item.transactionId ? (
+                {!paid && !officialOnly && !managedByProvider && !item.transactionId ? (
                   <>
                     <button
                       type="button"

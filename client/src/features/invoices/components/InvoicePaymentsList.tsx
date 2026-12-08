@@ -101,6 +101,7 @@ export function InvoicePaymentsList({
   highlightPaymentId,
   paid,
   officialOnly,
+  managedByProvider = false,
   canRegister = true,
   onRegister,
   onDecidePair,
@@ -115,6 +116,8 @@ export function InvoicePaymentsList({
   readonly highlightPaymentId: string | null
   readonly paid: boolean
   readonly officialOnly: boolean
+  /** Fatura informada pelo banco: o pagamento vem da importação, sem registro manual. */
+  readonly managedByProvider?: boolean
   readonly canRegister?: boolean
   readonly onRegister: () => void
   readonly onDecidePair: (
@@ -141,7 +144,7 @@ export function InvoicePaymentsList({
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-ink">Pagamentos</h2>
-        {!paid && !officialOnly && canRegister ? (
+        {!paid && !officialOnly && !managedByProvider && canRegister ? (
           <button
             type="button"
             onClick={onRegister}

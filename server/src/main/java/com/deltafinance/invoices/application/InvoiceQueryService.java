@@ -279,12 +279,15 @@ public class InvoiceQueryService {
     if (minimumPayment == null && providerBill != null) {
       minimumPayment = providerBill.minimumPayment();
     }
-    String total = decrypt(invoice, "total", invoice.getTotalEnc());
+    String localTotal = decrypt(invoice, "total", invoice.getTotalEnc());
     String paymentsTotal = decrypt(invoice, "payments_total", invoice.getPaymentsTotalEnc());
-    total = total == null ? "0.00" : total;
+    localTotal = localTotal == null ? "0.00" : localTotal;
     paymentsTotal = paymentsTotal == null ? "0.00" : paymentsTotal;
+    // O total do banco é o exibido; a divergência com as compras conhecidas fica em providerBill.
+    InvoiceTotalSource totalSource = InvoiceTotalSource.of(providerBill);
+    String total = totalSource.isProviderBill() ? providerBill.total() : localTotal;
     boolean missingPurchases =
-        new BigDecimal(total).signum() == 0 && new BigDecimal(paymentsTotal).signum() > 0;
+        new BigDecimal(localTotal).signum() == 0 && new BigDecimal(paymentsTotal).signum() > 0;
     return new InvoiceView(
         invoice.getId(),
         invoice.getCardAccountId(),
@@ -294,6 +297,7 @@ public class InvoiceQueryService {
         invoice.getDueDate(),
         invoice.getStatus().name(),
         total,
+        totalSource.name(),
         paymentsTotal,
         decrypt(invoice, "outstanding", invoice.getOutstandingEnc()),
         decrypt(invoice, "applied_credit", invoice.getAppliedCreditEnc()),
