@@ -31,7 +31,17 @@ function stubUnauthenticated() {
 function stubAuthenticated() {
   vi.stubGlobal(
     'fetch',
-    vi.fn(() => Promise.resolve(jsonResponse(USER))),
+    vi.fn((input: RequestInfo | URL) => {
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.includes('/auth/me')) return Promise.resolve(jsonResponse(USER))
+      if (url.includes('/sync/status')) {
+        return Promise.resolve(
+          jsonResponse({ integrations: [], connections: [], overallQuality: 'UNKNOWN' }),
+        )
+      }
+      return Promise.resolve(jsonResponse({ items: [], nextCursor: null, hasMore: false }))
+    }),
   )
 }
 
