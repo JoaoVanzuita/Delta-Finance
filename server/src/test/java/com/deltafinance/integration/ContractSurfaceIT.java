@@ -55,6 +55,36 @@ class ContractSurfaceIT extends PostgresTestBase {
         .noneMatch(name -> name.toLowerCase(java.util.Locale.ROOT).contains("refresh"));
   }
 
+  /**
+   * As quatro operações que perderam o último consumidor na F21 continuam no contrato e
+   * respondendo, apenas marcadas como obsoletas até a limpeza técnica.
+   */
+  @Test
+  void operacoesObsoletasContinuamNoContratoMarcadasComoObsoletas() throws Exception {
+    Map<String, Object> paths = contractPaths();
+    assertObsolete(paths, "post", "/invoices/{id}/reconcile-provider");
+    assertObsolete(paths, "put", "/accounts/{id}/reserved-balance-treatment");
+    assertObsolete(paths, "get", "/budgets/months/{month}/entries");
+    assertObsolete(paths, "get", "/investments/contributions");
+  }
+
+  private static void assertObsolete(Map<String, Object> paths, String method, String path) {
+    Map<String, Object> item = map(paths.get(path));
+    assertThat(item)
+        .as("operação ausente do contrato: " + method.toUpperCase() + " " + path)
+        .containsKey(method);
+    assertThat(map(item.get(method)).get("deprecated"))
+        .as("operação sem deprecated: " + method.toUpperCase() + " " + path)
+        .isEqualTo(Boolean.TRUE);
+  }
+
+  private static Map<String, Object> contractPaths() throws IOException {
+    try (InputStream input = Files.newInputStream(contractPath())) {
+      Map<String, Object> root = new Yaml().load(input);
+      return map(root.get("paths"));
+    }
+  }
+
   private static Set<String> contractOperations() throws IOException {
     Path path = contractPath();
     Set<String> operations = new TreeSet<>();

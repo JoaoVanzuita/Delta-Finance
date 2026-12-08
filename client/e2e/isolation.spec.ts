@@ -28,6 +28,12 @@ const BOB: StubUser = {
 
 const SESSION_COOKIE = '__Host-delta_session'
 
+/** Dono de cada fatura no stub: o servidor real responde 404 para quem não é titular. */
+const INVOICE_OWNER: Record<string, string> = {
+  'inv-alice': ALICE.username,
+  'inv-bob': BOB.username,
+}
+
 function userResponse(user: StubUser) {
   return {
     id: user.id,
@@ -73,6 +79,74 @@ async function installApiStub(context: BrowserContext): Promise<ApiStub> {
         ? [ALICE, BOB].find((candidate) => candidate.username === sessionValue.split(':')[0])
         : undefined
 
+    if (path.startsWith('/invoices/') && request.method() === 'GET') {
+      const invoiceId = path.replace('/invoices/', '')
+      const owner = INVOICE_OWNER[invoiceId]
+      if (!sessionUser || owner !== sessionUser.username) {
+        await route.fulfill(problem(404, 'NOT_FOUND', 'Fatura não encontrada.'))
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: invoiceId,
+          cardAccountId: 'card-1',
+          cycleStart: '2026-09-06',
+          cycleEnd: '2026-10-05',
+          closingDate: '2026-10-05',
+          dueDate: '2026-11-15',
+          status: 'CLOSED',
+          total: '100.00',
+          totalSource: 'LOCAL_ITEMS',
+          paymentsTotal: '0.00',
+          outstanding: '100.00',
+          appliedCredit: '0.00',
+          source: 'LOCAL',
+          hasAdjustments: false,
+          adjustmentCount: 0,
+          items: [],
+          payments: [],
+        }),
+      })
+      return
+    }
+    if (path === '/accounts') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              id: 'card-1',
+              type: 'CREDIT',
+              origin: 'MANUAL',
+              alias: 'Cartão Alfa',
+              currency: 'BRL',
+              currentBalance: '0.00',
+              status: 'ACTIVE',
+            },
+          ],
+        }),
+      })
+      return
+    }
+    if (path === '/cards/overview') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ cards: [], totalOutstanding: '0.00' }),
+      })
+      return
+    }
+    if (path.startsWith('/transactions')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [], hasMore: false, total: 0, coverage: null }),
+      })
+      return
+    }
     if (path === '/auth/csrf') {
       await route.fulfill({
         status: 204,
@@ -204,6 +278,35 @@ test.describe('isolamento entre dois usuários', () => {
     await bobPage.reload()
     await expect(bobPage.getByRole('heading', { name: 'Configurações da conta' })).toBeVisible()
     await expect(bobPage.getByText(BOB.username, { exact: true })).toBeVisible()
+
+    await aliceContext.close()
+    await bobContext.close()
+  })
+
+  test('fatura de outro titular responde o mesmo 404 de uma fatura inexistente', async ({
+    browser,
+  }) => {
+    const baseURL = test.info().project.use.baseURL as string
+    const aliceContext = await browser.newContext({ baseURL })
+    const bobContext = await browser.newContext({ baseURL })
+    await installApiStub(aliceContext)
+    await installApiStub(bobContext)
+    const alicePage = await aliceContext.newPage()
+    const bobPage = await bobContext.newPage()
+
+    await login(alicePage, ALICE)
+    await login(bobPage, BOB)
+
+    // Bob abrindo a fatura de Alice e Alice abrindo a de Bob: mesma resposta, sem revelar nada.
+    await bobPage.goto('/invoices/inv-alice')
+    const alheia = await bobPage.getByText('Fatura não encontrada').textContent()
+    await alicePage.goto('/invoices/inv-bob')
+    const alheiaParaAlice = await alicePage.getByText('Fatura não encontrada').textContent()
+    await alicePage.goto('/invoices/inv-inexistente')
+    const inexistente = await alicePage.getByText('Fatura não encontrada').textContent()
+    expect(alheia).toContain('Fatura não encontrada')
+    expect(alheiaParaAlice).toEqual(alheia)
+    expect(inexistente).toEqual(alheia)
 
     await aliceContext.close()
     await bobContext.close()

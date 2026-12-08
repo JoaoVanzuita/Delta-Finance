@@ -104,8 +104,9 @@
 - **Análise detalhada:** `DashboardAnalysisDialog` contém
   `DashboardPrimaryChart` com abas `Evolução`, `Despesas` e `Receitas`; apenas o
   painel ativo é montado. Evolução usa a série legada; despesas/receitas usam
-  donut + tabela acessível e drill-down preservando filtros/período. A série
-  mensal do Início usa `bucket=MONTH` e não se confunde com a evolução antiga.
+  donut + tabela acessível. A série mensal do Início usa `bucket=MONTH` e não se
+  confunde com a evolução antiga. Nenhum total abre detalhe próprio: cada um
+  navega para a lista de Transações do mesmo recorte.
 - **Componentes:**
   - `MonthResultCard`: veredito em português e Entrou/Saiu/Sobrou do mesmo
     recorte. Distingue sobra, déficit, equilíbrio, vazio comprovado,
@@ -115,7 +116,9 @@
     44 px que troca o mês em uma ação.
   - `CategorySpendList`: despesas por categoria em ordem decrescente, com valor
     e barra horizontal. Categoria normal, “Sem categoria” e “Cartão sem
-    detalhamento” têm destinos públicos; várias contas abrem o detalhe local.
+    detalhamento” têm destinos públicos; toda linha é um link para Transações no
+    mesmo mês e categoria, inclusive com várias contas (a conta entra no link só
+    quando o filtro tem uma).
   - `DashboardCurrentPositions`: saldo atual em contas, dívida atual de cartões,
     `DashboardOpenInvoices` e link para cartões. Em mês passado, os valores
     continuam rotulados como atuais.
@@ -130,15 +133,14 @@
   - `visibility/`: `ValueVisibilityProvider`, `MoneyText` e
     `useValueVisibility` mascaram valores em texto, gráficos, barras, tooltips,
     tabelas, drawers, `aria-label` e região viva, com preferência por usuário.
-  - `DashboardCategoryDrawer` e `DashboardDrillDownDrawer`: detalhamento local
-    para várias contas e composição, sem perder filtros ou período.
   - `DashboardStates`: skeleton, erro geral, erro parcial, período sem dados,
     filtros sem resultado e ausência de conta elegível.
 - **API:** `dashboardApi.summary` → `GET /api/v1/dashboard/summary`;
   `dashboardApi.categories` → `GET /api/v1/dashboard/categories`;
   `dashboardApi.timeseries` → `GET /api/v1/dashboard/timeseries` (aceita
   `bucket=MONTH`); `dashboardApi.entries` → `GET /api/v1/reports/entries`
-  (prova de vazio com `limit=1` e drill-down paginado).
+  (somente a prova de vazio com `limit=1`; o detalhe de um recorte é a lista de
+  Transações).
 - **Estados:** carregamento com skeleton; erro geral com retry; falhas parciais
   de categorias/histórico/selo sem derrubar o resultado; período vazio com saldo
   preservado; filtros sem resultado com ação de limpar; ausência de contas
@@ -179,14 +181,14 @@
 - **Propósito:** detalhe de conta em abas `Visão geral`, `Movimentações` e
   `Configurações`, preservadas em `?tab=`.
 - **Abas:**
-  - `Visão geral`: saldo atual e, quando o tratamento é `SEPARATE_ASSET`,
-    “Total com reservas”; seção `Saldos reservados` com total, seletor de
-    tratamento no patrimônio (`UNKNOWN`, `INCLUDED_IN_BALANCE`, `SEPARATE_ASSET`),
-    indicação de tratamento herdado da conexão e aviso de lacuna quando o
-    provedor sinaliza reserva sem detalhe; lista com nome exibido e original,
-    valor, data de referência, remuneração contratada, badge de referência antiga,
-    edição inline do nome e disclosure `Evolução mensal da reserva`; dados da
-    conta; alerta de moeda estrangeira.
+  - `Visão geral`: saldo atual e, quando o tratamento efetivo é
+    `SEPARATE_ASSET`, “Total com reservas”; seção `Saldos reservados` em uma
+    linha informativa com o total agregado, o nome de exibição editável de cada
+    reserva, valor, data de referência e aviso de lacuna quando o provedor
+    sinaliza reserva sem detalhe; dados da conta; alerta de moeda estrangeira.
+    O seletor de tratamento no patrimônio e o disclosure `Evolução mensal da
+    reserva` saíram na F21: o tratamento efetivo continua valendo no patrimônio,
+    sem decisão do titular.
   - `Movimentações`: últimas 20 transações.
   - `Configurações`: nome de exibição para conta importada ou edição para conta
     manual; em conta importada, marcação do perímetro de investimento
@@ -196,15 +198,13 @@
   `GET /api/v1/transactions?accountId=&limit=20`;
   `PUT/DELETE /api/v1/accounts/{id}/display-name`;
   `GET /api/v1/accounts/{id}/reserved-balances`;
-  `PUT /api/v1/accounts/{id}/reserved-balance-treatment`;
   `PUT/DELETE /api/v1/reserved-balances/{id}/display-name`;
-  `GET /api/v1/wealth/reserved-balances/{id}/history`;
   `PUT /api/v1/accounts/{id}/investment`.
 - **Contas de cartão:** `/accounts/:id` de um `CREDIT` redireciona para
   `/cards/:id`, preservando a rota antiga.
 - **Estados:** skeleton; erro; abas vazias; conta em moeda estrangeira destacada;
-  reservas carregando, indisponíveis ou sem detalhe; histórico da reserva vazio;
-  marcação de investimento pendente ou com erro.
+  reservas carregando, indisponíveis ou sem detalhe; marcação de investimento
+  pendente ou com erro.
 - **Funcionalidades:** [Contas](features.md#7-contas-manuais-e-importadas),
   [Cartões](features.md#8-cartões-de-crédito).
 
@@ -306,17 +306,26 @@
   chips de tag, "Fatura vence dd/MM" nas compras em fatura,
   status técnico quando aplicável, valor alinhado e checkbox de seleção; ações
   secundárias em menu contextual com edição rápida de categoria.
-- **Detalhe:** `TransactionDetailDrawer` com proveniência da categoria, regra/
-  versão/prioridade/condição correspondida, aviso de regra alterada desde a
-  classificação, categoria do provedor, descrição/valor/moeda de origem, ID
-  externo mascarado (últimos 4), histórico de categoria com regra e reversão,
-  sugestão somente leitura, conciliação, observações, seletor de tags com criação
-  inline, vínculo de reembolso/chargeback, fatura, `editedFields`, correção e
-  exclusão de lançamento manual; erro do detalhe é explícito e permite tentar
-  novamente.
-- **Lote:** `BatchToolbar` + `BatchPreviewDialog` com conjunto exato, critério de
-  semelhança/campos afetados, protegidos, moedas, cobertura parcial quando houver
-  termo, apply por item com resultado por transação e “Desfazer” dentro de 24 h.
+- **Detalhe:** `TransactionDetailDrawer` com a primeira camada em categoria,
+  conta, data, valor e observações; conciliação; seletor de tags com criação
+  inline; vínculo de reembolso/chargeback, fatura, correção e exclusão de
+  lançamento manual. O disclosure `Detalhes técnicos` (“auditoria e suporte”)
+  guarda proveniência da categoria, regra/versão/prioridade/condição
+  correspondida, aviso de regra alterada desde a classificação, categoria do
+  provedor, descrição/valor/moeda de origem, ID externo mascarado (últimos 4),
+  histórico de categoria com regra, reversão e `editedFields`; sem nada disso o
+  bloco mostra um estado vazio explícito. Erro do detalhe é explícito e permite
+  tentar novamente.
+- **Correção de categoria:** `CategoryQuickEdit` oferece criar a regra depois de
+  salvar, com o trecho da descrição preenchido e o efeito explicado; a oferta
+  some em transferência, pagamento de fatura, categoria limpa e regra
+  equivalente.
+- **Lote:** `BatchToolbar` (rótulo “Aplicar categoria”) + `BatchPreviewDialog`.
+  Até 50 lançamentos sem sobrescrever correção manual o lote é aplicado direto,
+  com aviso, resultado por transação, “Repetir o que falhou” e “Desfazer” dentro
+  das 24 h do servidor; acima disso, ou quando há override, a prévia continua
+  obrigatória com conjunto exato, critério de semelhança/campos afetados,
+  protegidos, moedas e cobertura parcial quando houver termo.
 - **API:** `GET /api/v1/transactions` (cursor, limite 50, `total`/`coverage`),
   `GET /api/v1/transactions/summary` (totais e série do filtro),
   `GET /api/v1/transactions/{id}`, `GET /api/v1/transactions/{id}/category-history`,
@@ -467,8 +476,8 @@
   para `/cards/:accountId?month=<vencimento>&invoiceId=<id>`, preservando
   `itemId`, `paymentId` e `returnTo` interno de `/budgets`. 404 não redireciona
   para cartão arbitrário; falha transitória permite repetir.
-- **Propósito:** detalhe de uma fatura — status, conciliação com a Bill oficial,
-  compras pendentes, itens e pagamentos.
+- **Propósito:** detalhe de uma fatura — status, total oficial do provedor
+  quando houver, compras pendentes, itens e pagamentos.
 - **Hierarquia:** `PageHeader` fornece o único `h1` (“Detalhe da fatura” ou
   “Fatura paga”); `InvoiceStatus` usa `h2` para o ciclo e os totais.
 - **Itens:** compras/encargos e créditos/estornos com sinal coerente com
@@ -493,7 +502,9 @@
 - **`InvoicePaymentDialog`**: registra pagamento total/parcial em conta ativa e
   compatível; excedente vira crédito.
 - **`InvoiceStatus`**: status, ajustes, totais, progresso e crédito acumulado.
-- **`ProviderReconciliationDialog`**: conciliação auditada com a Bill oficial.
+  Quando a fatura vem do provedor, o total é o do banco (`totalSource`) e a
+  diferença para a soma dos itens locais aparece como informação; não há mais
+  diálogo de conciliação com a Bill.
 
 ---
 
@@ -587,9 +598,10 @@ subrotas. A navegação global não inclui Configurações.
 
 - **Arquivo:** `features/investments/pages/InvestmentsPage.tsx` · protegida.
 - **Propósito:** acompanhar o rendimento e as posições importadas do provedor em
-  cinco abas preservadas em `?tab=`: `Rendimento` (padrão), `Resumo`, `Posições`,
-  `Aportes` e `Proventos`. O mês civil é preservado em `?month=` e compartilhado
-  com Patrimônio.
+  quatro abas preservadas em `?tab=`: `Rendimento` (padrão), `Resumo`, `Posições`
+  e `Proventos`. O mês civil é preservado em `?month=` e compartilhado com
+  Patrimônio. `?tab=contributions` da aba Aportes, removida na F21, cai em
+  `Rendimento`.
 - **Rendimento:** resumo do mês com ganho, taxa, referência pessoal e diferença
   em p.p.; aplicado líquido, proventos, valorização e acumulado; filtro de classe;
   barras mensais com tabela acessível equivalente; motivos de cobertura por mês;
@@ -606,14 +618,6 @@ subrotas. A navegação global não inclui Configurações.
   Ausência de posição não é tratada como saldo zero.
 - **Posições:** busca local por nome/código/ISIN, filtros de situação e classe,
   cards compactos e carregamento progressivo. Detalhes e edição em drawer.
-- **Aportes:** período selecionável; métricas de aportes externos, resgates,
-  aporte líquido, aplicado em ativos, custos, saldo ocioso, posições e resultado
-  desde o início; conciliação do caixa (`settlementDebits`, compras, custos e
-  diferença); perímetro incluído por conexão, com aviso quando a conexão não tem
-  conta marcada (`NOT_CONFIGURED`) e os fluxos bancários não entram no relatório;
-  tabela mensal e lançamentos em disclosure. O
-  texto diferencia aporte (caixa que entra) de aplicação (compra do ativo) e
-  deixa claro que aporte não é receita nem despesa.
 - **Proventos:** total do período, gráfico mensal, agrupamento por ativo, lista de
   lançamentos e cadastro/edição manual em drawer. Cada item indica a origem
   “Instituição”, “Manual” ou “Conta de investimento”. O item de conta é somente
@@ -629,13 +633,11 @@ subrotas. A navegação global não inclui Configurações.
   `GET /api/v1/investments/returns?from&to&assetClass`,
   `PUT /api/v1/investments/preferences`,
   `GET /api/v1/investments/perimeter-suggestions`,
-  `GET /api/v1/investments/contributions?from&to&connectionId`,
   `PATCH /api/v1/investments/holdings/{id}/cost-basis`,
   `PATCH /api/v1/investments/holdings/{id}/asset-class`,
   `POST/PATCH/DELETE /api/v1/investments/income`.
 - **Estados:** skeleton; erro geral; erro por aba; sem posições; sem proventos;
-  sem aportes no período; cobertura indisponível; perímetro não configurado;
-  referência antiga.
+  cobertura indisponível; perímetro não configurado; referência antiga.
 - **Funcionalidade:** [Investimentos](features.md#14-investimentos).
 
 ### Componentes de investimentos
@@ -652,9 +654,6 @@ subrotas. A navegação global não inclui Configurações.
 - **`InvestmentClassDrawer`**: detalhe da classe com valor, participação,
   posições ativas e acesso ao `InvestmentHoldingDrawer`.
 - **`InvestmentCoverage`**: cobertura e recursos por conexão, sem inventar dados.
-- **`InvestmentContributionsSection`**: métricas de aportes/resgates,
-  conciliação do caixa, perímetro incluído, tabela mensal e lançamentos; explica
-  a diferença entre aporte e aplicação.
 - **`InvestmentHoldings`** e **`InvestmentHoldingDrawer`**: cards compactos e
   detalhes do provedor, resultado estimado e configuração de custo/classificação.
 - **`InvestmentIncomeChart`** e **`InvestmentIncomeSection`**: gráfico mensal,
@@ -682,16 +681,19 @@ subrotas. A navegação global não inclui Configurações.
   manual) e passivos por fonte (cartão, passivo manual), com tabela acessível e
   itens fora do cálculo com o motivo.
 - **Evolução:** gráfico mensal de ativos, passivos e patrimônio líquido, com
-  tabela acessível e detalhe do snapshot em drawer. Histórico começa no primeiro
-  snapshot real; meses anteriores não são reconstruídos.
+  tabela acessível e sem coluna de detalhe: o registro não abre drawer. A série é
+  produzida pelo fechamento mensal, sem ação de registrar posição; mês sem
+  registro aparece como ausência com o último registro conhecido, nunca como
+  zero. Histórico começa no primeiro snapshot real; meses anteriores não são
+  reconstruídos.
 - **Itens manuais:** listados por natureza, com criação/edição em drawer e
   exclusão com confirmação explícita.
-- **API:** `GET /api/v1/wealth/overview`,
-  `GET/POST /api/v1/wealth/history`, `GET /api/v1/wealth/history/{id}`,
+- **API:** `GET /api/v1/wealth/overview`, `GET /api/v1/wealth/history`,
   `GET /api/v1/wealth/manual-items`,
   `POST/PATCH/DELETE /api/v1/wealth/manual-items[/{id}]`.
 - **Estados:** skeleton; erro; sem dados (`Sem dados suficientes`, não zero);
-  `COMPLETE`/`PARTIAL`/`ESTIMATED`; item manual vazio.
+  `COMPLETE`/`PARTIAL`/`ESTIMATED`; série vazia (“o primeiro registro é criado no
+  próximo fechamento mensal”); item manual vazio.
 - **Funcionalidade:** [Patrimônio](features.md#15-patrimônio).
 
 ---
@@ -731,27 +733,27 @@ subrotas. A navegação global não inclui Configurações.
 ### Orçamento (`/budgets`)
 
 - **Arquivo:** `features/budgets/pages/BudgetsPage.tsx` · protegida.
-- **Propósito:** acompanhar o gasto do mês, definir/editar o limite do mês
-  inteiro ou de uma categoria e abrir a composição/exclusões em um drawer.
+- **Propósito:** acompanhar o gasto do mês e definir/editar o limite do mês
+  inteiro ou de uma categoria. A composição do recorte é a lista de Transações,
+  aberta por link — o Orçamento não mantém drawer próprio.
 - **Hierarquia:** seletor de mês; resumo “Mês inteiro” com gasto, limite,
   restante e percentual; lista de categorias com limite, gasto ou exclusões.
   O limite geral é independente da soma dos individuais.
-- **Período:** o seletor compartilha o mês com as outras telas. Ao trocar,
-  fecha a composição e o editor. Voltar pelo histórico restaura a composição
-  salva na URL anterior.
+- **Período:** o seletor compartilha o mês com as outras telas. Ao trocar, fecha
+  o editor; os links de composição e de exclusões levam o mês escolhido.
 - **Estados:** carregando (“Carregando orçamento…”); erro com retry; vazio com
   uma CTA; COMPLETE com zero conhecido; PARTIAL com “Dados parciais” uma vez e
   “Detalhes”; UNKNOWN preserva o limite e omite métricas de gasto.
 - **Editor:** “Definir limite”/“Editar limite”, alvo e mês no contexto, campo
   “Valor em reais”, `Budget-Precondition` de criação ou token observado,
   mensagens de validação, conflito e falha, foco e Escape.
-- **Composição:** `Ver composição`; sinais +/−, origem do abatimento, “Valor
-  recebido”, “Aplicado ao gasto” e “Excedente”; “1/2 lançamentos fora do gasto”
-  para exclusões; `Carregar mais`; 409 com recarga do indicador.
+- **Composição:** `Ver lançamentos` abre a lista de Transações com o mês e a
+  categoria; `N lançamentos fora do gasto` abre a mesma lista com
+  `excludedFromAnalysis=true`. Sinais +/−, “Valor recebido”, “Aplicado ao gasto”
+  e “Excedente” continuam no lançamento.
 - **API:** `GET /api/v1/budgets/months/{month}`, `.../limits`,
-  `PUT/DELETE .../limits/general`, `PUT/DELETE .../limits/categories/{id}`,
-  `GET .../entries?scope&categoryId&view&expectedRevision|cursor&pageSize`.
-  Cabeçalhos `Spending-Revision` e `Budget-Precondition`.
+  `PUT/DELETE .../limits/general`, `PUT/DELETE .../limits/categories/{id}`.
+  Cabeçalho `Budget-Precondition` na escrita.
 - **Funcionalidade:** [Orçamento mensal por categoria](features.md#17-orçamento-mensal-por-categoria).
 
 ---

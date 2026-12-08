@@ -229,20 +229,24 @@ Contas bancárias, dinheiro e carteira, importadas ou manuais.
   - O nome local (`PUT/DELETE /api/v1/reserved-balances/{id}/display-name`) não
     sobrescreve o nome do provedor; várias reservas e várias faixas de remuneração
     na mesma conta são somadas e preservadas.
-  - **Tratamento no patrimônio** (`PUT
-/api/v1/accounts/{id}/reserved-balance-treatment`): `UNKNOWN` não soma,
-    `INCLUDED_IN_BALANCE` apenas detalha um saldo que já contém a reserva e
-    `SEPARATE_ASSET` soma a reserva como ativo separado. O padrão pode ser definido
-    por conexão (`PUT /api/v1/connections/{id}/reserved-balance-treatment`); a
-    conta sem override herda o padrão e informa a origem em
-    `reservedBalanceTreatmentSource` (`ACCOUNT`, `CONNECTION` ou `UNKNOWN`).
+  - **Tratamento no patrimônio**: `UNKNOWN` não soma, `INCLUDED_IN_BALANCE`
+    apenas detalha um saldo que já contém a reserva e `SEPARATE_ASSET` soma a
+    reserva como ativo separado. O padrão é definido por conexão
+    (`PUT /api/v1/connections/{id}/reserved-balance-treatment`); a conta sem
+    override herda o padrão e informa a origem em `reservedBalanceTreatmentSource`
+    (`ACCOUNT`, `CONNECTION` ou `UNKNOWN`). O efeito continua valendo no
+    patrimônio; desde a F21 o titular não escolhe o tratamento no detalhe da
+    conta — `PUT /api/v1/accounts/{id}/reserved-balance-treatment` segue no
+    contrato apenas como operação obsoleta, sem consumidor na UI.
   - **Importação:** itens Open Finance usam o endpoint dedicado
     `/accounts/{id}/reserved-balances` como fallback quando o inline vem vazio;
     itens Meu Pluggy não o chamam. Ausência numa leitura completa marca a reserva
     como removida sem apagar o histórico local.
-  - A remuneração contratada e a evolução mensal (`GET
-/api/v1/wealth/reserved-balances/{id}/history`) aparecem no detalhe da conta;
-    o histórico deriva dos snapshots patrimoniais e não calcula rendimento.
+  - A evolução mensal da reserva (`GET
+/api/v1/wealth/reserved-balances/{id}/history`) continua existindo na API, mas
+    saiu do detalhe da conta na F21: a reserva é apresentada em uma linha com o
+    total, o nome local e a data de referência. O histórico deriva dos snapshots
+    patrimoniais e não calcula rendimento.
   - Reservas entram na exportação e na exclusão de conta; não entram no Dashboard
     nem no relatório de aportes.
 
@@ -306,10 +310,18 @@ Movimentos financeiros de contas e cartões, importados ou manuais.
   (`PROVIDER`/`DEFAULT_TAXONOMY`/`USER_RULE`/`USER_OVERRIDE`), categoria bruta do
   provedor cifrada, regra/versão/prioridade/condição aplicada, aviso de regra
   alterada, histórico de categoria e `clearCategory`. `USER_OVERRIDE` prevalece
-  sobre importação/regra/lote.
+  sobre importação/regra/lote. Desde a F21 a primeira camada do detalhe mostra
+  apenas categoria, conta, data, valor e observações; a proveniência, a regra
+  aplicada, o identificador externo mascarado e o histórico ficam em um bloco
+  recolhido com estado vazio explícito
+  ([ADR-0024](adr/0024-simplificacoes-de-baixo-risco.md)).
 - **Regras locais (F04)**: matchers determinísticos `TOKEN`/`PHRASE`/`MERCHANT`,
   prioridade/especificidade/antiguidade, preview (dry-run), desativação e
-  reversão; sem regex/IA/serviço externo; limite de 200 ativas.
+  reversão; sem regex/IA/serviço externo; limite de 200 ativas. A correção de
+  categoria oferece criar a regra na hora, com o trecho da descrição preenchido e
+  o efeito explicado: vale para as próximas importações e não reescreve o
+  lançamento atual. A oferta não aparece em transferência, pagamento de fatura,
+  categoria limpa ou quando já existe regra equivalente.
 - **Lotes (F04)**: preview persistido com `expected_version`, aplicação por item,
   `BATCH_STALE`, idempotência e undo de 24 h; nunca alteram valor/status/vínculo.
 - **Lançamento manual** (`POST /api/v1/transactions`): receita, despesa,
@@ -404,7 +416,7 @@ interests and dividends` continua em `Rendimentos de investimentos`. Novos
 
 **Módulo backend:** `invoices` · **Frontend:** `features/invoices`
 
-Ciclos, itens, parcelas, pagamentos e conciliação com a Bill oficial do provedor.
+Ciclos, itens, parcelas, pagamentos e total oficial do provedor.
 
 - **Faturas por cartão** (`GET /api/v1/cards/{accountId}/invoices`) e **detalhe**
   (`GET /api/v1/invoices/{id}`).
@@ -437,11 +449,15 @@ Ciclos, itens, parcelas, pagamentos e conciliação com a Bill oficial do proved
   do provedor (`PAGAMENTO_FATURA`) tem precedência; categoria de transferência e
   descrição são contingências. A mesma heurística de descrição é usada pela
   importação e pela limpeza de duplicatas.
-- **Conciliação com a Bill** (`POST /api/v1/invoices/{id}/reconcile-provider`):
-  ajuste manual auditado para alinhar total local ao oficial. A Bill não reescreve
-  compras; os pagamentos da Bill N+1, acrescidos dos encargos desse ciclo, são
-  evidência de quitação da Bill N e participam de `paymentsTotal`, `outstanding` e
-  status locais.
+- **Conciliação com a Bill**: quando a fatura vem do provedor e é comparável,
+  `total` já é o total oficial e `totalSource=PROVIDER_BILL`; a diferença entre a
+  soma dos itens locais e a Bill aparece em `providerBill` apenas como informação.
+  A Bill não reescreve compras nem exige decisão do titular: o ajuste manual
+  auditado (`POST /api/v1/invoices/{id}/reconcile-provider`) segue no contrato
+  como operação obsoleta, sem consumidor na UI desde a F21
+  ([ADR-0024](adr/0024-simplificacoes-de-baixo-risco.md)). Os pagamentos da Bill
+  N+1, acrescidos dos encargos desse ciclo, são evidência de quitação da Bill N e
+  participam de `paymentsTotal`, `outstanding` e status locais.
 - **`InvoiceBalanceService`**: recalcula total/saldo devedor/crédito aplicado e
   status (`OPEN`, `CLOSED`, `PARTIALLY_PAID`, `PAID`, `OVERDUE`); fatura paga não
   é reaberta; crédito aplicado à primeira fatura não paga. Pagamentos locais e
@@ -524,10 +540,11 @@ evolução, o donut e as distribuições ficam em “Ver análise”.
   `investmentTrackingAvailable`), mas não aparece na primeira dobra do Dashboard.
 - **Aportes/resgates:** continuam vindo de
   `GET /api/v1/investments/contributions`, respeitam o período e não entram em
-  receitas nem despesas. A UI os apresenta no grupo Planejamento, não como faixa
-  na primeira dobra. Créditos em conta marcada como investimento deixam de ser
-  receita mesmo sem conciliação confirmada; categorias `INCOME` (proventos)
-  continuam entrando.
+  receitas nem despesas. Desde a F21 nenhuma tela consome o relatório de aportes:
+  o endpoint permanece no contrato como operação obsoleta
+  ([ADR-0024](adr/0024-simplificacoes-de-baixo-risco.md)). Créditos em conta
+  marcada como investimento deixam de ser receita mesmo sem conciliação
+  confirmada; categorias `INCOME` (proventos) continuam entrando.
 - **Categorias** (`GET /api/v1/dashboard/categories`): distribuição de despesas
   (`direction=EXPENSE`, padrão) ou receitas (`direction=INCOME`). Transferências
   internas, Aplicações e Resgates continuam fora dos dois totais; transferências
@@ -546,9 +563,9 @@ evolução, o donut e as distribuições ficam em “Ver análise”.
   (`direction=EXPENSE`) em lista ordenada com valor e barra horizontal. O clique
   leva a Transações no mesmo mês e categoria; “Sem categoria” usa
   `uncategorized=true` e “Cartão sem detalhamento” usa o UUID público
-  `00000000-0000-0000-0000-00000000ca7d`. Com mais de uma conta, a lista abre o
-  detalhe local identificado em vez de prometer um recorte que a URL não
-  reproduz.
+  `00000000-0000-0000-0000-00000000ca7d`. Toda linha é um link para Transações
+  no mesmo recorte, inclusive com mais de uma conta: a lista é o único detalhe e
+  a conta só entra no link quando o filtro tem exatamente uma.
 - **Prova de vazio**: quando o resumo é candidato a vazio, o Início consulta no
   máximo uma entrada em `/reports/entries` (`limit=1`). Falha dessa prova não
   afirma ausência de movimentações; pendências, aportes e retiradas também
@@ -556,7 +573,9 @@ evolução, o donut e as distribuições ficam em “Ver análise”.
 - **Drill-down** (`GET /api/v1/reports/entries`): projeção `ReportEntry`
   (`TRANSACTION`/`INVOICE_ITEM`/`OFFICIAL_BILL`) com a mesma regra dos totais; a soma da lista é
   idêntica ao indicador. Aceita `direction=EXPENSE|INCOME` para que o detalhe de
-  uma categoria bidirecional mostre apenas o lado do gráfico.
+  uma categoria bidirecional mostre apenas o lado do gráfico. A tela não monta
+  detalhe próprio: o recorte é lido na lista de Transações
+  ([ADR-0024](adr/0024-simplificacoes-de-baixo-risco.md)).
 - **Regras financeiras** (`ReportingService`): apenas `POSTED`/`RECONCILED`;
   transferências e matches internos confirmados excluídos; itens espelho não
   contados em duplicidade; reembolsos reduzem despesa até o valor original
@@ -648,11 +667,12 @@ meses estão no [ADR-0022](adr/0022-rendimento-mensal-dietz.md).
   aplicação (`BUY`), custos e saldo ocioso. A conta de caixa do perímetro é
   marcada em `PUT /api/v1/accounts/{id}/investment`; sem marca, o sistema não
   infere perímetro: os fluxos bancários ficam zerados, `trackingAvailable=false`
-  e o relatório sinaliza `NOT_CONFIGURED`. A aba `Aportes` mostra o relatório
-  por período, conciliação do caixa, perímetro incluído e lançamentos; o mesmo
-  endpoint alimenta o indicador do Dashboard, que não trata aporte como receita
-  nem despesa. Quando o provedor envia `netAmount`, as `expenses` já estão
-  incluídas nele e não são somadas novamente aos custos.
+  e o relatório sinaliza `NOT_CONFIGURED`. A aba `Aportes` saiu na F21: o mesmo
+  indicador continua no resumo do Dashboard, que não trata aporte como receita
+  nem despesa, e o endpoint segue no contrato apenas como operação obsoleta
+  ([ADR-0024](adr/0024-simplificacoes-de-baixo-risco.md)). Quando o provedor
+  envia `netAmount`, as `expenses` já estão incluídas nele e não são somadas
+  novamente aos custos.
 - **Classificação** (`InvestmentClassification`): user override → type/subtype do
   provedor → heurística por código → `OUTRO`.
 - **Alocação**: `overview.allocation` agrega valor, quantidade e percentual por
@@ -680,8 +700,11 @@ mensais imutáveis.
   `netWorth`, `completeness` (`COMPLETE`/`PARTIAL`/`ESTIMATED`) e itens por fonte.
 - **Histórico** (`GET/POST /api/v1/wealth/history`,
   `GET /api/v1/wealth/history/{id}`): snapshots mensais com totais, composição,
-  completude, moeda original e itens excluídos. Captura manual opcional; job
-  mensal no primeiro dia. Sem backfill retroativo.
+  completude, moeda original e itens excluídos. O job mensal no primeiro dia é o
+  único produtor na UI: a captura manual saiu na F21
+  ([ADR-0024](adr/0024-simplificacoes-de-baixo-risco.md)) e `POST` permanece
+  disponível na API. Sem backfill retroativo; mês sem registro é ausência de
+  dado, nunca zero.
 - **Histórico de investimentos** (`GET /api/v1/investments/history`): série
   mensal derivada dos snapshots, com total e alocação por classe; não calcula
   rentabilidade.
@@ -771,8 +794,10 @@ soma dos individuais. O gasto vem da mesma projeção do Dashboard: abatimentos 
 aplicados à compra e redistribuídos para as categorias com maior saldo líquido,
 sem categoria negativa. Pagamentos de fatura, transferências próprias,
 investimentos, pendências, moeda estrangeira e receitas aparecem como exclusões
-explicáveis. A composição é paginada por revisão (`Spending-Revision`/409
-`SPENDING_VIEW_CHANGED`) e abre a transação, item ou pagamento de origem.
+explicáveis. A composição de um recorte é a própria lista de Transações, com o
+mesmo mês e a mesma categoria no link: não existe drawer próprio e o endpoint
+`GET /api/v1/budgets/months/{month}/entries` segue no contrato apenas como
+operação obsoleta ([ADR-0024](adr/0024-simplificacoes-de-baixo-risco.md)).
 
 A escrita exige `Budget-Precondition`: `create/<uuid>` na criação ou o token da
 configuração observada na edição/remoção. O valor é cifrado com o UUID no AAD,

@@ -94,14 +94,14 @@ Os caminhos partem da raiz do repositório. Cada área começa com testes que re
 
 ## Fase 11 — Release e transversais
 
-- [ ] T041 Confirmar preservação e exportação em `server/src/test/java/com/deltafinance/integration/ExportIT.java`, `AccountLifecycleIT.java` e `KeyRotationIT.java`: série de reserva, snapshots patrimoniais e itens manuais em fatura importada continuam exportáveis e cobertos pela exclusão de conta.
-- [ ] T042 Confirmar que nenhuma migração foi criada em `server/src/main/resources/db/migration/` e que `server/src/test/java/com/deltafinance/integration/MigrationIT.java` continua verde com a última versão `V039`.
-- [ ] T043 Cobrir isolamento entre titulares em toda leitura e ação tocada: `client/e2e/isolation.spec.ts` e os IT correspondentes, esperando 404 indistinguível.
-- [ ] T044 Executar acessibilidade e máscara em `client/e2e/a11y.spec.ts`, `a11y-app.spec.ts`, `a11y-dashboard.spec.ts` e `card-month-a11y.spec.ts` a 320, 375, 768 e 1280 px, temas claro e escuro, com valores ocultos.
-- [ ] T045 Confirmar que as quatro operações obsoletas continuam respondendo e constam com `deprecated: true` em `server/src/test/java/com/deltafinance/integration/ContractSurfaceIT.java`.
-- [ ] T046 Preencher `specs/023-simplificacoes/evidence/verification.md` com a comparação antes/depois por área: passos, superfícies removidas, termos técnicos e os números da invariante financeira dos três recortes fixos.
-- [ ] T047 Atualizar `docs/features.md` e `docs/screens.md` para as oito áreas, removendo os drawers, a aba Aportes, o seletor de reserva e a captura de patrimônio do mapa de telas.
-- [ ] T048 Executar os gates finais: `./mvnw verify` em `server/`, `npm run verify` e `npm run format:check` em `client/`, sem nova falha além de `KF-001` a `KF-003`.
+- [X] T041 Confirmar preservação e exportação em `server/src/test/java/com/deltafinance/integration/ExportIT.java`, `AccountLifecycleIT.java` e `KeyRotationIT.java`: série de reserva, snapshots patrimoniais e itens manuais em fatura importada continuam exportáveis e cobertos pela exclusão de conta.
+- [X] T042 Confirmar que nenhuma migração foi criada em `server/src/main/resources/db/migration/` e que `server/src/test/java/com/deltafinance/integration/MigrationIT.java` continua verde com a última versão `V039`.
+- [X] T043 Cobrir isolamento entre titulares em toda leitura e ação tocada: `client/e2e/isolation.spec.ts` e os IT correspondentes, esperando 404 indistinguível.
+- [X] T044 Executar acessibilidade e máscara em `client/e2e/a11y.spec.ts`, `a11y-app.spec.ts`, `a11y-dashboard.spec.ts` e `card-month-a11y.spec.ts` a 320, 375, 768 e 1280 px, temas claro e escuro, com valores ocultos.
+- [X] T045 Confirmar que as quatro operações obsoletas continuam respondendo e constam com `deprecated: true` em `server/src/test/java/com/deltafinance/integration/ContractSurfaceIT.java`.
+- [X] T046 Preencher `specs/023-simplificacoes/evidence/verification.md` com a comparação antes/depois por área: passos, superfícies removidas, termos técnicos e os números da invariante financeira dos três recortes fixos.
+- [X] T047 Atualizar `docs/features.md` e `docs/screens.md` para as oito áreas, removendo os drawers, a aba Aportes, o seletor de reserva e a captura de patrimônio do mapa de telas.
+- [X] T048 Executar os gates finais: `./mvnw verify` em `server/`, `npm run verify` e `npm run format:check` em `client/`, sem nova falha além de `KF-001` a `KF-003`.
 
 ## Notas
 

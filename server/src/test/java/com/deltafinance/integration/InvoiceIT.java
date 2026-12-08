@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -1738,6 +1739,58 @@ class InvoiceIT extends PostgresTestBase {
     JsonNode updated = invoiceDetail(nextId);
     assertThat(updated.path("total").asString()).isEqualTo("60.00");
     assertThat(updated.path("paymentsTotal").asString()).isEqualTo("10.00");
+  }
+
+  /**
+   * Itens e pagamentos de fatura alheia respondem 404 indistinguível do inexistente, nos dois
+   * sentidos tocados pela F21 (leitura da fatura e ações de item e de pagamento).
+   */
+  @Test
+  void itensEPagamentosDeFaturaAlheiaRespondem404Indistinguivel() throws Exception {
+    createCardTransaction("DEBIT", "-100.00", "2026-10-03");
+    JsonNode invoice = invoiceForCycle("2026-09-06");
+    String invoiceId = invoice.path("id").asString();
+    String itemId = invoiceDetail(invoiceId).path("items").get(0).path("id").asString();
+
+    AuthTestClient bob = new AuthTestClient(mockMvc, jsonMapper).csrf();
+    bob.register("bob.faturas.itens", "janela azul montanha serena")
+        .login("bob.faturas.itens", "janela azul montanha serena");
+
+    bob.get("/api/v1/invoices/" + invoiceId).andExpect(status().isNotFound());
+    bob.post(
+            "/api/v1/invoices/" + invoiceId + "/items",
+            Map.of(
+                "kind",
+                "INTEREST",
+                "reportingEffect",
+                "EXPENSE_INCREASE",
+                "description",
+                "Juros",
+                "amount",
+                "10.00",
+                "occurredOn",
+                "2026-10-04"))
+        .andExpect(status().isNotFound());
+    bob.patch(
+            "/api/v1/invoice-items/" + itemId,
+            Map.of(
+                "kind",
+                "INTEREST",
+                "reportingEffect",
+                "EXPENSE_INCREASE",
+                "description",
+                "Juros",
+                "amount",
+                "10.00",
+                "occurredOn",
+                "2026-10-04"))
+        .andExpect(status().isNotFound());
+    bob.delete("/api/v1/invoice-items/" + itemId).andExpect(status().isNotFound());
+
+    // O mesmo 404 de um identificador inexistente: nada revela a existência da fatura alheia.
+    String inexistente = UUID.randomUUID().toString();
+    bob.get("/api/v1/invoices/" + inexistente).andExpect(status().isNotFound());
+    bob.delete("/api/v1/invoice-items/" + inexistente).andExpect(status().isNotFound());
   }
 
   private JsonNode invoiceForCycle(String cycleStart) throws Exception {

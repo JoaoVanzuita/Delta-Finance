@@ -150,28 +150,19 @@ for (const theme of THEMES) {
     await expect(trigger).toBeFocused()
   })
 
-  test(`diálogo de conciliação da Bill mantém axe e foco contido (${theme})`, async ({ page }) => {
+  test(`divergência da Bill mantém axe sem ação de conciliação (${theme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme })
     await installMockApi(page)
     await page.goto('/invoices/inv-open')
     await page.waitForLoadState('networkidle')
 
-    const trigger = page.getByRole('button', { name: 'Conciliar fatura' })
-    await trigger.click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByLabel('Motivo do ajuste')).toBeFocused()
-    for (let index = 0; index < 5; index += 1) {
-      await page.keyboard.press('Tab')
-      const contained = await dialog.evaluate((node) => node.contains(document.activeElement))
-      expect(contained).toBe(true)
-    }
+    await expect(page.getByText('Divergente')).toBeVisible()
+    // A conciliação manual deixou de existir; a divergência é só um aviso auditável.
+    await expect(page.getByRole('button', { name: 'Conciliar fatura' })).toHaveCount(0)
+    await expect(page.getByText('Soma das compras difere do banco')).toBeVisible()
+
     const audit = await new AxeBuilder({ page: page as never }).withTags(WCAG_TAGS).analyze()
     expect(audit.violations, JSON.stringify(audit.violations, null, 2)).toEqual([])
-
-    await page.keyboard.press('Escape')
-    await expect(dialog).toBeHidden()
-    await expect(trigger).toBeFocused()
   })
 
   test(`pagamento anuncia o restante relido ao concluir (${theme})`, async ({ page }) => {
