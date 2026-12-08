@@ -22,9 +22,9 @@ Os caminhos partem da raiz do repositório. Cada área começa com testes que re
 
 **Entrega verificável:** abrir um lançamento com regra aplicada e outro sem regra. A primeira camada mostra categoria, conta, data, valor e notas; "Detalhes técnicos" recolhido revela exatamente o conteúdo atual.
 
-- [ ] T007 [P] [US3] Cobrir primeira camada, bloco recolhido, expansão, estado vazio e máscara com valores ocultos em `client/src/features/transactions/__tests__/TransactionDetailDrawer.test.tsx`.
-- [ ] T008 [US3] Extrair proveniência da categoria, prioridade e versão da regra, identificador externo mascarado e histórico de correções de `client/src/features/transactions/components/TransactionDetailDrawer.tsx` para o disclosure criado em T005, mantendo fora do bloco as ações de ignorar, criar regra, editar e excluir.
-- [ ] T009 [US3] Ajustar o rótulo em `client/src/lib/labels.ts` e os textos de estado vazio do detalhe, sem remover nenhum campo do modelo de leitura usado por `client/src/lib/api/domains/transactions.ts`.
+- [X] T007 [P] [US3] Cobrir primeira camada, bloco recolhido, expansão, estado vazio e máscara com valores ocultos em `client/src/features/transactions/__tests__/TransactionDetailDrawer.test.tsx`.
+- [X] T008 [US3] Extrair proveniência da categoria, prioridade e versão da regra, identificador externo mascarado e histórico de correções de `client/src/features/transactions/components/TransactionDetailDrawer.tsx` para o disclosure criado em T005, mantendo fora do bloco as ações de ignorar, criar regra, editar e excluir.
+- [X] T009 [US3] Ajustar o rótulo em `client/src/lib/labels.ts` e os textos de estado vazio do detalhe, sem remover nenhum campo do modelo de leitura usado por `client/src/lib/api/domains/transactions.ts`.
 
 ## Fase 4 — US2 · Um só caminho para os lançamentos (P1)
 

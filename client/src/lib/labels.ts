@@ -17,6 +17,16 @@ export const SHARED_DATA_LABEL = USER_TERMS.coverage
 export const INVESTMENT_ACCOUNT_LABEL = USER_TERMS.investmentAccount
 export const RESERVED_BALANCE_TREATMENT_LABEL = USER_TERMS.reservedBalanceTreatment
 
+/**
+ * Detalhe recolhido do lançamento (F21).
+ *
+ * A primeira camada do detalhe mostra categoria, conta, data, valor e notas. Proveniência da
+ * categoria, regra aplicada, identificador externo e histórico de correções ficam neste bloco,
+ * que existe para auditoria e suporte — não é vocabulário da rotina do titular.
+ */
+export const TECHNICAL_DETAILS_LABEL = 'Detalhes técnicos'
+export const CATEGORY_PROVENANCE_LABEL = 'Proveniência da categoria'
+
 /** Grupo público da fatura oficial sem compras locais (ADR-0016). */
 export const CARD_UNDETAILED_CATEGORY_ID = '00000000-0000-0000-0000-00000000ca7d'
 export const CARD_UNDETAILED_CATEGORY_NAME = 'Cartão sem detalhamento'

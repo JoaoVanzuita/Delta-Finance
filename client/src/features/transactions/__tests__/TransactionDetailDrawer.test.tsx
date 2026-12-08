@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { ValueVisibilityProvider } from '@/features/dashboard/visibility'
 import { TransactionDetailDrawer } from '@/features/transactions/components/TransactionDetailDrawer'
 import type { Transaction } from '@/lib/api/finance'
 import { renderWithProviders } from '@/test/render'
@@ -85,13 +86,17 @@ function stub() {
   return mock
 }
 
+async function expandTechnical(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: /detalhes técnicos/i }))
+}
+
 describe('detalhe da transação', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
   })
 
-  it('explica proveniência, sugestão e histórico sem expor ID integral', async () => {
+  it('mostra categoria, conta, data, valor e notas na primeira camada', async () => {
     stub()
     renderWithProviders(
       <TransactionDetailDrawer
@@ -104,6 +109,40 @@ describe('detalhe da transação', () => {
       />,
     )
 
+    expect(await screen.findByText('Padaria')).toBeInTheDocument()
+    expect(screen.getByText('Conta Casa')).toBeInTheDocument()
+    expect(screen.getByText('20/10/2026')).toBeInTheDocument()
+    expect(screen.getAllByText(/R\$ 45,00/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Observações').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Categoria').length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: /detalhes técnicos/i })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    // Nada de jargão na primeira camada: proveniência e regra ficam recolhidas.
+    expect(screen.getByText('Food and drink')).not.toBeVisible()
+    expect(screen.getByText(/prioridade 700/)).not.toBeVisible()
+  })
+
+  it('revela proveniência, regra, sugestão e histórico no bloco recolhido', async () => {
+    stub()
+    const user = userEvent.setup()
+    renderWithProviders(
+      <TransactionDetailDrawer
+        open
+        transaction={TRANSACTION}
+        onClose={vi.fn()}
+        onCorrect={vi.fn()}
+        accountName="Conta Casa"
+        categoryName="Casa"
+      />,
+    )
+
+    await expandTechnical(user)
+    expect(screen.getByRole('button', { name: /detalhes técnicos/i })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
     expect(await screen.findByText('Correção manual')).toBeInTheDocument()
     expect(screen.getByText('Food and drink')).toBeInTheDocument()
     expect(screen.getByText(/Regra Padaria/)).toBeInTheDocument()
@@ -113,11 +152,81 @@ describe('detalhe da transação', () => {
     expect(screen.getByText(/Regra alterada/)).toBeInTheDocument()
     expect(screen.getByText('1234')).toBeInTheDocument()
     expect(screen.queryByText(/tx-1/)).not.toBeInTheDocument()
-    expect(screen.getByText(/Feira/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Feira/).length).toBeGreaterThan(0)
     expect(screen.getByText('Categoria sugerida')).toBeInTheDocument()
-    expect(await screen.findByText(/Sem categoria → Casa/)).toBeInTheDocument()
-    expect(screen.getByText(/Lote confirmado/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Histórico de categoria/ })).toBeInTheDocument()
+    expect(await screen.findByText(/Lote confirmado/)).toBeInTheDocument()
     expect(screen.getByText(/Motivo: Correção em lote/)).toBeInTheDocument()
+    expect(screen.getByText(/Dados de correção/)).toBeInTheDocument()
+  })
+
+  it('mostra estado vazio explícito quando não há detalhe técnico', async () => {
+    const manual = {
+      ...TRANSACTION,
+      source: 'MANUAL',
+      categorySource: undefined,
+      categoryRuleId: undefined,
+      categoryRuleName: undefined,
+      providerCategory: undefined,
+      descriptionSource: undefined,
+      amountSource: undefined,
+      externalIdMasked: undefined,
+      suggestedCategoryId: undefined,
+      suggestedCategoryName: undefined,
+      suggestionReason: undefined,
+      reconciliationState: undefined,
+      invoiceId: undefined,
+      relatedTransactionId: undefined,
+      editedFields: [],
+    } as Transaction
+    const mock = vi.fn((url: string) => {
+      if (url.includes('/category-history')) return jsonResponse({ items: [], hasMore: false })
+      if (url.endsWith('/transactions/tx-1')) return jsonResponse(manual)
+      if (url.includes('/categories')) return jsonResponse({ items: [] })
+      return jsonResponse({}, 404)
+    })
+    vi.stubGlobal('fetch', mock)
+    const user = userEvent.setup()
+    renderWithProviders(
+      <TransactionDetailDrawer
+        open
+        transaction={manual}
+        onClose={vi.fn()}
+        onCorrect={vi.fn()}
+        accountName="Conta Casa"
+        categoryName="Casa"
+      />,
+    )
+
+    await expandTechnical(user)
+    expect(
+      screen.getByText('Nenhum detalhe técnico registrado para este lançamento.'),
+    ).toBeInTheDocument()
+  })
+
+  it('mantém os valores ocultos na primeira camada e no detalhe técnico', async () => {
+    window.localStorage.setItem('delta.dashboard.visibility.teste', 'true')
+    stub()
+    const user = userEvent.setup()
+    renderWithProviders(
+      <ValueVisibilityProvider namespace="teste">
+        <TransactionDetailDrawer
+          open
+          transaction={TRANSACTION}
+          onClose={vi.fn()}
+          onCorrect={vi.fn()}
+          accountName="Conta Casa"
+          categoryName="Casa"
+        />
+      </ValueVisibilityProvider>,
+    )
+
+    expect((await screen.findAllByText('R$ ••••')).length).toBeGreaterThan(0)
+    await expandTechnical(user)
+    expect(screen.getAllByText('R$ ••••').length).toBeGreaterThan(1)
+    expect(screen.getAllByLabelText('Valor oculto').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/45,00/)).not.toBeInTheDocument()
+    window.localStorage.removeItem('delta.dashboard.visibility.teste')
   })
 
   it('reverte pelo PATCH e preserva o histórico', async () => {
@@ -135,6 +244,7 @@ describe('detalhe da transação', () => {
       />,
     )
 
+    await expandTechnical(user)
     await user.click(await screen.findByRole('button', { name: 'Reverter' }))
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
