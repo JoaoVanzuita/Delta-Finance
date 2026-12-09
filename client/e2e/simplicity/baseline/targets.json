@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "feature": "025-design-system-v2",
+  "ruler": "e2e/simplicity/simplicity-baseline.spec.ts (390x844, tema claro, mesma fixture)",
+  "basis": "estimativa a partir do canvas aprovado (Q9); confirmar com a medicao real em cada tela (029-034)",
+  "destinations": [
+    {
+      "id": "inicio",
+      "name": "Início",
+      "route": "/dashboard",
+      "baselineIds": ["inicio"],
+      "targets": {
+        "numbersInFold": { "max": 9 },
+        "wordsInFold": { "max": 55 },
+        "wordsTotal": { "max": 90 },
+        "controls": { "max": 26 },
+        "firstDataY": { "max": 160 },
+        "uppercaseLabels": { "max": 0 }
+      }
+    },
+    {
+      "id": "extrato",
+      "name": "Extrato",
+      "route": "/transactions",
+      "baselineIds": ["transacoes"],
+      "targets": {
+        "numbersInFold": {
+          "informative": true,
+          "note": "sobe: a lista passa a aparecer na 1ª dobra"
+        },
+        "wordsInFold": { "max": 70 },
+        "wordsTotal": { "max": 170 },
+        "controls": { "max": 32 },
+        "firstDataY": { "max": 110 },
+        "uppercaseLabels": { "max": 0 }
+      }
+    },
+    {
+      "id": "planejar",
+      "name": "Planejar",
+      "route": "/budgets",
+      "baselineIds": ["orcamento", "contas-fixas", "metas"],
+      "targets": {
+        "numbersInFold": { "max": 16 },
+        "wordsInFold": { "max": 70 },
+        "wordsTotal": { "max": 120 },
+        "controls": { "max": 24 },
+        "firstDataY": { "max": 170 },
+        "uppercaseLabels": { "max": 0 }
+      }
+    },
+    {
+      "id": "patrimonio",
+      "name": "Patrimônio",
+      "route": "/wealth",
+      "baselineIds": ["patrimonio", "contas", "investimentos"],
+      "targets": {
+        "numbersInFold": { "max": 10 },
+        "wordsInFold": { "max": 55 },
+        "wordsTotal": { "max": 150 },
+        "controls": { "max": 28 },
+        "firstDataY": { "max": 170 },
+        "uppercaseLabels": { "max": 0 }
+      }
+    },
+    {
+      "id": "configuracoes",
+      "name": "Configurações",
+      "route": "/settings",
+      "baselineIds": ["configuracoes"],
+      "targets": {
+        "numbersInFold": { "max": 0 },
+        "wordsInFold": { "max": 40 },
+        "wordsTotal": { "max": 250 },
+        "controls": { "max": 30 },
+        "firstDataY": {
+          "none": true,
+          "note": "sem valor monetário na 1ª dobra; se houver, abaixo de 600 px"
+        },
+        "uppercaseLabels": { "max": 0 }
+      }
+    },
+    {
+      "id": "cartao",
+      "name": "Cartão (folha da fatura)",
+      "route": "/cards/:id",
+      "complementary": true,
+      "baselineIds": ["cartao"],
+      "targets": {
+        "numbersInFold": { "max": 10 },
+        "wordsInFold": { "max": 45 },
+        "wordsTotal": { "max": 120 },
+        "controls": { "max": 16 },
+        "firstDataY": { "max": 180 },
+        "uppercaseLabels": { "max": 0 }
+      }
+    }
+  ]
+}

@@ -19,6 +19,31 @@ Fica em `client/e2e/simplicity/baseline/` porque `qa/` está no `.gitignore`.
 | Patrimônio        | `/wealth`                                          |                3 |                68 |                362 |        20 |                371 |                     3 |
 | Configurações     | `/settings`                                        |                0 |                65 |                655 |        61 |               6419 |                     3 |
 
+## Metas por destino (feature 025, design system v2)
+
+A tabela de metas do relatório §1 foi escrita antes desta régua. As metas abaixo usam **as mesmas métricas e as mesmas regras de contagem** deste documento (390×844, tema claro, mesma fixture) e partem do canvas aprovado (Q9) e dos esboços do relatório §6.4. Valores em formato de máquina: [`targets.json`](targets.json) (usado depois para comparar; nenhum teste falha por causa dele). A coluna "Hoje" é a linha de base acima; destinos novos que absorvem telas atuais mostram a soma ou o maior valor delas.
+
+| Destino                      | Absorve                                       |                                         Números na dobra |       Palavras na dobra |                  Palavras na página |                    Controles |                                  Y do 1º valor (px) |        Caixa alta |
+| ---------------------------- | --------------------------------------------- | -------------------------------------------------------: | ----------------------: | ----------------------------------: | ---------------------------: | --------------------------------------------------: | ----------------: |
+| Início                       | Início                                        |                                        **≤ 9** (hoje 10) |           **≤ 55** (77) |                      **≤ 90** (198) |                **≤ 26** (32) |                                     **≤ 160** (386) |         **0** (0) |
+| Extrato                      | Transações                                    | informativo (8; sobe porque a lista aparece na 1ª dobra) |           **≤ 70** (55) |                     **≤ 170** (225) |                **≤ 32** (59) |                                     **≤ 110** (751) |         **0** (0) |
+| Planejar                     | Orçamento + Contas fixas + Metas              |                                   **≤ 16** (10 / 4 / 10) | **≤ 70** (77 / 61 / 87) |     **≤ 120** (120 + 72 + 91 = 283) | **≤ 24** (23 + 24 + 15 = 62) |                         **≤ 170** (390 / 681 / 365) |         **0** (0) |
+| Patrimônio                   | Patrimônio + Contas e cartões + Investimentos |                                     **≤ 10** (3 / 2 / 4) | **≤ 55** (68 / 92 / 72) | **≤ 150** (362 + 365 + 275 = 1.002) | **≤ 28** (20 + 31 + 23 = 74) |                         **≤ 170** (371 / 452 / 635) | **0** (3 / 2 / 5) |
+| Configurações                | Configurações                                 |                                                **0** (0) |           **≤ 40** (65) |                     **≤ 250** (655) |                **≤ 30** (61) | sem valor na 1ª dobra; se houver, **> 600** (6.419) |         **0** (3) |
+| Cartão (folha, complementar) | Detalhe do cartão                             |                                             **≤ 10** (7) |           **≤ 45** (67) |                     **≤ 120** (326) |                **≤ 16** (24) |                                     **≤ 180** (396) |         **0** (5) |
+
+### Como as metas foram calibradas
+
+- **Cada valor conta uma vez.** `Money` lê o valor completo em um nó de texto só (`R$ 12.627,90`, para leitor de tela) e deixa as partes atenuadas (`R$`, centavos) em `aria-hidden`; a régua ignora `aria-hidden`, então não há contagem dupla nem valor "partido" em três nós.
+- **Início (canvas `Main`).** Na 1ª dobra cabem: resultado (1), entrou e saiu (2), fatura em "Precisa de você" (1) e os valores das primeiras categorias (até 5): **9**. A meta "3 números" do relatório vale para os números de destaque (resultado, entrou, saiu), não para a lista de gastos logo abaixo; a régua não separa os dois. As palavras caem porque somem rótulos em caixa alta, explicações e o "Tudo em dia". O resultado aparece a ~130 px do topo (hoje 386).
+- **Extrato (`Extrato`, `DesktopExtrato`).** Os totais do mês ficam acima da lista; a 1ª dobra passa a mostrar lançamentos (hoje só filtros). Por isso "números na dobra" é informativo: subir aqui é o objetivo. Os limites que valem são palavras, controles (uma linha = um controle, sem botões por linha) e Y do 1º valor.
+- **Planejar (`Planejar`).** Uma tela com três seções em vez de três telas; o herói "Ainda pode gastar" fica no topo e os limites mostram `gasto / limite` (2 números por linha). Por isso o teto de números é maior que o do Início.
+- **Patrimônio (`Patrimonio`).** Herói com o patrimônio líquido, barras de 12 meses e seções planas (contas, investimentos, cartões, outros bens); sem abas e sem caixa alta.
+- **Configurações.** Lista curta de ajustes no menu do avatar, sem valores monetários e sem a página de 6.400 px de hoje.
+- **Metas qualitativas do relatório §1** mantidas: 4 destinos + "+", cartão com 4 números principais (resultado da fatura, vencimento, disponível e limite), 1 ação para tirar lançamento das somas.
+
+As metas são **estimativas pelo desenho** (o canvas não é medível pela régua). Cada feature 029–034 deve rodar `npm run simplicity:measure` com `SIMPLICITY_OUT` próprio, comparar com `targets.json` e registrar a diferença na sua própria evidência; ajustar uma meta exige justificar aqui.
+
 ## Métricas e regras de contagem
 
 Só conta texto renderizado e visível: ignora `aria-hidden="true"`, `hidden`, `display:none`, `visibility:hidden`, `opacity:0` (no elemento ou em qualquer ancestral) e caixas sem área. A dobra é a primeira altura de viewport (0 a 844 px, sem rolar); um trecho de texto conta como "na dobra" se alguma parte dele cruza essa faixa.
