@@ -120,6 +120,13 @@ public class TransactionSummaryService {
               .filter(exclusion -> !"IGNORED_BY_USER".equals(exclusion.reasonCode()))
               .toList();
     }
+    if (criteria.status() == null || criteria.status().isBlank()) {
+      // R4: sem status, removidas na origem não aparecem na lista nem no resumo de exclusões.
+      exclusions =
+          exclusions.stream()
+              .filter(exclusion -> !"SOURCE_REMOVED".equals(exclusion.reasonCode()))
+              .toList();
+    }
     if (toConfirm) {
       Set<UUID> reviewable = matchingService.reviewableTransactionIds(userId);
       entries =
@@ -317,7 +324,9 @@ public class TransactionSummaryService {
       ids = new HashSet<>(found.ids());
       coverage = found.coverage();
     }
-    if (criteria.status() != null && !criteria.status().isBlank()) {
+    if (criteria.status() != null
+        && !criteria.status().isBlank()
+        && !"ALL".equals(criteria.status())) {
       Set<UUID> withStatus =
           transactionQueryService.idsWithStatus(userId, status(criteria.status()));
       if (ids == null) {

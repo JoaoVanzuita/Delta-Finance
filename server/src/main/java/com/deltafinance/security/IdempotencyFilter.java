@@ -86,7 +86,9 @@ public class IdempotencyFilter extends OncePerRequestFilter {
           new ProtectedOperation("POST", "^/api/v1/recurring/matches/[^/]+/undo$"),
           // F13: decisão manual com e sem contraparte e desfazer automático.
           new ProtectedOperation("POST", "^/api/v1/internal-matches$"),
-          new ProtectedOperation("POST", "^/api/v1/internal-matches/[^/]+/undo$"));
+          new ProtectedOperation("POST", "^/api/v1/internal-matches/[^/]+/undo$"),
+          // F27: chave única "conta nos gastos".
+          new ProtectedOperation("PUT", "^/api/v1/transactions/[^/]+/analysis$"));
 
   /** Comprovantes desta área podem conter dados do extrato e são revogados no expurgo. */
   private static final String PRIVACY_SCOPED_PREFIX = "/api/v1/recurring/";

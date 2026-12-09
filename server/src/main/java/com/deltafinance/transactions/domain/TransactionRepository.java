@@ -100,7 +100,9 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         and (:accountId is null or t.accountId = :accountId)
         and (:categoryId is null or t.categoryId = :categoryId)
         and (:uncategorized = false or t.categoryId is null)
-        and (:status is null or t.status = :status)
+        and ((:status is null and (:includeRemoved = true
+              or t.status <> com.deltafinance.transactions.domain.TransactionStatus.SOURCE_REMOVED))
+          or t.status = :status)
         and (:type is null or t.type = :type)
         and (:source is null or t.source = :source)
         and coalesce(
@@ -121,6 +123,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       @Param("categoryId") UUID categoryId,
       @Param("uncategorized") boolean uncategorized,
       @Param("status") TransactionStatus status,
+      @Param("includeRemoved") boolean includeRemoved,
       @Param("type") TransactionType type,
       @Param("source") TransactionSource source,
       @Param("from") LocalDate from,
@@ -137,7 +140,9 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         and (:accountId is null or t.accountId = :accountId)
         and (:categoryId is null or t.categoryId = :categoryId)
         and (:uncategorized = false or t.categoryId is null)
-        and (:status is null or t.status = :status)
+        and ((:status is null and (:includeRemoved = true
+              or t.status <> com.deltafinance.transactions.domain.TransactionStatus.SOURCE_REMOVED))
+          or t.status = :status)
         and (:type is null or t.type = :type)
         and (:source is null or t.source = :source)
         and coalesce(
@@ -162,6 +167,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       @Param("categoryId") UUID categoryId,
       @Param("uncategorized") boolean uncategorized,
       @Param("status") TransactionStatus status,
+      @Param("includeRemoved") boolean includeRemoved,
       @Param("type") TransactionType type,
       @Param("source") TransactionSource source,
       @Param("from") LocalDate from,
@@ -180,7 +186,9 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         and (:accountId is null or t.accountId = :accountId)
         and (:categoryId is null or t.categoryId = :categoryId)
         and (:uncategorized = false or t.categoryId is null)
-        and (:status is null or t.status = :status)
+        and ((:status is null and (:includeRemoved = true
+              or t.status <> com.deltafinance.transactions.domain.TransactionStatus.SOURCE_REMOVED))
+          or t.status = :status)
         and (:type is null or t.type = :type)
         and (:source is null or t.source = :source)
         and coalesce(
@@ -200,6 +208,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       @Param("categoryId") UUID categoryId,
       @Param("uncategorized") boolean uncategorized,
       @Param("status") TransactionStatus status,
+      @Param("includeRemoved") boolean includeRemoved,
       @Param("type") TransactionType type,
       @Param("source") TransactionSource source,
       @Param("from") LocalDate from,

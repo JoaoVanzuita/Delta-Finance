@@ -1151,7 +1151,7 @@ class InternalMatchIT extends PostgresTestBase {
   private JsonNode transactions(AuthTestClient client) throws Exception {
     return json(
         client
-            .get("/api/v1/transactions?limit=100")
+            .get("/api/v1/transactions?limit=100&status=ALL")
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()

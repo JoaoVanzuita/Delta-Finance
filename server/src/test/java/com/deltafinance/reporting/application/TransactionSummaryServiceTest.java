@@ -196,7 +196,16 @@ class TransactionSummaryServiceTest {
         .containsExactly(
             new TransactionSummaryExclusionView(Reason.OWN_TRANSFER, 2, "20.00"),
             new TransactionSummaryExclusionView(Reason.INVOICE_PAYMENT, 1, "10.00"),
-            new TransactionSummaryExclusionView(Reason.OTHER, 3, "30.00"));
+            new TransactionSummaryExclusionView(Reason.OTHER, 2, "20.00"));
+  }
+
+  @Test
+  void removidasNaOrigemSoApareceNoFiltroTodas() {
+    exclusions.add(exclusion(UUID.randomUUID(), "SOURCE_REMOVED", "-10.00", "BRL"));
+
+    assertThat(summary(criteria().build()).excluded()).isEmpty();
+    assertThat(summary(criteria().status("ALL").build()).excluded())
+        .containsExactly(new TransactionSummaryExclusionView(Reason.OTHER, 1, "10.00"));
   }
 
   @Test

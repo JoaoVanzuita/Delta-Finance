@@ -165,7 +165,8 @@ public class TransactionQueryService {
     }
     validateAmountRange(minAmount, maxAmount);
     Cursor cursor = decode(pageRequest.cursor());
-    TransactionStatus parsedStatus = parse(TransactionStatus.class, status, "status");
+    TransactionStatus parsedStatus = parseStatus(status);
+    boolean includeRemoved = includesRemoved(status);
     TransactionType parsedType = parse(TransactionType.class, type, "type");
     TransactionSource parsedSource = parse(TransactionSource.class, source, "origin");
     LocalDate fromInclusive = from != null ? from : MIN_POSTED_ON;
@@ -180,6 +181,7 @@ public class TransactionQueryService {
                   categoryId,
                   uncategorized,
                   parsedStatus,
+                  includeRemoved,
                   parsedType,
                   parsedSource,
                   fromInclusive,
@@ -194,6 +196,7 @@ public class TransactionQueryService {
                   categoryId,
                   uncategorized,
                   parsedStatus,
+                  includeRemoved,
                   parsedType,
                   parsedSource,
                   fromInclusive,
@@ -222,6 +225,7 @@ public class TransactionQueryService {
                   categoryId,
                   uncategorized,
                   parsedStatus,
+                  includeRemoved,
                   parsedType,
                   parsedSource,
                   fromInclusive,
@@ -236,6 +240,7 @@ public class TransactionQueryService {
                   categoryId,
                   uncategorized,
                   parsedStatus,
+                  includeRemoved,
                   parsedType,
                   parsedSource,
                   fromInclusive,
@@ -320,7 +325,8 @@ public class TransactionQueryService {
       Boolean excludedFromAnalysis,
       UUID tagId) {
     validateAmountRange(minAmount, maxAmount);
-    TransactionStatus parsedStatus = parse(TransactionStatus.class, status, "status");
+    TransactionStatus parsedStatus = parseStatus(status);
+    boolean includeRemoved = includesRemoved(status);
     TransactionType parsedType = parse(TransactionType.class, type, "type");
     TransactionSource parsedSource = parse(TransactionSource.class, source, "origin");
     LocalDate fromInclusive = from != null ? from : MIN_POSTED_ON;
@@ -332,6 +338,7 @@ public class TransactionQueryService {
           categoryId,
           uncategorized,
           parsedStatus,
+          includeRemoved,
           parsedType,
           parsedSource,
           fromInclusive,
@@ -354,6 +361,7 @@ public class TransactionQueryService {
                   categoryId,
                   uncategorized,
                   parsedStatus,
+                  includeRemoved,
                   parsedType,
                   parsedSource,
                   fromInclusive,
@@ -368,6 +376,7 @@ public class TransactionQueryService {
                   categoryId,
                   uncategorized,
                   parsedStatus,
+                  includeRemoved,
                   parsedType,
                   parsedSource,
                   fromInclusive,
@@ -526,7 +535,8 @@ public class TransactionQueryService {
     if (ids.isEmpty()) {
       return List.of();
     }
-    TransactionStatus parsedStatus = parse(TransactionStatus.class, status, "status");
+    TransactionStatus parsedStatus = parseStatus(status);
+    boolean includeRemoved = includesRemoved(status);
     TransactionType parsedType = parse(TransactionType.class, type, "type");
     TransactionSource parsedSource = parse(TransactionSource.class, source, "origin");
     List<Transaction> rows = transactionRepository.findByUserIdAndIdIn(userId, ids);
@@ -544,7 +554,10 @@ public class TransactionQueryService {
                     && (!uncategorized || transaction.getCategoryId() == null)
                     && (excludedFromAnalysis == null
                         || excludedFromAnalysis == transaction.isExcludedFromAnalysis())
-                    && (parsedStatus == null || parsedStatus == transaction.getStatus())
+                    && (parsedStatus == null
+                        ? (includeRemoved
+                            || transaction.getStatus() != TransactionStatus.SOURCE_REMOVED)
+                        : parsedStatus == transaction.getStatus())
                     && (parsedType == null || parsedType == transaction.getType())
                     && (parsedSource == null || parsedSource == transaction.getSource())
                     && (from == null || !transaction.getPostedOn().isBefore(from))
@@ -775,6 +788,15 @@ public class TransactionQueryService {
     } catch (RuntimeException exception) {
       throw new ValidationException("cursor", "Cursor inválido.");
     }
+  }
+
+  /** {@code ALL} não filtra; sem status, a lista esconde os removidos na origem (R4). */
+  public static boolean includesRemoved(String status) {
+    return "ALL".equals(status);
+  }
+
+  public static TransactionStatus parseStatus(String status) {
+    return includesRemoved(status) ? null : parse(TransactionStatus.class, status, "status");
   }
 
   private static <E extends Enum<E>> E parse(Class<E> type, String value, String field) {

@@ -283,10 +283,13 @@ public class TransactionSearchQueryService {
       sql.append(" and t.category_id = ?");
       args.add(criteria.categoryId());
     }
-    TransactionStatus status = parse(TransactionStatus.class, criteria.status(), "status");
+    TransactionStatus status = TransactionQueryService.parseStatus(criteria.status());
     if (status != null) {
       sql.append(" and t.status = ?");
       args.add(status.name());
+    } else if (!TransactionQueryService.includesRemoved(criteria.status())) {
+      // R4: removidas na origem só aparecem quando o titular pede todas ou esse status.
+      sql.append(" and t.status <> 'SOURCE_REMOVED'");
     }
     TransactionType type = parse(TransactionType.class, criteria.type(), "type");
     if (type != null) {

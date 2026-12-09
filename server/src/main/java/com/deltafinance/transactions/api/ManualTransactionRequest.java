@@ -8,7 +8,8 @@ import java.util.UUID;
 
 public record ManualTransactionRequest(
     @NotNull(message = "Informe a conta.") UUID accountId,
-    @NotBlank(message = "Informe o tipo do lançamento.") String type,
+    String type,
+    String direction,
     @NotNull(message = "Informe a data.") LocalDate postedOn,
     @NotBlank(message = "Informe o valor.") String amount,
     @NotBlank(message = "Informe a descrição.") @Size(max = 500, message = "A descrição deve ter no máximo 500 caracteres.") String description,

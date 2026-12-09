@@ -89,7 +89,7 @@ public class ManualTransactionService {
 
   @Transactional
   public TransactionView create(UUID userId, ManualTransactionRequest request) {
-    TransactionType type = parseType(request.type());
+    TransactionType type = resolveType(request.type(), request.direction());
     FinancialAccount account = requireActiveAccount(userId, request.accountId());
     String description = requireDescription(request.description());
     BigDecimal amount = parseAmount(request.amount());
@@ -394,6 +394,43 @@ public class ManualTransactionService {
       return categoryService.canonicalCategoryId(userId, CategoryTaxonomy.OUTROS);
     }
     return category.getId();
+  }
+
+  /**
+   * Direção (R9) ou tipo legado. Informando os dois, precisam concordar; reembolso e chargeback são
+   * entradas e o ajuste aceita qualquer direção, pois o sinal vem do valor.
+   */
+  private static TransactionType resolveType(String type, String direction) {
+    boolean hasType = type != null && !type.isBlank();
+    boolean hasDirection = direction != null && !direction.isBlank();
+    if (!hasType && !hasDirection) {
+      throw new ValidationException("direction", "Informe a direção ou o tipo do lançamento.");
+    }
+    String normalizedDirection = hasDirection ? direction.trim().toUpperCase(Locale.ROOT) : null;
+    if (hasDirection && !java.util.Set.of("IN", "OUT", "TRANSFER").contains(normalizedDirection)) {
+      throw new ValidationException("direction", "Direção inválida. Use IN, OUT ou TRANSFER.");
+    }
+    if (!hasType) {
+      return switch (normalizedDirection) {
+        case "IN" -> TransactionType.CREDIT;
+        case "OUT" -> TransactionType.DEBIT;
+        default -> TransactionType.TRANSFER;
+      };
+    }
+    TransactionType parsed = parseType(type);
+    if (hasDirection && parsed != TransactionType.ADJUSTMENT) {
+      String expected =
+          switch (parsed) {
+            case DEBIT -> "OUT";
+            case TRANSFER -> "TRANSFER";
+            default -> "IN";
+          };
+      if (!expected.equals(normalizedDirection)) {
+        throw new ValidationException(
+            "direction", "A direção não corresponde ao tipo do lançamento.");
+      }
+    }
+    return parsed;
   }
 
   private static TransactionType parseType(String value) {

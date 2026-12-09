@@ -280,7 +280,7 @@ class SyncRecoveryIT extends PostgresTestBase {
   private JsonNode transactions() throws Exception {
     return jsonMapper.readTree(
         alice
-            .get("/api/v1/transactions")
+            .get("/api/v1/transactions?status=ALL")
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()
@@ -309,7 +309,7 @@ class SyncRecoveryIT extends PostgresTestBase {
   private JsonNode search(String term) throws Exception {
     return jsonMapper.readTree(
         alice
-            .get("/api/v1/transactions?q=" + term)
+            .get("/api/v1/transactions?status=ALL&q=" + term)
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()

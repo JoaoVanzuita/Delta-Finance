@@ -204,7 +204,7 @@ class FinalIsolationIT extends PostgresTestBase {
     assertThat(removedAgain.path("status").asString()).isEqualTo("SOURCE_REMOVED");
     assertThat(
             alice
-                .get("/api/v1/transactions?limit=100")
+                .get("/api/v1/transactions?limit=100&status=ALL")
                 .andReturn()
                 .getResponse()
                 .getContentAsString())
@@ -458,7 +458,7 @@ class FinalIsolationIT extends PostgresTestBase {
     JsonNode page =
         json(
             client
-                .get("/api/v1/transactions?limit=100")
+                .get("/api/v1/transactions?limit=100&status=ALL")
                 .andReturn()
                 .getResponse()
                 .getContentAsString());
