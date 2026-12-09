@@ -974,3 +974,27 @@ Componentes compartilhados que sustentam os módulos acima.
   exclusão da conta remove catálogo e vínculos; rotação AES cobre `tag.name` e a
   troca da chave HMAC exige reindexação documentada. Migração `V037` aditiva, sem
   backfill. OpenAPI e `schema.d.ts` sincronizados.
+
+## F27 — Regras de "conta nos gastos"
+
+- **Uma ação** (`PUT /api/v1/transactions/{id}/analysis`, [ADR-0025](adr/0025-uma-acao-para-nao-contar-nos-gastos.md)):
+  `{ counts, ownTransfer? }`. Não contar reutiliza a marca de ignorar (F15); "é
+  entre minhas contas" reutiliza a escolha manual de transferência (F13), com ou
+  sem contraparte. Voltar a contar desfaz a marca e um reconhecimento
+  automático; uma transferência escolhida pelo titular responde
+  `409 TRANSFER_CHOICE_CONFIRMED`. `PATCH excludedFromAnalysis`, o filtro
+  `excludedFromAnalysis` e `POST /internal-matches` ficam obsoletos até a F35.
+- **Motivos**: os nove motivos de exclusão continuam no detalhe (`reasonCode`);
+  `reasonGroup` (`NOT_SPENDING`, `PENDING`, `OTHER_CURRENCY`) permite um único
+  ícone por grupo.
+- **Compras pendentes de cartão contam**: entram no mês do vencimento da fatura,
+  no orçamento e no total da fatura, como as efetivadas, e mantêm o status
+  `PENDING` para a marca discreta. A efetivação atualiza o mesmo registro e o
+  mesmo item de fatura; a troca de id externo é reconciliada pelo `fingerprint`.
+  Créditos pendentes e pendentes de conta bancária continuam fora dos totais e
+  são os únicos que `pendingCount/pendingIncome/pendingExpenses` ainda resumem.
+  "Precisa de atenção" não lista mais transações pendentes.
+- **Lista**: sem `status`, lançamentos `SOURCE_REMOVED` não aparecem na lista, na
+  contagem, na busca nem no resumo de exclusões; `status=ALL` os inclui.
+- **Lançamento manual**: `POST /transactions` aceita `direction` (`IN`, `OUT`,
+  `TRANSFER`); `type` continua aceito, inclusive `REFUND` e `CHARGEBACK`.
