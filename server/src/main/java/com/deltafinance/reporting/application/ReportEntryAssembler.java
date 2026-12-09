@@ -41,6 +41,10 @@ class ReportEntryAssembler {
   private static final List<TransactionStatus> EFFECTIVE_STATUSES =
       List.of(TransactionStatus.POSTED, TransactionStatus.RECONCILED);
 
+  /** Efetivas mais as pendentes: compras pendentes de cartão contam como as efetivadas (R3). */
+  private static final List<TransactionStatus> COUNTED_STATUSES =
+      List.of(TransactionStatus.POSTED, TransactionStatus.RECONCILED, TransactionStatus.PENDING);
+
   /**
    * Quanto antes do período uma compra de cartão sem fatura ainda pode contar nele (ADR-0016).
    *
@@ -173,9 +177,12 @@ class ReportEntryAssembler {
             effectiveCategoryId,
             resolved.type(),
             resolved.origin(),
-            EFFECTIVE_STATUSES)) {
+            COUNTED_STATUSES)) {
       AnalysisDate analysisDate = calendar.of(transaction);
       if (!calendar.inPeriod(analysisDate.date())) {
+        continue;
+      }
+      if (isPending(transaction) && !countsWhilePending(transaction, calendar.cards())) {
         continue;
       }
       // A escolha pessoal retira a origem e, abaixo, seus espelhos antes de qualquer soma.
@@ -459,7 +466,12 @@ class ReportEntryAssembler {
         continue;
       }
       String reason =
-          exclusionReason(transaction, resolved, investmentFlowTransactions, paymentsByTransaction);
+          exclusionReason(
+              transaction,
+              resolved,
+              calendar.cards(),
+              investmentFlowTransactions,
+              paymentsByTransaction);
       if (reason == null) {
         continue;
       }
@@ -540,6 +552,7 @@ class ReportEntryAssembler {
   private String exclusionReason(
       TransactionView transaction,
       ResolvedReportQuery resolved,
+      Set<UUID> cardAccounts,
       Set<UUID> investmentFlowTransactions,
       Map<UUID, InvoicePaymentReport> paymentsByTransaction) {
     if (transaction.excludedFromAnalysis()) {
@@ -549,7 +562,8 @@ class ReportEntryAssembler {
     if (transaction.status().equals(TransactionStatus.SOURCE_REMOVED.name())) {
       return "SOURCE_REMOVED";
     }
-    if (transaction.status().equals(TransactionStatus.PENDING.name())) {
+    if (isPending(transaction) && !countsWhilePending(transaction, cardAccounts)) {
+      // Só a compra pendente de cartão conta (R3); o restante espera a efetivação.
       return "PENDING_PURCHASE";
     }
     InvoicePaymentReport payment = paymentsByTransaction.get(transaction.id());
@@ -671,8 +685,9 @@ class ReportEntryAssembler {
       UnaryOperator<LocalDate> capWindow) {
     Map<CardWindow, BigDecimal> gross = new HashMap<>();
     for (TransactionView transaction :
-        candidates(userId, resolved, calendar, null, null, null, EFFECTIVE_STATUSES)) {
+        candidates(userId, resolved, calendar, null, null, null, COUNTED_STATUSES)) {
       if (!calendar.inPeriod(calendar.of(transaction).date())
+          || (isPending(transaction) && !countsWhilePending(transaction, calendar.cards()))
           || !accountIncluded(resolved, transaction.accountId())
           || transaction.excludedFromAnalysis()
           || !"BRL".equalsIgnoreCase(transaction.currency())
@@ -971,7 +986,7 @@ class ReportEntryAssembler {
                           null,
                           null,
                           null,
-                          EFFECTIVE_STATUSES)
+                          COUNTED_STATUSES)
                       : transactionQueryService.listForReporting(
                           userId,
                           bill.cycleStart(),
@@ -980,7 +995,7 @@ class ReportEntryAssembler {
                           null,
                           null,
                           null,
-                          EFFECTIVE_STATUSES,
+                          COUNTED_STATUSES,
                           resolved.tagId()))
                   .isEmpty();
       if (hasPurchasesInCycle) {
@@ -1172,6 +1187,22 @@ class ReportEntryAssembler {
               }
             });
     return transactions;
+  }
+
+  static boolean isPending(TransactionView transaction) {
+    return TransactionStatus.PENDING.name().equals(transaction.status());
+  }
+
+  /**
+   * Compra pendente de conta de cartão: conta no mês e na fatura como se estivesse efetivada.
+   *
+   * <p>Créditos pendentes (pagamento de fatura, estorno) e pendentes de conta bancária seguem fora
+   * até a efetivação: ainda podem mudar de valor, de tipo ou nem existir quando o banco confirmar.
+   */
+  static boolean countsWhilePending(TransactionView transaction, Set<UUID> cardAccounts) {
+    return cardAccounts.contains(transaction.accountId())
+        && "DEBIT".equals(transaction.type())
+        && MoneyAggregator.parse(transaction.amount()).signum() < 0;
   }
 
   boolean isTransactionIncluded(TransactionView transaction, ResolvedReportQuery resolved) {

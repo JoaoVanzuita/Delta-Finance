@@ -112,7 +112,7 @@ public class InvoiceMirrorListener {
     List<InvoiceItem> related = relatedItems(event.userId(), event.transactionId());
     List<InvoiceItem> active = related.stream().filter(InvoiceItem::isActive).toList();
 
-    if (!isEffective(transaction)) {
+    if (!InvoiceGenerationService.countsOnInvoice(transaction)) {
       suspendMirrors(event.userId(), active);
       // Cria a fatura aberta do ciclo sem depender de uma leitura que escreve.
       generationService.ensureCurrentInvoiceForCard(event.userId(), transaction.getAccountId());

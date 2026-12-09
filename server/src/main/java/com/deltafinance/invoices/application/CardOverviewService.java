@@ -213,10 +213,13 @@ public class CardOverviewService {
       }
       if (transaction.getStatus() == TransactionStatus.PENDING) {
         pendingAllCount++;
+        // A compra pendente já compõe a fatura (R3); pertence ao ciclo pela fatura espelhada ou
+        // pela data.
         boolean inCurrentCycle =
             currentInvoice != null
-                && !transaction.getPostedOn().isBefore(currentInvoice.cycleStart())
-                && !transaction.getPostedOn().isAfter(currentInvoice.cycleEnd());
+                && (currentInvoice.id().equals(transaction.getInvoiceId())
+                    || (!transaction.getPostedOn().isBefore(currentInvoice.cycleStart())
+                        && !transaction.getPostedOn().isAfter(currentInvoice.cycleEnd())));
         if (transaction.getType() == TransactionType.DEBIT && inCurrentCycle) {
           pendingPurchaseCount++;
           pendingPurchaseTotal = pendingPurchaseTotal.add(amount(userId, transaction));

@@ -628,19 +628,22 @@ class InvoiceIT extends PostgresTestBase {
   }
 
   @Test
-  void transacaoPendenteSuspendeEEspelhoEReativaAoTornarEfetiva() throws Exception {
+  void compraPendenteCompoeAFaturaEMantemOMesmoItemAoEfetivar() throws Exception {
     PLUGGY.addTransaction(
         "acc-card",
         new TransactionFixture(
             "tx-pendente", "acc-card", "Compra pendente", "100.00", "2026-10-20", "PENDING", null));
     sync();
 
-    assertThat(summary("from=2026-10-01&to=2026-10-31").path("expenses").asString())
-        .isEqualTo("0.00");
+    // R3: a compra pendente de cartão conta no mês e na fatura.
+    assertThat(summary("from=2026-11-01&to=2026-11-30").path("expenses").asString())
+        .isEqualTo("100.00");
     JsonNode pendingInvoice = invoices().path("items");
     assertThat(pendingInvoice).hasSize(1);
     assertThat(pendingInvoice.get(0).path("status").asString()).isEqualTo("OPEN");
-    assertThat(pendingInvoice.get(0).path("total").asString()).isEqualTo("0.00");
+    assertThat(pendingInvoice.get(0).path("total").asString()).isEqualTo("100.00");
+    String invoiceId = pendingInvoice.get(0).path("id").asString();
+    String itemId = invoiceDetail(invoiceId).path("items").get(0).path("id").asString();
 
     PLUGGY.setTransactions(
         "acc-card",
@@ -657,42 +660,12 @@ class InvoiceIT extends PostgresTestBase {
 
     JsonNode first = invoices().path("items").get(0);
     assertThat(first.path("total").asString()).isEqualTo("100.00");
-    String invoiceId = first.path("id").asString();
     assertThat(invoiceDetail(invoiceId).path("items")).hasSize(1);
-
-    PLUGGY.setTransactions(
-        "acc-card",
-        List.of(
-            new TransactionFixture(
-                "tx-pendente",
-                "acc-card",
-                "Compra pendente",
-                "100.00",
-                "2026-10-20",
-                "PENDING",
-                null)));
-    sync();
-
-    JsonNode suspended = invoiceDetail(invoiceId);
-    assertThat(suspended.path("total").asString()).isEqualTo("0.00");
-    assertThat(suspended.path("items")).isEmpty();
-
-    PLUGGY.setTransactions(
-        "acc-card",
-        List.of(
-            new TransactionFixture(
-                "tx-pendente",
-                "acc-card",
-                "Compra pendente",
-                "100.00",
-                "2026-10-20",
-                "POSTED",
-                null)));
-    sync();
-
-    JsonNode restored = invoiceDetail(invoiceId);
-    assertThat(restored.path("total").asString()).isEqualTo("100.00");
-    assertThat(restored.path("items")).hasSize(1);
+    assertThat(invoiceDetail(invoiceId).path("items").get(0).path("id").asString())
+        .as("a efetivação atualiza o mesmo item")
+        .isEqualTo(itemId);
+    assertThat(summary("from=2026-11-01&to=2026-11-30").path("expenses").asString())
+        .isEqualTo("100.00");
   }
 
   @Test
@@ -3029,7 +3002,7 @@ class InvoiceIT extends PostgresTestBase {
   private JsonNode transactions() throws Exception {
     return json(
         alice
-            .get("/api/v1/transactions?limit=100")
+            .get("/api/v1/transactions?limit=100&status=ALL")
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()

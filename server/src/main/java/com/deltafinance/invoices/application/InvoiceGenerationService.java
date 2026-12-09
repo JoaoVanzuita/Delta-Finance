@@ -89,7 +89,7 @@ public class InvoiceGenerationService {
     Set<UUID> transferCategoryIds = paymentClassifier.transferCategoryIds(userId);
     int created = 0;
     for (Transaction transaction : transactions) {
-      if (!isEffective(transaction) || !mirrorsInvoice(transaction.getType())) {
+      if (!countsOnInvoice(transaction) || !mirrorsInvoice(transaction.getType())) {
         continue;
       }
       if (!cardCycleService.currencyMatchesCard(transaction)) {
@@ -97,6 +97,9 @@ public class InvoiceGenerationService {
         continue;
       }
       if (paymentClassifier.isCardPayment(transaction, transferCategoryIds)) {
+        if (!isEffective(transaction)) {
+          continue;
+        }
         if (paymentReconciler.ensureCardPayment(
             userId, cardAccountId, transaction, profile, transferCategoryIds)) {
           created++;
@@ -171,7 +174,7 @@ public class InvoiceGenerationService {
   }
 
   public InvoiceItem ensureInvoiceForTransaction(UUID userId, Transaction transaction) {
-    if (!isEffective(transaction) || !mirrorsInvoice(transaction.getType())) {
+    if (!countsOnInvoice(transaction) || !mirrorsInvoice(transaction.getType())) {
       return null;
     }
     if (!cardCycleService.currencyMatchesCard(transaction)) {
@@ -185,9 +188,11 @@ public class InvoiceGenerationService {
     }
     Set<UUID> transferCategoryIds = paymentClassifier.transferCategoryIds(userId);
     if (paymentClassifier.isCardPayment(transaction, transferCategoryIds)) {
-      paymentReconciler.ensureCardPayment(
-          userId, transaction.getAccountId(), transaction, profile, transferCategoryIds);
-      balanceService.recalculateCard(userId, transaction.getAccountId());
+      if (isEffective(transaction)) {
+        paymentReconciler.ensureCardPayment(
+            userId, transaction.getAccountId(), transaction, profile, transferCategoryIds);
+        balanceService.recalculateCard(userId, transaction.getAccountId());
+      }
       return null;
     }
     if (!itemRepository
@@ -221,6 +226,17 @@ public class InvoiceGenerationService {
     return (transaction.getStatus() == TransactionStatus.POSTED
             || transaction.getStatus() == TransactionStatus.RECONCILED)
         && transaction.getReconciliationState() != ReconciliationState.SOURCE_REMOVED;
+  }
+
+  /**
+   * Compra pendente de cartão já compõe a fatura (R3, Q4); a efetivação mantém o mesmo item. Só
+   * débitos: créditos e pagamentos pendentes esperam a efetivação.
+   */
+  static boolean countsOnInvoice(Transaction transaction) {
+    return isEffective(transaction)
+        || (transaction.getStatus() == TransactionStatus.PENDING
+            && transaction.getType() == TransactionType.DEBIT
+            && transaction.getReconciliationState() != ReconciliationState.SOURCE_REMOVED);
   }
 
   private static boolean mirrorsInvoice(TransactionType type) {

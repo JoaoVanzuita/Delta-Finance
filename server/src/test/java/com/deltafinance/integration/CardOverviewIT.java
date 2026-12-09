@@ -362,7 +362,8 @@ class CardOverviewIT extends PostgresTestBase {
 
     JsonNode card = item(overview(), cardWithCycleId);
     assertThat(card.path("currentInvoice").path("status").asString()).isEqualTo("OPEN");
-    assertThat(card.path("currentInvoice").path("total").asString()).isEqualTo("0.00");
+    // R3: a compra pendente de cartão já compõe a fatura aberta.
+    assertThat(card.path("currentInvoice").path("total").asString()).isEqualTo("50.00");
     assertThat(card.path("nextDueInvoice").path("id").asString())
         .isNotEqualTo(card.path("currentInvoice").path("id").asString());
     assertThat(card.path("nextDueInvoice").path("dueDate").asString()).isEqualTo("2026-10-15");

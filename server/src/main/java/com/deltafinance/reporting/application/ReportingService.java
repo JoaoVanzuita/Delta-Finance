@@ -423,6 +423,10 @@ public class ReportingService {
                 PENDING_STATUSES,
                 resolved.tagId());
     for (TransactionView transaction : pendingCandidates) {
+      if (ReportEntryAssembler.countsWhilePending(transaction, creditCardAccounts)) {
+        // Compra pendente de cartão já conta no resultado; não é "a pagar" à parte (R3).
+        continue;
+      }
       if (!entryAssembler.isTransactionIncluded(transaction, resolved)) {
         continue;
       }
