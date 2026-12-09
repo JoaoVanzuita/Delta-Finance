@@ -487,7 +487,10 @@ export interface paths {
         /** Lista transações com filtros */
         get: operations["getTransactions"];
         put?: never;
-        /** Cria um lançamento manual */
+        /**
+         * Cria um lançamento manual
+         * @description Informe direction (IN, OUT ou TRANSFER) ou o type legado; se vierem os dois, devem ser coerentes. REFUND e CHARGEBACK continuam aceitos em type.
+         */
         post: operations["postTransactions"];
         delete?: never;
         options?: never;
@@ -537,6 +540,28 @@ export interface paths {
         head?: never;
         /** Corrige uma transação importada ou manual */
         patch: operations["patchTransactionsId"];
+        trace?: never;
+    };
+    "/transactions/{id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Define se o lançamento conta nos gastos
+         * @description Ação única "Conta nos gastos". counts=false retira o lançamento das análises (mesmo efeito de excludedFromAnalysis); com ownTransfer registra a transferência entre contas do titular, com ou sem contraparte (mesmo efeito de POST /internal-matches). counts=true volta a contar, desfazendo a marca e um reconhecimento automático; uma transferência escolhida pelo titular não é revertida (409 TRANSFER_CHOICE_CONFIRMED). ownTransfer com counts=true é recusado. Repetir o estado é no-op. Exige Idempotency-Key.
+         */
+        put: operations["putTransactionsIdAnalysis"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/transactions/{id}/transfer-candidates": {
@@ -1037,7 +1062,8 @@ export interface paths {
         put?: never;
         /**
          * Registra uma transferência própria escolhida no detalhe
-         * @description Sem contraparte, aplica a categoria canônica de transferência; com contraparte, confirma a escolha USER. Exige Idempotency-Key.
+         * @deprecated
+         * @description Obsoleto; use PUT /transactions/{id}/analysis com ownTransfer. Sai na F35. Sem contraparte, aplica a categoria canônica de transferência; com contraparte, confirma a escolha USER. Exige Idempotency-Key.
          */
         post: operations["postInternalMatches"];
         delete?: never;
@@ -3348,11 +3374,31 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        TransactionAnalysisRequest: {
+            /** @description True conta nos gastos; false retira o lançamento das análises. */
+            counts: boolean;
+            /** @description Só com counts=false. O objeto vazio registra transferência para conta não conectada; com counterpartId confirma a contraparte escolhida. */
+            ownTransfer?: {
+                /**
+                 * Format: uuid
+                 * @description Outra perna da transferência, com sentido oposto.
+                 */
+                counterpartId?: string;
+            };
+        };
         ManualTransactionRequest: {
             /** Format: uuid */
             accountId: string;
-            /** @enum {string} */
-            type: "DEBIT" | "CREDIT" | "TRANSFER" | "REFUND" | "CHARGEBACK" | "ADJUSTMENT";
+            /**
+             * @description Direção do lançamento (R9). Ausente exige type. IN gera CREDITO, OUT gera DEBITO e TRANSFER cria as duas pernas (exige transferAccountId).
+             * @enum {string}
+             */
+            direction?: "IN" | "OUT" | "TRANSFER";
+            /**
+             * @description Legado; aceito por compatibilidade, inclusive REFUND e CHARGEBACK. Ausente exige direction.
+             * @enum {string}
+             */
+            type?: "DEBIT" | "CREDIT" | "TRANSFER" | "REFUND" | "CHARGEBACK" | "ADJUSTMENT";
             /** Format: date */
             postedOn: string;
             amount: string;
@@ -3392,7 +3438,10 @@ export interface components {
             relatedTransactionId?: string;
             /** @description Remove o vínculo de um reembolso/chargeback; exclusivo com relatedTransactionId. */
             clearRelatedTransactionId?: boolean;
-            /** @description True retira a transação das análises; false a inclui novamente. Ausente mantém a escolha. Repetir o estado é no-op. */
+            /**
+             * @deprecated
+             * @description Obsoleto; use PUT /transactions/{id}/analysis. True retira a transação das análises; false a inclui novamente. Ausente mantém a escolha. Repetir o estado é no-op. Sai na F35.
+             */
             excludedFromAnalysis?: boolean;
         };
         Category: {
@@ -4693,7 +4742,10 @@ export interface components {
             acceptedAgainstPurchase?: string | null;
             appliedToMonth?: string | null;
             unappliedAmount?: string | null;
+            /** @description Motivo exato da exclusão (nove valores); nulo em contribuições. */
             reasonCode?: string | null;
+            /** @description Agrupamento do motivo para um único ícone; nulo em contribuições. */
+            reasonGroup?: components["schemas"]["SpendingExclusionGroup"] | null;
             /**
              * Format: date
              * @description Data que coloca o item no mês (ADR-0016); exclusões usam a própria data.
@@ -4701,6 +4753,11 @@ export interface components {
             analysisDate: string;
             analysisDateSource: components["schemas"]["AnalysisDateSource"];
         };
+        /**
+         * @description NOT_SPENDING, o lançamento não é gasto (transferência própria, pagamento de fatura, investimento, ignorado, removido na origem, estorno sem vínculo, sem efeito); PENDING, aguarda efetivação (pendentes de conta que não é cartão; compras pendentes de cartão contam); OTHER_CURRENCY, moeda diferente de BRL.
+         * @enum {string}
+         */
+        SpendingExclusionGroup: "NOT_SPENDING" | "PENDING" | "OTHER_CURRENCY";
     };
     responses: {
         /** @description Não autenticado. */
@@ -5691,7 +5748,8 @@ export interface operations {
                 categoryId?: components["parameters"]["CategoryId"];
                 type?: components["parameters"]["TransactionType"];
                 origin?: components["parameters"]["Origin"];
-                status?: "PENDING" | "POSTED" | "SOURCE_REMOVED" | "RECONCILED";
+                /** @description Ausente exclui os lançamentos SOURCE_REMOVED (removidos na origem), que não têm ação possível. ALL devolve todos, inclusive os removidos; SOURCE_REMOVED recorta só eles. */
+                status?: "PENDING" | "POSTED" | "SOURCE_REMOVED" | "RECONCILED" | "ALL";
                 minAmount?: components["parameters"]["MinAmount"];
                 maxAmount?: components["parameters"]["MaxAmount"];
                 /** @description Termos de busca (até 5, 2–64 caracteres cada, 200 no total). Acentos e caixa não diferenciam; termos são combinados com AND. Ausente preserva a lista atual. */
@@ -5704,7 +5762,10 @@ export interface operations {
                 currency?: string;
                 /** @description Com true, retorna apenas lançamentos com decisão pendente no recorte. */
                 toConfirm?: boolean;
-                /** @description Ausente abrange ambos; true recorta as marcadas e false as desmarcadas. Combinável com busca, toConfirm e demais filtros. */
+                /**
+                 * @deprecated
+                 * @description Ausente abrange ambos; true recorta as marcadas e false as desmarcadas. Combinável com busca, toConfirm e demais filtros. Obsoleto; sai na F35.
+                 */
                 excludedFromAnalysis?: boolean;
                 /** @description Recorta pela tag indicada; tag inexistente ou de outro titular retorna 404. */
                 tagId?: string;
@@ -5793,7 +5854,8 @@ export interface operations {
                 categoryId?: components["parameters"]["CategoryId"];
                 type?: components["parameters"]["TransactionType"];
                 origin?: components["parameters"]["Origin"];
-                status?: "PENDING" | "POSTED" | "SOURCE_REMOVED" | "RECONCILED";
+                /** @description Ausente exclui os lançamentos SOURCE_REMOVED (removidos na origem), que não têm ação possível. ALL devolve todos, inclusive os removidos; SOURCE_REMOVED recorta só eles. */
+                status?: "PENDING" | "POSTED" | "SOURCE_REMOVED" | "RECONCILED" | "ALL";
                 minAmount?: components["parameters"]["MinAmount"];
                 maxAmount?: components["parameters"]["MaxAmount"];
                 /** @description Termos de busca (até 5, 2–64 caracteres cada, 200 no total). Acentos e caixa não diferenciam; termos são combinados com AND. Ausente preserva a lista atual. */
@@ -5806,7 +5868,10 @@ export interface operations {
                 currency?: string;
                 /** @description Aplica o recorte de lançamentos revisáveis antes da projeção. */
                 toConfirm?: boolean;
-                /** @description Ausente abrange ambos; true recorta as marcadas e false as desmarcadas. O resumo usa o recorte completo. */
+                /**
+                 * @deprecated
+                 * @description Ausente abrange ambos; true recorta as marcadas e false as desmarcadas. O resumo usa o recorte completo. Obsoleto; sai na F35.
+                 */
                 excludedFromAnalysis?: boolean;
                 /** @description Recorta pela tag indicada; tag inexistente ou de outro titular retorna 404. */
                 tagId?: string;
@@ -5935,6 +6000,38 @@ export interface operations {
         };
         responses: {
             /** @description Transação corrigida. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transaction"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    putTransactionsIdAnalysis: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PathId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionAnalysisRequest"];
+            };
+        };
+        responses: {
+            /** @description Transação com o novo estado. */
             200: {
                 headers: {
                     [name: string]: unknown;

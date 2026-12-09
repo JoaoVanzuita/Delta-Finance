@@ -919,6 +919,8 @@ paths:
         - $ref: "#/components/parameters/Origin"
         - name: status
           in: query
+          description: Ausente exclui os lançamentos SOURCE_REMOVED (removidos na origem), que não têm
+            ação possível. ALL devolve todos, inclusive os removidos; SOURCE_REMOVED recorta só eles.
           schema:
             type: string
             enum:
@@ -926,6 +928,7 @@ paths:
               - POSTED
               - SOURCE_REMOVED
               - RECONCILED
+              - ALL
         - $ref: "#/components/parameters/MinAmount"
         - $ref: "#/components/parameters/MaxAmount"
         - name: q
@@ -962,8 +965,9 @@ paths:
             default: false
         - name: excludedFromAnalysis
           in: query
+          deprecated: true
           description: Ausente abrange ambos; true recorta as marcadas e false as
-            desmarcadas. Combinável com busca, toConfirm e demais filtros.
+            desmarcadas. Combinável com busca, toConfirm e demais filtros. Obsoleto; sai na F35.
           schema:
             type: boolean
         - name: tagId
@@ -1010,6 +1014,8 @@ paths:
       tags:
         - Transactions
       summary: Cria um lançamento manual
+      description: Informe direction (IN, OUT ou TRANSFER) ou o type legado; se vierem os dois, devem
+        ser coerentes. REFUND e CHARGEBACK continuam aceitos em type.
       security:
         - sessionCookie: []
           csrfToken: []
@@ -1047,6 +1053,8 @@ paths:
         - $ref: "#/components/parameters/Origin"
         - name: status
           in: query
+          description: Ausente exclui os lançamentos SOURCE_REMOVED (removidos na origem), que não têm
+            ação possível. ALL devolve todos, inclusive os removidos; SOURCE_REMOVED recorta só eles.
           schema:
             type: string
             enum:
@@ -1054,6 +1062,7 @@ paths:
               - POSTED
               - SOURCE_REMOVED
               - RECONCILED
+              - ALL
         - $ref: "#/components/parameters/MinAmount"
         - $ref: "#/components/parameters/MaxAmount"
         - name: q
@@ -1090,8 +1099,9 @@ paths:
             default: false
         - name: excludedFromAnalysis
           in: query
+          deprecated: true
           description: Ausente abrange ambos; true recorta as marcadas e false as
-            desmarcadas. O resumo usa o recorte completo.
+            desmarcadas. O resumo usa o recorte completo. Obsoleto; sai na F35.
           schema:
             type: boolean
         - name: tagId
@@ -1206,6 +1216,45 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
       operationId: deleteTransactionsId
+  /transactions/{id}/analysis:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    put:
+      tags:
+        - Transactions
+      summary: Define se o lançamento conta nos gastos
+      description: >-
+        Ação única "Conta nos gastos". counts=false retira o lançamento das análises (mesmo efeito de
+        excludedFromAnalysis); com ownTransfer registra a transferência entre contas do titular, com
+        ou sem contraparte (mesmo efeito de POST /internal-matches). counts=true volta a contar,
+        desfazendo a marca e um reconhecimento automático; uma transferência escolhida pelo titular
+        não é revertida (409 TRANSFER_CHOICE_CONFIRMED). ownTransfer com counts=true é recusado.
+        Repetir o estado é no-op. Exige Idempotency-Key.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionAnalysisRequest"
+      responses:
+        "200":
+          description: Transação com o novo estado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+      operationId: putTransactionsIdAnalysis
   /transactions/{id}/transfer-candidates:
     parameters:
       - $ref: "#/components/parameters/PathId"
@@ -2113,7 +2162,9 @@ paths:
       tags:
         - Reconciliation
       summary: Registra uma transferência própria escolhida no detalhe
-      description: Sem contraparte, aplica a categoria canônica de transferência; com
+      deprecated: true
+      description: Obsoleto; use PUT /transactions/{id}/analysis com ownTransfer. Sai na F35.
+        Sem contraparte, aplica a categoria canônica de transferência; com
         contraparte, confirma a escolha USER. Exige Idempotency-Key.
       security:
         - sessionCookie: []
@@ -7649,11 +7700,27 @@ components:
         updatedAt:
           type: string
           format: date-time
+    TransactionAnalysisRequest:
+      type: object
+      required:
+        - counts
+      properties:
+        counts:
+          type: boolean
+          description: True conta nos gastos; false retira o lançamento das análises.
+        ownTransfer:
+          type: object
+          description: Só com counts=false. O objeto vazio registra transferência para conta não
+            conectada; com counterpartId confirma a contraparte escolhida.
+          properties:
+            counterpartId:
+              type: string
+              format: uuid
+              description: Outra perna da transferência, com sentido oposto.
     ManualTransactionRequest:
       type: object
       required:
         - accountId
-        - type
         - postedOn
         - amount
         - description
@@ -7661,8 +7728,18 @@ components:
         accountId:
           type: string
           format: uuid
+        direction:
+          type: string
+          enum:
+            - IN
+            - OUT
+            - TRANSFER
+          description: Direção do lançamento (R9). Ausente exige type. IN gera CREDITO, OUT gera
+            DEBITO e TRANSFER cria as duas pernas (exige transferAccountId).
         type:
           type: string
+          description: Legado; aceito por compatibilidade, inclusive REFUND e CHARGEBACK. Ausente
+            exige direction.
           enum:
             - DEBIT
             - CREDIT
@@ -7729,8 +7806,10 @@ components:
           description: Remove o vínculo de um reembolso/chargeback; exclusivo com relatedTransactionId.
         excludedFromAnalysis:
           type: boolean
-          description: True retira a transação das análises; false a inclui novamente.
-            Ausente mantém a escolha. Repetir o estado é no-op.
+          deprecated: true
+          description: Obsoleto; use PUT /transactions/{id}/analysis. True retira a transação das
+            análises; false a inclui novamente. Ausente mantém a escolha. Repetir o estado é no-op.
+            Sai na F35.
     Category:
       type: object
       required:
@@ -10723,9 +10802,25 @@ components:
           type: [string, "null"]
         reasonCode:
           type: [string, "null"]
+          description: Motivo exato da exclusão (nove valores); nulo em contribuições.
+        reasonGroup:
+          description: Agrupamento do motivo para um único ícone; nulo em contribuições.
+          oneOf:
+            - $ref: "#/components/schemas/SpendingExclusionGroup"
+            - type: "null"
         analysisDate:
           type: string
           format: date
           description: Data que coloca o item no mês (ADR-0016); exclusões usam a própria data.
         analysisDateSource:
           $ref: "#/components/schemas/AnalysisDateSource"
+    SpendingExclusionGroup:
+      type: string
+      description: NOT_SPENDING, o lançamento não é gasto (transferência própria, pagamento de fatura,
+        investimento, ignorado, removido na origem, estorno sem vínculo, sem efeito); PENDING, aguarda
+        efetivação (pendentes de conta que não é cartão; compras pendentes de cartão contam);
+        OTHER_CURRENCY, moeda diferente de BRL.
+      enum:
+        - NOT_SPENDING
+        - PENDING
+        - OTHER_CURRENCY
