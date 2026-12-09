@@ -23,6 +23,12 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
 
   List<Invoice> findByUserIdAndCardAccountIdOrderByDueDateAsc(UUID userId, UUID cardAccountId);
 
+  /**
+   * Faturas do cartão com exatamente este vencimento (uma só por vencimento no cartão importado).
+   */
+  List<Invoice> findByUserIdAndCardAccountIdAndDueDateOrderByCycleStartAscIdAsc(
+      UUID userId, UUID cardAccountId, LocalDate dueDate);
+
   /** Faturas que vencem no intervalo {@code [from, toExclusive)} (ADR-0016). */
   List<Invoice> findByUserIdAndDueDateGreaterThanEqualAndDueDateLessThanOrderByDueDateAsc(
       UUID userId, LocalDate from, LocalDate toExclusive);

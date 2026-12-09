@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 /** Ordenação estável e vizinha do recorte mensal, sem banco (F12). */
 class InvoiceCycleLookupTest {
 
-  private final InvoiceCycleLookup lookup = new InvoiceCycleLookup(null, null, null, null);
+  private final InvoiceCycleLookup lookup = new InvoiceCycleLookup(null, null, null, null, null);
 
   @Test
   void ordenaPorVencimentoInicioDoCicloEId() {

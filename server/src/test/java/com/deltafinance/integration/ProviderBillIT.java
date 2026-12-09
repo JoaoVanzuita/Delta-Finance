@@ -690,7 +690,8 @@ class ProviderBillIT extends PostgresTestBase {
     sync("providerbill-sicoob-first");
 
     String cardId = accountIdByAlias("Cartão Sicoob sintético");
-    JsonNode october = invoiceForCycle(cardId, "2026-09-04");
+    // A fatura segue a Bill (fechamento 01/10): sem Bill anterior, o início é um mês antes.
+    JsonNode october = invoiceForCycle(cardId, "2026-09-02");
     assertThat(october.path("total").asString()).isEqualTo("166.10");
     assertThat(october.path("paymentsTotal").asString()).isEqualTo("166.10");
     assertThat(october.path("outstanding").asString()).isEqualTo("0.00");

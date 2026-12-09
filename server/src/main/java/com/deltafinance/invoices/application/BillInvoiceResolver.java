@@ -1,0 +1,195 @@
+package com.deltafinance.invoices.application;
+
+import com.deltafinance.invoices.domain.Invoice;
+import com.deltafinance.invoices.domain.InvoiceRepository;
+import com.deltafinance.invoices.domain.InvoiceSource;
+import com.deltafinance.invoices.domain.InvoiceStatus;
+import com.deltafinance.invoices.domain.ProviderBill;
+import com.deltafinance.invoices.domain.ProviderBillRepository;
+import com.deltafinance.shared.crypto.CryptoContext;
+import com.deltafinance.shared.crypto.CryptoService;
+import com.deltafinance.transactions.domain.Transaction;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+
+/**
+ * Resolve a fatura de uma transação a partir das Bills do banco (ADR-0027).
+ *
+ * <p>No cartão cuja conexão entrega Bills, a fatura do vencimento é a Bill: a compra se vincula
+ * pelo mês informado pelo provedor ou, sem ele, pela janela de fechamento da Bill. Nenhum ciclo é
+ * inferido pelo dia de fechamento do perfil. Sem Bill aplicável (cartão manual, conexão sem Bills,
+ * data fora das janelas), devolve vazio e o ciclo local segue como antes.
+ */
+@Component
+class BillInvoiceResolver {
+
+  private static final String INVOICE_TABLE = "invoice";
+
+  /** Distância máxima entre a data e o fechamento da Bill para a data pertencer à janela dela. */
+  private static final int MAX_WINDOW_DAYS = 45;
+
+  /** Fechamento presumido quando o banco não informa: vencimento menos esta margem. */
+  private static final int DEFAULT_CLOSING_MARGIN_DAYS = 10;
+
+  private final ProviderBillRepository billRepository;
+  private final InvoiceRepository invoiceRepository;
+  private final CryptoService cryptoService;
+
+  BillInvoiceResolver(
+      ProviderBillRepository billRepository,
+      InvoiceRepository invoiceRepository,
+      CryptoService cryptoService) {
+    this.billRepository = billRepository;
+    this.invoiceRepository = invoiceRepository;
+    this.cryptoService = cryptoService;
+  }
+
+  /** Fechamento efetivo da Bill (o informado ou o presumido). */
+  static LocalDate closingOf(ProviderBill bill) {
+    return bill.getClosingDate() != null
+        ? bill.getClosingDate()
+        : bill.getDueDate().minusDays(DEFAULT_CLOSING_MARGIN_DAYS);
+  }
+
+  /** O cartão tem ao menos uma Bill oficial na moeda informada. */
+  boolean deliversBills(UUID userId, UUID cardAccountId, String currency) {
+    return !bills(userId, cardAccountId, currency).isEmpty();
+  }
+
+  /**
+   * Fatura da Bill aplicável à transação, ou vazio quando o ciclo local deve decidir. Faturas pagas
+   * não são reescritas: o chamador cai no ciclo aberto seguinte.
+   */
+  Optional<Invoice> invoiceFor(
+      UUID userId, UUID cardAccountId, Transaction transaction, boolean cardPayment) {
+    List<ProviderBill> bills = bills(userId, cardAccountId, transaction.getCurrency());
+    if (bills.isEmpty()) {
+      return Optional.empty();
+    }
+    ProviderBill target = target(bills, transaction, cardPayment);
+    if (target == null) {
+      return Optional.empty();
+    }
+    Invoice invoice = invoiceForBill(userId, cardAccountId, target, bills);
+    return invoice.getStatus() == InvoiceStatus.PAID ? Optional.empty() : Optional.of(invoice);
+  }
+
+  private ProviderBill target(List<ProviderBill> bills, Transaction transaction, boolean payment) {
+    LocalDate billMonth = transaction.getProviderBillMonth();
+    if (billMonth != null) {
+      YearMonth month = YearMonth.from(billMonth);
+      if (payment) {
+        month = month.minusMonths(1);
+      }
+      for (ProviderBill bill : bills) {
+        if (YearMonth.from(closingOf(bill)).equals(month)) {
+          return bill;
+        }
+      }
+      // O provedor apontou um mês sem Bill (histórico anterior ou ciclo ainda sem Bill).
+      return null;
+    }
+    LocalDate postedOn = transaction.getPostedOn();
+    if (payment) {
+      // O pagamento quita a Bill imediatamente anterior ao ciclo em que foi feito.
+      ProviderBill previous = null;
+      for (ProviderBill bill : bills) {
+        if (closingOf(bill).isBefore(postedOn)) {
+          previous = bill;
+        }
+      }
+      return previous != null
+              && ChronoUnit.DAYS.between(closingOf(previous), postedOn) <= MAX_WINDOW_DAYS
+          ? previous
+          : null;
+    }
+    for (ProviderBill bill : bills) {
+      LocalDate closing = closingOf(bill);
+      if (!closing.isBefore(postedOn)) {
+        return ChronoUnit.DAYS.between(postedOn, closing) <= MAX_WINDOW_DAYS ? bill : null;
+      }
+    }
+    return null;
+  }
+
+  /** A única fatura do vencimento da Bill; criada com as datas da Bill quando falta. */
+  Invoice invoiceForBill(
+      UUID userId, UUID cardAccountId, ProviderBill bill, List<ProviderBill> bills) {
+    List<Invoice> sameDue =
+        invoiceRepository.findByUserIdAndCardAccountIdAndDueDateOrderByCycleStartAscIdAsc(
+            userId, cardAccountId, bill.getDueDate());
+    LocalDate closing = closingOf(bill);
+    for (Invoice invoice : sameDue) {
+      if (closing.equals(invoice.getClosingDate())) {
+        return invoice;
+      }
+    }
+    if (!sameDue.isEmpty()) {
+      return sameDue.getFirst();
+    }
+    LocalDate cycleStart = previousClosing(bills, bill, closing).plusDays(1);
+    Optional<Invoice> sameStart =
+        invoiceRepository.findByUserIdAndCardAccountIdAndCycleStart(
+            userId, cardAccountId, cycleStart);
+    if (sameStart.isPresent()) {
+      return sameStart.get();
+    }
+    UUID id = UUID.randomUUID();
+    Invoice invoice =
+        new Invoice(
+            id,
+            userId,
+            cardAccountId,
+            cycleStart,
+            closing,
+            closing,
+            bill.getDueDate(),
+            InvoiceSource.LOCAL,
+            encrypt(userId, id, "total", "0.00"));
+    invoice.applyTotals(
+        InvoiceStatus.OPEN,
+        encrypt(userId, id, "total", "0.00"),
+        encrypt(userId, id, "payments_total", "0.00"),
+        encrypt(userId, id, "outstanding", "0.00"),
+        encrypt(userId, id, "applied_credit", "0.00"));
+    return invoiceRepository.save(invoice);
+  }
+
+  private static LocalDate previousClosing(
+      List<ProviderBill> bills, ProviderBill bill, LocalDate closing) {
+    LocalDate previous = null;
+    for (ProviderBill candidate : bills) {
+      if (candidate.getId().equals(bill.getId())) {
+        break;
+      }
+      previous = closingOf(candidate);
+    }
+    if (previous != null && ChronoUnit.DAYS.between(previous, closing) <= MAX_WINDOW_DAYS) {
+      return previous;
+    }
+    return closing.minusMonths(1);
+  }
+
+  private List<ProviderBill> bills(UUID userId, UUID cardAccountId, String currency) {
+    return billRepository
+        .findByUserIdAndCardAccountIdOrderByDueDateDesc(userId, cardAccountId)
+        .stream()
+        .filter(bill -> currency != null && currency.equalsIgnoreCase(bill.getCurrency()))
+        .sorted(
+            Comparator.comparing(BillInvoiceResolver::closingOf)
+                .thenComparing(ProviderBill::getDueDate)
+                .thenComparing(ProviderBill::getId))
+        .toList();
+  }
+
+  private byte[] encrypt(UUID userId, UUID invoiceId, String column, String value) {
+    return cryptoService.encrypt(
+        value, new CryptoContext(userId, INVOICE_TABLE, column, invoiceId));
+  }
+}

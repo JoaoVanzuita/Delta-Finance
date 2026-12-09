@@ -30,12 +30,15 @@ class InvoiceCycleLookup {
   private final CardCycleService cardCycleService;
   private final CardPaymentClassifier paymentClassifier;
   private final CryptoService cryptoService;
+  private final BillInvoiceResolver billResolver;
 
   InvoiceCycleLookup(
       InvoiceRepository invoiceRepository,
       CardCycleService cardCycleService,
       CardPaymentClassifier paymentClassifier,
-      CryptoService cryptoService) {
+      CryptoService cryptoService,
+      BillInvoiceResolver billResolver) {
+    this.billResolver = billResolver;
     this.invoiceRepository = invoiceRepository;
     this.cardCycleService = cardCycleService;
     this.paymentClassifier = paymentClassifier;
@@ -49,6 +52,12 @@ class InvoiceCycleLookup {
       CardProfile profile,
       Set<UUID> transferCategoryIds) {
     boolean cardPayment = paymentClassifier.isCardPayment(transaction, transferCategoryIds);
+    // Cartão importado com Bills: a fatura do vencimento é a Bill (ADR-0027), sem ciclo inferido.
+    Invoice fromBill =
+        billResolver.invoiceFor(userId, cardAccountId, transaction, cardPayment).orElse(null);
+    if (fromBill != null) {
+      return fromBill;
+    }
     LocalDate billMonth = transaction.getProviderBillMonth();
     if (billMonth != null) {
       YearMonth targetMonth = YearMonth.from(billMonth);
