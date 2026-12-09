@@ -837,10 +837,17 @@ Exportação, desconexão e exclusão de conta.
 Componentes compartilhados que sustentam os módulos acima.
 
 - **Tema e aparência** (`app/ThemeProvider`, `lib/theme/preferences`): temas
-  `light`, `dark` e `system`, paletas curadas `blue`, `green`, `purple` e
-  `amber`. A preferência é local ao navegador, em namespace por usuário, e não
-  contém dados financeiros. A tela `/settings/preferences` aplica a escolha
-  imediatamente, com prévia e contraste preservado.
+  `light`, `dark` e `system`, com uma única cor de marca (sem paletas de
+  destaque; [ADR-0029](adr/0029-design-system-v2-e-regra-de-cor.md)). A
+  preferência é local ao navegador, em namespace por usuário, e não contém dados
+  financeiros. A tela `/settings/preferences` aplica a escolha imediatamente.
+- **Design system v2** (`styles/tokens.css`, `components/ui/v2`): tokens de cor
+  (claro e escuro), escala tipográfica, fonte Inter auto-hospedada e componentes
+  `Money`, `HeroFigure`, `MonthHeader`, `ListRow`, `ListSection`, `MeterBar`,
+  `Sheet`, `AttentionRow`, `SyncPill`, `Sparkbars`, `SegmentedControl`,
+  `GoalRing`, `Switch` e `NumericKeypad`, com máscara de privacidade. As telas
+  atuais ainda não os usam (migração nas features 029–034). A galeria `/_ds`
+  existe só em desenvolvimento ([ADR-0029](adr/0029-design-system-v2-e-regra-de-cor.md)).
 - **Configurações** (`features/settings`): índice `/settings` com as cinco
   seções (Instituições, Categorias e regras, Preferências, Privacidade e Conta)
   em âncoras, além da navegação secundária compartilhada nas URLs antigas. A

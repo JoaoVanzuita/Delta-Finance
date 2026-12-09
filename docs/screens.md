@@ -41,6 +41,17 @@
 
 ---
 
+## Rotas de desenvolvimento
+
+### Design system (`/_ds`)
+
+- **Arquivo:** `features/design-system/DesignSystemPage.tsx` · registrada em
+  `app/dev-routes.tsx` **somente quando `import.meta.env.DEV`**; não existe no
+  build de produção (cai no 404).
+- **Propósito:** galeria dos componentes de `components/ui/v2` nos temas claro e
+  escuro, com a chave "Ocultar valores". Sem dados reais.
+- **Referência:** [ADR-0029](adr/0029-design-system-v2-e-regra-de-cor.md).
+
 ## Telas públicas
 
 ### Home (`/`)
@@ -507,17 +518,17 @@ subrotas. A navegação global não inclui Configurações.
 ### Preferências (`/settings/preferences`)
 
 - **Arquivo:** `features/settings/pages/PreferencesPage.tsx` · protegida.
-- **Propósito:** escolher tema (Sistema, Claro, Escuro) e paleta principal
-  (Azul, Verde, Roxo, Âmbar), com pré-visualização; ligar/desligar o atalho `N`
-  do lançamento rápido.
-- **Persistência:** apenas `theme` e `accent` em `localStorage`, namespaced por
+- **Propósito:** escolher tema (Sistema, Claro, Escuro), com pré-visualização;
+  ligar/desligar o atalho `N` do lançamento rápido. Não há escolha de cor
+  principal (removida na feature 025).
+- **Persistência:** apenas `theme` em `localStorage`, namespaced por
   usuário (`delta.prefs.<userId>`; `guest` antes da sessão), e a preferência
   booleana do atalho em `delta.quick-entry.shortcut-disabled.<userId>`. Nenhum
   dado financeiro, credencial ou identificador adicional é gravado. Não há
   sincronização entre dispositivos.
 - **Componentes:** `useTheme`, `Card`, `Button`, `Badge`, `Progress`.
 - **Estados:** tema resolvido exibido; prévia com valores explicitamente
-  ilustrativos; contraste preservado nas quatro paletas e nos dois temas.
+  ilustrativos; contraste preservado nos dois temas.
 - **Funcionalidade:** [Fundações transversais](features.md#19-fundações-transversais-cross-cutting).
 
 ### Integração (`/settings/integration`)
@@ -826,7 +837,7 @@ o destino atual.
 | Contas fixas (`/recurring`)                                | Planejamento  | Recorrência                            |
 | Metas (`/goals`)                                           | Planejamento  | Metas                                  |
 | Patrimônio (`/wealth`)                                     | Investimentos | Patrimônio                             |
-| Preferências (`/settings/preferences`)                     | Configurações | Tema, paleta e persistência local      |
+| Preferências (`/settings/preferences`)                     | Configurações | Tema e persistência local              |
 | Instituições (`/settings/integration`)                     | Configurações | Integração; Conexões; Sincronização    |
 | Conectar instituição (`/settings/integration/connect`)     | Configurações | Integração; Conexões                   |
 | Categorias (`/categories`) e regras (`/categories/rules`)   | Configurações | Categorias                             |

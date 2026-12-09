@@ -71,7 +71,7 @@ npx playwright test e2e/a11y.spec.ts e2e/a11y-app.spec.ts
 - A navegação secundária das configurações usa links reais com
   `aria-current="page"`; no mobile ela quebra em duas colunas, sem rolagem
   horizontal da página. Preferências usa `fieldset`/`legend` e radios nativos para
-  tema e paleta.
+  o tema.
 - Credenciais do Meu Pluggy abrem em dialog com foco preso e retorno ao gatilho;
   o Client Secret nunca é reidratado. A remoção de conexão exige confirmação e
   separa “desativar mantendo dados” de “excluir conexão e dados”.
@@ -100,7 +100,7 @@ Verificação manual recomendada com NVDA (Windows), Orca (Linux) ou VoiceOver
 ## 4. Contraste, cor e movimento
 
 - Texto normal e componentes seguem contraste mínimo 4.5:1 / 3:1, nos temas claro
-  e escuro e nas quatro paletas curadas.
+  e escuro; os pares de `tokens.css` são verificados por teste.
 - Receitas, despesas e estados não usam apenas cor: há rótulo textual e sinal.
   Categorias têm nome, ícone e valor além do slot de cor.
 - O badge de aviso usa tinta neutra sobre `warning-soft` para manter 4.5:1.
