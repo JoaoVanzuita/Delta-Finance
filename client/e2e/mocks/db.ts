@@ -520,7 +520,7 @@ function categories(): Category[] {
     {
       id: 'cat-investimentos',
       name: 'Investimentos',
-      kind: 'INCOME',
+      kind: 'TRANSFER',
       predefined: true,
       active: true,
     },
@@ -528,6 +528,13 @@ function categories(): Category[] {
       id: 'cat-transferencias',
       name: 'Transferências',
       kind: 'TRANSFER',
+      predefined: true,
+      active: true,
+    },
+    {
+      id: 'cat-pix',
+      name: 'Pix e transferências',
+      kind: 'EXPENSE',
       predefined: true,
       active: true,
     },

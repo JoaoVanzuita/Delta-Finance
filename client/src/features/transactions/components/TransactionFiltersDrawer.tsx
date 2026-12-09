@@ -149,11 +149,14 @@ export function TransactionFiltersDrawer({
             }
           >
             <option value="">Todas</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
+            {categories
+              // Categorias fundidas na taxonomia enxuta ficam inativas; só aparecem se já selecionadas.
+              .filter((category) => category.active || category.id === draft.categoryId)
+              .map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
           </Select>
         </Field>
 

@@ -9,11 +9,13 @@ describe('identidade visual de categorias', () => {
     expect(moradia.slot).toBe(1)
     expect(alimentacao.slot).toBe(2)
     expect(moradia.dotClass).not.toBe(alimentacao.dotClass)
+    expect(categoryVisual({ id: 'r0', name: 'Rendimentos' }).slot).toBe(10)
     expect(categoryVisual({ id: 'r', name: 'Rendimentos de investimentos' }).slot).toBe(10)
     expect(categoryVisual({ id: 'a', name: 'Aplicações' }).slot).toBe(10)
     expect(categoryVisual({ id: 'a2', name: 'Aportes' }).slot).toBe(10)
     expect(categoryVisual({ id: 'g', name: 'Resgates' }).slot).toBe(10)
     expect(categoryVisual({ id: 't', name: 'Transferências externas' }).slot).toBe(11)
+    expect(categoryVisual({ id: 'p', name: 'Pix e transferências' }).slot).toBe(11)
   })
 
   it('é determinística para categorias personalizadas', () => {

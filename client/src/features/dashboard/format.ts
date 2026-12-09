@@ -150,10 +150,9 @@ export function categoryDisplayName(name: string, direction: 'EXPENSE' | 'INCOME
   if (name === 'Outros') {
     return direction === 'INCOME' ? 'Outras receitas' : 'Outros gastos'
   }
-  if (name === 'Transferências externas') {
-    return direction === 'INCOME'
-      ? 'Transferências externas (entradas)'
-      : 'Transferências externas (saídas)'
+  // R8: o Pix recebido entra como receita de terceiros, sem nome próprio de categoria.
+  if (name === 'Pix e transferências') {
+    return direction === 'INCOME' ? 'Outras receitas' : 'Pix e transferências'
   }
   if (name === 'Sem categoria') {
     return direction === 'INCOME' ? 'Sem categoria (receitas)' : 'Sem categoria (despesas)'

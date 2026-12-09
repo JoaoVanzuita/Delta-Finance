@@ -210,11 +210,13 @@ function Agenda() {
                     onChange={(event) => setAgendaFilter('categoryId', event.target.value)}
                   >
                     <option value="">Todas</option>
-                    {categoryItems.map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.name}
-                      </option>
-                    ))}
+                    {categoryItems
+                      .filter((category) => category.active || category.id === categoryId)
+                      .map((category) => (
+                        <option key={category.id} value={category.id}>
+                          {category.name}
+                        </option>
+                      ))}
                   </Select>
                 </Field>
                 {settings.data ? (

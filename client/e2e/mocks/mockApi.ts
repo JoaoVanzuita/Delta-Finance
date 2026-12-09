@@ -1493,7 +1493,7 @@ export async function installMockApi(
           },
           {
             categoryId: 'cat-rendimentos',
-            categoryName: 'Rendimentos de investimentos',
+            categoryName: 'Rendimentos',
             amount: '1000.00',
             transactionCount: 1,
           },

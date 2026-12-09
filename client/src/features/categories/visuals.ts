@@ -165,16 +165,17 @@ function normalize(value: string): string {
 
 const KNOWN_NAMES = new Map<string, number>([
   ...SLOTS.map((slot, index): [string, number] => [normalize(slot.name), index + 1]),
-  // Rendimentos compartilha a identidade visual de Investimentos, mas é
-  // uma categoria de receita distinta.
+  // Rendimentos compartilha a identidade visual de Investimentos, mas é uma categoria de
+  // receita distinta. Os nomes antigos continuam reconhecidos para categorias inativas.
   ['rendimentos de investimentos', 10],
   ['rendimentos', 10],
   ['aplicacoes', 10],
   ['aplicações', 10],
   ['aportes', 10],
   ['resgates', 10],
-  // Transferências externas compartilham o ícone/cor de transferências, mas
-  // aparecem em receitas/despesas conforme a direção.
+  // Pix e transferências (antes "Transferências externas") compartilha o ícone/cor de
+  // transferências, mas é categoria de despesa; o Pix recebido aparece como receita.
+  ['pix e transferencias', 11],
   ['transferencias externas', 11],
 ])
 
