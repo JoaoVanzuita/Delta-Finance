@@ -517,6 +517,12 @@ devem ser removidos depois que a base de referência estiver corrigida.
 | `delta.transactions.pending-dedup`         | limpa duplicatas `PENDING`/`POSTED`     | `delta.transactions.pending-dedup.dry-run`         |
 | `delta.cards.backfill`                     | promove compras pendentes para a fatura | `delta.cards.backfill.dry-run`                     |
 | `delta.invoices.payment-allocation-repair` | realoca pagamento importado             | `delta.invoices.payment-allocation-repair.dry-run` |
+| `delta.maintenance.invoice-merge.enabled`  | funde faturas inferidas na Bill (F30)   | `delta.maintenance.invoice-merge.dry-run` (padrão `true`) |
+
+A fusão de faturas (F30, [ADR-0027](adr/0027-uma-fatura-por-vencimento-no-cartao-importado.md))
+roda em simulação por padrão: faça o backup, rode `delta.maintenance.invoice-merge.enabled=true`,
+confira o relatório de contagens e só então use `delta.maintenance.invoice-merge.dry-run=false`.
+Passo a passo em [`runbooks/fusao-de-faturas.md`](runbooks/fusao-de-faturas.md).
 
 Execute com `--spring.main.web-application-type=none`; os runners encerram o
 processo ao final. `KeyRotationRunner` e `AssistedPasswordResetRunner` continuam

@@ -16,6 +16,7 @@ os arquivos abaixo são criados quando o procedimento correspondente é validado
 | `incident.md` | indisponibilidade, vazamento suspeito ou falha de sync | disponível |
 | `deletion.md` | exclusão de conta, retenção e tombstone | disponível |
 | `password-reset.md` | recuperação assistida de senha (sem e-mail transacional) | disponível |
+| `fusao-de-faturas.md` | fundir faturas locais inferidas na fatura do banco (simulação, backup, execução) | disponível |
 | `pluggy-acceptance.md` | gate real com duas aplicações Meu Pluggy independentes | disponível; execução real pendente |
 
 ## Princípios

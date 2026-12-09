@@ -61,4 +61,5 @@ Migração de dados aprovada (Q11). Runner de manutenção `delta.maintenance.in
 | D5 | `availableLimit` = limite disponível oficial; sem ele, limite menos a dívida; `null` sem limite. | Número único para a barra da F33. |
 | D6 | `overdueAmount` = soma do saldo das faturas `OVERDUE`; omitido quando zero. | R13: alerta só quando existe. |
 | D7 | Bill sem `closingDate` usa vencimento menos 10 dias como fechamento efetivo. | O Pluggy envia fechamento na prática; a margem só evita falha. |
-| D8 | Conflito de pagamento entre faturas de um grupo (chave de deduplicação) ignora o grupo e o conta em `conflitos`. | Nunca descartar um pagamento em fusão automática. |
+| D8 | Correspondência interna duplicada na sobrevivente fica na fatura removida e sai com ela; pagamentos e itens sempre se movem (a chave de deduplicação de pagamentos é por usuário, sem conflito entre faturas). | Nunca descartar pagamento ou item em fusão automática. |
+| D9 | O log de divergência roda a cada importação de Bills e só emite quando há fatura divergente. Na primeira sincronização (sem faturas ainda) não há o que comparar. | Evita ruído sem criar tabela nova. |

@@ -1008,3 +1008,24 @@ Componentes compartilhados que sustentam os módulos acima.
   contagem, na busca nem no resumo de exclusões; `status=ALL` os inclui.
 - **Lançamento manual**: `POST /transactions` aceita `direction` (`IN`, `OUT`,
   `TRANSFER`); `type` continua aceito, inclusive `REFUND` e `CHARGEBACK`.
+
+## F30 — Fatura do banco como verdade no cartão importado
+
+- **Uma fatura por vencimento** ([ADR-0027](adr/0027-uma-fatura-por-vencimento-no-cartao-importado.md)):
+  no cartão cuja conexão entrega Bills, a fatura do vencimento é a Bill. A compra
+  se vincula a ela pelo mês informado pelo provedor ou pela janela de fechamento
+  da Bill, sem ciclo inferido pelo dia do perfil; o pagamento quita a Bill
+  anterior. Cartão manual, conexão sem Bills e datas fora de qualquer janela
+  seguem o ciclo local. O total exibido é o da Bill (`BillInvoiceIT`).
+- **Fusão dos dados existentes**: faturas locais com o mesmo vencimento de uma
+  Bill são fundidas (itens, pagamentos, decisões, correspondências e transações
+  re-vinculados). Runner `delta.maintenance.invoice-merge.enabled`, simulação por
+  padrão (`...dry-run=true`), idempotente, relatório só com contagens; passo a
+  passo em `runbooks/fusao-de-faturas.md`. Sem migração de esquema.
+- **Visão geral dos cartões** (R13): `GET /cards/overview` expõe `invoiceSummary`
+  (`amount`, `dueDate`, `status`), `availableLimit` e `overdueAmount` (só quando
+  maior que zero). `usedAmount`, `outstanding`, `invoicedOutstanding`,
+  `providerDifference` e os totais agregados equivalentes ficam obsoletos até a F35.
+- **Divergência fora da tela**: a diferença entre compras locais e Bill vai para
+  log sanitizado; `providerBill` não vem mais na lista de faturas nem na visão
+  geral (o detalhe o mantém até a F33). A interface nova do cartão vem na F33.
