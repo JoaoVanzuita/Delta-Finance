@@ -16,6 +16,8 @@ export interface OverlayPanelProps {
   readonly description?: ReactNode
   readonly children: ReactNode
   readonly footer?: ReactNode
+  /** Conteúdo decorativo acima do cabeçalho (ex.: alça da folha inferior). */
+  readonly topSlot?: ReactNode
   readonly dismissible?: boolean
   readonly closeOnEscape?: boolean
   readonly busy?: boolean
@@ -39,6 +41,7 @@ export function OverlayPanel({
   description,
   children,
   footer,
+  topSlot,
   dismissible = true,
   closeOnEscape = true,
   busy = false,
@@ -92,6 +95,7 @@ export function OverlayPanel({
           panelClassName,
         )}
       >
+        {topSlot}
         <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0 space-y-1">
             <h2 id={titleId} className="text-section-title font-semibold text-ink">

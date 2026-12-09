@@ -445,6 +445,17 @@
     border-bottom: 1px solid var(--df-line);
   }
 
+  /* Folha: sobe do rodapé no celular e entra pela direita no desktop. */
+  .sheet-panel {
+    animation: sheet-up var(--motion-base) var(--ease-standard);
+  }
+
+  @media (min-width: 64rem) {
+    .sheet-panel {
+      animation-name: sheet-in;
+    }
+  }
+
   .skip-link {
     position: absolute;
     left: var(--space-4);
@@ -469,5 +480,17 @@
     letter-spacing: 0.08em;
     line-height: var(--text-overline--line-height);
     text-transform: uppercase;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(100%);
   }
 }
