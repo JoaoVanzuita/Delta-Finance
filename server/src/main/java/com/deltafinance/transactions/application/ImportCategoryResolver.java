@@ -78,22 +78,9 @@ class ImportCategoryResolver {
       canonicalKey = CategoryTaxonomy.TRANSFERENCIAS;
       heuristic = true;
     }
-    // Aplicação e resgate são movimentos patrimoniais, não receita/despesa. O Pluggy usa a mesma
-    // família de categorias ("Investments" e filhos) para os dois sentidos; a direção separa.
-    if (CategoryTaxonomy.isInvestmentKey(canonicalKey)) {
-      canonicalKey =
-          type == TransactionType.CREDIT ? CategoryTaxonomy.RESGATES : CategoryTaxonomy.APLICACOES;
-    }
-    // Em conta bancária, um crédito numa categoria de despesa é uma entrada atípica (reembolso,
-    // devolução ou categorização incorreta do provedor). Ele não pode aparecer como “despesa” no
-    // gráfico de receitas; vai para Outros e o usuário pode recategorizar depois. No cartão, o
-    // crédito é estorno e deve permanecer na categoria original para reduzir a despesa correta.
-    if (type == TransactionType.CREDIT
-        && account.getType() != AccountType.CREDIT
-        && CategoryTaxonomy.isExpenseKey(canonicalKey)) {
-      canonicalKey = CategoryTaxonomy.OUTROS;
-      heuristic = true;
-    }
+    // Aplicação e resgate são movimentos patrimoniais, não receita/despesa: ambos caem em
+    // "Investimentos" (R7) e a direção vem do sinal do lançamento. Um crédito bancário em
+    // categoria de despesa permanece nela e abate a despesa, como no cartão (R2).
     UUID categoryId =
         categoryCache.computeIfAbsent(
             canonicalKey, key -> categoryService.canonicalCategoryId(userId, key));

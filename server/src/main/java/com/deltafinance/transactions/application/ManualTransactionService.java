@@ -1,12 +1,9 @@
 package com.deltafinance.transactions.application;
 
 import com.deltafinance.accounts.domain.AccountStatus;
-import com.deltafinance.accounts.domain.AccountType;
 import com.deltafinance.accounts.domain.FinancialAccount;
 import com.deltafinance.accounts.domain.FinancialAccountRepository;
 import com.deltafinance.categories.application.CategoryService;
-import com.deltafinance.categories.application.CategoryTaxonomy;
-import com.deltafinance.categories.domain.CategoryKind;
 import com.deltafinance.shared.audit.AuditEventType;
 import com.deltafinance.shared.audit.AuditService;
 import com.deltafinance.shared.crypto.CryptoContext;
@@ -386,13 +383,6 @@ public class ManualTransactionService {
     }
     var category = categoryService.requireActiveCategory(userId, categoryId);
     categoryNatureGuard.validateForMovement(userId, type, description, categoryId);
-    // Mesma regra do import: um crédito bancário não deve ficar sob categoria de despesa;
-    // sem isso, o gráfico mostraria a despesa e o drill-down misturaria os sentidos.
-    if (type == TransactionType.CREDIT
-        && account.getType() != AccountType.CREDIT
-        && category.getKind() == CategoryKind.EXPENSE) {
-      return categoryService.canonicalCategoryId(userId, CategoryTaxonomy.OUTROS);
-    }
     return category.getId();
   }
 

@@ -17,6 +17,10 @@ class CategoryTaxonomyTest {
     assertThat(CategoryTaxonomy.canonicalKey("Shopping")).isEqualTo("compras");
     assertThat(CategoryTaxonomy.canonicalKey("Services")).isEqualTo("servicos");
     assertThat(CategoryTaxonomy.canonicalKey("Salary")).isEqualTo("salario");
+    assertThat(CategoryTaxonomy.canonicalKey("Resgates")).isEqualTo(CategoryTaxonomy.INVESTIMENTOS);
+    assertThat(CategoryTaxonomy.canonicalKey("Pix e transferências"))
+        .isEqualTo(CategoryTaxonomy.TRANSFERENCIAS_EXTERNAS);
+    assertThat(CategoryTaxonomy.canonicalKey("Rendimentos")).isEqualTo("rendimentos");
     assertThat(CategoryTaxonomy.canonicalKey("Proceeds interests and dividends"))
         .isEqualTo("rendimentos");
   }
@@ -84,8 +88,9 @@ class CategoryTaxonomyTest {
     }
     assertThat(CategoryTaxonomy.isInvestmentKey(CategoryTaxonomy.INVESTIMENTOS)).isTrue();
     assertThat(CategoryTaxonomy.isInvestmentKey(CategoryTaxonomy.OUTROS)).isFalse();
-    assertThat(CategoryTaxonomy.canonicalKey("Aportes")).isEqualTo(CategoryTaxonomy.APLICACOES);
-    assertThat(CategoryTaxonomy.canonicalKey("Aplicações")).isEqualTo(CategoryTaxonomy.APLICACOES);
+    assertThat(CategoryTaxonomy.canonicalKey("Aportes")).isEqualTo(CategoryTaxonomy.INVESTIMENTOS);
+    assertThat(CategoryTaxonomy.canonicalKey("Aplicações"))
+        .isEqualTo(CategoryTaxonomy.INVESTIMENTOS);
     assertThat(CategoryTaxonomy.canonicalKey("Proceeds interests and dividends"))
         .isEqualTo("rendimentos");
   }

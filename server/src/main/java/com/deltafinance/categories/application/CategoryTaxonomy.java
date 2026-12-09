@@ -17,12 +17,19 @@ public final class CategoryTaxonomy {
   public static final String OUTROS = "outros";
   public static final String SALARIO = "salario";
   public static final String TRANSFERENCIAS = "transferencias";
+
+  /**
+   * "Pix e transferências" (R8). A chave histórica {@code transferencias_externas} é mantida como
+   * identificador estável; só o nome de exibição e o tipo (despesa) mudaram.
+   */
   public static final String TRANSFERENCIAS_EXTERNAS = "transferencias_externas";
+
+  public static final String PIX_TRANSFERENCIAS_NAME = "Pix e transferências";
   public static final String INVESTIMENTOS = "investimentos";
 
   /**
-   * Chave legada usada apenas para localizar e desativar a categoria antiga durante a migração.
-   * Novos lançamentos de corretagem usam {@link #APLICACOES}.
+   * Chaves legadas, mantidas só para localizar e desativar categorias antigas na migração (R7).
+   * Aplicações, Resgates e Aportes foram fundidos em {@link #INVESTIMENTOS}.
    */
   public static final String APORTES = "aportes";
 
@@ -59,11 +66,15 @@ public final class CategoryTaxonomy {
           Map.entry("salário", "salario"),
           Map.entry("rendimentos", "rendimentos"),
           Map.entry("rendimentos de investimentos", "rendimentos"),
+          Map.entry("pix e transferências", TRANSFERENCIAS_EXTERNAS),
+          Map.entry("pix e transferencias", TRANSFERENCIAS_EXTERNAS),
+          Map.entry("transferências externas", TRANSFERENCIAS_EXTERNAS),
+          Map.entry("transferencias externas", TRANSFERENCIAS_EXTERNAS),
           Map.entry("investimentos", INVESTIMENTOS),
-          Map.entry("aportes", APLICACOES),
-          Map.entry("aplicacoes", APLICACOES),
-          Map.entry("aplicações", APLICACOES),
-          Map.entry("resgates", RESGATES),
+          Map.entry("aportes", INVESTIMENTOS),
+          Map.entry("aplicacoes", INVESTIMENTOS),
+          Map.entry("aplicações", INVESTIMENTOS),
+          Map.entry("resgates", INVESTIMENTOS),
           Map.entry("transferencias", "transferencias"),
           Map.entry("transferências", "transferencias"),
           Map.entry("outros", OUTROS),
@@ -183,6 +194,7 @@ public final class CategoryTaxonomy {
     return INVESTIMENTOS.equals(key);
   }
 
+  /** Chaves de despesa que o provedor pode devolver; a migração R2 reconhece os desvios antigos. */
   public static boolean isExpenseKey(String key) {
     return key != null && EXPENSE_KEYS.contains(key);
   }

@@ -47,12 +47,13 @@ public class CategoryService {
           new Predefined("compras", "Compras", CategoryKind.EXPENSE),
           new Predefined("servicos", "Serviços", CategoryKind.EXPENSE),
           new Predefined("salario", "Salário", CategoryKind.INCOME),
-          new Predefined("rendimentos", "Rendimentos de investimentos", CategoryKind.INCOME),
-          new Predefined("investimentos", "Investimentos", CategoryKind.OTHER),
-          new Predefined("aplicacoes", "Aplicações", CategoryKind.TRANSFER),
-          new Predefined("resgates", "Resgates", CategoryKind.TRANSFER),
+          new Predefined("rendimentos", "Rendimentos", CategoryKind.INCOME),
+          new Predefined("investimentos", "Investimentos", CategoryKind.TRANSFER),
           new Predefined("transferencias", "Transferências", CategoryKind.TRANSFER),
-          new Predefined("transferencias_externas", "Transferências externas", CategoryKind.OTHER),
+          new Predefined(
+              CategoryTaxonomy.TRANSFERENCIAS_EXTERNAS,
+              CategoryTaxonomy.PIX_TRANSFERENCIAS_NAME,
+              CategoryKind.EXPENSE),
           new Predefined("outros", "Outros", CategoryKind.OTHER));
 
   private final CategoryRepository categoryRepository;

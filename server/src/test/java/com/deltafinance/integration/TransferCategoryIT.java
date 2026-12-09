@@ -190,16 +190,19 @@ class TransferCategoryIT extends PostgresTestBase {
   void transferenciasInternasFicamForaMasTransferenciasExternasSeguemADirecao() throws Exception {
     JsonNode categories = categories();
     assertThat(categoryKind(categories, "Transferências")).isEqualTo("TRANSFER");
-    assertThat(categoryKind(categories, "Transferências externas")).isEqualTo("OTHER");
-    assertThat(categoryKind(categories, "Aplicações")).isEqualTo("TRANSFER");
-    assertThat(categoryKind(categories, "Resgates")).isEqualTo("TRANSFER");
+    assertThat(categoryKind(categories, "Pix e transferências")).isEqualTo("EXPENSE");
+    assertThat(categoryKind(categories, "Investimentos")).isEqualTo("TRANSFER");
+    assertThat(categoryKind(categories, "Rendimentos")).isEqualTo("INCOME");
+    assertThat(categoryKind(categories, "Aplicações")).isNull();
+    assertThat(categoryKind(categories, "Resgates")).isNull();
     assertThat(categoryKind(categories, "Salário")).isEqualTo("INCOME");
     assertThat(categoryKind(categories, "Alimentação")).isEqualTo("EXPENSE");
     assertThat(categoryKind(categories, "Same person transfer")).isNull();
 
     JsonNode summary = summary();
-    assertThat(summary.path("income").asString()).isEqualTo("3205.00");
-    assertThat(summary.path("expenses").asString()).isEqualTo("173.45");
+    // R2: a devolução de 30,00 abate Alimentação em vez de virar receita; o resultado não muda.
+    assertThat(summary.path("income").asString()).isEqualTo("3175.00");
+    assertThat(summary.path("expenses").asString()).isEqualTo("143.45");
     assertThat(summary.path("periodResult").asString()).isEqualTo("3031.55");
     assertThat(summary.path("pendingInternalMatches").asInt()).isZero();
 
@@ -213,8 +216,8 @@ class TransferCategoryIT extends PostgresTestBase {
 
     JsonNode incomeCategories = incomeCategories();
     assertThat(categoryNames(incomeCategories))
-        .contains("Salário", "Outros", "Transferências externas")
-        .doesNotContain("Alimentação", "Compras");
+        .contains("Salário", "Outros")
+        .doesNotContain("Pix e transferências", "Alimentação", "Compras");
   }
 
   @Test
@@ -237,7 +240,7 @@ class TransferCategoryIT extends PostgresTestBase {
     JsonNode transaction = transactionByDescription("Transferência recebida da conta investimento");
     assertThat(transaction.path("categoryName").asString()).isEqualTo("Transferências");
     assertThat(transaction.path("providerCategory").asString()).isEqualTo("Transfers");
-    assertThat(summary().path("income").asString()).isEqualTo("3205.00");
+    assertThat(summary().path("income").asString()).isEqualTo("3175.00");
     assertThat(entries().path("items")).hasSize(5);
 
     // Base legada: a categoria pode ter ficado como externa antes da correção. A descrição
@@ -247,7 +250,7 @@ class TransferCategoryIT extends PostgresTestBase {
     jdbcTemplate.update(
         "update transaction set category_id = ? where id = ?", externalTransferId, transactionId);
 
-    assertThat(summary().path("income").asString()).isEqualTo("3205.00");
+    assertThat(summary().path("income").asString()).isEqualTo("3175.00");
     assertThat(entries().path("items")).hasSize(5);
 
     UUID userId =
@@ -265,7 +268,7 @@ class TransferCategoryIT extends PostgresTestBase {
   }
 
   @Test
-  void receitaManualEmCategoriaDeDespesaApareceEmOutros() throws Exception {
+  void creditoManualEmCategoriaDeDespesaAbateACategoria() throws Exception {
     JsonNode categories = categories();
     UUID accountId = accountId("Conta A");
     UUID expenseCategoryId = categoryId(categories, "Alimentação");
@@ -288,29 +291,18 @@ class TransferCategoryIT extends PostgresTestBase {
                 expenseCategoryId.toString()))
         .andExpect(status().isCreated());
 
+    // R2: o crédito em categoria de despesa abate a categoria; não vira receita nem vai a Outros.
     JsonNode summary = summary();
-    assertThat(summary.path("income").asString()).isEqualTo("3282.00");
-    assertThat(summary.path("expenses").asString()).isEqualTo("173.45");
+    assertThat(summary.path("income").asString()).isEqualTo("3175.00");
+    assertThat(summary.path("expenses").asString()).isEqualTo("66.45");
     assertThat(summary.path("periodResult").asString()).isEqualTo("3108.55");
 
     JsonNode incomeCategories = incomeCategories();
-    assertThat(categoryNames(incomeCategories)).doesNotContain("Alimentação");
-    JsonNode outros = categoryByName(incomeCategories, "Outros");
-    assertThat(outros.path("amount").asString()).isEqualTo("107.00");
+    assertThat(categoryNames(incomeCategories)).doesNotContain("Alimentação", "Outros");
 
-    UUID outrosId = categoryId(categories, "Outros");
-    assertThat(sumAmounts(entries("&categoryId=" + outrosId + "&direction=INCOME")))
-        .isEqualByComparingTo("107.00");
-    assertThat(entries("&categoryId=" + outrosId + "&direction=EXPENSE").path("items").size())
+    UUID alimentacaoId = categoryId(categories, "Alimentação");
+    assertThat(entries("&categoryId=" + alimentacaoId + "&direction=INCOME").path("items").size())
         .isZero();
-  }
-
-  private static BigDecimal sumAmounts(JsonNode page) {
-    BigDecimal sum = BigDecimal.ZERO;
-    for (JsonNode entry : page.path("items")) {
-      sum = sum.add(new BigDecimal(entry.path("amount").asString()));
-    }
-    return sum.setScale(2);
   }
 
   private JsonNode categories() throws Exception {

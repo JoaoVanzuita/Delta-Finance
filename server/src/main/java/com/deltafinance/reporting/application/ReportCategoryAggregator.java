@@ -1,6 +1,6 @@
 package com.deltafinance.reporting.application;
 
-import com.deltafinance.categories.domain.CategoryKind;
+import com.deltafinance.categories.application.CategoryTaxonomy;
 import com.deltafinance.reporting.application.ReportEntry.Direction;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -25,10 +25,10 @@ class ReportCategoryAggregator {
         }
         UUID key =
             entry.categoryId() == null ? ReportQueryResolver.UNCATEGORIZED_ID : entry.categoryId();
-        // Salvaguarda para dados antigos ou lançamentos manuais: uma receita não pode
-        // aparecer sob uma categoria de despesa. O valor continua no total de receitas,
-        // mas é agrupado em Outros.
-        if (resolved.categoryKinds().get(key) == CategoryKind.EXPENSE) {
+        // Pix recebido (R8): "Pix e transferências" é categoria de despesa, mas a entrada é receita
+        // de terceiros e aparece como "Outras receitas". Demais créditos em categoria de despesa
+        // já chegam como abatimento (R2) e não passam por aqui.
+        if (CategoryTaxonomy.PIX_TRANSFERENCIAS_NAME.equals(resolved.categoryNames().get(key))) {
           key =
               resolved.outrosCategoryId() == null
                   ? ReportQueryResolver.UNCATEGORIZED_ID

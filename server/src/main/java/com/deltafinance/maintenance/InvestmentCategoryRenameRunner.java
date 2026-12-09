@@ -14,7 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Executa uma única vez a renomeação da categoria legada "Aportes" para "Aplicações".
+ * Executa uma única vez a fusão da categoria legada "Aportes" em "Investimentos".
  *
  * <pre>
  * ./mvnw spring-boot:run \

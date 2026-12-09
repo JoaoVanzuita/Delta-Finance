@@ -5,11 +5,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Renomeia a categoria legada de débitos de corretagem de "Aportes" para "Aplicações".
+ * Funde a categoria legada "Aportes" em "Investimentos".
  *
- * <p>A mudança é de apresentação: o débito de corretagem compra o ativo (aplicação) e não é um
- * aporte de caixa. A categoria antiga é desativada e suas transações são movidas para a nova. Não
- * há nova tabela, ledger ou regra de cálculo.
+ * <p>Desde a F28 (R7) Aplicações e Resgates deixaram de existir como categorias; o débito de
+ * corretagem e o resgate são "Investimentos" e a direção vem do sinal. A categoria antiga é
+ * desativada e suas transações são movidas para a de destino. Não há nova tabela, ledger ou regra
+ * de cálculo.
  */
 @Service
 public class InvestmentCategoryRenameService {
@@ -24,9 +25,9 @@ public class InvestmentCategoryRenameService {
 
   @Transactional
   public Report renameUser(UUID userId) {
-    // Garante que "Aplicações" exista antes de mover as transações legadas.
+    // Garante que "Investimentos" exista antes de mover as transações legadas.
     categoryService.list(userId);
-    UUID target = categoryService.canonicalCategoryId(userId, CategoryTaxonomy.APLICACOES);
+    UUID target = categoryService.canonicalCategoryId(userId, CategoryTaxonomy.INVESTIMENTOS);
     UUID legacy = categoryService.predefinedCategoryId(userId, CategoryTaxonomy.APORTES);
     if (legacy == null || legacy.equals(target)) {
       return new Report(false);

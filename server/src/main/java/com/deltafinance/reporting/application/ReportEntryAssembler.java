@@ -260,9 +260,13 @@ class ReportEntryAssembler {
           }
         }
       } else if (amount.signum() > 0) {
-        // Entrada em cartão é crédito/estorno: reduz despesa e nunca vira receita.
+        // Entrada em cartão é crédito/estorno: reduz despesa e nunca vira receita. Na conta
+        // bancária, o crédito numa categoria de despesa (reembolso, devolução) abate essa
+        // categoria, como no cartão (R2). "Pix e transferências" é a exceção: o Pix recebido é
+        // dinheiro de terceiros, não devolução, e segue como receita (R8).
         direction =
             creditCardAccounts.contains(transaction.accountId())
+                    || reducesExpenseCategory(effectiveCategory, resolved)
                 ? Direction.EXPENSE_REDUCTION
                 : Direction.INCOME;
         reportAmount = amount;
@@ -1257,6 +1261,15 @@ class ReportEntryAssembler {
     return (transaction.editedFields() != null && transaction.editedFields().contains("category"))
         || "USER_OVERRIDE".equals(transaction.categorySource())
         || "USER_RULE".equals(transaction.categorySource());
+  }
+
+  /** Crédito bancário em categoria de despesa abate a categoria (R2), exceto Pix recebido (R8). */
+  private static boolean reducesExpenseCategory(UUID categoryId, ResolvedReportQuery resolved) {
+    if (categoryId == null || resolved.categoryKinds().get(categoryId) != CategoryKind.EXPENSE) {
+      return false;
+    }
+    return !CategoryTaxonomy.PIX_TRANSFERENCIAS_NAME.equals(
+        resolved.categoryNames().get(categoryId));
   }
 
   private boolean isInvestmentContributionCredit(
