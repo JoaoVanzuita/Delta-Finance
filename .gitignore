@@ -70,3 +70,9 @@ desktop.ini
 *.swo
 *~
 dev.sh
+
+# Ferramentas de agente locais (não versionar)
+.claude/
+.vibe/
+.specify/integrations/claude.manifest.json
+.specify/integrations/vibe.manifest.json

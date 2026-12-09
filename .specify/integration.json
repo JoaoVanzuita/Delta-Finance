@@ -3,9 +3,7 @@
   "integration_state_schema": 1,
   "installed_integrations": [
     "opencode",
-    "codex",
-    "claude",
-    "vibe"
+    "codex"
   ],
   "integration_settings": {
     "opencode": {
@@ -13,14 +11,6 @@
       "invoke_separator": "."
     },
     "codex": {
-      "script": "sh",
-      "invoke_separator": "-"
-    },
-    "claude": {
-      "script": "sh",
-      "invoke_separator": "-"
-    },
-    "vibe": {
       "script": "sh",
       "invoke_separator": "-"
     }
