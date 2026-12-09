@@ -137,7 +137,7 @@ export function TransactionRow({
         ) : null}
         {technicalStatus ? (
           <span className="shrink-0">
-            <Badge variant={transaction.status === 'PENDING' ? 'warning' : 'neutral'}>
+            <Badge variant="neutral">
               {TRANSACTION_STATUS_LABELS[transaction.status] ?? transaction.status}
             </Badge>
           </span>

@@ -18,6 +18,7 @@ const STATUS_OPTIONS = [
   { value: 'POSTED', label: 'Efetivada' },
   { value: 'RECONCILED', label: 'Reconciliada' },
   { value: 'SOURCE_REMOVED', label: 'Removida na origem' },
+  { value: 'ALL', label: 'Todos, com removidas na origem' },
 ]
 
 const TYPE_OPTIONS = [

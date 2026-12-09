@@ -762,17 +762,26 @@ describe('dashboard', () => {
 
   it('preserva período, conta e categoria no link de ação de transações', async () => {
     stubApi({
-      summary: { ...SUMMARY, pendingCount: 1, pendingExpenses: '30.00' },
+      summary: { ...SUMMARY, toConfirmCount: 1 },
     })
     renderPage('/dashboard?period=YEAR&accountId=acc-1&categoryId=cat-1')
 
-    const link = await screen.findByRole('link', { name: 'Revisar transações' })
+    const link = await screen.findByRole('link', { name: 'Revisar lançamentos' })
     const href = link.getAttribute('href') ?? ''
     expect(href).toContain('/transactions?')
     expect(href).toContain('from=2026-10-01')
     expect(href).toContain('to=2026-10-31')
     expect(href).toContain('accountId=acc-1')
     expect(href).toContain('categoryId=cat-1')
+  })
+
+  it('não lista transações pendentes em "Precisa de atenção" (R3)', async () => {
+    stubApi({ summary: { ...SUMMARY, pendingCount: 2, pendingExpenses: '30.00' } })
+    renderPage()
+
+    await screen.findByRole('heading', { level: 2, name: 'Saldo e cartões' })
+    expect(screen.queryByText('Transações pendentes')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Revisar transações' })).not.toBeInTheDocument()
   })
 
   it('explica o que continua válido quando cobertura/frescor exigem revisão', async () => {
@@ -862,7 +871,7 @@ describe('dashboard', () => {
   })
 
   it('mantém no máximo seis blocos primários nos estados principais', async () => {
-    stubApi({ summary: { ...SUMMARY, pendingCount: 1, pendingExpenses: '30.00' } })
+    stubApi({ summary: { ...SUMMARY, toConfirmCount: 1 } })
     const normal = renderPage()
     await screen.findByRole('heading', { level: 2, name: 'Saldo e cartões' })
     expect(document.querySelectorAll('[data-dashboard-block]').length).toBeLessThanOrEqual(6)
@@ -1017,7 +1026,7 @@ it.each([
 })
 
 it('usa o mês civil padrão e conserva o mês no atalho de atenção', async () => {
-  const fetchMock = stubApi({ summary: { ...SUMMARY, pendingCount: 1, pendingExpenses: '10.00' } })
+  const fetchMock = stubApi({ summary: { ...SUMMARY, toConfirmCount: 1 } })
   renderPage('/dashboard')
   const month = currentCivilMonth()
   await waitFor(() => {
@@ -1026,7 +1035,7 @@ it('usa o mês civil padrão e conserva o mês no atalho de atenção', async ()
     expect(params.get('from')).toBe(`${month}-01`)
     expect(params.get('to')).toBe(monthBounds(month).to)
   })
-  const link = await screen.findByRole('link', { name: 'Revisar transações' })
+  const link = await screen.findByRole('link', { name: 'Revisar lançamentos' })
   expect(link.getAttribute('href')).toContain(`month=${month}`)
   expect(link.getAttribute('href')).not.toContain('from=')
 })

@@ -381,7 +381,7 @@ export function InvoiceDetailPage() {
             <p className="text-sm text-ink-muted">
               {plural(authoritativePending.count, 'compra pendente', 'compras pendentes')}
               {authoritativePending.total !== undefined
-                ? ` · total ${formatMoney(authoritativePending.total, currency)}`
+                ? ` · total ${formatMoney(authoritativePending.total, currency)}, já incluído na fatura`
                 : ''}
               .
             </p>

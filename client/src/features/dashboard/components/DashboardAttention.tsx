@@ -99,30 +99,9 @@ export function DashboardAttention({
       !ACTION_STATUSES.has(connection.status) &&
       Boolean(connection.lastErrorCode && TEMPORARY_CODES.has(connection.lastErrorCode)),
   )
-  const pendingCount = summary.pendingCount ?? 0
-  const pendingIncome = summary.pendingIncome ?? '0.00'
-  const pendingExpenses = summary.pendingExpenses ?? '0.00'
   const matches = summary.toConfirmCount ?? summary.pendingInternalMatches ?? 0
   const invoice = summary.nextInvoice
   const items: AttentionItem[] = []
-
-  if (pendingCount > 0) {
-    items.push({
-      key: 'pending-transactions',
-      tone: 'warning',
-      title: 'Transações pendentes',
-      count: pendingCount,
-      description: (
-        <>
-          A receber <MoneyText value={pendingIncome} className="font-semibold text-income" /> · A
-          pagar <MoneyText value={pendingExpenses} className="font-semibold text-expense" />. Não
-          entram nos totais até serem efetivadas.
-        </>
-      ),
-      actionLabel: 'Revisar transações',
-      actionTo: transactionHref,
-    })
-  }
 
   if (matches > 0) {
     items.push({
