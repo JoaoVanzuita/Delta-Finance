@@ -19,6 +19,6 @@ for (const viewport of VIEWPORTS) {
     await page.goto('/dashboard')
 
     await expect(page.getByTestId('dashboard-skeleton-hero')).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2, name: 'Resultado do mês' })).toBeVisible()
+    await expect(page.getByText('Sobrou')).toBeVisible()
   })
 }

@@ -1,11 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-/**
- * E2E do dashboard (F03).
- *
- * Prova a primeira dobra com saldo-âncora, um único gráfico, atenção acionável,
- * filtros na URL, drill-down sem refetch do resumo e ocultação de valores.
- */
+/** E2E do Início v2 (F29): primeira dobra, atenção, mês único e ocultação de valores. */
 
 const USER = {
   id: '11111111-1111-1111-1111-111111111111',
@@ -306,29 +301,26 @@ async function installStub(page: Page, options: StubOptions = {}): Promise<StubS
   return state
 }
 
-test('primeira dobra tem resultado, histórico e categorias até seis blocos em 390 px', async ({
+test('primeira dobra tem Sobrou, entrou/saiu e gastos sem os controles removidos em 390 px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.addInitScript((userId) => {
-    localStorage.setItem('delta.prefs.active', userId)
-    localStorage.setItem(`delta.prefs.${userId}`, JSON.stringify({ theme: 'dark', accent: 'blue' }))
-  }, USER.id)
   await installStub(page)
 
   await page.goto('/dashboard?month=2026-10')
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Resultado do mês' })).toBeVisible()
-  await expect(page.getByText(/Em outubro sobraram/)).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Últimos seis meses' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Gastos por categoria' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Saldo e cartões' })).toBeVisible()
-  await expect(page.getByText(/R\$\s*1\.100,00/).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Ver análise' })).toBeVisible()
-  await expect(page.getByRole('tab')).toHaveCount(0)
-  expect(await page.locator('[data-dashboard-block]').count()).toBeLessThanOrEqual(6)
-  await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeAttached()
+  await expect(page.getByText('Sobrou')).toBeVisible()
+  await expect(page.getByText(/R\$\s*500,00/).first()).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Gastos' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ver todas' })).toHaveAttribute(
+    'href',
+    '/transactions?month=2026-10',
+  )
+  for (const name of [/Mais filtros/, 'Ver análise', 'Atualizar dados', 'Ocultar valores']) {
+    await expect(page.getByRole('button', { name })).toHaveCount(0)
+  }
+  await expect(page.getByText('Tudo em dia.')).toHaveCount(0)
+  await expect(page.getByText(/\d{2}\/\d{2}\/\d{4} a /)).toHaveCount(0)
 
   const overflow = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -337,51 +329,21 @@ test('primeira dobra tem resultado, histórico e categorias até seis blocos em 
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1)
 })
 
-test('filtra pela URL, detalha categoria sem refazer o resumo e mantém back/forward', async ({
-  page,
-}) => {
-  await installStub(page)
-  await page.setViewportSize({ width: 1440, height: 900 })
-
-  await page.goto('/dashboard?month=2026-10')
-  await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Resultado do mês' })).toBeVisible()
-  await expect(page.getByText(/R\$\s*1\.100,00/).first()).toBeVisible()
-
-  await page.getByRole('button', { name: 'Ver análise' }).click()
-  const analysis = page.getByRole('dialog', { name: 'Análise do período' })
-  const analysisBox = await analysis.boundingBox()
-  expect(analysisBox?.width ?? 0).toBeGreaterThan(800)
-  expect(analysisBox?.width ?? 1).toBeLessThan(1000)
-  await expect(analysis.getByRole('img', { name: /Evolução de receitas/i })).toBeVisible()
-  await analysis.getByRole('tab', { name: 'Despesas' }).click()
-  await expect(analysis.getByRole('img', { name: /Composição de despesas/i })).toBeVisible()
-  await expect(analysis.getByRole('img', { name: /Evolução de receitas/i })).toHaveCount(0)
-
-  // Clicar na categoria leva à lista de Transações do mesmo recorte; não há drawer.
-  await analysis.getByRole('button', { name: /Feira/ }).first().click()
-  await expect(page).toHaveURL(/\/transactions\?/)
-  await expect(page).toHaveURL(/categoryId=/)
-  await expect(page).toHaveURL(/month=2026-10/)
-  await page.goBack()
-  await expect(page).toHaveURL(/analise=1/)
-  await analysis.getByRole('button', { name: 'Voltar ao resumo' }).click()
-  await expect(analysis).toBeHidden()
-
-  await page.getByRole('button', { name: /Mais filtros/ }).click()
-  const dialog = page.getByRole('dialog', { name: 'Filtros do dashboard' })
-  await dialog.getByLabel('Período').selectOption('YEAR')
-  await dialog.getByRole('checkbox', { name: 'Carteira' }).check()
-  await dialog.getByRole('button', { name: 'Aplicar filtros' }).click()
-  await expect(page).toHaveURL(/accountId=acc-cash/)
-  await expect(page.getByText('Conta: Carteira')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Saldo e cartões' })).toBeVisible()
-
-  await page.goBack()
-  await expect(page).not.toHaveURL(/accountId=acc-cash/)
+test('trocar o mês refaz resumo e barras no mesmo mês, sem intervalo antigo', async ({ page }) => {
+  const state = await installStub(page)
+  await page.goto('/dashboard?month=2026-12&from=2026-10-01&to=2026-10-31')
+  await expect(page.getByRole('button', { name: /Escolher mês, dezembro de 2026/ })).toBeVisible()
+  await expect.poll(() => state.summaryUrls.length).toBeGreaterThan(0)
+  expect(state.summaryUrls[0]).toContain('from=2026-12-01')
+  expect(state.summaryUrls[0]).toContain('to=2026-12-31')
+  await page.getByRole('button', { name: 'Mês anterior' }).click()
+  await expect(page.getByRole('button', { name: /Escolher mês, novembro de 2026/ })).toBeVisible()
+  await expect.poll(() => state.summaryUrls.at(-1)).toContain('from=2026-11-01')
+  await expect(page).toHaveURL(/month=2026-11/)
+  await expect(page).not.toHaveURL(/from=/)
 })
 
-test('atenção mostra fatura próxima e ação única, sem “sem categoria”', async ({ page }) => {
+test('atenção mostra a fatura próxima numa linha, sem “sem categoria”', async ({ page }) => {
   await installStub(page, {
     nextInvoice: {
       invoiceId: 'inv-1',
@@ -394,154 +356,36 @@ test('atenção mostra fatura próxima e ação única, sem “sem categoria”'
       daysUntilDue: 2,
     },
   })
-  await page.goto('/dashboard')
+  await page.goto('/dashboard?month=2026-10')
 
-  const attention = page.getByRole('region', { name: 'Precisa de atenção' })
-  await expect(attention.getByText('Fatura de Cartão Alfa')).toBeVisible()
-  await expect(attention.getByText('Vence em 2 dias.', { exact: false })).toBeVisible()
-  await expect(attention.getByRole('link', { name: 'Revisar fatura' })).toHaveAttribute(
+  const attention = page.getByRole('region', { name: 'Precisa de você' })
+  await expect(attention.getByRole('link', { name: /Fatura Cartão Alfa/ })).toHaveAttribute(
     'href',
     '/invoices/inv-1',
   )
+  await expect(attention.getByText(/vence em 2 dias/)).toBeVisible()
   await expect(attention.getByText(/sem categoria/i)).toHaveCount(0)
 })
 
-test('fatura aberta aparece fora dos totais, com link e valor mascarável', async ({ page }) => {
-  await installStub(page, {
-    summary: {
-      openInvoices: [
-        {
-          invoiceId: 'inv-open',
-          cardAccountId: 'acc-card',
-          cardLabel: 'Cartão Alfa',
-          total: '830.00',
-          currency: 'BRL',
-          dueDate: '2026-11-05',
-        },
-      ],
-    },
-  })
-  await page.goto('/dashboard')
-
-  const list = page.getByRole('list', { name: 'Faturas abertas' })
-  const link = list.getByRole('link', { name: /Fatura aberta do Cartão Alfa/ })
-  await expect(link).toHaveText(/Fatura aberta do Cartão Alfa: R\$\s*830,00 · vence 05\/11/)
-  await expect(link).toHaveAttribute('href', '/invoices/inv-open')
-
-  await page.getByRole('button', { name: 'Ocultar valores' }).click()
-  await expect(list.getByText(/830,00/)).toHaveCount(0)
-})
-
-test('ocultar valores mascara texto, acessibilidade e persiste por usuário sem refetch', async ({
+test('ocultar valores pelo menu do avatar mascara o Início e persiste ao recarregar', async ({
   page,
 }) => {
   await installStub(page)
   await page.addInitScript((userId) => {
     localStorage.setItem('delta.prefs.active', userId)
   }, USER.id)
-  await page.goto('/dashboard')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/dashboard?month=2026-10')
 
-  await expect(page.getByText(/R\$\s*1\.100,00/).first()).toBeVisible()
-  await page.getByRole('button', { name: 'Ocultar valores' }).click()
-
-  await expect(page.getByRole('button', { name: 'Mostrar valores' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  await expect(page.getByText(/R\$\s*500,00/).first()).toBeVisible()
+  await page.getByRole('button', { name: /Menu da conta/ }).click()
+  await page.getByRole('switch', { name: 'Ocultar valores' }).click()
+  await page.keyboard.press('Escape')
   await expect(page.getByText('R$ ••••').first()).toBeVisible()
-  await expect(page.getByText(/R\$\s*1\.100,00/)).toHaveCount(0)
   await expect(page.getByText(/R\$\s*500,00/)).toHaveCount(0)
-
-  const scan = () =>
-    page.evaluate(
-      (needles) => {
-        const attributeValues = Array.from(document.querySelectorAll('*')).flatMap((element) =>
-          ['aria-label', 'title', 'alt', 'aria-valuetext']
-            .map((attribute) => element.getAttribute(attribute))
-            .filter((value): value is string => Boolean(value)),
-        )
-        const text = document.body.textContent ?? ''
-        return needles.filter(
-          (needle) =>
-            text.includes(needle) || attributeValues.some((value) => value.includes(needle)),
-        )
-      },
-      [
-        '6.682,10',
-        '16.200,00',
-        '3.572,10',
-        '12.627,90',
-        '1.070,00',
-        '310,00',
-        '99,90',
-        '2.500,00',
-        '232,10',
-        '540,00',
-        '300,00',
-        '200,00',
-        '250,00',
-      ],
-    )
-  expect(await scan()).toEqual([])
-
-  // Tooltip da série aberto por teclado.
-  await page.getByRole('button', { name: 'Ver análise' }).click()
-  const analysis = page.getByRole('dialog', { name: 'Análise do período' })
-  await analysis
-    .getByRole('button', { name: /Ativar detalhamento/i })
-    .first()
-    .focus()
-  await expect(
-    analysis
-      .getByRole('status')
-      .filter({ hasText: /R\$ ••••/ })
-      .first(),
-  ).toBeVisible()
-  expect(await scan()).toEqual([])
-
-  // Nenhum drawer de categorias: o detalhe é a lista de Transações do mesmo recorte.
-  await analysis.getByRole('tab', { name: 'Despesas' }).click()
-  await expect(analysis.getByRole('button', { name: 'Ver todas as categorias' })).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Despesas por categoria' })).toHaveCount(0)
-  await analysis.getByRole('button', { name: 'Voltar ao resumo' }).click()
-  await expect(analysis).toBeHidden()
-  await expect(page).not.toHaveURL(/analise=1/)
 
   await page.reload()
   await expect(page.getByText('R$ ••••').first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Mostrar valores' })).toBeVisible()
-  await page.getByRole('button', { name: 'Mostrar valores' }).click()
-  await expect(page.getByText(/R\$\s*1\.100,00/).first()).toBeVisible()
-})
-
-test('intervalos inválidos produzem erro explicável e preservam a conta válida', async ({
-  page,
-}) => {
-  await installStub(page)
-  await page.goto('/dashboard?from=2026-11-20&to=2026-11-01&accountId=acc-cash')
-
-  await expect(
-    page.getByRole('heading', { name: 'Não foi possível carregar o dashboard' }),
-  ).toBeVisible()
-  await expect(
-    page
-      .getByRole('alert')
-      .filter({ hasText: 'A data inicial deve ser anterior à data final.' })
-      .first(),
-  ).toBeVisible()
-  await expect(page).toHaveURL(/accountId=acc-cash/)
-
-  await page.goto('/dashboard?from=2025-01-01&to=2026-12-31')
-  await expect(
-    page
-      .getByRole('alert')
-      .filter({ hasText: 'O intervalo máximo é de 366 dias. Estreite o período.' })
-      .first(),
-  ).toBeVisible()
-
-  await page.goto('/dashboard?period=INVALID&accountId=acc-cash')
-  await expect(page.getByRole('heading', { level: 2, name: 'Saldo e cartões' })).toBeVisible()
-  await expect(page).toHaveURL(/accountId=acc-cash/)
 })
 
 test('skeleton cede lugar ao resultado do mês sem salto horizontal', async ({ page }) => {
@@ -550,6 +394,5 @@ test('skeleton cede lugar ao resultado do mês sem salto horizontal', async ({ p
   await page.goto('/dashboard?month=2026-10')
 
   await expect(page.getByTestId('dashboard-skeleton-hero')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Resultado do mês' })).toBeVisible()
-  await expect(page.getByText(/Em outubro sobraram/)).toBeVisible()
+  await expect(page.getByText('Sobrou')).toBeVisible()
 })

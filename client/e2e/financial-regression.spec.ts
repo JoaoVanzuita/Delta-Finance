@@ -18,16 +18,11 @@ test('dashboard preserva resultado, receitas, despesas, saldo e dívida de cart�
   await page.goto('/dashboard')
   await page.waitForLoadState('networkidle')
 
-  for (const value of [
-    'R$ 12.627,90',
-    'R$ 16.200,00',
-    'R$ 3.572,10',
-    'R$ 6.682,10',
-    'R$ 1.070,00',
-  ]) {
+  // O saldo e a dívida consolidada saíram do Início (F29); resultado, entrou e saiu ficam.
+  for (const value of ['R$ 12.627,90', 'R$ 16.200,00', 'R$ 3.572,10']) {
     await expect(page.getByText(value).first()).toBeVisible()
   }
-  await expect(page.getByRole('link', { name: 'Acompanhar cartões' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Cartões' })).toBeVisible()
 })
 
 test('patrimônio separa ativos, passivos, cartão e moeda não consolidada', async ({ page }) => {
@@ -283,11 +278,8 @@ test('total por categoria, Dashboard, Orçamento e composição consultam a mesm
   await page.goto(`/transactions?month=2026-10&categoryId=${category}`)
   await expect(page.getByRole('region', { name: 'Totais do filtro' })).toContainText(/R\$\s*880,50/)
   await page.getByRole('link', { name: 'Início' }).click()
-  await page.getByRole('button', { name: 'Ver análise' }).click()
-  const analysis = page.getByRole('dialog', { name: 'Análise do período' })
-  await analysis.getByRole('tab', { name: 'Despesas' }).click()
-  await expect(analysis.getByText(/R\$\s*880,50/).first()).toBeVisible()
-  await analysis.getByRole('button', { name: 'Voltar ao resumo' }).click()
+  // O Início mostra o mesmo total da categoria que a lista de Transações.
+  await expect(page.getByRole('link', { name: /Alimentação/ }).first()).toContainText(/880,50/)
 
   await page.getByRole('link', { name: 'Planejar' }).click()
   await expect(page.getByText(/R\$\s*880,50/).first()).toBeVisible()
