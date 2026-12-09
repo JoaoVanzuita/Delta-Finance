@@ -45,11 +45,6 @@ export const CardDetailPage = lazy(() =>
     default: module.CardDetailPage,
   })),
 )
-export const InvoicesPage = lazy(() =>
-  import('@/features/invoices/pages/InvoicesPage').then((module) => ({
-    default: module.InvoicesPage,
-  })),
-)
 export const InvoiceDetailPage = lazy(() =>
   import('@/features/invoices/pages/InvoiceDetailPage').then((module) => ({
     default: module.InvoiceDetailPage,
@@ -73,11 +68,6 @@ export const CategoriesPage = lazy(() =>
 export const CategorizationRulesPage = lazy(() =>
   import('@/features/categorization/pages/CategorizationRulesPage').then((module) => ({
     default: module.CategorizationRulesPage,
-  })),
-)
-export const ReconciliationPage = lazy(() =>
-  import('@/features/reconciliation/pages/ReconciliationPage').then((module) => ({
-    default: module.ReconciliationPage,
   })),
 )
 export const InvestmentsPage = lazy(() =>

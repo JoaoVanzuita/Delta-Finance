@@ -402,7 +402,7 @@ export function TransactionsPage() {
                 applyFilters({ ...filters, toConfirm: toConfirmActive ? undefined : 'true' })
               }
               className={cn(
-                'inline-flex min-h-9 items-center gap-2 rounded-pill border px-3 text-caption font-semibold transition-colors',
+                'inline-flex min-h-11 items-center gap-2 rounded-pill border px-3 text-caption font-semibold transition-colors sm:min-h-9',
                 toConfirmActive
                   ? 'border-primary bg-primary text-on-primary'
                   : 'border-line-strong bg-surface text-ink hover:bg-surface-muted',

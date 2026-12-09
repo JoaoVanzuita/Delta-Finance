@@ -2,7 +2,11 @@ import { screen } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { CardInvoicesRedirect, InvoiceLegacyRedirect } from '@/app/legacy-redirects'
+import {
+  CardInvoicesRedirect,
+  InvoiceLegacyRedirect,
+  ReconciliationRedirect,
+} from '@/app/legacy-redirects'
 import { renderWithProviders } from '@/test/render'
 
 function CardStub() {
@@ -10,6 +14,16 @@ function CardStub() {
   return (
     <p>
       cartao{location.pathname}
+      {location.search}
+    </p>
+  )
+}
+
+function TransactionsStub() {
+  const location = useLocation()
+  return (
+    <p>
+      transacoes{location.pathname}
       {location.search}
     </p>
   )
@@ -30,6 +44,8 @@ function renderLegacy(route: string) {
       <Route path="/invoices/:id" element={<InvoiceLegacyRedirect />} />
       <Route path="/cards/:accountId/invoices" element={<CardInvoicesRedirect />} />
       <Route path="/cards/:accountId" element={<CardStub />} />
+      <Route path="/reconciliation" element={<ReconciliationRedirect />} />
+      <Route path="/transactions" element={<TransactionsStub />} />
     </Routes>,
     { route },
   )
@@ -105,5 +121,19 @@ describe('adaptadores de URL antiga', () => {
 
     const target = await screen.findByText(/cartao\/cards\/card-1\?month=/)
     expect(target.textContent).toMatch(/month=\d{4}-\d{2}/)
+  })
+
+  it('preserva a aba de transações da lista antiga de faturas', async () => {
+    renderLegacy('/cards/card-1/invoices?month=2026-11&tab=transactions')
+
+    expect(
+      await screen.findByText('cartao/cards/card-1?month=2026-11&tab=transactions'),
+    ).toBeInTheDocument()
+  })
+
+  it('resolve o endereço antigo de reconciliação na lista de transações a confirmar', async () => {
+    renderLegacy('/reconciliation')
+
+    expect(await screen.findByText('transacoes/transactions?toConfirm=true')).toBeInTheDocument()
   })
 })

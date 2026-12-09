@@ -8,6 +8,16 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 
 /**
+ * Resolve o endereço antigo de reconciliação na lista filtrada de Transações.
+ *
+ * A tela de reconciliação deixou de existir; o filtro "a confirmar" que ela mostrava é o mesmo
+ * que `GET /transactions?toConfirm=true` oferece.
+ */
+export function ReconciliationRedirect() {
+  return <Navigate to="/transactions?toConfirm=true" replace />
+}
+
+/**
  * Adapta a entrada antiga de histórico do cartão para a página mensal.
  *
  * Preserva um mês válido e traduz a aba de configurações para o drawer da página do cartão.

@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { matchRoutes, type RouteObject } from 'react-router'
 
 import { routes } from '@/app/router'
+import {
+  CardInvoicesRedirect,
+  InvoiceLegacyRedirect,
+  ReconciliationRedirect,
+} from '@/app/legacy-redirects'
 import { navigationDestination, ROUTINE_NAVIGATION_ITEMS } from '@/components/layout/navigation'
 
 /** Achata folhas de rota (index, path final e wildcard) sem perder as 29 entradas atuais. */
@@ -135,6 +140,22 @@ describe('tabela de rotas', () => {
       '/budgets',
       '/investments',
     ])
+  })
+
+  it('serve os endereços antigos por adaptadores, sem tela própria', () => {
+    const authenticated = routes[0]?.children?.find((route) =>
+      route.children?.some((child) => child.path === 'dashboard'),
+    )
+    const elementType = (path: string) =>
+      (
+        authenticated?.children?.find((route) => route.path === path)?.element as {
+          type?: unknown
+        } | null
+      )?.type
+
+    expect(elementType('reconciliation')).toBe(ReconciliationRedirect)
+    expect(elementType('cards/:accountId/invoices')).toBe(CardInvoicesRedirect)
+    expect(elementType('invoices/:id')).toBe(InvoiceLegacyRedirect)
   })
 
   it('preserva rotas públicas e página de endereço desconhecido', () => {
