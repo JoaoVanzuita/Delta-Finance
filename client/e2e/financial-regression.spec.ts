@@ -316,7 +316,7 @@ test('navegação entre os quatro destinos preserva valores, seleção e faturas
 
   await nav.getByRole('link', { name: /^Patrimônio/ }).click()
   await page.getByRole('link', { name: 'Contas e cartões', exact: true }).click()
-  await expect(page.getByRole('heading', { level: 2, name: 'Cartões' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Cartões', exact: true })).toBeVisible()
   await expect(page.getByText('Cartão Alfa').first()).toBeVisible()
   await expect(page.getByText('R$ 1.070,00').first()).toBeVisible()
   await page.goto('/invoices/inv-open')
