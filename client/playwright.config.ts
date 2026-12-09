@@ -5,6 +5,8 @@ const BASE_URL = `http://127.0.0.1:${PREVIEW_PORT}`
 
 export default defineConfig({
   testDir: './e2e',
+  // Medição de simplicidade tem config própria (npm run simplicity:measure).
+  testIgnore: '**/simplicity/**',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,

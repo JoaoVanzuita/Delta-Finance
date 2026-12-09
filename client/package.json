@@ -22,6 +22,7 @@
     "test:e2e": "playwright test",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run build && npm run openapi:check",
     "screenshots": "playwright test -c playwright.screenshots.config.ts",
+    "simplicity:measure": "playwright test -c playwright.simplicity.config.ts",
     "openapi:lint": "redocly lint ../specs/001-finance/contracts/openapi.yaml",
     "openapi:types": "openapi-typescript ../specs/001-finance/contracts/openapi.yaml -o src/lib/api/schema.d.ts",
     "prebuild": "npm run openapi:lint && npm run openapi:types",
