@@ -1,6 +1,7 @@
 package com.deltafinance.budgets.application;
 
 import com.deltafinance.reporting.application.AnalysisDateSource;
+import com.deltafinance.reporting.application.SpendingExclusionGroup;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -32,5 +33,6 @@ public record BudgetEntryView(
     String appliedToMonth,
     String unappliedAmount,
     String reasonCode,
+    SpendingExclusionGroup reasonGroup,
     LocalDate analysisDate,
     AnalysisDateSource analysisDateSource) {}

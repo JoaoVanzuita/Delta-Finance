@@ -169,6 +169,7 @@ public class BudgetEntriesService {
         line.appliedToMonth() == null ? null : Money.plain(line.appliedToMonth()),
         line.unappliedAmount() == null ? null : Money.plain(line.unappliedAmount()),
         line.reasonCode(),
+        null,
         line.analysisDate(),
         line.analysisDateSource());
   }
@@ -196,6 +197,7 @@ public class BudgetEntriesService {
         null,
         null,
         exclusion.reasonCode(),
+        exclusion.reasonGroup(),
         exclusion.occurredOn(),
         AnalysisDateSource.POSTED);
   }

@@ -20,4 +20,10 @@ public record SpendingExclusion(
     UUID allocatedCategoryId,
     BigDecimal originalAmount,
     String originalCurrency,
-    String reasonCode) {}
+    String reasonCode) {
+
+  /** Agrupamento público do motivo; o código exato continua em {@link #reasonCode()}. */
+  public SpendingExclusionGroup reasonGroup() {
+    return SpendingExclusionGroup.of(reasonCode);
+  }
+}
