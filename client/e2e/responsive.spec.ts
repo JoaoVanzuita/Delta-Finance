@@ -287,19 +287,13 @@ test('alvos de toque e navegação alcançáveis em 360 px', async ({ page }) =>
   await expect(nav).toBeVisible()
 
   const targets = await nav.getByRole('link').all()
-  expect(targets).toHaveLength(5)
+  expect(targets).toHaveLength(4)
   for (const target of targets) {
     const box = await target.boundingBox()
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
   }
 
-  for (const label of [
-    'Início',
-    'Transações',
-    'Contas e cartões',
-    'Planejamento',
-    'Investimentos',
-  ]) {
+  for (const label of ['Início', 'Extrato', 'Planejar', 'Patrimônio']) {
     await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible()
   }
 

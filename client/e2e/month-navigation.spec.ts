@@ -4,9 +4,8 @@ import { seedDb } from './mocks/db'
 import { installMockApi } from './mocks/mockApi'
 
 const destinations = [
-  ['Transações', '/transactions'],
-  ['Planejamento', '/budgets'],
-  ['Contas e cartões', '/accounts'],
+  ['Extrato', '/transactions'],
+  ['Planejar', '/budgets'],
   ['Início', '/dashboard'],
 ] as const
 
@@ -22,18 +21,16 @@ for (const width of [375, 1280]) {
       await link.click()
       await expect(page).toHaveURL(new RegExp(`${path}\\?month=2024-02$`))
       await expect(link).toHaveAttribute('aria-current', 'page')
-      if (path !== '/accounts') {
-        await expect(
-          page.getByRole('button', { name: /Escolher mês, fevereiro de 2024/ }),
-        ).toBeVisible()
-      }
+      await expect(
+        page.getByRole('button', { name: /Escolher mês, fevereiro de 2024/ }),
+      ).toBeVisible()
     }
     await page.reload()
     await expect(
       page.getByRole('button', { name: /Escolher mês, fevereiro de 2024/ }),
     ).toBeVisible()
     await page.goBack()
-    await expect(page).toHaveURL(/\/accounts\?month=2024-02$/)
+    await expect(page).toHaveURL(/\/budgets\?month=2024-02$/)
     await page.goForward()
     await expect(page).toHaveURL(/\/dashboard\?month=2024-02$/)
     const secondTab = await context.newPage()
@@ -73,7 +70,7 @@ test('preserva limite parcial legado, trata detalhe indisponível e expiração'
   await page.goto('/transactions?to=2026-10-24&transactionId=outro-titular')
   await list
   await expect(page.getByText('Lançamento indisponível', { exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Planejamento' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Planejar' })).toHaveAttribute(
     'href',
     '/budgets?month=2026-10',
   )

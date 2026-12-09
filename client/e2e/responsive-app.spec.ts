@@ -196,10 +196,10 @@ test('barra inferior em 320 px e transição 767/768 acompanha a rota', async ({
 
   const nav = page.getByRole('navigation', { name: 'Navegação principal' })
   await expect(nav).toBeVisible()
-  await expect(nav.getByRole('link')).toHaveCount(5)
-  await nav.getByRole('link', { name: 'Investimentos', exact: true }).click()
-  await expect(page).toHaveURL(/\/investments$/)
-  await expect(nav.getByRole('link', { name: 'Investimentos', exact: true })).toHaveAttribute(
+  await expect(nav.getByRole('link')).toHaveCount(4)
+  await nav.getByRole('link', { name: 'Patrimônio', exact: true }).click()
+  await expect(page).toHaveURL(/\/wealth$/)
+  await expect(nav.getByRole('link', { name: 'Patrimônio', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
   )
@@ -209,12 +209,12 @@ test('barra inferior em 320 px e transição 767/768 acompanha a rota', async ({
   await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toBeVisible()
   await expect(
     page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link'),
-  ).toHaveCount(5)
+  ).toHaveCount(4)
 
   await page.setViewportSize({ width: 768, height: 900 })
   const sidebar = page.getByRole('navigation', { name: 'Navegação principal' })
   await expect(sidebar).toBeVisible()
-  await expect(sidebar.getByRole('link', { name: 'Investimentos', exact: true })).toHaveAttribute(
+  await expect(sidebar.getByRole('link', { name: 'Patrimônio', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
   )

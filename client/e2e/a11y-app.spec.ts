@@ -307,7 +307,13 @@ for (const theme of THEMES) {
     await expect(page.locator('#conteudo')).not.toBeFocused()
 
     // A mesma sessão de documento segue a navegação real de cartão e fatura.
-    const accounts = page.getByRole('link', { name: 'Contas e cartões' })
+    const wealth = page
+      .getByRole('navigation', { name: 'Navegação principal' })
+      .getByRole('link', { name: 'Patrimônio', exact: true })
+    await wealth.focus()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/wealth(\?|$)/)
+    const accounts = page.getByRole('link', { name: 'Contas e cartões', exact: true })
     await accounts.focus()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/accounts(\?|$)/)
@@ -346,7 +352,7 @@ for (const theme of THEMES) {
   })
 }
 
-test('teclado percorre os cinco destinos e abre Configurações pelo avatar com máscara em 320 px', async ({
+test('teclado percorre os quatro destinos e abre Configurações pelo avatar com máscara em 320 px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 720 })
@@ -363,10 +369,9 @@ test('teclado percorre os cinco destinos e abre Configurações pelo avatar com 
   await expect(page.getByText('R$ ••••').first()).toBeVisible()
   const nav = page.getByRole('navigation', { name: 'Navegação principal' })
   for (const [label, path] of [
-    ['Transações', '/transactions'],
-    ['Contas e cartões', '/accounts'],
-    ['Planejamento', '/budgets'],
-    ['Investimentos', '/investments'],
+    ['Extrato', '/transactions'],
+    ['Planejar', '/budgets'],
+    ['Patrimônio', '/wealth'],
     ['Início', '/dashboard'],
   ] as const) {
     const link = nav.getByRole('link', { name: label })
@@ -378,6 +383,8 @@ test('teclado percorre os cinco destinos e abre Configurações pelo avatar com 
 
   await page.getByRole('button', { name: /Menu da conta/ }).focus()
   await page.keyboard.press('Enter')
+  // O foco entra no menu (tema); o teclado alcança Configurações.
+  await page.getByRole('link', { name: 'Configurações' }).focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/settings$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible()

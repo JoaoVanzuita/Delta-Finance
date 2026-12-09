@@ -231,7 +231,7 @@ test('barra inferior mobile expõe os cinco destinos e mantém foco visível', a
   await expect(page.getByRole('button', { name: 'Abrir navegação' })).toHaveCount(0)
   const nav = page.getByRole('navigation', { name: 'Navegação principal' })
   await expect(nav).toBeVisible()
-  await expect(nav.locator('a')).toHaveCount(5)
+  await expect(nav.locator('a')).toHaveCount(4)
   const first = nav.getByRole('link', { name: 'Início', exact: true })
   await first.focus()
   await expect(first).toBeFocused()
@@ -244,7 +244,7 @@ test('troca de tema persiste e mantém contraste no escuro', async ({ page }) =>
   await page.goto('/dashboard')
   await page.waitForLoadState('networkidle')
 
-  await page.getByRole('button', { name: 'Aparência' }).click()
+  await page.getByRole('button', { name: /Menu da conta/ }).click()
   await page.getByText('Escuro', { exact: true }).click()
   await page.keyboard.press('Escape')
 
@@ -297,10 +297,13 @@ test('navegação principal funciona apenas com teclado e expõe a página atual
   const current = page.getByRole('link', { name: 'Início', exact: true })
   await expect(current).toHaveAttribute('aria-current', 'page')
 
-  const accounts = page.getByRole('link', { name: /Contas e cartões/ })
-  await accounts.focus()
+  const wealth = page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', {
+    name: 'Patrimônio',
+    exact: true,
+  })
+  await wealth.focus()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/accounts(\?|$)/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Contas e cartões' })).toBeVisible()
-  await expect(accounts).toHaveAttribute('aria-current', 'page')
+  await expect(page).toHaveURL(/\/wealth(\?|$)/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Patrimônio' })).toBeVisible()
+  await expect(wealth).toHaveAttribute('aria-current', 'page')
 })
