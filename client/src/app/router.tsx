@@ -36,7 +36,7 @@ import {
   InvoiceLegacyRedirect,
   ReconciliationRedirect,
 } from './legacy-redirects'
-import { CardsRedirect, InvestmentsLayout, PlanningLayout } from './section-layouts'
+import { CardsRedirect, PlanningLayout, WealthLayout } from './section-layouts'
 
 /**
  * Tabela de rotas.
@@ -72,7 +72,6 @@ export const routes: RouteObject[] = [
           { path: 'dashboard', element: <DashboardPage /> },
           { path: 'transactions', element: <TransactionsPage /> },
           { path: 'transactions/new', element: <ManualEntryPage /> },
-          { path: 'accounts', element: <AccountsPage /> },
           { path: 'accounts/new', element: <ManualAccountPage /> },
           { path: 'accounts/:id', element: <AccountDetailPage /> },
           { path: 'accounts/:id/edit', element: <ManualAccountPage /> },
@@ -90,8 +89,9 @@ export const routes: RouteObject[] = [
             ],
           },
           {
-            element: <InvestmentsLayout />,
+            element: <WealthLayout />,
             children: [
+              { path: 'accounts', element: <AccountsPage /> },
               { path: 'investments', element: <InvestmentsPage /> },
               { path: 'wealth', element: <WealthPage /> },
             ],

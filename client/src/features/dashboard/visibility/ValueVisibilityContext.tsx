@@ -68,6 +68,10 @@ interface ValueVisibilityProviderProps {
  * token é gravado; alternar não dispara consultas nem altera a URL.
  */
 export function ValueVisibilityProvider({ children, namespace }: ValueVisibilityProviderProps) {
+  const parent = useContext(ValueVisibilityContext)
+  // Dentro do casco (feature 026) há um provedor único; os das páginas o reaproveitam para o
+  // botão do menu do avatar valer na tela aberta.
+  if (parent && !namespace) return <>{children}</>
   if (namespace) {
     return (
       <NamespacedVisibilityProvider namespace={namespace}>{children}</NamespacedVisibilityProvider>
@@ -76,14 +80,12 @@ export function ValueVisibilityProvider({ children, namespace }: ValueVisibility
   return <SessionVisibilityProvider>{children}</SessionVisibilityProvider>
 }
 
-/** Deriva o namespace do usuário autenticado, como o tema, e remonta ao trocar de sessão. */
+/** Deriva o namespace do usuário autenticado, como o tema, e relê a preferência ao trocar de sessão. */
 function SessionVisibilityProvider({ children }: { readonly children: ReactNode }) {
   const { data: user, isPending } = useSession()
   const namespace = isPending ? readActiveNamespace() : namespaceForUser(user?.id)
   return (
-    <NamespacedVisibilityProvider key={namespace} namespace={namespace}>
-      {children}
-    </NamespacedVisibilityProvider>
+    <NamespacedVisibilityProvider namespace={namespace}>{children}</NamespacedVisibilityProvider>
   )
 }
 
@@ -94,15 +96,20 @@ function NamespacedVisibilityProvider({
   readonly children: ReactNode
   readonly namespace: string
 }) {
-  const [hidden, setHidden] = useState(() => readHidden(namespace))
+  // Sem `key` no provedor: o casco inteiro vive dentro dele e não pode remontar quando a sessão
+  // carrega. Ao mudar o namespace, a preferência é relida durante a renderização.
+  const [state, setState] = useState(() => ({ namespace, hidden: readHidden(namespace) }))
+  let hidden = state.hidden
+  if (state.namespace !== namespace) {
+    hidden = readHidden(namespace)
+    setState({ namespace, hidden })
+  }
 
   const toggle = useCallback(() => {
-    setHidden((current) => {
-      const next = !current
-      writeHidden(namespace, next)
-      return next
-    })
-  }, [namespace])
+    const next = !hidden
+    writeHidden(namespace, next)
+    setState({ namespace, hidden: next })
+  }, [hidden, namespace])
 
   const value = useMemo<ValueVisibilityContextValue>(
     () => ({

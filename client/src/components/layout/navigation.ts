@@ -1,12 +1,4 @@
-import {
-  ArrowLeftRight,
-  Calculator,
-  LayoutDashboard,
-  Settings,
-  TrendingUp,
-  Wallet,
-  type LucideIcon,
-} from 'lucide-react'
+import { House, Landmark, ReceiptText, Settings, Target, type LucideIcon } from 'lucide-react'
 
 import { readMonthPeriod } from '@/lib/month/useMonthParam'
 
@@ -16,7 +8,7 @@ import { readMonthPeriod } from '@/lib/month/useMonthParam'
  * O mês é lido da URL de origem com a mesma semântica de F09; filtros
  * específicos continuam pertencendo à respectiva tela.
  */
-const MONTH_DESTINATIONS = new Set(['/dashboard', '/transactions', '/accounts', '/budgets'])
+const MONTH_DESTINATIONS = new Set(['/dashboard', '/transactions', '/budgets'])
 
 export function navigationHref(to: string, pathname: string, search: string): string {
   if (!MONTH_DESTINATIONS.has(to)) return to
@@ -40,18 +32,18 @@ export interface NavigationItem {
 }
 
 /**
- * Catálogo plano da navegação global.
+ * Catálogo plano da navegação global (feature 026).
  *
- * Cinco destinos de rotina, na ordem fixa da especificação, e Configurações no
- * menu do avatar. Rotas legadas continuam existindo e são associadas ao
- * destino correspondente pela matriz abaixo.
+ * Quatro destinos de rotina, na ordem fixa da especificação, e Configurações no
+ * menu do avatar. Rótulos curtos para caberem em 320 px sem truncar. Rotas que
+ * deixaram de ser destino são associadas ao destino que as absorve pela matriz
+ * abaixo.
  */
 export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
-  { to: '/dashboard', label: 'Início', icon: LayoutDashboard, end: true, kind: 'routine' },
-  { to: '/transactions', label: 'Transações', icon: ArrowLeftRight, kind: 'routine' },
-  { to: '/accounts', label: 'Contas e cartões', icon: Wallet, kind: 'routine' },
-  { to: '/budgets', label: 'Planejamento', icon: Calculator, kind: 'routine' },
-  { to: '/investments', label: 'Investimentos', icon: TrendingUp, kind: 'routine' },
+  { to: '/dashboard', label: 'Início', icon: House, end: true, kind: 'routine' },
+  { to: '/transactions', label: 'Extrato', icon: ReceiptText, kind: 'routine' },
+  { to: '/budgets', label: 'Planejar', icon: Target, kind: 'routine' },
+  { to: '/wealth', label: 'Patrimônio', icon: Landmark, kind: 'routine' },
   { to: '/settings', label: 'Configurações', icon: Settings, kind: 'admin' },
 ]
 
@@ -66,11 +58,12 @@ interface RouteMembership {
 }
 
 /**
- * Matriz de pertencimento das rotas legadas.
+ * Matriz de pertencimento das rotas.
  *
- * `/cards` e `/invoices/:id` continuam abrindo o detalhe específico, mas a
- * indicação de destino é “Contas e cartões”. Uma subrota administrativa abre a
- * área de Configurações no menu do avatar.
+ * Planejar absorve Contas fixas e Metas; Patrimônio absorve Contas e cartões e
+ * Investimentos. `/cards` e `/invoices/:id` continuam abrindo o detalhe
+ * específico. Uma subrota administrativa abre a área de Configurações no menu
+ * do avatar.
  */
 const ROUTE_MEMBERSHIP: readonly RouteMembership[] = [
   { to: '/dashboard', exact: ['/dashboard'] },
@@ -79,16 +72,12 @@ const ROUTE_MEMBERSHIP: readonly RouteMembership[] = [
     prefix: ['/transactions', '/reconciliation'],
   },
   {
-    to: '/accounts',
-    prefix: ['/accounts', '/cards', '/invoices'],
-  },
-  {
     to: '/budgets',
     prefix: ['/budgets', '/recurring', '/goals'],
   },
   {
-    to: '/investments',
-    prefix: ['/investments', '/wealth'],
+    to: '/wealth',
+    prefix: ['/wealth', '/accounts', '/cards', '/invoices', '/investments'],
   },
   {
     to: '/settings',

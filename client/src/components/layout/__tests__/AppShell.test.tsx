@@ -90,44 +90,41 @@ describe('AppShell', () => {
       '#conteudo',
     )
     expect(screen.getByRole('main')).toHaveAttribute('id', 'conteudo')
-    expect(mainNavigation().querySelectorAll('a')).toHaveLength(5)
+    expect(mainNavigation().querySelectorAll('a')).toHaveLength(4)
     expect(screen.getAllByRole('link', { name: 'Início' })[0]).toHaveAttribute(
       'aria-current',
       'page',
     )
     expect(screen.getByRole('button', { name: /Menu da conta/ })).toBeInTheDocument()
-    expect(screen.getByText(/saldos consolidados em BRL/)).toBeInTheDocument()
+    expect(screen.queryByText(/saldos consolidados em BRL/)).not.toBeInTheDocument()
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /Menu da conta/ })).toBeInTheDocument(),
     )
   })
 
-  it('exibe os cinco destinos de rotina na ordem fixa e Configurações apenas no avatar', () => {
+  it('exibe os quatro destinos de rotina na ordem fixa e Configurações apenas no avatar', () => {
     renderShell()
 
-    expect(NAVIGATION_ITEMS).toHaveLength(6)
     expect(NAVIGATION_ITEMS.map((item) => item.label)).toEqual([
       'Início',
-      'Transações',
-      'Contas e cartões',
-      'Planejamento',
-      'Investimentos',
+      'Extrato',
+      'Planejar',
+      'Patrimônio',
       'Configurações',
     ])
     const labels = within(mainNavigation())
       .getAllByRole('link')
       .map((link) => link.textContent?.trim())
-    expect(labels).toEqual([
-      'Início',
-      'Transações',
-      'Contas e cartões',
-      'Planejamento',
-      'Investimentos',
-    ])
+    expect(labels).toEqual(['Início', 'Extrato', 'Planejar', 'Patrimônio'])
     expect(within(mainNavigation()).queryByRole('link', { name: 'Configurações' })).toBeNull()
   })
 
-  it('mostra contador de ação necessária em Transações e omite quando zero', () => {
+  it('não repete o nome da tela no cabeçalho', () => {
+    renderShell('/transactions')
+    expect(screen.getByRole('banner')).not.toHaveTextContent('Extrato')
+  })
+
+  it('mostra contador de ação necessária em Extrato e omite quando zero', () => {
     const { unmount } = renderWithProviders(
       <AppShell actionCounts={{ '/transactions': 3 }}>
         <h1>Conteúdo</h1>
@@ -142,18 +139,22 @@ describe('AppShell', () => {
     expect(screen.queryByText('Ação necessária:')).not.toBeInTheDocument()
   })
 
-  it('mantém Contas e cartões ativo no contexto de fatura', () => {
-    renderShell('/invoices/inv-open')
-    expect(screen.getAllByRole('link', { name: 'Contas e cartões' })[0]).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+  it.each([
+    ['/invoices/inv-open', 'Patrimônio'],
+    ['/cards/c1', 'Patrimônio'],
+    ['/investments', 'Patrimônio'],
+    ['/accounts', 'Patrimônio'],
+    ['/goals', 'Planejar'],
+    ['/recurring', 'Planejar'],
+  ])('mantém o destino ativo em %s', (route, label) => {
+    renderShell(route)
+    expect(screen.getAllByRole('link', { name: label })[0]).toHaveAttribute('aria-current', 'page')
     expect(screen.getAllByRole('link', { name: 'Início' })[0]).not.toHaveAttribute('aria-current')
   })
 
-  it('mantém Transações ativo em Confirmar transferências', () => {
+  it('mantém Extrato ativo em Confirmar transferências', () => {
     renderShell('/reconciliation')
-    expect(screen.getAllByRole('link', { name: 'Transações' })[0]).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: 'Extrato' })[0]).toHaveAttribute(
       'aria-current',
       'page',
     )
@@ -167,6 +168,20 @@ describe('AppShell', () => {
     expect(screen.getByRole('link', { name: 'Configurações' })).toHaveAttribute('href', '/settings')
     expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument()
     expect(screen.getByText('alice.familia')).toBeInTheDocument()
+  })
+
+  it('oferece “Ocultar valores” no menu do avatar', async () => {
+    const user = userEvent.setup()
+    renderShell('/dashboard')
+
+    await user.click(screen.getByRole('button', { name: /Menu da conta/ }))
+    const hide = screen.getByRole('switch', { name: 'Ocultar valores' })
+    expect(hide).toHaveAttribute('aria-checked', 'false')
+    await user.click(hide)
+    expect(screen.getByRole('switch', { name: 'Ocultar valores' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
   })
 
   it('indica o contexto administrativo no avatar', () => {
@@ -276,24 +291,20 @@ describe('AppShell', () => {
 })
 
 it.each([
-  ['/invoices/inv-1?month=2024-02&itemId=item-1', '2024-02', 'Contas e cartões'],
-  ['/transactions?month=invalido&to=2024-02-29&q=café', '2024-02', 'Transações'],
+  ['/invoices/inv-1?month=2024-02&itemId=item-1', '2024-02'],
+  ['/transactions?month=invalido&to=2024-02-29&q=café', '2024-02'],
 ])('leva o mês de %s aos destinos mensais', (route, month) => {
   stubSession()
   renderShell(route)
   for (const [name, path] of [
     ['Início', '/dashboard'],
-    ['Transações', '/transactions'],
-    ['Contas e cartões', '/accounts'],
-    ['Planejamento', '/budgets'],
+    ['Extrato', '/transactions'],
+    ['Planejar', '/budgets'],
   ]) {
     expect(screen.getAllByRole('link', { name })[0]).toHaveAttribute(
       'href',
       `${path}?month=${month}`,
     )
   }
-  expect(screen.getAllByRole('link', { name: 'Investimentos' })[0]).toHaveAttribute(
-    'href',
-    '/investments',
-  )
+  expect(screen.getAllByRole('link', { name: 'Patrimônio' })[0]).toHaveAttribute('href', '/wealth')
 })

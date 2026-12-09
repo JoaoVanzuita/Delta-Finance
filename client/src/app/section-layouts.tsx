@@ -29,12 +29,12 @@ export function PlanningLayout() {
 }
 
 /**
- * Casca de Investimentos.
+ * Casca de Patrimônio (feature 026).
  *
- * Mantém a página existente (Rendimento, Resumo, Posições, Aportes e Proventos) e expõe
- * Patrimônio como aba irmã, preservando o mês e a aba ao alternar.
+ * Reúne as páginas atuais que o destino absorve: Patrimônio, Contas e cartões e
+ * Investimentos. Links reais, com o mês e a aba de Investimentos preservados.
  */
-export function InvestmentsLayout() {
+export function WealthLayout() {
   const location = useLocation()
   const params = new URLSearchParams(location.search)
   const month = params.get('month')
@@ -47,11 +47,12 @@ export function InvestmentsLayout() {
   const investmentsQuery = [monthQuery, investmentsTab].filter(Boolean).join('&')
   return (
     <div className="space-y-6">
-      <TabNav label="Seções de investimentos">
+      <TabNav label="Seções de patrimônio">
+        <TabLink to={`/wealth${monthQuery ? `?${monthQuery}` : ''}`}>Patrimônio</TabLink>
+        <TabLink to={`/accounts${monthQuery ? `?${monthQuery}` : ''}`}>Contas e cartões</TabLink>
         <TabLink to={`/investments${investmentsQuery ? `?${investmentsQuery}` : ''}`}>
           Investimentos
         </TabLink>
-        <TabLink to={`/wealth${monthQuery ? `?${monthQuery}` : ''}`}>Patrimônio</TabLink>
       </TabNav>
       <Outlet />
     </div>

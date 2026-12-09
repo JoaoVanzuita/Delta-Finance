@@ -104,14 +104,14 @@ describe('layouts público e autenticado', () => {
     expect(screen.queryByRole('heading', { name: 'Delta Finance' })).not.toBeInTheDocument()
   })
 
-  it('rota autenticada renderiza o AppShell com os cinco destinos de rotina', async () => {
+  it('rota autenticada renderiza o AppShell com os quatro destinos de rotina', async () => {
     stubAuthenticated()
     renderAuthenticatedLayout()
 
     expect(
       (await screen.findAllByRole('navigation', { name: 'Navegação principal' })).length,
     ).toBeGreaterThan(0)
-    expect(screen.getAllByRole('link', { name: 'Contas e cartões' }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('link', { name: 'Patrimônio' }).length).toBeGreaterThan(0)
     expect(screen.queryByText('Movimentações')).not.toBeInTheDocument()
   })
 

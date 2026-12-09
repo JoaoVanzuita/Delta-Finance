@@ -121,7 +121,10 @@ function AuthenticatedShell() {
   }, [queryClient, syncSignature, syncStatusQuery.data])
 
   return (
-    <AppShell actionCounts={{ '/transactions': pendingInternalMatches }}>
+    <AppShell
+      actionCounts={{ '/transactions': pendingInternalMatches }}
+      sync={syncStatusQuery.data}
+    >
       <SessionExpiredBanner />
       <Suspense fallback={<RouteLoading />}>
         <Outlet />

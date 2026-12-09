@@ -101,22 +101,22 @@ describe('tabela de rotas', () => {
   it('resolve todos os caminhos do contrato para o destino pai correto', () => {
     const cases: ReadonlyArray<readonly [string, string]> = [
       ['/dashboard', 'Início'],
-      ['/transactions', 'Transações'],
-      ['/transactions/new', 'Transações'],
-      ['/reconciliation', 'Transações'],
-      ['/accounts', 'Contas e cartões'],
-      ['/accounts/new', 'Contas e cartões'],
-      ['/accounts/acc-1', 'Contas e cartões'],
-      ['/accounts/acc-1/edit', 'Contas e cartões'],
-      ['/cards', 'Contas e cartões'],
-      ['/cards/acc-card', 'Contas e cartões'],
-      ['/cards/acc-card/invoices', 'Contas e cartões'],
-      ['/invoices/inv-1', 'Contas e cartões'],
-      ['/budgets', 'Planejamento'],
-      ['/recurring', 'Planejamento'],
-      ['/goals', 'Planejamento'],
-      ['/investments', 'Investimentos'],
-      ['/wealth', 'Investimentos'],
+      ['/transactions', 'Extrato'],
+      ['/transactions/new', 'Extrato'],
+      ['/reconciliation', 'Extrato'],
+      ['/accounts', 'Patrimônio'],
+      ['/accounts/new', 'Patrimônio'],
+      ['/accounts/acc-1', 'Patrimônio'],
+      ['/accounts/acc-1/edit', 'Patrimônio'],
+      ['/cards', 'Patrimônio'],
+      ['/cards/acc-card', 'Patrimônio'],
+      ['/cards/acc-card/invoices', 'Patrimônio'],
+      ['/invoices/inv-1', 'Patrimônio'],
+      ['/budgets', 'Planejar'],
+      ['/recurring', 'Planejar'],
+      ['/goals', 'Planejar'],
+      ['/investments', 'Patrimônio'],
+      ['/wealth', 'Patrimônio'],
       ['/settings', 'Configurações'],
       ['/settings/integration', 'Configurações'],
       ['/settings/integration/connect', 'Configurações'],
@@ -133,13 +133,12 @@ describe('tabela de rotas', () => {
     }
   })
 
-  it('mantém as cinco rotas de rotina na ordem fixa do catálogo', () => {
+  it('mantém os quatro destinos de rotina na ordem fixa do catálogo', () => {
     expect(ROUTINE_NAVIGATION_ITEMS.map((item) => item.to)).toEqual([
       '/dashboard',
       '/transactions',
-      '/accounts',
       '/budgets',
-      '/investments',
+      '/wealth',
     ])
   })
 

@@ -2,10 +2,13 @@ import { LogOut, Settings } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 
 import { Popover } from '@/components/ui/popover'
+import { Switch } from '@/components/ui/v2'
 import { useLogout, useSession } from '@/features/auth/hooks/useSession'
+import { useValueVisibility } from '@/features/dashboard/visibility'
 import { cn } from '@/lib/cn'
 
 import { isAdministrativeRoute } from './navigation'
+import { ThemeChoice } from './ThemeMenu'
 
 function initials(username: string | undefined): string {
   if (!username) return 'DF'
@@ -17,10 +20,17 @@ function initials(username: string | undefined): string {
 /**
  * Menu do avatar no topo da aplicação.
  *
- * Dá acesso ao sexto destino (Configurações) e aos controles de sessão. Em uma
+ * Reúne tema, “Ocultar valores”, Configurações e Sair. Em uma
  * subrota administrativa o avatar indica o contexto atual por `aria-current`.
  */
-export function AccountMenu() {
+export function AccountMenu({
+  placement = 'bottom',
+  align = 'end',
+}: {
+  readonly placement?: 'top' | 'bottom'
+  readonly align?: 'start' | 'end'
+}) {
+  const { hidden, toggle } = useValueVisibility()
   const { data: user } = useSession()
   const logout = useLogout()
   const location = useLocation()
@@ -30,7 +40,8 @@ export function AccountMenu() {
   return (
     <Popover
       label="Menu da conta"
-      align="end"
+      align={align}
+      placement={placement}
       trigger={({ open, id, toggle, triggerRef }) => (
         <button
           ref={triggerRef}
@@ -61,6 +72,15 @@ export function AccountMenu() {
               {username ?? 'Sua conta'}
             </p>
             <p className="text-caption text-ink-muted">Titular do Delta Finance</p>
+          </div>
+          <div className="border-y border-line py-2">
+            <ThemeChoice />
+            <Switch
+              className="mt-2"
+              label="Ocultar valores"
+              checked={hidden}
+              onCheckedChange={toggle}
+            />
           </div>
           <Link
             to="/settings"
