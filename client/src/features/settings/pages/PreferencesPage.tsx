@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-import { Check, Keyboard, Monitor, Moon, Palette, Sun, type LucideIcon } from 'lucide-react'
+import { Check, Keyboard, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react'
 
 import { useTheme } from '@/app/theme-context'
 import { Badge } from '@/components/ui/badge'
@@ -15,7 +15,7 @@ import {
   writeShortcutDisabled,
 } from '@/features/transactions/quick-entry-preferences'
 import { cn } from '@/lib/cn'
-import type { Accent, ThemePreference } from '@/lib/theme/preferences'
+import type { ThemePreference } from '@/lib/theme/preferences'
 
 const THEME_OPTIONS: ReadonlyArray<{
   value: ThemePreference
@@ -41,33 +41,6 @@ const THEME_OPTIONS: ReadonlyArray<{
   },
 ]
 
-const ACCENT_OPTIONS: ReadonlyArray<{
-  value: Accent
-  label: string
-  swatch: string
-}> = [
-  {
-    value: 'blue',
-    label: 'Azul',
-    swatch: 'bg-[var(--df-accent-blue)]',
-  },
-  {
-    value: 'green',
-    label: 'Verde',
-    swatch: 'bg-[var(--df-accent-green)]',
-  },
-  {
-    value: 'purple',
-    label: 'Roxo',
-    swatch: 'bg-[var(--df-accent-purple)]',
-  },
-  {
-    value: 'amber',
-    label: 'Âmbar',
-    swatch: 'bg-[var(--df-accent-amber)]',
-  },
-]
-
 /**
  * Preferências visuais.
  *
@@ -75,7 +48,7 @@ const ACCENT_OPTIONS: ReadonlyArray<{
  * namespace por usuário. Nenhum dado financeiro ou credencial é gravado.
  */
 export function PreferencesPage({ embedded = false }: { readonly embedded?: boolean } = {}) {
-  const { theme, accent, setTheme, setAccent } = useTheme()
+  const { theme, setTheme } = useTheme()
   const { data: user } = useSession()
   const shortcutEnabled = useSyncExternalStore(
     subscribeToShortcutPreference,
@@ -128,54 +101,6 @@ export function PreferencesPage({ embedded = false }: { readonly embedded?: bool
                       {option.description ? (
                         <span className="text-caption text-ink-muted">{option.description}</span>
                       ) : null}
-                    </label>
-                  )
-                })}
-              </div>
-            </fieldset>
-          </Card>
-
-          <Card>
-            <fieldset className="p-5 sm:p-6">
-              <legend className="flex items-center gap-2 text-section-title font-semibold text-ink">
-                <Palette aria-hidden="true" className="size-5 text-ink-muted" />
-                Cor principal
-              </legend>
-              <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                {ACCENT_OPTIONS.map((option) => {
-                  const selected = accent === option.value
-                  return (
-                    <label
-                      key={option.value}
-                      className={cn(
-                        'flex cursor-pointer items-center gap-3 rounded-card border p-3',
-                        'transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
-                        'focus-within:outline-none focus-within:ring-2 focus-within:ring-focus focus-within:ring-offset-2 focus-within:ring-offset-surface',
-                        selected
-                          ? 'border-primary bg-primary-soft'
-                          : 'border-line bg-surface hover:bg-surface-muted',
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="theme-accent"
-                        value={option.value}
-                        checked={selected}
-                        onChange={() => setAccent(option.value)}
-                        className="sr-only"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          'flex size-9 shrink-0 items-center justify-center rounded-pill border border-line',
-                          option.swatch,
-                        )}
-                      >
-                        {selected ? <Check className="size-4 text-white" /> : null}
-                      </span>
-                      <span className="block min-w-0 text-body-sm font-semibold text-ink">
-                        {option.label}
-                      </span>
                     </label>
                   )
                 })}

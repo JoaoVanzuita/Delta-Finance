@@ -63,7 +63,7 @@ describe('preferências visuais', () => {
     window.localStorage.clear()
   })
 
-  it('exibe tema e paletas e aplica a escolha imediatamente', async () => {
+  it('exibe só o tema (sem paleta de destaque) e aplica a escolha imediatamente', async () => {
     stubAuthenticated()
     const user = userEvent.setup()
     renderPreferences()
@@ -73,19 +73,18 @@ describe('preferências visuais', () => {
     )
     await waitFor(() => expect(window.localStorage.getItem('delta.prefs.active')).toBe(USER.id))
     expect(screen.getByRole('radio', { name: /Sistema/ })).toBeChecked()
-    expect(screen.getByRole('radio', { name: /Azul/ })).toBeChecked()
+    expect(screen.queryByText('Cor principal')).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Azul|Verde|Roxo|Âmbar/ })).not.toBeInTheDocument()
     expect(screen.queryByText('Padrão do Delta Finance.')).not.toBeInTheDocument()
     expect(screen.queryByText('Tema claro em uso')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('radio', { name: /Escuro/ }))
-    await user.click(screen.getByRole('radio', { name: /Verde/ }))
 
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
     expect(document.documentElement).toHaveAttribute('data-theme-preference', 'dark')
-    expect(document.documentElement).toHaveAttribute('data-accent', 'green')
+    expect(document.documentElement).not.toHaveAttribute('data-accent')
     expect(JSON.parse(window.localStorage.getItem(`delta.prefs.${USER.id}`) ?? '{}')).toEqual({
       theme: 'dark',
-      accent: 'green',
     })
   })
 

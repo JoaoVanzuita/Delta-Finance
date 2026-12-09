@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -39,14 +39,42 @@ describe('design tokens', () => {
     }
   })
 
-  it('define pares claro/escuro e as quatro paletas curadas', () => {
+  it('define pares claro/escuro e uma só cor de marca (sem paletas data-accent)', () => {
     expect(tokens).toContain(":root,\n[data-theme='light']")
     expect(tokens).toContain("[data-theme='dark']")
-    for (const accent of ['blue', 'green', 'purple', 'amber']) {
-      expect(tokens).toContain(`[data-accent='${accent}']`)
+    expect(tokens).not.toContain('[data-accent')
+    expect(tokens).toContain('--df-primary: #3157d5')
+    expect(tokens).toContain('--df-primary: #7b97f7')
+  })
+
+  it('publica os papéis de cor e a escala tipográfica v2', () => {
+    for (const token of [
+      '--color-danger',
+      '--color-attention',
+      '--color-attention-soft',
+      '--color-ink-faint',
+      '--color-divider',
+      '--color-tone-blue-soft',
+      '--text-hero',
+      '--text-title',
+      '--text-copy',
+      '--text-secondary',
+      '--text-micro',
+      '--radius-sheet',
+    ]) {
+      expect(tokens).toContain(token)
     }
-    expect(tokens).toContain("[data-theme='light'][data-accent='amber']")
-    expect(tokens).toContain("[data-theme='dark'][data-accent='amber']")
+    expect(tokens).toContain('--ds-text-hero: 3rem')
+    expect(tokens).toContain('--ds-text-hero: 3.5rem')
+    expect(tokens).toContain('--df-expense: var(--df-danger)')
+  })
+
+  it('auto-hospeda a Inter variável (woff2, swap) sob a CSP font-src self', () => {
+    expect(tokens).toContain("url('/fonts/inter-latin-wght-normal.woff2')")
+    expect(tokens).toContain('font-display: swap')
+    expect(tokens).not.toMatch(/fonts\.(googleapis|gstatic)/)
+    expect(existsSync(join(root, 'public/fonts/inter-latin-wght-normal.woff2'))).toBe(true)
+    expect(existsSync(join(root, 'public/fonts/Inter-OFL.txt'))).toBe(true)
   })
 
   it('define tipografia, espaçamento, raios, elevação, foco, motion e densidade', () => {
@@ -86,7 +114,7 @@ describe('design tokens', () => {
     expect(indexHtml).toContain('name="color-scheme" content="light dark"')
     expect(indexHtml).toContain('src="/theme-bootstrap.js"')
     expect(indexHtml).toContain('data-theme')
-    expect(indexHtml).toContain('data-accent')
+    expect(indexHtml).not.toContain('data-accent')
     expect(themeBootstrap).toContain('localStorage')
     expect(themeBootstrap).toContain("root.setAttribute('data-theme'")
   })

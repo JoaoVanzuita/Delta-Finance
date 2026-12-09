@@ -1,15 +1,10 @@
-import { Palette } from 'lucide-react'
+import { SunMoon } from 'lucide-react'
 
 import { useOptionalTheme } from '@/app/theme-context'
 import { Popover } from '@/components/ui/popover'
 import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
-import {
-  ACCENTS,
-  THEME_PREFERENCES,
-  type Accent,
-  type ThemePreference,
-} from '@/lib/theme/preferences'
+import { THEME_PREFERENCES, type ThemePreference } from '@/lib/theme/preferences'
 
 const THEME_LABELS: Record<ThemePreference, string> = {
   light: 'Claro',
@@ -17,22 +12,8 @@ const THEME_LABELS: Record<ThemePreference, string> = {
   system: 'Automático',
 }
 
-const ACCENT_LABELS: Record<Accent, string> = {
-  blue: 'Azul',
-  green: 'Verde',
-  purple: 'Roxo',
-  amber: 'Âmbar',
-}
-
-const ACCENT_SWATCHES: Record<Accent, string> = {
-  blue: 'bg-[var(--df-accent-blue)]',
-  green: 'bg-[var(--df-accent-green)]',
-  purple: 'bg-[var(--df-accent-purple)]',
-  amber: 'bg-[var(--df-accent-amber)]',
-}
-
 /**
- * Controle de aparência: tema e paleta curada.
+ * Controle de aparência: só o tema (a paleta de destaque foi removida na ADR-0029).
  * Aparece no rodapé da sidebar e no cabeçalho público.
  */
 export function ThemeMenu({
@@ -46,7 +27,7 @@ export function ThemeMenu({
   if (!current) {
     return null
   }
-  const { theme, accent, setTheme, setAccent, resolvedTheme } = current
+  const { theme, setTheme, resolvedTheme } = current
 
   return (
     <Popover
@@ -61,7 +42,7 @@ export function ThemeMenu({
           aria-controls={id}
           onClick={toggle}
         >
-          <Palette className="size-5" />
+          <SunMoon className="size-5" />
         </IconButton>
       )}
     >
@@ -89,38 +70,6 @@ export function ThemeMenu({
                   className="sr-only"
                 />
                 {THEME_LABELS[option]}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend className="overline text-ink-muted">Paleta</legend>
-          <div className="mt-2 grid grid-cols-4 gap-1.5">
-            {ACCENTS.map((option) => (
-              <label
-                key={option}
-                className={cn(
-                  'flex cursor-pointer flex-col items-center gap-1 rounded-control border px-1 py-1.5',
-                  'focus-within:outline-none focus-within:ring-2 focus-within:ring-focus focus-within:ring-offset-1 focus-within:ring-offset-surface-raised',
-                  accent === option
-                    ? 'border-primary'
-                    : 'border-transparent hover:bg-surface-muted',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="theme-accent"
-                  value={option}
-                  checked={accent === option}
-                  onChange={() => setAccent(option)}
-                  className="sr-only"
-                />
-                <span
-                  aria-hidden="true"
-                  className={cn('size-5 rounded-pill border border-line', ACCENT_SWATCHES[option])}
-                />
-                <span className="text-caption text-ink-muted">{ACCENT_LABELS[option]}</span>
               </label>
             ))}
           </div>

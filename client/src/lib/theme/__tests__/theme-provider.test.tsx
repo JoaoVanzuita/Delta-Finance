@@ -36,11 +36,10 @@ function stubAuthenticated() {
 }
 
 function Harness() {
-  const { theme, accent, resolvedTheme, namespace, setTheme, setAccent } = useTheme()
+  const { theme, resolvedTheme, namespace, setTheme } = useTheme()
   return (
     <div>
       <span data-testid="theme">{theme}</span>
-      <span data-testid="accent">{accent}</span>
       <span data-testid="resolved">{resolvedTheme}</span>
       <span data-testid="namespace">{namespace}</span>
       <button type="button" onClick={() => setTheme('dark')}>
@@ -48,9 +47,6 @@ function Harness() {
       </button>
       <button type="button" onClick={() => setTheme('light')}>
         Claro
-      </button>
-      <button type="button" onClick={() => setAccent('green')}>
-        Verde
       </button>
     </div>
   )
@@ -81,29 +77,26 @@ describe('infraestrutura de temas', () => {
     window.localStorage.clear()
   })
 
-  it('persiste tema e paleta no namespace guest e reaplica ao recarregar', async () => {
+  it('persiste o tema no namespace guest e reaplica ao recarregar', async () => {
     stubUnauthenticated()
     const user = userEvent.setup()
     const first = renderThemeProvider()
 
     await waitFor(() => expect(screen.getByTestId('namespace')).toHaveTextContent('guest'))
     await user.click(screen.getByRole('button', { name: 'Escuro' }))
-    await user.click(screen.getByRole('button', { name: 'Verde' }))
 
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
-    expect(document.documentElement).toHaveAttribute('data-accent', 'green')
+    expect(document.documentElement).not.toHaveAttribute('data-accent')
     expect(document.documentElement).toHaveAttribute('data-theme-preference', 'dark')
     expect(document.documentElement.style.colorScheme).toBe('dark')
     expect(JSON.parse(window.localStorage.getItem('delta.prefs.guest') ?? '{}')).toEqual({
       theme: 'dark',
-      accent: 'green',
     })
 
     first.unmount()
     renderThemeProvider()
 
     await waitFor(() => expect(screen.getByTestId('theme')).toHaveTextContent('dark'))
-    expect(screen.getByTestId('accent')).toHaveTextContent('green')
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
   })
 
@@ -136,17 +129,20 @@ describe('infraestrutura de temas', () => {
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
   })
 
-  it('a troca de paleta não altera os estados semânticos', async () => {
+  it('ignora a paleta antiga gravada no navegador e nunca grava `accent`', async () => {
     stubUnauthenticated()
+    window.localStorage.setItem(
+      'delta.prefs.guest',
+      JSON.stringify({ theme: 'dark', accent: 'green' }),
+    )
     const user = userEvent.setup()
     renderThemeProvider()
 
-    await waitFor(() => expect(screen.getByTestId('namespace')).toHaveTextContent('guest'))
-    await user.click(screen.getByRole('button', { name: 'Verde' }))
-
-    expect(document.documentElement).toHaveAttribute('data-accent', 'green')
-    // A paleta é aplicada por atributo; os tokens semânticos de receita/despesa
-    // continuam declarados independentemente de `data-accent` no CSS.
-    expect(document.documentElement).not.toHaveAttribute('data-income')
+    await waitFor(() => expect(screen.getByTestId('theme')).toHaveTextContent('dark'))
+    expect(document.documentElement).not.toHaveAttribute('data-accent')
+    await user.click(screen.getByRole('button', { name: 'Claro' }))
+    expect(JSON.parse(window.localStorage.getItem('delta.prefs.guest') ?? '{}')).toEqual({
+      theme: 'light',
+    })
   })
 })

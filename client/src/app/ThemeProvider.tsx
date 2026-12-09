@@ -11,7 +11,6 @@ import {
   systemPrefersDark,
   writeActiveNamespace,
   writePreferences,
-  type Accent,
   type ThemePreference,
   type VisualPreferences,
 } from '@/lib/theme/preferences'
@@ -57,25 +56,22 @@ function ThemePreferencesProvider({ namespace, children }: ThemePreferencesProvi
   )
 
   const setTheme = useCallback((theme: ThemePreference) => update({ theme }), [update])
-  const setAccent = useCallback((accent: Accent) => update({ accent }), [update])
 
   const value = useMemo<ThemeContextValue>(
     () => ({
       theme: preferences.theme,
-      accent: preferences.accent,
       resolvedTheme,
       namespace,
       setTheme,
-      setAccent,
     }),
-    [preferences.theme, preferences.accent, resolvedTheme, namespace, setTheme, setAccent],
+    [preferences.theme, resolvedTheme, namespace, setTheme],
   )
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
 
 /**
- * Aplica e persiste tema/paleta por namespace de usuário.
+ * Aplica e persiste o tema por namespace de usuário.
  *
  * A sessão é consultada aqui apenas para descobrir o identificador estável. A
  * preferência em si é local, namespaced e nunca contém dados financeiros.

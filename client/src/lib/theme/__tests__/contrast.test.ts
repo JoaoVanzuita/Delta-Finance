@@ -1,48 +1,58 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 /**
- * Pares de contraste críticos do sistema.
+ * Pares de contraste críticos do sistema (Design system v2).
  *
- * Os valores espelham `tokens.css`; axe cobre a UI renderizada e este teste
- * impede regressão silenciosa ao ajustar uma paleta.
+ * Os valores são lidos de `tokens.css` (sem espelho manual), então ajustar uma cor sem
+ * conferir o contraste quebra aqui. axe cobre a UI renderizada; este teste cobre o que o
+ * jsdom não resolve (CSS).
  */
-const PAIRS: ReadonlyArray<{ name: string; foreground: string; background: string; min: number }> =
-  [
-    { name: 'claro/azul primário', foreground: '#ffffff', background: '#1d4ed8', min: 4.5 },
-    { name: 'claro/verde primário', foreground: '#ffffff', background: '#047857', min: 4.5 },
-    { name: 'claro/roxo primário', foreground: '#ffffff', background: '#6d28d9', min: 4.5 },
-    { name: 'claro/âmbar primário', foreground: '#ffffff', background: '#b45309', min: 4.5 },
-    { name: 'escuro/azul primário', foreground: '#071426', background: '#60a5fa', min: 4.5 },
-    { name: 'escuro/verde primário', foreground: '#04211a', background: '#34d399', min: 4.5 },
-    { name: 'escuro/roxo primário', foreground: '#140a2e', background: '#a78bfa', min: 4.5 },
-    { name: 'escuro/âmbar primário', foreground: '#1c1204', background: '#fbbf24', min: 4.5 },
-    {
-      name: 'claro texto sobre superfície',
-      foreground: '#0f172a',
-      background: '#ffffff',
-      min: 4.5,
-    },
-    {
-      name: 'claro secundário sobre superfície',
-      foreground: '#475569',
-      background: '#ffffff',
-      min: 4.5,
-    },
-    {
-      name: 'escuro texto sobre superfície',
-      foreground: '#f1f5f9',
-      background: '#111a2a',
-      min: 4.5,
-    },
-    {
-      name: 'escuro secundário sobre superfície',
-      foreground: '#a7b4c6',
-      background: '#111a2a',
-      min: 4.5,
-    },
-    { name: 'claro foco sobre superfície', foreground: '#0284c7', background: '#ffffff', min: 3 },
-    { name: 'escuro foco sobre superfície', foreground: '#7dd3fc', background: '#111a2a', min: 3 },
-  ]
+const css = readFileSync(join(process.cwd(), 'src/styles/tokens.css'), 'utf8')
+
+function block(selector: string): Record<string, string> {
+  const start = css.indexOf(selector)
+  const open = css.indexOf('{', start)
+  const close = css.indexOf('\n}', open)
+  const body = css.slice(open + 1, close)
+  const out: Record<string, string> = {}
+  for (const match of body.matchAll(/--df-([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\b/g)) {
+    out[match[1]!] = match[2]!
+  }
+  return out
+}
+
+const THEMES = {
+  claro: block(":root,\n[data-theme='light']"),
+  escuro: block("[data-theme='dark']"),
+} as const
+
+const TONES = ['blue', 'orange', 'green', 'violet', 'rose', 'sky', 'neutral']
+
+interface Pair {
+  readonly fg: string
+  readonly bg: string
+  readonly min: number
+}
+
+const PAIRS: readonly Pair[] = [
+  ...['surface', 'canvas'].flatMap((bg) => [
+    { fg: 'ink', bg, min: 4.5 },
+    { fg: 'ink-muted', bg, min: 4.5 },
+    { fg: 'ink-faint', bg, min: 4.5 },
+    { fg: 'income', bg, min: 4.5 },
+    { fg: 'danger', bg, min: 4.5 },
+    { fg: 'primary', bg, min: 4.5 },
+  ]),
+  { fg: 'on-primary', bg: 'primary', min: 4.5 },
+  { fg: 'attention', bg: 'attention-soft', min: 4.5 },
+  { fg: 'focus', bg: 'surface', min: 3 },
+  { fg: 'focus', bg: 'canvas', min: 3 },
+  { fg: 'line-strong', bg: 'surface', min: 1.4 },
+  ...TONES.map((tone) => ({ fg: `tone-${tone}`, bg: `tone-${tone}-soft`, min: 3 })),
+]
 
 function channel(value: number): number {
   const normalized = value / 255
@@ -60,15 +70,18 @@ function luminance(hex: string): number {
 function contrastRatio(foreground: string, background: string): number {
   const first = luminance(foreground)
   const second = luminance(background)
-  const lighter = Math.max(first, second)
-  const darker = Math.min(first, second)
-  return (lighter + 0.05) / (darker + 0.05)
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05)
 }
 
-describe('contraste das paletas', () => {
-  for (const pair of PAIRS) {
-    it(`${pair.name} ≥ ${pair.min}:1`, () => {
-      expect(contrastRatio(pair.foreground, pair.background)).toBeGreaterThanOrEqual(pair.min)
-    })
+describe('contraste dos papéis de cor (tokens.css)', () => {
+  for (const [theme, tokens] of Object.entries(THEMES)) {
+    for (const pair of PAIRS) {
+      it(`${theme}: ${pair.fg} sobre ${pair.bg} ≥ ${pair.min}:1`, () => {
+        const fg = tokens[pair.fg]
+        const bg = tokens[pair.bg]
+        if (!fg || !bg) throw new Error(`token ausente: ${pair.fg} ou ${pair.bg}`)
+        expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(pair.min)
+      })
+    }
   }
 })
