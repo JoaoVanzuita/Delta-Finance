@@ -1,0 +1,23 @@
+{
+  "generatedAt": "2026-12-09T21:22:42.103Z",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "theme": "light",
+  "dataSource": "fixtures:e2e/mocks/db.ts (seedDb)",
+  "routes": [
+    {
+      "id": "inicio",
+      "name": "Início",
+      "route": "/dashboard",
+      "finalPath": "/dashboard",
+      "numbersInFold": 13,
+      "wordsInFold": 66,
+      "wordsTotal": 83,
+      "controls": 25,
+      "firstDataY": 145,
+      "uppercaseLabels": 0
+    }
+  ]
+}

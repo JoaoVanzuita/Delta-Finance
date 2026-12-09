@@ -103,67 +103,37 @@
 
 ### Início (`/dashboard`)
 
-- **Arquivo:** `features/dashboard/pages/DashboardPage.tsx` · protegida.
-- **Propósito:** o **Início** responde “quanto entrou, saiu e sobrou” no mês
-  escolhido e permite comparar seis meses, conferir categorias e ver saldo,
-  dívida e atualização sem abrir filtros ou drawers.
-- **Hierarquia:** cabeçalho + seletor de mês; `MonthResultCard`; seis meses em
-  `MonthHistoryBars`; `CategorySpendList`; `DashboardCurrentPositions`;
-  `DashboardFreshnessBadge`; `DashboardAttention` abaixo das categorias. A
-  análise detalhada fica em `DashboardAnalysisDialog`, um modal amplo aberto por “Ver análise”.
-  Abas de análise, donut e últimas movimentações não ocupam a primeira dobra.
-- **Período:** seletor do mês civil de São Paulo. Em “Mais filtros”, é possível
-  consultar semana, ano ou intervalo livre e combinar contas, categoria, tipo,
-  origem e valor. Remover o chip de período recupera o mês de referência. O
-  histórico de seis meses só aparece no modo mensal.
-- **Análise detalhada:** `DashboardAnalysisDialog` contém
-  `DashboardPrimaryChart` com abas `Evolução`, `Despesas` e `Receitas`; apenas o
-  painel ativo é montado. Evolução usa a série legada; despesas/receitas usam
-  donut + tabela acessível. A série mensal do Início usa `bucket=MONTH` e não se
-  confunde com a evolução antiga. Nenhum total abre detalhe próprio: cada um
-  navega para a lista de Transações do mesmo recorte.
-- **Componentes:**
-  - `MonthResultCard`: veredito em português e Entrou/Saiu/Sobrou do mesmo
-    recorte. Distingue sobra, déficit, equilíbrio, vazio comprovado,
-    parcialidade e despesas desconhecidas; com a máscara, a frase fica neutra.
-  - `MonthHistoryBars`: seis meses em ordem cronológica, com sobra/déficit/
-    equilíbrio identificados por texto, símbolo e cor; cada barra é um botão de
-    44 px que troca o mês em uma ação.
-  - `CategorySpendList`: despesas por categoria em ordem decrescente, com valor
-    e barra horizontal. Categoria normal, “Sem categoria” e “Cartão sem
-    detalhamento” têm destinos públicos; toda linha é um link para Transações no
-    mesmo mês e categoria, inclusive com várias contas (a conta entra no link só
-    quando o filtro tem uma).
-  - `DashboardCurrentPositions`: saldo atual em contas, dívida atual de cartões,
-    `DashboardOpenInvoices` e link para cartões. Em mês passado, os valores
-    continuam rotulados como atuais.
-  - `DashboardFreshnessBadge`: selo local com ação necessária, conexão atrasada,
-    atualização parcial/desconhecida ou atualização recente; o clique abre a
-    qualidade da conexão. Substitui a legenda de referência/frescor/cobertura.
-  - `DashboardFilters`: período/intervalo visíveis; filtros avançados em `Drawer`;
-    chips removíveis; validação de intervalo e faixa de valor.
-  - `DashboardAttention`: pendências acionáveis (transações, correspondências
-    globais, fatura em até 7 dias/vencida, conexão e falha temporária). Cada item
-    tem uma única ação; sem itens, apenas “Tudo em dia”.
-  - `visibility/`: `ValueVisibilityProvider`, `MoneyText` e
-    `useValueVisibility` mascaram valores em texto, gráficos, barras, tooltips,
-    tabelas, drawers, `aria-label` e região viva, com preferência por usuário.
-  - `DashboardStates`: skeleton, erro geral, erro parcial, período sem dados,
-    filtros sem resultado e ausência de conta elegível.
-- **API:** `dashboardApi.summary` → `GET /api/v1/dashboard/summary`;
-  `dashboardApi.categories` → `GET /api/v1/dashboard/categories`;
-  `dashboardApi.timeseries` → `GET /api/v1/dashboard/timeseries` (aceita
-  `bucket=MONTH`); `dashboardApi.entries` → `GET /api/v1/reports/entries`
-  (somente a prova de vazio com `limit=1`; o detalhe de um recorte é a lista de
-  Transações).
-- **Estados:** carregamento com skeleton; erro geral com retry; falhas parciais
-  de categorias/histórico/selo sem derrubar o resultado; período vazio com saldo
-  preservado; filtros sem resultado com ação de limpar; ausência de contas
-  elegíveis; sincronização pendente, ação necessária ou indisponível.
-- **Acessibilidade:** um `h1`; seções com `h2`; barras com nome acessível;
-  gráficos com resumo e tabela; modal amplo com foco preso, `Escape`, retorno de foco
-  e fundo inerte; pontos do gráfico alcançáveis por teclado; cores não são o
-  único canal.
+- **Arquivo:** `features/dashboard/pages/HomePage.tsx` · protegida · feature 029.
+- **Propósito:** o **Início** responde “quanto sobrou (ou faltou) neste mês” e o
+  que precisa de ação, sem filtros, análise nem chip de período.
+- **Hierarquia (celular, uma coluna):** `MonthHeader` (mês civil; `h1`
+  “Início” só para leitor de tela); `HeroFigure` “Sobrou/Faltou” com entrou e
+  saiu; `Sparkbars` dos seis meses (cada barra troca o mês); “Precisa de você”
+  (`AttentionRow`, só fatura vencendo/vencida, itens a confirmar e conexão que
+  exige nova autorização) e “Ainda pode gastar” (sobra do limite geral do mês,
+  só com limite); “Gastos” com as cinco maiores categorias (`MeterBar` relativa à
+  maior) e “Ver todas” para o Extrato do mês; “Cartões” (fatura do mês, limite
+  disponível e atraso de `/cards/overview`). **Desktop (≥ lg):** grade de 3
+  colunas: resultado e barras em 2, “Precisa de você” + “Ainda pode gastar” em 1,
+  gastos em 2, cartões em 1.
+- **Período:** só o mês de referência (`?month=`); `from`/`to`/`period` na URL são
+  ignorados. Título, resumo, categorias e barras usam o mesmo mês.
+- **Removidos:** “Mais filtros”, “Ver análise” (donut/evolução), chip de período,
+  “Atualizar dados” (o selo do casco atualiza), “Tudo em dia”, saldo/dívida
+  consolidados (vão ao Patrimônio) e o botão “Ocultar valores” (agora no menu do
+  avatar).
+- **Componentes:** `HomeAttention`, `HomeCategories`, `HomeCards`
+  (`components/HomeBlocks.tsx`); `visibility/` (máscara de valores);
+  `DashboardStates` (erro, período vazio) e `DashboardEmptyOnboarding`.
+- **API:** `GET /dashboard/summary`, `/dashboard/categories`,
+  `/dashboard/timeseries?bucket=MONTH`, `/cards/overview`, `/budgets/months/{mês}`
+  (só o limite geral), `/sync/status` e `/reports/entries?limit=1` (prova de vazio).
+  Nenhuma API nova.
+- **Estados:** skeleton; erro com retry; sem contas (primeiros passos); mês sem
+  movimentação (ação “Ver mês anterior”); despesas desconhecidas (“Resultado” sem
+  valor, link para conexões); dados parciais.
+- **Acessibilidade:** `h1` oculto + `h2` do mês e das seções; barras e linhas com
+  nome acessível; valores ocultos nunca vazam em texto nem em `aria-label`.
 - **Funcionalidade:** [Dashboard e relatórios](features.md#13-dashboard-e-relatórios).
 
 ---
@@ -818,7 +788,7 @@ o destino atual.
 
 | Destino       | Rota       | Abas e telas                                                                  | Funcionalidades                      |
 | ------------- | ---------- | ----------------------------------------------------------------------------- | ------------------------------------ |
-| Início        | `/dashboard` | Início, com a gaveta “Ver análise” (evolução e categorias)                    | Início e relatórios                  |
+| Início        | `/dashboard` | Início do mês: resultado, seis meses, atenção, gastos e cartões               | Início e relatórios                  |
 | Extrato       | `/transactions` | Lista, busca, filtros, “A confirmar” e lançamento rápido                  | Transações; Reconciliação; Ignorar nas análises; Tags |
 | Planejar      | `/budgets` | Seções Orçamento, Contas fixas (`/recurring`) e Metas (`/goals`)              | Orçamento mensal por categoria; Recorrência; Metas |
 | Patrimônio    | `/wealth` | Seções Patrimônio, Contas e cartões (`/accounts`, com o cartão abrindo em uma página mensal) e Investimentos (`/investments`) | Patrimônio; Contas; Cartões; Faturas; Investimentos |

@@ -529,10 +529,12 @@ confirmar” da lista de Transações.
 
 **Módulo backend:** `reporting` · **Frontend:** `features/dashboard`
 
-A rota `/dashboard` é o destino **Início**. A primeira dobra responde “quanto
-entrou, saiu e sobrou” no mês, mostra os últimos seis meses, os gastos por
-categoria, o saldo e a dívida atuais e um selo compacto de atualização. A
-evolução, o donut e as distribuições ficam em “Ver análise”.
+A rota `/dashboard` é o destino **Início** (v2, F29). Uma tela por mês: resultado
+“Sobrou/Faltou” com entrou e saiu, seis meses, “Precisa de você” (fatura
+vencendo/vencida, itens a confirmar, conexão a reautorizar), as cinco maiores
+categorias com “Ver todas” para o Extrato e os cartões (fatura do mês e limite
+disponível, de `/cards/overview`). Sem filtros, análise, chip de período, botão
+de atualizar nem “Tudo em dia”; “Ocultar valores” fica no menu do avatar.
 
 - **Sumário** (`GET /api/v1/dashboard/summary`): `periodResult` (receitas −
   despesas), `income`, `expenses`, `currentBalance` (apenas contas ativas
@@ -602,9 +604,9 @@ evolução, o donut e as distribuições ficam em “Ver análise”.
   com filtro que inclui a conta pagadora e não o cartão, o pagamento conta como
   despesa (`INVOICE_PAYMENT`). Em todas as contas, ou com o cartão no recorte,
   contam as compras. Os totais do filtro de Transações usam a mesma regra.
-- **Selo e privacidade**: o Início substitui referência/frescor/cobertura por um
-  selo local alimentado por `SyncStatus.overallQuality` e `balanceQuality`. A
-  máscara de valores cobre veredito, montantes, barras, gráficos do modal,
+- **Selo e privacidade**: a atualização e a qualidade da conexão ficam no selo
+  global do casco (F26); o Início só indica “Dados parciais” e despesas
+  desconhecidas. A máscara de valores cobre resultado, barras, categorias,
   nomes acessíveis e anúncios; com valores ocultos a geometria das barras não
   representa escala monetária.
 - **`MoneyAggregator`** e **`DrillDownService`**: agregação em string decimal e
@@ -1029,3 +1031,17 @@ Componentes compartilhados que sustentam os módulos acima.
 - **Divergência fora da tela**: a diferença entre compras locais e Bill vai para
   log sanitizado; `providerBill` não vem mais na lista de faturas nem na visão
   geral (o detalhe o mantém até a F33). A interface nova do cartão vem na F33.
+
+## F29 — Início v2
+
+- Página `features/dashboard/pages/HomePage.tsx` substitui a anterior em
+  `/dashboard`; blocos e regras em [Início](screens.md#início).
+- **Mês único**: título, resumo, categorias e barras dos seis meses derivam do
+  mesmo mês (`?month=`); `from`/`to`/`period` da URL são ignorados. O chip
+  “01/10 a 31/10” com o seletor em dezembro vinha do mock de e2e, que devolvia o
+  período fixo; o servidor devolve o período pedido (`ReportingService`).
+- Removidos do Início, sem API nova: `DashboardFilters`, `DashboardAnalysisDialog`,
+  `DashboardPrimaryChart` (donut e evolução), `MonthResultCard`,
+  `MonthHistoryBars`, `CategorySpendList`, `DashboardCurrentPositions`,
+  `DashboardOpenInvoices` e `DashboardAttention`. O saldo consolidado volta no
+  Patrimônio (F33).
