@@ -327,10 +327,6 @@ test('metas permanecem legíveis nas quatro larguras, dois temas e valores ocult
       await page.waitForLoadState('networkidle')
       await expect(page.getByRole('heading', { level: 1, name: 'Metas' })).toBeVisible()
       await expect(page.getByRole('article', { name: 'Reserva de emergência' })).toBeVisible()
-      await page.screenshot({
-        path: `test-results/goals-evidence/goals-${width}-${scheme}.png`,
-        fullPage: true,
-      })
     }
   }
 

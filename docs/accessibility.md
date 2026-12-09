@@ -11,7 +11,7 @@ Dois níveis de auditoria executam `@axe-core/playwright` com as tags
 - `client/e2e/a11y.spec.ts` cobre as rotas principais com stubs enxutos;
 - `client/e2e/a11y-app.spec.ts` percorre **todas as rotas**, inclusive detalhes
   dinâmicos (conta, cartão, fatura, investimentos, patrimônio, metas), nos temas
-  claro e escuro, usando o banco fictício de screenshots.
+  claro e escuro, usando o banco fictício de `client/e2e/mocks/`.
 
 Rotas cobertas incluem:
 

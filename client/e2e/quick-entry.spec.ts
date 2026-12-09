@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 
-import { seedDb, type Db } from '../screenshots/db'
-import { installMockApi } from '../screenshots/mockApi'
+import { seedDb, type Db } from './mocks/db'
+import { installMockApi } from './mocks/mockApi'
 
 interface CapturedPost {
   readonly body: Record<string, unknown>

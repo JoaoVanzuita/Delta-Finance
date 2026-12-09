@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { seedDb } from '../screenshots/db'
-import { installMockApi } from '../screenshots/mockApi'
+import { seedDb } from './mocks/db'
+import { installMockApi } from './mocks/mockApi'
 
 async function waitForServiceWorker(page: Page) {
   await page.goto('/dashboard')

@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 
-import { createRecurringMock } from '../screenshots/recurringMock'
-import { installMockApi } from '../screenshots/mockApi'
+import { createRecurringMock } from './mocks/recurringMock'
+import { installMockApi } from './mocks/mockApi'
 
 /** Aplicação com relógio fixo e estado sintético das previsões sob controle do teste. */
 export async function openRecurring(page: Page, day = '2027-05-04') {

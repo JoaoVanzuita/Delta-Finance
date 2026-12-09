@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { seedDb } from '../screenshots/db'
-import { installMockApi } from '../screenshots/mockApi'
+import { seedDb } from './mocks/db'
+import { installMockApi } from './mocks/mockApi'
 
 const destinations = [
   ['Transações', '/transactions'],
@@ -113,10 +113,6 @@ for (const width of [320, 375, 768, 1280]) {
         }
         const box = await group.boundingBox()
         expect((box?.x ?? 0) + (box?.width ?? width)).toBeLessThanOrEqual(width)
-        await group.screenshot({
-          path: `../specs/013-mes-como-unidade/evidence/capturas/${name}-${width}-${theme}.png`,
-          animations: 'disabled',
-        })
         await trigger.focus()
         await page.keyboard.press('Enter')
         const dialog = page.getByRole('dialog', { name: 'Escolher mês' })

@@ -2,7 +2,7 @@
  * Linha de base de simplicidade da interface (mobile 390×844, tema claro).
  *
  * Mede cada destino principal com os mesmos dados fictícios das capturas
- * (`screenshots/db.ts` + `screenshots/mockApi.ts`) e grava o resultado em
+ * (`e2e/mocks/db.ts` + `e2e/mocks/mockApi.ts`) e grava o resultado em
  * `e2e/simplicity/baseline/`. Não faz parte da suíte normal (`npm run test:e2e`
  * ignora este diretório); rode com `npm run simplicity:measure`.
  *
@@ -14,8 +14,8 @@ import { fileURLToPath } from 'node:url'
 
 import { expect, test, type Page } from '@playwright/test'
 
-import { seedDb } from '../../screenshots/db'
-import { installMockApi } from '../../screenshots/mockApi'
+import { seedDb } from '../mocks/db'
+import { installMockApi } from '../mocks/mockApi'
 
 const OUTPUT_DIR = fileURLToPath(new URL('./baseline', import.meta.url))
 const OUTPUT_FILE = path.join(OUTPUT_DIR, process.env.SIMPLICITY_OUT ?? 'latest.json')
@@ -57,7 +57,7 @@ const json = (body: unknown) => ({
 })
 
 /**
- * O mock das capturas (`screenshots/mockApi.ts`) não cobre alguns endpoints e responderia 404,
+ * O mock dos testes e2e (`e2e/mocks/mockApi.ts`) não cobre alguns endpoints e responderia 404,
  * medindo um estado de erro em vez da tela. Estes complementos (valores sintéticos, no formato
  * dos mocks de `budgets.spec.ts`, `investments.spec.ts` e `transactions-totals.spec.ts`) são
  * registrados depois e têm prioridade. Todo o resto vem do mock das capturas.
@@ -240,7 +240,7 @@ test.describe('Linha de base de simplicidade (390×844, claro)', () => {
       generatedAt: new Date().toISOString(),
       viewport: VIEWPORT,
       theme: 'light',
-      dataSource: 'fixtures:screenshots/db.ts (seedDb)',
+      dataSource: 'fixtures:e2e/mocks/db.ts (seedDb)',
       routes: ROUTES.map((entry) => results.find((result) => result.id === entry.id)).filter(
         Boolean,
       ),

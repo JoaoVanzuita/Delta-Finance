@@ -799,10 +799,6 @@ for (const width of [375, 768, 1280]) {
       .filter({ visible: true })
     await expect(link).toBeVisible()
     await expectNoViolations(page)
-    await page.screenshot({
-      path: test.info().outputPath(`proventos-${width}.png`),
-      fullPage: true,
-    })
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     )
@@ -887,9 +883,5 @@ for (const width of [320, 375, 768, 1280]) {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     )
     expect(overflow).toBeLessThanOrEqual(0)
-    await page.screenshot({
-      path: test.info().outputPath(`rendimento-${width}.png`),
-      fullPage: true,
-    })
   })
 }

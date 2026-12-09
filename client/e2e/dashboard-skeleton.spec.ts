@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { installMockApi } from '../screenshots/mockApi'
+import { installMockApi } from './mocks/mockApi'
 
 const VIEWPORTS = [
   { width: 1280, height: 900 },

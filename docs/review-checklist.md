@@ -76,7 +76,7 @@ testes automatizados e o `verify`.
 - [ ] Foco, teclado, axe, contraste, alvos de 44 px e responsividade nos estados.
 - [ ] OpenAPI e `schema.d.ts` sincronizados; nenhum endpoint de descoberta.
 - [ ] Migrations imutáveis: `V021` aditiva; `MigrationIT` verde.
-- [ ] Screenshots/evidências sanitizadas.
+- [ ] Evidências sanitizadas.
 
 ## F04 — Busca, categorização e lotes
 

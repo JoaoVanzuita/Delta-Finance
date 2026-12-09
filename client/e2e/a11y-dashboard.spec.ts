@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
-import { installMockApi } from '../screenshots/mockApi'
+import { installMockApi } from './mocks/mockApi'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 const VIEWPORTS = [360, 390, 768, 1024, 1280, 1440] as const

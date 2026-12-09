@@ -2,8 +2,8 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 import { AUDIT_ROUTES } from './auditRoutes'
-import { installMockApi } from '../screenshots/mockApi'
-import { seedDb } from '../screenshots/db'
+import { installMockApi } from './mocks/mockApi'
+import { seedDb } from './mocks/db'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 const THEMES = ['light', 'dark'] as const

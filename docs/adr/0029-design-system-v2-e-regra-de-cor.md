@@ -14,7 +14,7 @@ A interface atual fala demais: cada número vem com rótulo em caixa alta, tudo 
 4. **Tipografia.** Inter variável auto-hospedada (`public/fonts`, subset latino, `font-display: swap`, licença OFL; CSP `font-src 'self'`). Escala: herói 48 px (56 a partir de 1024 px), título 20, texto 15, secundário 13, micro 11, algarismos tabulares. O "body" v2 chama-se `--text-copy` porque `--text-body` (1 rem) tem 378 usos nas telas atuais e só some na 035. `R$` e centavos usam `ink-faint`, escolhido para passar AA (4,5:1): a atenuação vem também do tamanho.
 5. **Forma.** Listas com linhas quadradas e divisórias finas dentro de **um** bloco de superfície (raio 16, como no canvas); sem card por linha nem card dentro de card. Card só no herói e nas folhas (raio 20).
 6. **Componentes** em `components/ui/v2` (catorze, com índice único), sem biblioteca nova: reaproveitam `OverlayPanel` (portal, foco preso, Escape), Lucide e `cn`. `Money` anuncia o valor completo uma vez e deixa as partes visuais em `aria-hidden`. A máscara de privacidade reutiliza `ValueVisibilityContext` e nunca vaza o valor em texto visível nem em nome acessível.
-7. **Galeria `/_ds`** só em `import.meta.env.DEV`, com os dois temas lado a lado e axe em teste de unidade. Fica fora da matriz de capturas, que usa o build de produção.
+7. **Galeria `/_ds`** só em `import.meta.env.DEV`, com os dois temas lado a lado e axe em teste de unidade.
 8. **Metas de simplicidade** traduzidas para a régua da medição (`client/e2e/simplicity/baseline/README.md` e `targets.json`).
 
 ## Consequências

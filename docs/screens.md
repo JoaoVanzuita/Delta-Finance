@@ -868,7 +868,7 @@ o destino atual.
 | Dashboard vazio             | `/dashboard`                               | “Comece conectando uma instituição” somente sem conexões e sem dados.                                                                               |
 | Navegação                   | Configurações                              | Rótulo curto “Instituições” mantendo `/settings/integration`.                                                                                       |
 
-Capturas em `client/screenshots-output/` são sanitizadas: sem Item ID integral,
+Os dados fictícios dos testes (`client/e2e/mocks/`) não contêm Item ID integral,
 Client Secret, API Key, PII ou valor financeiro real.
 
 ## F15 — Ignorar nas análises

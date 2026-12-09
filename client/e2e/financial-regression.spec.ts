@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-import { installMockApi } from '../screenshots/mockApi'
-import { seedDb } from '../screenshots/db'
+import { installMockApi } from './mocks/mockApi'
+import { seedDb } from './mocks/db'
 
 /**
  * Regressão de apresentação financeira.

@@ -48,7 +48,7 @@ test('entre dois lançamentos homônimos, confirma o escolhido e preserva a iden
   await expect(result.getByText('Associação desfeita')).toBeVisible()
 })
 
-async function audit(page: Page, name: string) {
+async function audit(page: Page) {
   const result = await new AxeBuilder({ page: page as never })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
@@ -67,7 +67,6 @@ async function audit(page: Page, name: string) {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )
   expect(overflow).toBeLessThanOrEqual(0)
-  await test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
 for (const width of [320, 360, 390, 768, 1280]) {
@@ -75,7 +74,7 @@ for (const width of [320, 360, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     await openRecurring(page, '2027-05-06')
     await expect(page.getByRole('article', { name: /Aluguel/ })).toBeVisible()
-    await audit(page, `agenda-${width}`)
+    await audit(page)
 
     await page.getByRole('button', { name: 'Identificação' }).click()
     await page.getByRole('button', { name: /Procurar no extrato: Aluguel/ }).click()
@@ -83,10 +82,10 @@ for (const width of [320, 360, 390, 768, 1280]) {
     await dialog.getByRole('radio').first().check()
     await dialog.getByRole('button', { name: 'Ver prévia' }).click()
     await expect(dialog.getByRole('button', { name: 'Confirmar associação' })).toBeVisible()
-    await audit(page, `revisao-${width}`)
+    await audit(page)
 
     await dialog.getByRole('button', { name: 'Confirmar associação' }).click()
     await expect(page.getByRole('dialog', { name: 'Aluguel' })).toContainText('Associada')
-    await audit(page, `resultado-${width}`)
+    await audit(page)
   })
 }

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { AUDIT_ROUTES } from './auditRoutes'
-import { installMockApi } from '../screenshots/mockApi'
+import { installMockApi } from './mocks/mockApi'
 
 const VIEWPORTS = [
   { label: 'desktop 1280', width: 1280, height: 900 },

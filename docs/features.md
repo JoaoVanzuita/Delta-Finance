@@ -858,9 +858,10 @@ Componentes compartilhados que sustentam os módulos acima.
   páginas de negócio carregadas sob demanda por rota, com fallback de esqueleto
   dentro dos layouts. O chunk principal passou a ficar abaixo do limite de aviso
   de 500 kB; login, cadastro e Home pública continuam eager.
-- **Auditoria visual** (`client/screenshots` e `client/e2e`): matriz de rotas em
-  desktop/tablet/mobile, temas claro/escuro e estados de loading, vazio, erro,
-  modal, drawer, dropdown, validação e ação em andamento.
+- **Auditoria de interface** (`client/e2e`): rotas em desktop/tablet/mobile,
+  temas claro/escuro e estados de loading, vazio, erro, modal, drawer, dropdown,
+  validação e ação em andamento, verificados por asserções e axe (sem capturas
+  de tela).
 - **Integração** (`features/integration`): estado geral derivado de todas as
   conexões, distinção entre falha temporária e ação necessária, histórico
   paginado com detalhes técnicos secundários e credenciais write-only.

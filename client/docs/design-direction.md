@@ -694,8 +694,8 @@ Meta: **WCAG 2.1 AA** em todas as rotas, estados e temas.
 - Não remova funcionalidades, rotas ou deep links.
 - Não armazene dados financeiros em `localStorage`; apenas preferências visuais
   não sensíveis.
-- Não use dados mockados em produção. Mocks são permitidos em testes,
-  screenshots e stubs de desenvolvimento.
+- Não use dados mockados em produção. Mocks são permitidos em testes e
+  stubs de desenvolvimento.
 
 ### 17.3 Checklist de tela
 
@@ -709,7 +709,6 @@ Antes de considerar uma tela concluída:
   violações críticas/sérias;
 - dados: moeda, período, origem, cobertura e estimativa corretos;
 - testes: unitário/componente, E2E relevante, lint, typecheck e build;
-- screenshots atualizados quando a mudança exigir;
 - nenhuma regra financeira alterada sem decisão e teste específicos.
 
 ### 17.4 Governança

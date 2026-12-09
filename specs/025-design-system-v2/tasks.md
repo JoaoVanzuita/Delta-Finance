@@ -33,5 +33,4 @@ Caminhos a partir da raiz do repositório. Gate de cada commit: `npm run verify`
 
 ## Pendências conscientes
 
-- [ ] Capturas da `/_ds` na matriz visual: a matriz usa o build de produção, que não contém a rota. Avaliar na 035 uma execução da matriz contra `vite dev`.
 - [ ] Confirmar as metas com a medição real em cada tela (029–034).

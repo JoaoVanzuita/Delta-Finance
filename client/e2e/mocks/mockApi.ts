@@ -66,7 +66,7 @@ function notFound(route: Route): Promise<void> {
   })
 }
 
-/** Lote sintético usado apenas nas capturas de tela da F04. */
+/** Lote sintético da F04 usado nos testes e2e. */
 function screenshotBatch(db: Db) {
   const sample = db.transactions.slice(0, 2).map((transaction) => ({
     transactionId: transaction.id,

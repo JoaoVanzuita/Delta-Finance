@@ -289,8 +289,8 @@ passarem:
 - `cd client && npm run verify && npm run format:check` para frontend, incluindo
   `openapi:check`;
 - testes Playwright, acessibilidade com axe e teclado, estados de carregamento, erro,
-  vazio, sessão expirada e sincronização pendente, e screenshots nos breakpoints
-  afetados para mudanças de interface;
+  vazio, sessão expirada e sincronização pendente, e ausência de overflow nos
+  breakpoints afetados para mudanças de interface (sem capturas de tela);
 - contrato OpenAPI e `client/src/lib/api/schema.d.ts` sincronizados;
 - migrações validadas em banco vazio e em banco já migrado;
 - nenhum segredo real, texto financeiro sensível em claro ou payload bancário em

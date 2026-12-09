@@ -1,6 +1,6 @@
 # Linha de base de simplicidade
 
-Medição da interface **antes do redesign**, para comparar depois. Viewport 390×844, tema claro, dados fictícios das capturas (`client/screenshots/db.ts`, via `installMockApi` + `seedDb`), sem backend real. Resultado bruto: [`baseline-2026-12-08.json`](baseline-2026-12-08.json).
+Medição da interface **antes do redesign**, para comparar depois. Viewport 390×844, tema claro, dados fictícios dos testes e2e (`client/e2e/mocks/db.ts`, antes em `client/screenshots/`, via `installMockApi` + `seedDb`), sem backend real. Resultado bruto: [`baseline-2026-12-08.json`](baseline-2026-12-08.json).
 
 Fica em `client/e2e/simplicity/baseline/` porque `qa/` está no `.gitignore`.
 

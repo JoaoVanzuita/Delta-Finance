@@ -180,13 +180,11 @@ run_trivy_filesystem() {
     --skip-dirs client/dist \
     --skip-dirs client/node_modules \
     --skip-dirs client/playwright-report \
-    --skip-dirs client/screenshots-output \
     --skip-dirs client/test-results \
     --skip-dirs dist \
     --skip-dirs secrets \
     --skip-dirs server/target \
     --skip-files .env \
-    --skip-files client/screenshots-output.zip \
     --skip-files server/src/test/resources/crypto-keys-test.json \
     .
 }

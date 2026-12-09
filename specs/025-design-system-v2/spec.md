@@ -63,7 +63,7 @@ Nenhuma pergunta foi feita ao titular: as decisões vêm do plano (Q7, Q9) e do 
 | Valor em um único nó de texto para o leitor de tela | `Money` renderiza o valor completo em um nó visualmente oculto e as partes visuais em `aria-hidden`; o leitor lê uma vez e a régua de simplicidade conta cada valor uma vez |
 | Fonte | Inter variável de `@fontsource-variable/inter` 5.3.1 (OFL), apenas o arquivo `latin` copiado para `public/fonts`, sem dependência npm nova |
 | Rótulos de categoria no canvas | Seis tons de ícone mais neutro (`tone-*` e `tone-*-soft`) em vez dos 12 slots antigos, que permanecem para as telas atuais |
-| `/_ds` na matriz de capturas | A matriz usa o build de produção (`preview`), que não contém a `/_ds`; a galeria é verificada por axe em teste de unidade e por abertura manual em `npm run dev` |
+| `/_ds` sem capturas de tela | O projeto deixou de usar capturas de tela (09/12/2026); a galeria é verificada por axe em teste de unidade e por abertura manual em `npm run dev` |
 | Persistência do "ocultar valores" | Reutiliza `ValueVisibilityContext` (por usuário); os componentes v2 o consomem e a máscara continua sendo `R$ ••••` |
 
 ## Fora de escopo

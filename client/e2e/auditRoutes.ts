@@ -2,7 +2,7 @@
  * Rotas cobertas pela auditoria final (axe + responsividade).
  *
  * A lista inclui telas públicas, rotas autenticadas, detalhes dinâmicos e
- * configurações. A fonte de dados é o banco fictício de `screenshots/`.
+ * configurações. A fonte de dados é o banco fictício de `e2e/mocks/`.
  */
 export interface AuditRoute {
   readonly path: string

@@ -1,8 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
-import { seedDb } from '../screenshots/db'
-import { installMockApi } from '../screenshots/mockApi'
+import { seedDb } from './mocks/db'
+import { installMockApi } from './mocks/mockApi'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 const WIDTHS = [320, 375, 768, 1280] as const
@@ -38,12 +38,6 @@ for (const width of WIDTHS) {
       const filled = await new AxeBuilder({ page: page as never }).withTags(WCAG_TAGS).analyze()
       expect(filled.violations, JSON.stringify(filled.violations, null, 2)).toEqual([])
 
-      await page.screenshot({
-        path: `../specs/016-cartao-uma-pagina/evidence/capturas/cartao-${width}-${theme}.png`,
-        fullPage: true,
-        animations: 'disabled',
-      })
-
       // Navegação por teclado até o seletor mensal e a fatura.
       await page.getByRole('button', { name: /Escolher mês, novembro de 2026/ }).focus()
       await page.keyboard.press('Enter')
@@ -63,11 +57,6 @@ for (const width of WIDTHS) {
       await expect(page.getByText('Sem fatura neste mês')).toBeVisible()
       const empty = await new AxeBuilder({ page: page as never }).withTags(WCAG_TAGS).analyze()
       expect(empty.violations, JSON.stringify(empty.violations, null, 2)).toEqual([])
-      await page.screenshot({
-        path: `../specs/016-cartao-uma-pagina/evidence/capturas/cartao-vazio-${width}-${theme}.png`,
-        fullPage: true,
-        animations: 'disabled',
-      })
     })
   }
 }
