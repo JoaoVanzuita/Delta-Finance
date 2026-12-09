@@ -2844,15 +2844,29 @@ export interface components {
             cycleSource?: "PROVIDER" | "USER" | null;
         };
         CardOverview: {
-            /** @description Soma do saldo devedor dos cartões em BRL. */
+            /**
+             * @deprecated
+             * @description Soma do saldo devedor dos cartões em BRL. Obsoleto (F30, ADR-0027); sai na F35. Use `items[].invoiceSummary` e `items[].overdueAmount`.
+             */
             totalOutstanding: string;
             /** @description Soma dos limites conhecidos dos cartões em BRL. */
             totalLimit: string;
-            /** @description Soma do valor utilizado informado pelos cartões em BRL. */
+            /**
+             * @deprecated
+             * @description Soma do valor utilizado informado pelos cartões em BRL. Obsoleto (F30, ADR-0027); sai na F35. Use `items[].availableLimit`.
+             */
             totalUsed: string;
             /** Format: date */
             nextDueDate: string | null;
             items: components["schemas"]["CardOverviewItem"][];
+        };
+        CardInvoiceSummary: {
+            /** @description Total exibido da fatura (no cartão importado, o total da Bill do banco). */
+            amount: string;
+            /** Format: date */
+            dueDate: string;
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED" | "PARTIALLY_PAID" | "PAID" | "OVERDUE";
         };
         CardOverviewItem: {
             /** Format: uuid */
@@ -2862,6 +2876,12 @@ export interface components {
             /** @enum {string} */
             status: "ACTIVE" | "INACTIVE" | "UNAVAILABLE" | "CLOSED";
             currency: string;
+            /** @description Fatura do mês (R13): a primeira fatura não paga e ainda a vencer; sem ela, a mais recente. Nulo quando o cartão não tem fatura. O valor é o total exibido da fatura, que no cartão importado é o da Bill do banco. */
+            invoiceSummary: components["schemas"]["CardInvoiceSummary"] | null;
+            /** @description Limite disponível para a barra do cartão. É o disponível informado pelo banco; sem ele, o limite menos a dívida; nulo sem limite conhecido. */
+            availableLimit: string | null;
+            /** @description Saldo das faturas vencidas e não pagas. Presente só quando maior que zero; nulo caso contrário. */
+            overdueAmount: string | null;
             hasCycle: boolean;
             closingDay: number | null;
             dueDay: number | null;
@@ -2875,7 +2895,10 @@ export interface components {
             brand?: string | null;
             level?: string | null;
             last4?: string | null;
-            /** @description Uso do limite. Com total positivo e disponível oficial, é a diferença; sem essa combinação, é a estimativa apurada a partir da dívida. */
+            /**
+             * @deprecated
+             * @description Obsoleto (F30, ADR-0027); sai na F35. Use `availableLimit`. Uso do limite. Com total positivo e disponível oficial, é a diferença; sem essa combinação, é a estimativa apurada a partir da dívida.
+             */
             usedAmount: string;
             /** @description Verdadeiro quando o utilizado foi estimado pela dívida por faltar total positivo e disponível oficial. */
             usedAmountEstimated?: boolean;
@@ -2884,11 +2907,20 @@ export interface components {
              * @description Sincronização local que referencia a posição do cartão.
              */
             lastSyncAt?: string;
-            /** @description Dívida total do cartão, somando faturas não pagas e a diferença do saldo do provedor em relação à fatura corrente. */
+            /**
+             * @deprecated
+             * @description Obsoleto (F30, ADR-0027); sai na F35. Use `invoiceSummary` e `overdueAmount`. Dívida total do cartão, somando faturas não pagas e a diferença do saldo do provedor em relação à fatura corrente.
+             */
             outstanding: string;
-            /** @description Parte da dívida já faturada (faturas não pagas). */
+            /**
+             * @deprecated
+             * @description Obsoleto (F30, ADR-0027); sai na F35. Parte da dívida já faturada (faturas não pagas).
+             */
             invoicedOutstanding: string;
-            /** @description Diferença entre o saldo do provedor e a fatura corrente local; não representa compras a faturar. */
+            /**
+             * @deprecated
+             * @description Obsoleto (F30, ADR-0027): no cartão importado a fatura é a Bill e não há diferença a exibir; sai na F35. Diferença entre o saldo do provedor e a fatura corrente local; não representa compras a faturar.
+             */
             providerDifference: string;
             /** @description Percentual utilizado do limite, com duas casas decimais. */
             utilization: string | null;
@@ -3495,7 +3527,7 @@ export interface components {
             hasAdjustments: boolean;
             /** @description Quantidade de ajustes manuais. */
             adjustmentCount: number;
-            /** @description Bill oficial do provedor para conciliação; ausente quando o conector não a retorna. Não reescreve compras, mas a evidência de pagamento participa do saldo e do status locais. */
+            /** @description Bill oficial do provedor para conciliação; ausente quando o conector não a retorna. Só vem no detalhe da fatura; a lista de faturas e a visão geral dos cartões não a carregam (F30, ADR-0027). Sai de vez na F35. Não reescreve compras, mas a evidência de pagamento participa do saldo e do status locais. */
             providerBill?: components["schemas"]["ProviderBill"];
             /** @description Verdadeiro quando há pagamento confirmado sem compras locais no ciclo; indica lacuna no histórico do conector. */
             missingPurchases: boolean;

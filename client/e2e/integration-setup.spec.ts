@@ -291,6 +291,9 @@ async function installStub(page: Page): Promise<StubState> {
                 adjustmentCount: 0,
               },
               nextDueInvoice: null,
+              invoiceSummary: { amount: '250.00', dueDate: '2026-11-15', status: 'CLOSED' },
+              availableLimit: '4750.00',
+              overdueAmount: null,
               unallocatedCount: 0,
             },
           ]

@@ -13,6 +13,9 @@ public record CardOverviewView(
     LocalDate nextDueDate,
     List<CardItem> items) {
 
+  /** Fatura do mês em três campos: valor, vencimento e situação (R13). */
+  public record InvoiceSummary(String amount, LocalDate dueDate, String status) {}
+
   /** Cartão com ciclo, fatura atual, próximo vencimento e pendências de alocação. */
   public record CardItem(
       UUID accountId,
@@ -49,5 +52,8 @@ public record CardOverviewView(
       int unallocatedPurchaseCount,
       String unallocatedPurchaseTotal,
       int unallocatedCreditCount,
-      String unallocatedCreditTotal) {}
+      String unallocatedCreditTotal,
+      InvoiceSummary invoiceSummary,
+      String availableLimit,
+      String overdueAmount) {}
 }

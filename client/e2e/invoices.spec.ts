@@ -186,6 +186,13 @@ async function installStub(page: Page): Promise<State> {
               currentInvoice: state.openInvoice,
               latestInvoice: state.invoice,
               nextDueInvoice: state.openInvoice,
+              invoiceSummary: {
+                amount: state.openInvoice.total,
+                dueDate: state.openInvoice.dueDate,
+                status: state.openInvoice.status,
+              },
+              availableLimit: null,
+              overdueAmount: null,
             },
           ],
         }),

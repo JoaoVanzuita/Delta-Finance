@@ -29,4 +29,29 @@ public record InvoiceView(
     int adjustmentCount,
     ProviderBillView providerBill,
     boolean missingPurchases,
-    boolean officialOnly) {}
+    boolean officialOnly) {
+
+  /** Mesma fatura sem a Bill de conciliação: listas e visão geral não a carregam (ADR-0027). */
+  public InvoiceView withoutProviderBill() {
+    return new InvoiceView(
+        id,
+        cardAccountId,
+        cycleStart,
+        cycleEnd,
+        closingDate,
+        dueDate,
+        status,
+        total,
+        totalSource,
+        paymentsTotal,
+        outstanding,
+        appliedCredit,
+        minimumPayment,
+        source,
+        hasAdjustments,
+        adjustmentCount,
+        null,
+        missingPurchases,
+        officialOnly);
+  }
+}

@@ -41,7 +41,10 @@ public record CardOverviewItemResponse(
     int unallocatedPurchaseCount,
     String unallocatedPurchaseTotal,
     int unallocatedCreditCount,
-    String unallocatedCreditTotal) {
+    String unallocatedCreditTotal,
+    CardOverviewView.InvoiceSummary invoiceSummary,
+    String availableLimit,
+    String overdueAmount) {
 
   public static CardOverviewItemResponse from(CardOverviewView.CardItem item) {
     return new CardOverviewItemResponse(
@@ -69,9 +72,9 @@ public record CardOverviewItemResponse(
         item.providerDifference(),
         item.utilization(),
         item.nextDueDate(),
-        item.currentInvoice() == null ? null : item.currentInvoice(),
-        item.latestInvoice() == null ? null : item.latestInvoice(),
-        item.nextDueInvoice() == null ? null : item.nextDueInvoice(),
+        item.currentInvoice() == null ? null : item.currentInvoice().withoutProviderBill(),
+        item.latestInvoice() == null ? null : item.latestInvoice().withoutProviderBill(),
+        item.nextDueInvoice() == null ? null : item.nextDueInvoice().withoutProviderBill(),
         item.pendingCount(),
         item.unallocatedCount(),
         item.pendingPurchaseCount(),
@@ -79,6 +82,9 @@ public record CardOverviewItemResponse(
         item.unallocatedPurchaseCount(),
         item.unallocatedPurchaseTotal(),
         item.unallocatedCreditCount(),
-        item.unallocatedCreditTotal());
+        item.unallocatedCreditTotal(),
+        item.invoiceSummary(),
+        item.availableLimit(),
+        item.overdueAmount());
   }
 }

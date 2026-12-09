@@ -65,7 +65,9 @@ public class InvoiceController {
     CursorPage<InvoiceView> page =
         queryService.list(authenticatedUser.requireId(), accountId, cursor, limit);
     return new InvoicePageResponse(
-        page.items().stream().toList(), page.nextCursor(), page.hasMore());
+        page.items().stream().map(InvoiceView::withoutProviderBill).toList(),
+        page.nextCursor(),
+        page.hasMore());
   }
 
   @GetMapping("/cards/{accountId}/invoices/by-month/{month}")

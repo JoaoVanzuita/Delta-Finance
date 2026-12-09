@@ -143,7 +143,7 @@ class BillInvoiceIT extends PostgresTestBase {
       assertThat(dueDates.add(invoice.path("dueDate").asString()))
           .as("uma fatura por vencimento: %s", invoice.path("dueDate").asString())
           .isTrue();
-      JsonNode bill = invoice.path("providerBill");
+      JsonNode bill = detail(invoice).path("providerBill");
       if (!bill.isMissingNode() && !bill.isNull()) {
         // Invariante: o total exibido é o da Bill, sem total paralelo nem diferença.
         assertThat(invoice.path("total").asString()).isEqualTo(bill.path("total").asString());
@@ -164,17 +164,19 @@ class BillInvoiceIT extends PostgresTestBase {
         .filteredOn(due -> due.compareTo("2026-09-01") >= 0)
         .containsExactlyInAnyOrder("2026-09-15", "2026-10-15", "2026-11-15");
     // Compra antiga fora de qualquer janela: ciclo local, sem Bill.
-    assertThat(invoices)
-        .anyMatch(
-            invoice ->
-                "LOCAL".equals(invoice.path("source").asString())
-                    && invoice.path("providerBill").isNull());
+    boolean localOnly = false;
+    for (JsonNode invoice : invoices) {
+      localOnly |=
+          "LOCAL".equals(invoice.path("source").asString())
+              && detail(invoice).path("providerBill").isNull();
+    }
+    assertThat(localOnly).isTrue();
   }
 
   @Test
   void compraVinculadaPelaJanelaDaBillParcelaEstornoEPagamentoParcial() throws Exception {
-    JsonNode october = byDue(invoices(), "2026-10-15");
-    JsonNode detail = json("/api/v1/invoices/" + october.path("id").asString());
+    JsonNode october = detail(byDue(invoices(), "2026-10-15"));
+    JsonNode detail = october;
     Set<String> descriptions = new HashSet<>();
     for (JsonNode item : detail.path("items")) {
       descriptions.add(item.path("description").asString());
@@ -189,6 +191,32 @@ class BillInvoiceIT extends PostgresTestBase {
     JsonNode september = byDue(invoices(), "2026-09-15");
     JsonNode septemberItems = json("/api/v1/invoices/" + september.path("id").asString());
     assertThat(septemberItems.path("items")).hasSize(1);
+  }
+
+  @Test
+  void visaoGeralExpoeFaturaDoMesLimiteDisponivelEAtrasoSemProviderBill() throws Exception {
+    JsonNode card = null;
+    for (JsonNode item : json("/api/v1/cards/overview").path("items")) {
+      if (cardId.equals(item.path("accountId").asString())) {
+        card = item;
+      }
+    }
+    assertThat(card).isNotNull();
+    JsonNode summary = card.path("invoiceSummary");
+    assertThat(summary.isObject()).isTrue();
+    // Invariante: o valor da fatura do mês é o total exibido da própria fatura (o da Bill).
+    JsonNode same = byDue(invoices(), summary.path("dueDate").asString());
+    assertThat(summary.path("amount").asString()).isEqualTo(same.path("total").asString());
+    assertThat(summary.path("status").asString()).isEqualTo(same.path("status").asString());
+    assertThat(card.path("availableLimit").asString()).isNotBlank();
+    // Setembro e outubro venceram sem quitação integral: o alerta de atraso aparece.
+    assertThat(new java.math.BigDecimal(card.path("overdueAmount").asString()).signum())
+        .isPositive();
+    for (String key : new String[] {"currentInvoice", "latestInvoice", "nextDueInvoice"}) {
+      if (card.path(key).isObject()) {
+        assertThat(card.path(key).path("providerBill").isNull()).isTrue();
+      }
+    }
   }
 
   @Test
@@ -237,7 +265,8 @@ class BillInvoiceIT extends PostgresTestBase {
                 "select invoice_id from invoice_item where id = ?", UUID.class, itemId))
         .isEqualTo(UUID.fromString(survivor));
     // A fatura local sem Bill permanece.
-    assertThat(invoices()).anyMatch(invoice -> invoice.path("providerBill").isNull());
+    assertThat(invoices())
+        .anyMatch(invoice -> "2026-01-30".equals(invoice.path("dueDate").asString()));
 
     // Idempotência: nada mais a fundir ou alinhar.
     InvoiceBillMergeService.Report again = mergeService.mergeUser(userId, false);
@@ -256,6 +285,10 @@ class BillInvoiceIT extends PostgresTestBase {
   private int count(String table) {
     Integer total = jdbcTemplate.queryForObject("select count(*) from " + table, Integer.class);
     return total == null ? 0 : total;
+  }
+
+  private JsonNode detail(JsonNode invoice) throws Exception {
+    return json("/api/v1/invoices/" + invoice.path("id").asString());
   }
 
   private JsonNode invoices() throws Exception {

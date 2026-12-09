@@ -42,6 +42,7 @@ public class ProviderBillImportService {
   private final CryptoService cryptoService;
   private final IndexHmacService hmacService;
   private final Clock clock;
+  private final BillDivergenceLogger divergenceLogger;
 
   public ProviderBillImportService(
       ProviderBillRepository billRepository,
@@ -50,7 +51,9 @@ public class ProviderBillImportService {
       InvoiceBalanceService balanceService,
       CryptoService cryptoService,
       IndexHmacService hmacService,
-      Clock clock) {
+      Clock clock,
+      BillDivergenceLogger divergenceLogger) {
+    this.divergenceLogger = divergenceLogger;
     this.billRepository = billRepository;
     this.paymentRepository = paymentRepository;
     this.accountRepository = accountRepository;
@@ -151,6 +154,7 @@ public class ProviderBillImportService {
     if (imported > 0) {
       // O total oficial participa do cálculo de crédito por pagamento excedente.
       balanceService.recalculateCard(userId, cardAccountId);
+      divergenceLogger.log(userId, cardAccountId);
     }
     return imported;
   }

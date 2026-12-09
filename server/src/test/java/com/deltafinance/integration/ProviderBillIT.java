@@ -713,7 +713,14 @@ class ProviderBillIT extends PostgresTestBase {
     JsonNode november = null;
     for (JsonNode invoice : invoices.path("items")) {
       if ("2026-11-03".equals(invoice.path("closingDate").asString())) {
-        november = invoice;
+        november =
+            json(
+                alice
+                    .get("/api/v1/invoices/" + invoice.path("id").asString())
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString());
       }
     }
     assertThat(november).isNotNull();
@@ -731,9 +738,9 @@ class ProviderBillIT extends PostgresTestBase {
 
     // Reimportar em qualquer ordem completa o recálculo idempotente.
     sync("providerbill-sicoob-replay");
-    assertThat(invoiceForCycle(cardId, "2026-09-04").path("paymentsTotal").asString())
+    assertThat(invoiceForCycle(cardId, "2026-09-02").path("paymentsTotal").asString())
         .isEqualTo("166.10");
-    assertThat(invoiceForCycle(cardId, "2026-09-04").path("outstanding").asString())
+    assertThat(invoiceForCycle(cardId, "2026-09-02").path("outstanding").asString())
         .isEqualTo("0.00");
   }
 
@@ -1055,7 +1062,14 @@ class ProviderBillIT extends PostgresTestBase {
                 .getContentAsString());
     for (JsonNode invoice : invoices.path("items")) {
       if (cycleStart.equals(invoice.path("cycleStart").asString())) {
-        return invoice;
+        // A lista não carrega providerBill (ADR-0027); o detalhe sim.
+        return json(
+            alice
+                .get("/api/v1/invoices/" + invoice.path("id").asString())
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
       }
     }
     throw new AssertionError("Fatura não encontrada para o ciclo " + cycleStart + ": " + invoices);

@@ -257,6 +257,9 @@ export interface CardOverviewItem {
   nextDueDate: string | null
   currentInvoice: Invoice | null
   nextDueInvoice: Invoice | null
+  invoiceSummary: { amount: string; dueDate: string; status: string } | null
+  availableLimit: string | null
+  overdueAmount: string | null
   unallocatedCount: number
 }
 
@@ -1064,6 +1067,9 @@ function cardOverviewItems(): CardOverviewItem[] {
       nextDueDate: '2026-11-15',
       currentInvoice: null,
       nextDueInvoice: null,
+      invoiceSummary: { amount: '1070.00', dueDate: '2026-11-15', status: 'OPEN' },
+      availableLimit: '4650.00',
+      overdueAmount: null,
       unallocatedCount: 1,
     },
   ]

@@ -1769,7 +1769,14 @@ class InvoiceIT extends PostgresTestBase {
   private JsonNode invoiceForCycle(String cycleStart) throws Exception {
     for (JsonNode invoice : invoices().path("items")) {
       if (cycleStart.equals(invoice.path("cycleStart").asString())) {
-        return invoice;
+        // A lista não carrega providerBill (ADR-0027); o detalhe sim.
+        return json(
+            alice
+                .get("/api/v1/invoices/" + invoice.path("id").asString())
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
       }
     }
     throw new AssertionError("Fatura não encontrada: " + cycleStart + " em " + invoices());

@@ -4,6 +4,7 @@ import com.deltafinance.accounts.application.AccountQueryService;
 import com.deltafinance.accounts.application.AccountView;
 import com.deltafinance.shared.crypto.EncryptedValueReader;
 import com.deltafinance.shared.money.Money;
+import com.deltafinance.shared.time.Clock;
 import com.deltafinance.transactions.domain.Transaction;
 import com.deltafinance.transactions.domain.TransactionRepository;
 import com.deltafinance.transactions.domain.TransactionStatus;
@@ -36,13 +37,16 @@ public class CardOverviewService {
   private final TransactionRepository transactionRepository;
   private final CardDebtService cardDebtService;
   private final EncryptedValueReader encryptedValueReader;
+  private final Clock clock;
 
   public CardOverviewService(
       AccountQueryService accountQueryService,
       InvoiceQueryService invoiceQueryService,
       TransactionRepository transactionRepository,
       CardDebtService cardDebtService,
-      EncryptedValueReader encryptedValueReader) {
+      EncryptedValueReader encryptedValueReader,
+      Clock clock) {
+    this.clock = clock;
     this.accountQueryService = accountQueryService;
     this.invoiceQueryService = invoiceQueryService;
     this.transactionRepository = transactionRepository;
@@ -190,7 +194,55 @@ public class CardOverviewService {
         attention.unallocatedPurchaseCount(),
         format(attention.unallocatedPurchaseTotal()),
         attention.unallocatedCreditCount(),
-        format(attention.unallocatedCreditTotal()));
+        format(attention.unallocatedCreditTotal()),
+        invoiceSummary(invoices),
+        availableLimit(limit, availableLimit, outstanding),
+        overdueAmount(invoices));
+  }
+
+  /**
+   * Fatura do mês: a primeira não paga e ainda a vencer; sem ela, a mais recente. Faturas vencidas
+   * não são "do mês": entram no alerta de {@code overdueAmount}.
+   */
+  private CardOverviewView.InvoiceSummary invoiceSummary(List<InvoiceView> invoices) {
+    LocalDate today = clock.today();
+    InvoiceView chosen =
+        invoices.stream()
+            .filter(invoice -> !"PAID".equals(invoice.status()))
+            .filter(invoice -> !"OVERDUE".equals(invoice.status()))
+            .filter(invoice -> !invoice.dueDate().isBefore(today))
+            .min(Comparator.comparing(InvoiceView::dueDate).thenComparing(InvoiceView::id))
+            .orElseGet(
+                () ->
+                    invoices.stream()
+                        .max(
+                            Comparator.comparing(InvoiceView::dueDate)
+                                .thenComparing(InvoiceView::id))
+                        .orElse(null));
+    return chosen == null
+        ? null
+        : new CardOverviewView.InvoiceSummary(chosen.total(), chosen.dueDate(), chosen.status());
+  }
+
+  /** Limite disponível: o oficial; sem ele, o limite menos a dívida; sem limite, nulo. */
+  private static String availableLimit(
+      BigDecimal limit, BigDecimal providerAvailable, BigDecimal outstanding) {
+    if (providerAvailable != null) {
+      return format(providerAvailable.max(ZERO));
+    }
+    return limit == null || limit.signum() <= 0
+        ? null
+        : format(limit.subtract(outstanding).max(ZERO));
+  }
+
+  /** Saldo das faturas vencidas e não pagas; ausente quando não há. */
+  private static String overdueAmount(List<InvoiceView> invoices) {
+    BigDecimal overdue =
+        invoices.stream()
+            .filter(invoice -> "OVERDUE".equals(invoice.status()))
+            .map(invoice -> parse(invoice.outstanding(), ZERO))
+            .reduce(ZERO, BigDecimal::add);
+    return overdue.signum() > 0 ? format(overdue) : null;
   }
 
   private AttentionTotals attentionTotals(
