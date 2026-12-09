@@ -851,9 +851,11 @@ Componentes compartilhados que sustentam os módulos acima.
 - **Configurações** (`features/settings`): índice `/settings` com as cinco
   seções (Instituições, Categorias e regras, Preferências, Privacidade e Conta)
   em âncoras, além da navegação secundária compartilhada nas URLs antigas. A
-  navegação principal expõe cinco destinos de rotina — Início, Transações,
-  Contas e cartões, Planejamento e Investimentos — e Configurações no menu do
-  avatar.
+  navegação principal (feature 026) expõe quatro destinos de rotina — Início,
+  Extrato, Planejar e Patrimônio — com “+” central na barra inferior do celular
+  e “Novo” na lateral do desktop; Configurações, tema e “Ocultar valores” ficam
+  no menu do avatar. Contas fixas e Metas são seções de Planejar; Contas e
+  cartões e Investimentos, de Patrimônio. Nenhuma URL deixou de existir.
 - **Performance** (`app/lazy-pages.ts`, `RootLayout`, `AuthenticatedLayout`):
   páginas de negócio carregadas sob demanda por rota, com fallback de esqueleto
   dentro dos layouts. O chunk principal passou a ficar abaixo do limite de aviso

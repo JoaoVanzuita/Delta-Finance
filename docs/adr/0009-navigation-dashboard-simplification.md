@@ -1,6 +1,6 @@
 # ADR-0009 — Navegação e Dashboard simplificados (F03)
 
-**Status**: aceito
+**Status**: aceito; a navegação (cinco destinos de rotina) foi substituída em parte pela feature 026 (`specs/026-shell-4-destinos`)
 **Data**: 2026-11-24
 **Contexto**: F03 (`specs/005-navigation-dashboard-simplified`), FR-001–FR-062, SC-001–SC-016,
 guardrails `G5`–`G10`.
@@ -98,3 +98,12 @@ sem criar um segundo resumo ou recalcular totais no cliente.
   permanece limpo.
 - Reverter a F03 não exige migração; basta restaurar a hierarquia/consultas e manter os campos
   aditivos ignorados.
+
+## Nota de substituição (feature 026, 09/12/2026)
+
+A decisão 1 (cinco grupos de rotina) foi substituída: a navegação tem **quatro destinos** — Início,
+Extrato (`/transactions`), Planejar (`/budgets`) e Patrimônio (`/wealth`) — com "+" central no celular e
+"Novo" na lateral do desktop. Contas e cartões, Investimentos, Contas fixas e Metas passam a seções de
+Planejar e Patrimônio; Configurações, tema e "Ocultar valores" ficam no menu do avatar. As URLs
+continuam imutáveis. O restante desta ADR (Dashboard, cobertura e frescor) segue vigente até as
+features 029–034.

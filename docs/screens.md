@@ -18,16 +18,20 @@
   "Carregando sua sessão…"; erro 403 → "Acesso negado"; outro erro → "Tentar
   novamente" (+ `requestId`); sem usuário → redireciona para `/login` com
   `state.from`.
-- **`client/src/components/layout/AppShell.tsx`**: layout base (a partir de
-  768 px, lateral com cinco destinos; abaixo disso, barra inferior fixa). O
-  avatar no topo abre Configurações e os controles de sessão; o tema fica no
-  cabeçalho e no rodapé da lateral. Destinos: Início, Transações, Contas e
-  cartões (Contas e Cartões na mesma página), Planejamento (Orçamento, Contas
-  fixas e Metas) e Investimentos (Investimentos e Patrimônio). Configurações
-  reúne Instituições, Categorias e regras, Preferências, Privacidade e Conta.
-  O shell também monta o `QuickEntryProvider`: acionador global de criação
-  (“+” acima da barra inferior em 375 px, “Novo” no cabeçalho a partir de
-  768 px), atalho `N` e consumo único de `?new=1` na rota do Início.
+- **`client/src/components/layout/AppShell.tsx`** (feature 026): layout base
+  com quatro destinos — Início, Extrato, Planejar e Patrimônio. A partir de
+  768 px, lateral fixa com a marca, “Novo” (atalho `N`), os destinos e o avatar
+  no rodapé (trilho só de ícones até 1023 px); abaixo disso, barra inferior com
+  os quatro destinos e um “+” central elevado que abre o lançamento rápido. O
+  cabeçalho não repete o nome da tela e leva o `SyncPill` (e o avatar no
+  celular). O menu do avatar reúne tema, “Ocultar valores” (vale em todas as
+  telas), Configurações e Sair. Até as telas novas (029–034), Planejar mostra
+  as seções Orçamento, Contas fixas e Metas, e Patrimônio mostra Patrimônio,
+  Contas e cartões e Investimentos (`PlanningLayout` e `WealthLayout`, em
+  `app/section-layouts.tsx`). Configurações reúne Instituições, Categorias e
+  regras, Preferências, Privacidade e Conta. O shell também monta o
+  `QuickEntryProvider` e o `ValueVisibilityProvider`; consome `?new=1` na rota
+  do Início.
 
 ### Sessão e expiração
 
@@ -353,9 +357,9 @@
 - **Arquivos:** `features/transactions/components/QuickEntryProvider.tsx`,
   `QuickEntryButton.tsx`, `QuickEntryDrawer.tsx` e `ManualEntryFields.tsx`.
 - **Propósito:** registrar despesa, receita ou transferência sobre a tela
-  atual, sem navegar, inclusive a partir dos seis destinos autenticados.
-- **Acionadores:** “+” flutuante abaixo de 768 px, “Novo” no cabeçalho a partir
-  de 768 px e tecla `N` fora de campos/overlays. O atalho pode ser desligado em
+  atual, sem navegar, inclusive a partir dos quatro destinos autenticados.
+- **Acionadores:** “+” central elevado da barra inferior abaixo de 768 px,
+  “Novo” na lateral a partir de 768 px e tecla `N` fora de campos/overlays. O atalho pode ser desligado em
   Configurações → Preferências.
 - **Fluxo:** tipo (Despesa padrão), conta ativa do titular, valor decimal não
   nulo, descrição, categoria opcional em branco e data de hoje de São Paulo
@@ -807,7 +811,7 @@ subrotas. A navegação global não inclui Configurações.
 
 ## Mapa telas ↔ funcionalidades
 
-Os seis destinos do produto — cinco de rotina e Configurações no avatar — e as
+Os cinco destinos do produto — quatro de rotina e Configurações no avatar — e as
 abas que cada um reúne. Toda rota listada aqui existe em `app/router.tsx`; os
 endereços marcados como **adaptador** não têm tela própria e apenas resolvem para
 o destino atual.
@@ -817,10 +821,9 @@ o destino atual.
 | Destino       | Rota       | Abas e telas                                                                  | Funcionalidades                      |
 | ------------- | ---------- | ----------------------------------------------------------------------------- | ------------------------------------ |
 | Início        | `/dashboard` | Início, com a gaveta “Ver análise” (evolução e categorias)                    | Início e relatórios                  |
-| Transações    | `/transactions` | Lista, busca, filtros, “A confirmar” e lançamento rápido                  | Transações; Reconciliação; Ignorar nas análises; Tags |
-| Contas e cartões | `/accounts` | Contas e Cartões na mesma página, com o cartão abrindo em uma página mensal | Contas; Cartões; Faturas             |
-| Planejamento  | `/budgets` | Orçamento, Contas fixas e Metas                                               | Orçamento mensal por categoria; Recorrência; Metas |
-| Investimentos | `/investments` | Investimentos, Proventos e Patrimônio                                     | Investimentos; Patrimônio            |
+| Extrato       | `/transactions` | Lista, busca, filtros, “A confirmar” e lançamento rápido                  | Transações; Reconciliação; Ignorar nas análises; Tags |
+| Planejar      | `/budgets` | Seções Orçamento, Contas fixas (`/recurring`) e Metas (`/goals`)              | Orçamento mensal por categoria; Recorrência; Metas |
+| Patrimônio    | `/wealth` | Seções Patrimônio, Contas e cartões (`/accounts`, com o cartão abrindo em uma página mensal) e Investimentos (`/investments`) | Patrimônio; Contas; Cartões; Faturas; Investimentos |
 | Configurações | `/settings` | Instituições, Categorias e regras, Preferências, Privacidade e Conta, em âncoras | Índice das cinco seções administrativas |
 
 ### Telas com endereço próprio
@@ -830,13 +833,13 @@ o destino atual.
 | Home (`/`)                                                 | —             | Apresentação                           |
 | Login (`/login`)                                           | —             | Identidade e sessão                    |
 | Cadastro (`/register`)                                     | —             | Identidade e sessão                    |
-| Detalhe da conta (`/accounts/:id`)                         | Contas e cartões | Contas                              |
-| Nova/Editar conta (`/accounts/new`, `/accounts/:id/edit`)   | Contas e cartões | Contas                              |
-| Detalhe do cartão (`/cards/:accountId`)                    | Contas e cartões | Cartões; Faturas                    |
-| Novo lançamento (`/transactions/new`)                      | Transações    | Transações                             |
-| Contas fixas (`/recurring`)                                | Planejamento  | Recorrência                            |
-| Metas (`/goals`)                                           | Planejamento  | Metas                                  |
-| Patrimônio (`/wealth`)                                     | Investimentos | Patrimônio                             |
+| Detalhe da conta (`/accounts/:id`)                         | Patrimônio    | Contas                                 |
+| Nova/Editar conta (`/accounts/new`, `/accounts/:id/edit`)   | Patrimônio    | Contas                                 |
+| Detalhe do cartão (`/cards/:accountId`)                    | Patrimônio    | Cartões; Faturas                       |
+| Novo lançamento (`/transactions/new`)                      | Extrato       | Transações                             |
+| Contas fixas (`/recurring`)                                | Planejar      | Recorrência                            |
+| Metas (`/goals`)                                           | Planejar      | Metas                                  |
+| Patrimônio (`/wealth`)                                     | Patrimônio    | Patrimônio                             |
 | Preferências (`/settings/preferences`)                     | Configurações | Tema e persistência local              |
 | Instituições (`/settings/integration`)                     | Configurações | Integração; Conexões; Sincronização    |
 | Conectar instituição (`/settings/integration/connect`)     | Configurações | Integração; Conexões                   |
