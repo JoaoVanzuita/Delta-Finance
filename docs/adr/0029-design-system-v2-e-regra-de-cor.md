@@ -22,6 +22,7 @@ A interface atual fala demais: cada número vem com rótulo em caixa alta, tudo 
 - As telas atuais mudam de tom (vermelho de despesa vira o vermelho de estouro, cinza-azulado vira neutro) e de fonte, sem mudar estrutura ou comportamento; a migração real é das features 029–034.
 - Dois sistemas de tokens convivem até a 035; novos componentes só usam os papéis v2.
 - Alterar uma cor sem conferir contraste falha em `contrast.test.ts`, que lê `tokens.css`.
+- Ajustes de AA nas telas atuais (e2e com axe), sem tocar nas cores do canvas: os fundos suaves derivados `income-soft`, `danger-soft` e `info-soft` do tema claro passam de 12% para 10% de mistura com a superfície. Com 12%, `ink-muted` (`#6B6B73`) sobre eles dava 4,40 a 4,47:1 e `income` (`#0F7B55`) sobre `income-soft` dava 4,46:1; com 10% ficam em 4,55:1 ou mais e 4,60:1. O tema escuro já passava. `--text-metric-xl` passa de `clamp(2rem, 5vw, 3.5rem)` para `clamp(2rem, 4vw, 3rem)` porque Inter é mais larga que a fonte do sistema e o número estourava o cartão a 200% de zoom.
 
 ## Alternativas descartadas
 
