@@ -278,7 +278,7 @@
   `app/legacy-redirects.tsx`.
 - **Propósito:** preservar favoritos e links antigos. Redireciona com `replace`
   para `/cards/:accountId?month=...`, traduzindo `tab=settings` para a gaveta e
-  `tab=transactions` para a consulta de movimentos. A rota será removida na F18.
+  `tab=transactions` para a consulta de movimentos.
 
 ---
 
@@ -446,28 +446,6 @@
 ---
 
 ## Faturas
-
-### Faturas do cartão — componente legado
-
-- **Arquivo:** `features/invoices/pages/InvoicesPage.tsx` · mantido para
-  compatibilidade de código; a rota `/cards/:accountId/invoices` agora é um
-  adaptador para a página mensal do cartão.
-- **Propósito original:** faturas do cartão em abas `Fatura atual`, `Histórico`,
-  `Compras pendentes` e `Configurações`, preservadas em `?tab=`.
-- **Fatura atual:** somente `OPEN`; resumo de total, pago, saldo devedor,
-  pendentes, mínimo e crédito aplicado.
-- **Compras pendentes:** ciclo atual e lista separada de compras não alocadas e
-  créditos/estornos não alocados. Créditos não aparecem como compras. Totais e
-  contagens vêm de `GET /api/v1/cards/overview`; a lista é uma amostra de até 100
-  itens e mostra “mostrando X de Y” com link para Transações.
-- **Histórico:** fechadas/pagas, sem reescrita.
-- **Configurações:** `CardCycleSettings` com a moeda do cartão.
-- **Multi-moeda:** valores na moeda original do cartão.
-- **API:** `GET /api/v1/accounts/{id}`, `GET /api/v1/cards/{cardAccountId}/invoices`,
-  `GET /api/v1/cards/overview`, `GET /api/v1/transactions?accountId=&limit=100`.
-- **Estados:** loading; erro de faturas; erro de transações com alerta próprio;
-  sem fatura aberta; histórico vazio; não alocadas vazias.
-- **Funcionalidade:** [Faturas](features.md#11-faturas-de-cartão).
 
 ### Detalhe da fatura (`/invoices/:id`)
 
@@ -818,32 +796,52 @@ subrotas. A navegação global não inclui Configurações.
 
 ## Mapa telas ↔ funcionalidades
 
-| Tela (rota)                                               | Funcionalidade(s) principal(is)      |
-| --------------------------------------------------------- | ------------------------------------ |
-| Home (`/`)                                                | — (apresentação)                     |
-| Login (`/login`)                                          | Identidade e sessão                  |
-| Cadastro (`/register`)                                    | Identidade e sessão                  |
-| Início (`/dashboard`)                                     | Início e relatórios                  |
-| Contas (`/accounts`)                                      | Contas; Cartões                      |
-| Detalhe da conta (`/accounts/:id`)                        | Contas; Cartões                      |
-| Nova/Editar conta (`/accounts/new`, `/accounts/:id/edit`) | Contas                               |
-| Cartões (`/cards`)                                        | Redireciona para `/accounts#cartoes` |
-| Detalhe do cartão (`/cards/:accountId`)                   | Cartões; Faturas                     |
-| Transações (`/transactions`)                              | Transações                           |
-| Novo lançamento (`/transactions/new`)                     | Transações                           |
-| Categorias (`/categories`)                                | Categorias                           |
-| Confirmar transferências (`/reconciliation`)              | Redireciona a Transações (A confirmar) |
-| Faturas (`/cards/:accountId/invoices`)                    | Faturas                              |
-| Detalhe da fatura (`/invoices/:id`)                       | Faturas                              |
-| Configurações (`/settings`)                               | Índice das cinco seções              |
-| Preferências (`/settings/preferences`)                    | Tema, paleta e persistência local    |
-| Integração (`/settings/integration`)                      | Integração; Conexões; Sincronização  |
-| Investimentos (`/investments`)                            | Investimentos                        |
-| Patrimônio (`/wealth`)                                    | Patrimônio                           |
-| Metas (`/goals`)                                          | Metas                                |
-| Orçamento (`/budgets`)                                    | Orçamento mensal por categoria       |
-| Privacidade (`/settings/privacy`)                         | Privacidade e ciclo de vida          |
-| Conta (`/account`)                                        | Identidade e sessão                  |
+Os seis destinos do produto — cinco de rotina e Configurações no avatar — e as
+abas que cada um reúne. Toda rota listada aqui existe em `app/router.tsx`; os
+endereços marcados como **adaptador** não têm tela própria e apenas resolvem para
+o destino atual.
+
+### Destinos do menu
+
+| Destino       | Rota       | Abas e telas                                                                  | Funcionalidades                      |
+| ------------- | ---------- | ----------------------------------------------------------------------------- | ------------------------------------ |
+| Início        | `/dashboard` | Início, com a gaveta “Ver análise” (evolução e categorias)                    | Início e relatórios                  |
+| Transações    | `/transactions` | Lista, busca, filtros, “A confirmar” e lançamento rápido                  | Transações; Reconciliação; Ignorar nas análises; Tags |
+| Contas e cartões | `/accounts` | Contas e Cartões na mesma página, com o cartão abrindo em uma página mensal | Contas; Cartões; Faturas             |
+| Planejamento  | `/budgets` | Orçamento, Contas fixas e Metas                                               | Orçamento mensal por categoria; Recorrência; Metas |
+| Investimentos | `/investments` | Investimentos, Proventos e Patrimônio                                     | Investimentos; Patrimônio            |
+| Configurações | `/settings` | Instituições, Categorias e regras, Preferências, Privacidade e Conta, em âncoras | Índice das cinco seções administrativas |
+
+### Telas com endereço próprio
+
+| Tela (rota)                                                | Destino       | Funcionalidade(s) principal(is)        |
+| ---------------------------------------------------------- | ------------- | -------------------------------------- |
+| Home (`/`)                                                 | —             | Apresentação                           |
+| Login (`/login`)                                           | —             | Identidade e sessão                    |
+| Cadastro (`/register`)                                     | —             | Identidade e sessão                    |
+| Detalhe da conta (`/accounts/:id`)                         | Contas e cartões | Contas                              |
+| Nova/Editar conta (`/accounts/new`, `/accounts/:id/edit`)   | Contas e cartões | Contas                              |
+| Detalhe do cartão (`/cards/:accountId`)                    | Contas e cartões | Cartões; Faturas                    |
+| Novo lançamento (`/transactions/new`)                      | Transações    | Transações                             |
+| Contas fixas (`/recurring`)                                | Planejamento  | Recorrência                            |
+| Metas (`/goals`)                                           | Planejamento  | Metas                                  |
+| Patrimônio (`/wealth`)                                     | Investimentos | Patrimônio                             |
+| Preferências (`/settings/preferences`)                     | Configurações | Tema, paleta e persistência local      |
+| Instituições (`/settings/integration`)                     | Configurações | Integração; Conexões; Sincronização    |
+| Conectar instituição (`/settings/integration/connect`)     | Configurações | Integração; Conexões                   |
+| Categorias (`/categories`) e regras (`/categories/rules`)   | Configurações | Categorias                             |
+| Privacidade (`/settings/privacy`)                          | Configurações | Privacidade e ciclo de vida            |
+| Conta (`/account`)                                         | Configurações | Identidade e sessão                    |
+| Página não encontrada (`*`)                                | —             | —                                      |
+
+### Endereços antigos mantidos por adaptador
+
+| Endereço                                    | Resolve para                                                    |
+| ------------------------------------------- | --------------------------------------------------------------- |
+| `/reconciliation`                           | `/transactions?toConfirm=true`                                  |
+| `/cards`                                    | `/accounts#cartoes`, preservando a busca                        |
+| `/cards/:accountId/invoices`                | `/cards/:accountId?month=...`, preservando `tab`                |
+| `/invoices/:id`                             | `/cards/:accountId?month=<vencimento>&invoiceId=...`, preservando `itemId`, `paymentId` e `returnTo` de `/budgets` |
 
 ## F02 — Instituições conectadas
 

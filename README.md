@@ -73,23 +73,38 @@ VERSION                 versão usada pela tag e pelo workflow de release
 
 ## Funcionalidades
 
-- **Identidade e privacidade**: cadastro/login, sessão com CSRF, isolamento por
-  usuário, reautenticação para operações sensíveis, exportação dos próprios
+O produto tem seis destinos: cinco de rotina e Configurações no menu do avatar.
+
+- **Início** (`/dashboard`): resultado do mês, saldo, composição por categoria e
+  a gaveta “Ver análise” com a evolução mensal e o gráfico de categorias.
+- **Transações** (`/transactions`): lista com busca no servidor, filtros, totais
+  do filtro, correção, tags e a marcação “Ignorar nas análises”. As
+  correspondências entre contas próprias e pagamentos de fatura são confirmadas
+  automaticamente quando o par é único e exato; o que sobra aparece em
+  “A confirmar”, no próprio lançamento. O endereço antigo `/reconciliation`
+  resolve para essa mesma lista filtrada.
+- **Contas e cartões** (`/accounts`): contas manuais e importadas e cartões na
+  mesma página. O cartão abre em uma página única por mês, que reúne a fatura,
+  as compras, os pagamentos e as configurações do ciclo. `/cards` e
+  `/cards/:accountId/invoices` continuam resolvendo por redirecionamento.
+- **Planejamento** (`/budgets`): Orçamento mensal por categoria, Contas fixas
+  (recorrências com previsão e associação automática) e Metas com uma única
+  fonte de progresso — o saldo de uma conta, um investimento ou um valor
+  informado à mão.
+- **Investimentos** (`/investments`): posições e proventos importados do Meu
+  Pluggy, alocação, resultado, rendimento mensal pelo método de Dietz e a aba
+  Patrimônio com ativos, passivos, patrimônio líquido e evolução por snapshots.
+  Não há recomendação de compra, venda ou alocação.
+- **Configurações** (`/settings`): Instituições (Meu Pluggy, conexões,
+  sincronização e qualidade), Categorias e regras, Preferências, Privacidade e
+  Conta.
+- **Identidade e privacidade**: cadastro/login, sessão com CSRF, isolamento total
+  por usuário, reautenticação para operações sensíveis, exportação dos próprios
   dados e exclusão de conta.
-- **Contas e transações**: contas manuais, importação via Meu Pluggy, painel de
-  cartões separado das contas, faturas, categorias, correções, itens removidos
-  na origem e reconciliação.
-- **Dashboard e relatórios**: resultado do período, saldo, categorias, série
-  temporal, drill-down paginado e exportação.
-- **Investimentos**: importação de posições e proventos do Meu Pluggy, dashboard
-  de alocação, posições encerradas, custo informado, resultado estimado e
-  evolução mensal por snapshots. Não há recomendação de compra, venda ou
-  alocação.
-- **Patrimônio**: ativos, passivos, patrimônio líquido e evolução mensal por
-  snapshots imutáveis. A série começa na ativação e não é reconstruída para
-  meses anteriores.
-- **Metas**: progresso por alocações explícitas, patrimônio líquido ou redução
-  de dívida, com histórico diário paginado capturado sob demanda.
+- **Gates**: `./mvnw verify` no backend e `npm run verify` no cliente, com
+  contrato OpenAPI conferido por `npm run openapi:check`. Correções pontuais de
+  dados históricos, quando ainda existirem, são operação de manutenção e estão
+  descritas em [`docs/operations.md`](docs/operations.md).
 
 ## Pré-requisitos
 

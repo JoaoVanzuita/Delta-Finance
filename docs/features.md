@@ -394,16 +394,14 @@ interests and dividends` continua em `Rendimentos de investimentos`. Novos
   crédito permanece na categoria original e reduz a despesa correspondente. Como
   salvaguarda, a leitura do Dashboard também agrupa em `Outros` qualquer receita
   antiga ou manual que ainda esteja sob categoria de despesa.
-- **Backfill** (`CategoryConsolidationService`): reatribui transações de
-  categorias importadas antigas, registra `CATEGORY_MERGED` e remove a origem
-  vazia. Pode ser executado em modo dry-run ou aplicação. A divisão
-  interna/externa de transferências usa o histórico do provedor; no banco local
-  foi aplicada com backup. Ambientes já existentes precisam de re-sync amplo ou
-  de um backfill equivalente para reclassificar o histórico.
-  `InternalTransferCategoryBackfillService` corrige descrições que nomeiam conta
-  própria importadas como transferência externa; execute com
-  `--delta.categories.internal-transfer-backfill=true` (e
-  `.dry-run=true` para simular).
+- **Classificação na importação**: cada lançamento recebe a categoria no próprio
+  import, sem etapa manual posterior. A divisão interna/externa de transferências
+  usa o histórico do provedor e a descrição que nomeia conta própria, de modo que
+  um crédito rotulado `Transfers` e descrito como “transferência da conta
+  investimento” já entra como Transferências. Correções pontuais de dados
+  históricos são operação de manutenção, descritas em
+  [operations.md](operations.md#manutenção-histórica), e não fazem parte do fluxo
+  do produto.
 - Desativação reatribui transações via JDBC (marca `edited_fields` com
   "category") sem apagar lançamentos.
 - `kind`: `INCOME`, `EXPENSE`, `TRANSFER`, `OTHER`.
@@ -512,8 +510,10 @@ revisão e desfazer onde o titular consulta o lançamento.
   ator SYSTEM. Estimadas, valores em aberto e empates continuam na revisão. O
   desfazer encerra como `UNDONE` e veta o par.
 
-**Telas:** [Confirmação na transação](screens.md#confirmação-na-transação). A rota
-antiga `/reconciliation` redireciona para `/transactions?toConfirm=true`.
+**Telas:** [Confirmação na transação](screens.md#confirmação-na-transação). Não
+existe tela própria de reconciliação: o endereço antigo `/reconciliation` resolve
+por adaptador para `/transactions?toConfirm=true`, que é o mesmo filtro “A
+confirmar” da lista de Transações.
 
 ---
 
@@ -728,7 +728,9 @@ mensais imutáveis.
 - **Retenção:** snapshots expiram após 60 meses (configurável) e são removidos
   pelo job diário; exportação e exclusão de conta incluem snapshots e itens.
 
-**Telas:** [Patrimônio](screens.md#patrimônio).
+**Telas:** [Patrimônio](screens.md#patrimônio), uma das abas de Investimentos em
+`/investments` (`/wealth` é o endereço próprio da aba no layout de
+Investimentos).
 
 ---
 
