@@ -245,7 +245,7 @@ class TransferCategoryIT extends PostgresTestBase {
 
     // Base legada: a categoria pode ter ficado como externa antes da correção. A descrição
     // continua sendo evidência suficiente para o relatório não contar o crédito como receita.
-    UUID externalTransferId = categoryId(categories(), "Transferências externas");
+    UUID externalTransferId = categoryId(categories(), "Pix e transferências");
     UUID transactionId = UUID.fromString(transaction.path("id").asString());
     jdbcTemplate.update(
         "update transaction set category_id = ? where id = ?", externalTransferId, transactionId);
@@ -298,7 +298,11 @@ class TransferCategoryIT extends PostgresTestBase {
     assertThat(summary.path("periodResult").asString()).isEqualTo("3108.55");
 
     JsonNode incomeCategories = incomeCategories();
-    assertThat(categoryNames(incomeCategories)).doesNotContain("Alimentação", "Outros");
+    assertThat(categoryNames(incomeCategories)).doesNotContain("Alimentação");
+    // Só o TED recebido (Pix e transferências) aparece em "Outros": sem o desvio de R2 não há
+    // crédito de mercado nem o lançamento manual de 77,00 nessa linha.
+    assertThat(categoryByName(incomeCategories, "Outros").path("amount").asString())
+        .isEqualTo("2175.00");
 
     UUID alimentacaoId = categoryId(categories, "Alimentação");
     assertThat(entries("&categoryId=" + alimentacaoId + "&direction=INCOME").path("items").size())
