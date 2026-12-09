@@ -5,6 +5,7 @@ import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { RegisterPage } from '@/features/auth/pages/RegisterPage'
 import { SettingsLayout } from '@/features/settings/pages/SettingsLayout'
 
+import { devRoutes } from './dev-routes'
 import { AuthenticatedLayout, HomeRoute, NotFoundRoute } from './layouts'
 import {
   AccountDetailPage,
@@ -44,6 +45,7 @@ import { CardsRedirect, InvestmentsLayout, PlanningLayout } from './section-layo
  * - layout autenticado: AppShell + proteção de sessão;
  * - Planejamento e Investimentos agrupam páginas existentes em abas;
  * - Configurações reúne as cinco seções administrativas;
+ * - `/_ds` (galeria do design system) só existe em desenvolvimento;
  * - 404 escolhe o layout conforme o estado da sessão.
  *
  * Nenhuma URL existente foi removida. `/cards` redireciona para a âncora de
@@ -116,6 +118,7 @@ export const routes: RouteObject[] = [
           },
         ],
       },
+      ...devRoutes,
       { path: '*', element: <NotFoundRoute /> },
     ],
   },

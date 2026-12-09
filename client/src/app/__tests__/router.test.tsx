@@ -40,7 +40,8 @@ function routePaths(routeList: readonly RouteObject[], parentPath = ''): string[
 
 describe('tabela de rotas', () => {
   it('preserva as 28 entradas atuais, incluindo públicas, contextuais e 404', () => {
-    const paths = routePaths(routes)
+    // `/_ds` é rota só de desenvolvimento (ver dev-routes.tsx) e não conta como produto.
+    const paths = routePaths(routes).filter((path) => path !== '/_ds')
 
     expect(paths).toHaveLength(29)
     expect(paths).toEqual(
