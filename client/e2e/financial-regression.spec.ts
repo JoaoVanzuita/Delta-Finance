@@ -48,14 +48,18 @@ test('investimentos preservam valor atual, proventos e resultados distintos', as
   await installMockApi(page)
   await page.goto('/investments')
   await page.waitForLoadState('networkidle')
+  // A aba inicial é "Rendimento" (F17); os valores atuais ficam em "Resumo".
+  await page.getByRole('tab', { name: 'Resumo' }).click()
 
   await expect(page.getByText('R$ 1.500,00').first()).toBeVisible()
   await expect(page.getByText('R$ 12,50').first()).toBeVisible()
-  await expect(page.getByText('R$ 50,00').first()).toBeVisible()
-  await expect(page.getByText('Resultado informado pela instituição')).toBeVisible()
-  await expect(page.getByText('Resultado estimado', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Resultado informado pela instituição e estimativa/)).toBeVisible()
   await expect(page.getByText(/O resultado estimado não é rendimento realizado/)).toBeVisible()
-  await expect(page.getByText('Instituição', { exact: true }).first()).toBeVisible()
+
+  // Resultado informado e estimado ficam por posição, na aba "Posições".
+  await page.getByRole('tab', { name: 'Posições' }).click()
+  await expect(page.getByText('R$ 50,00').first()).toBeVisible()
+  await expect(page.getByText('Resultado estimado', { exact: true }).first()).toBeVisible()
 
   await page.getByRole('tab', { name: 'Proventos' }).click()
   const income = page.getByRole('region', { name: 'Proventos', exact: true })
@@ -287,10 +291,10 @@ test('total por categoria, Dashboard, Orçamento e composição consultam a mesm
 
   await page.getByRole('link', { name: 'Planejamento' }).click()
   await expect(page.getByText(/R\$\s*880,50/).first()).toBeVisible()
-  await page.getByRole('button', { name: /Ver composição.*Alimentação/ }).click()
-  const composition = page.getByRole('dialog', { name: /Composição/ })
-  await expect(composition.getByText('Compra classificada em Alimentação')).toBeVisible()
-  await expect(composition.getByText(/R\$\s*880,50/).first()).toBeVisible()
+  // O total do Orçamento leva à mesma lista (sem diálogo de composição): mesma competência e categoria.
+  await expect(
+    page.getByRole('link', { name: /^Ver lançamentos de Alimentação/ }).first(),
+  ).toHaveAttribute('href', /\/transactions\?month=2026-10&categoryId=cat-alimentacao$/)
 })
 
 test('navegação entre os seis destinos preserva valores, seleção e faturas', async ({ page }) => {

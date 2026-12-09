@@ -161,6 +161,21 @@ async function installStub(page: Page) {
         body: JSON.stringify({ countedCount: 0, excluded: [], otherCurrencies: [], months: [] }),
       })
     }
+    if (path === '/investments/returns') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          from: '2026-10',
+          to: '2026-10',
+          assetClass: null,
+          currency: 'BRL',
+          preference: null,
+          months: [],
+          accumulated: { from: '2026-10', to: '2026-10', rate: null, quality: 'UNAVAILABLE' },
+        }),
+      })
+    }
     if (path === '/investments/holdings') {
       return route.fulfill({
         status: 200,
