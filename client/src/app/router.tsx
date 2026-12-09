@@ -17,7 +17,7 @@ import {
   CategoriesPage,
   CategorizationRulesPage,
   ConnectionOnboardingPage,
-  DashboardPage,
+  HomePage,
   GoalsPage,
   IntegrationSetupPage,
   InvestmentsPage,
@@ -69,7 +69,7 @@ export const routes: RouteObject[] = [
       {
         element: <AuthenticatedLayout />,
         children: [
-          { path: 'dashboard', element: <DashboardPage /> },
+          { path: 'dashboard', element: <HomePage /> },
           { path: 'transactions', element: <TransactionsPage /> },
           { path: 'transactions/new', element: <ManualEntryPage /> },
           { path: 'accounts/new', element: <ManualAccountPage /> },

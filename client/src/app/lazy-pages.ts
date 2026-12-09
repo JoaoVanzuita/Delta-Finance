@@ -7,9 +7,9 @@ import { lazy } from 'react'
  * porta de entrada. Cada módulo de negócio vira um chunk próprio, reduzindo o
  * JavaScript necessário para a primeira pintura.
  */
-export const DashboardPage = lazy(() =>
-  import('@/features/dashboard/pages/DashboardPage').then((module) => ({
-    default: module.DashboardPage,
+export const HomePage = lazy(() =>
+  import('@/features/dashboard/pages/HomePage').then((module) => ({
+    default: module.HomePage,
   })),
 )
 export const BudgetsPage = lazy(() =>
