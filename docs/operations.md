@@ -160,33 +160,33 @@ exist`; o tamanho padrão é 500. Um `400` de parâmetro é registrado no log co
 
 ### Propriedades de busca
 
-| Propriedade                          | Env                                  | Padrão  | Efeito                                                        |
-| ------------------------------------ | ------------------------------------ | ------- | ------------------------------------------------------------- |
-| `delta.search.query-enabled`         | `DELTA_SEARCH_QUERY_ENABLED`         | `true`  | liga a busca global; `false` é rollback funcional             |
-| `delta.search.backfill-enabled`      | `DELTA_SEARCH_BACKFILL_ENABLED`      | `true`  | liga o backfill; `false` pausa após o lote e preserva checkpoint |
-| `delta.search.batch-size`            | `DELTA_SEARCH_BATCH_SIZE`            | `500`   | transações por lote                                           |
-| `delta.search.lease`                 | `DELTA_SEARCH_LEASE`                 | `5m`    | lease do worker por usuário                                   |
-| `delta.search.max-batches-per-tick`  | `DELTA_SEARCH_MAX_BATCHES_PER_TICK`  | `4`     | lotes processados por execução do scheduler                   |
-| `delta.search.max-amount-scan`       | `DELTA_SEARCH_MAX_AMOUNT_SCAN`       | `20000` | teto de candidatos na varredura de faixa de valor             |
-| `delta.search.max-terms`             | `DELTA_SEARCH_MAX_TERMS`             | `5`     | termos por consulta                                           |
-| `delta.search.max-term-length`       | `DELTA_SEARCH_MAX_TERM_LENGTH`       | `64`    | caracteres por termo                                          |
-| `delta.search.min-term-length`       | `DELTA_SEARCH_MIN_TERM_LENGTH`       | `2`     | mínimo por termo; 1 caractere é recusado                      |
-| `delta.search.max-prefix-length`     | `DELTA_SEARCH_MAX_PREFIX_LENGTH`     | `20`    | prefixo indexado/consultado                                   |
-| `delta.search.max-index-versions`    | `DELTA_SEARCH_MAX_INDEX_VERSIONS`    | `3`     | versões de índice usadas na consulta durante rotação          |
-| `delta.search.query-timeout`         | `DELTA_SEARCH_QUERY_TIMEOUT`         | `5s`    | timeout da consulta; excedeu → `SEARCH_TIMEOUT`               |
-| `delta.search.rate-limit`            | `DELTA_SEARCH_RATE_LIMIT`            | `30`    | consultas por usuário na janela                               |
-| `delta.search.rate-window`           | `DELTA_SEARCH_RATE_WINDOW`           | `1m`    | janela fixa do rate limit                                     |
-| `delta.search.scheduler-interval`    | `DELTA_SEARCH_SCHEDULER_INTERVAL`    | `30s`   | intervalo do scheduler de backfill                            |
+| Propriedade                         | Env                                 | Padrão  | Efeito                                                           |
+| ----------------------------------- | ----------------------------------- | ------- | ---------------------------------------------------------------- |
+| `delta.search.query-enabled`        | `DELTA_SEARCH_QUERY_ENABLED`        | `true`  | liga a busca global; `false` é rollback funcional                |
+| `delta.search.backfill-enabled`     | `DELTA_SEARCH_BACKFILL_ENABLED`     | `true`  | liga o backfill; `false` pausa após o lote e preserva checkpoint |
+| `delta.search.batch-size`           | `DELTA_SEARCH_BATCH_SIZE`           | `500`   | transações por lote                                              |
+| `delta.search.lease`                | `DELTA_SEARCH_LEASE`                | `5m`    | lease do worker por usuário                                      |
+| `delta.search.max-batches-per-tick` | `DELTA_SEARCH_MAX_BATCHES_PER_TICK` | `4`     | lotes processados por execução do scheduler                      |
+| `delta.search.max-amount-scan`      | `DELTA_SEARCH_MAX_AMOUNT_SCAN`      | `20000` | teto de candidatos na varredura de faixa de valor                |
+| `delta.search.max-terms`            | `DELTA_SEARCH_MAX_TERMS`            | `5`     | termos por consulta                                              |
+| `delta.search.max-term-length`      | `DELTA_SEARCH_MAX_TERM_LENGTH`      | `64`    | caracteres por termo                                             |
+| `delta.search.min-term-length`      | `DELTA_SEARCH_MIN_TERM_LENGTH`      | `2`     | mínimo por termo; 1 caractere é recusado                         |
+| `delta.search.max-prefix-length`    | `DELTA_SEARCH_MAX_PREFIX_LENGTH`    | `20`    | prefixo indexado/consultado                                      |
+| `delta.search.max-index-versions`   | `DELTA_SEARCH_MAX_INDEX_VERSIONS`   | `3`     | versões de índice usadas na consulta durante rotação             |
+| `delta.search.query-timeout`        | `DELTA_SEARCH_QUERY_TIMEOUT`        | `5s`    | timeout da consulta; excedeu → `SEARCH_TIMEOUT`                  |
+| `delta.search.rate-limit`           | `DELTA_SEARCH_RATE_LIMIT`           | `30`    | consultas por usuário na janela                                  |
+| `delta.search.rate-window`          | `DELTA_SEARCH_RATE_WINDOW`          | `1m`    | janela fixa do rate limit                                        |
+| `delta.search.scheduler-interval`   | `DELTA_SEARCH_SCHEDULER_INTERVAL`   | `30s`   | intervalo do scheduler de backfill                               |
 
 ### Propriedades de categorização
 
-| Propriedade                              | Env                                      | Padrão   | Efeito                                                     |
-| ---------------------------------------- | ---------------------------------------- | -------- | ---------------------------------------------------------- |
-| `delta.categorization.enabled`           | `DELTA_CATEGORIZATION_ENABLED`           | `true`   | liga correção inline, regras e lotes; `false` é rollback   |
-| `delta.categorization.max-active-rules`  | `DELTA_CATEGORIZATION_MAX_ACTIVE_RULES`  | `200`    | regras ativas por usuário                                  |
-| `delta.categorization.batch-max-candidates` | `DELTA_CATEGORIZATION_BATCH_MAX_CANDIDATES` | `10000` | candidatos por preview; acima → `BATCH_TOO_LARGE`      |
-| `delta.categorization.preview-ttl`       | `DELTA_CATEGORIZATION_PREVIEW_TTL`       | `30m`    | validade do preview antes do apply                         |
-| `delta.categorization.undo-window`       | `DELTA_CATEGORIZATION_UNDO_WINDOW`       | `24h`    | janela de undo após o apply                                |
+| Propriedade                                 | Env                                         | Padrão  | Efeito                                                   |
+| ------------------------------------------- | ------------------------------------------- | ------- | -------------------------------------------------------- |
+| `delta.categorization.enabled`              | `DELTA_CATEGORIZATION_ENABLED`              | `true`  | liga correção inline, regras e lotes; `false` é rollback |
+| `delta.categorization.max-active-rules`     | `DELTA_CATEGORIZATION_MAX_ACTIVE_RULES`     | `200`   | regras ativas por usuário                                |
+| `delta.categorization.batch-max-candidates` | `DELTA_CATEGORIZATION_BATCH_MAX_CANDIDATES` | `10000` | candidatos por preview; acima → `BATCH_TOO_LARGE`        |
+| `delta.categorization.preview-ttl`          | `DELTA_CATEGORIZATION_PREVIEW_TTL`          | `30m`   | validade do preview antes do apply                       |
+| `delta.categorization.undo-window`          | `DELTA_CATEGORIZATION_UNDO_WINDOW`          | `24h`   | janela de undo após o apply                              |
 
 ### Rollback por flags
 
@@ -409,11 +409,11 @@ Procedimentos: [`runbooks/search-index.md`](runbooks/search-index.md),
 Decisões em [ADR-0014](adr/0014-recurring.md). A manutenção é local, não usa a
 fila de sincronização e não depende do provedor.
 
-| Propriedade | Variável | Padrão | Efeito |
-| --- | --- | --- | --- |
-| `delta.recurring.scheduler-enabled` | `DELTA_RECURRING_SCHEDULER_ENABLED` | `true` | completa janelas e revalida vínculos |
-| `delta.recurring.scheduler-interval` | `DELTA_RECURRING_SCHEDULER_INTERVAL` | `15m` | intervalo entre passagens |
-| `delta.recurring.initial-delay` | `DELTA_RECURRING_INITIAL_DELAY` | `20s` | espera após subir |
+| Propriedade                          | Variável                             | Padrão | Efeito                               |
+| ------------------------------------ | ------------------------------------ | ------ | ------------------------------------ |
+| `delta.recurring.scheduler-enabled`  | `DELTA_RECURRING_SCHEDULER_ENABLED`  | `true` | completa janelas e revalida vínculos |
+| `delta.recurring.scheduler-interval` | `DELTA_RECURRING_SCHEDULER_INTERVAL` | `15m`  | intervalo entre passagens            |
+| `delta.recurring.initial-delay`      | `DELTA_RECURRING_INITIAL_DELAY`      | `20s`  | espera após subir                    |
 
 - Desligar o agendador não apaga dados; as leituras seguem completando a janela
   do titular que consulta.
@@ -510,7 +510,7 @@ devem ser removidos depois que a base de referência estiver corrigida.
 | Propriedade                                | Efeito                                  | Dry-run                                            |
 | ------------------------------------------ | --------------------------------------- | -------------------------------------------------- |
 | `delta.categories.backfill`                | consolida categorias duplicadas         | `delta.categories.backfill.dry-run`                |
-| `delta.categories.investment-rename`       | renomeia categoria de investimento      | não                                                |
+| `delta.categories.investment-rename`       | funde "Aportes" em Investimentos        | não                                                |
 | `delta.categories.salary-backfill`         | reclassifica salários                   | `delta.categories.salary-backfill.dry-run`         |
 | `delta.categories.card-payment-backfill`   | reclassifica pagamento de fatura        | `delta.categories.card-payment-backfill.dry-run`   |
 | `delta.transactions.currency-repair`       | converte ajuste manual de câmbio        | `delta.transactions.currency-repair.dry-run`       |
@@ -618,3 +618,21 @@ Passo a passo em `runbooks/key-rotation.md` e `runbooks/search-index.md`.
 - Cobertura: JaCoCo exige 80% de linhas no domínio e 100% em `Money`,
   `AuthenticatedUser` e `OwnershipGuard`; o build falha abaixo disso.
 - Release: `docs/release-checklist.md` fixa versões/digests e gates manuais.
+
+### Categorias enxutas (F28)
+
+`LeanCategoriesMigrationRunner` não precisa de propriedade: roda na
+inicialização e ignora usuários já migrados (marcador `DONE` em
+`category_history`). Ele funde Aplicações/Resgates/Aportes em Investimentos,
+renomeia Rendimentos e Pix e transferências e devolve à categoria do provedor os
+créditos desviados para Outros sem escolha do titular. Toda alteração fica em
+`category_history` (V040), sem valores nem nomes; o log traz só contagens.
+
+| Propriedade                                     | Efeito                                              |
+| ----------------------------------------------- | --------------------------------------------------- |
+| `delta.categories.lean-migration.enabled=false` | desliga a migração automática                       |
+| `delta.categories.lean-migration.dry-run=true`  | conta o que mudaria, sem gravar, e encerra          |
+| `delta.categories.lean-migration.rollback=true` | desfaz pelo histórico e encerra; mantenha desligada |
+
+Faça backup antes (runbook). O rollback só desfaz o que ainda está como a
+migração deixou; recategorizações posteriores do titular são preservadas.

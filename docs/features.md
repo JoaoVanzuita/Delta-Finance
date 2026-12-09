@@ -365,35 +365,43 @@ Classificação financeira predefinida e personalizada por usuário.
 
 - **CRUD** (`/api/v1/categories`): listar, criar, editar (`PATCH`) e desativar
   (`DELETE ?reassignTo=`).
-- 16 categorias predefinidas (Moradia, Alimentação, Transporte, Saúde, Educação,
-  Lazer, Compras, Serviços, Salário, Rendimentos de investimentos, Investimentos,
-  Aplicações, Resgates, Transferências, Transferências externas, Outros); nomes
-  cifrados, unicidade por HMAC normalizado.
+- 14 categorias predefinidas (Moradia, Alimentação, Transporte, Saúde, Educação,
+  Lazer, Compras, Serviços, Salário, Rendimentos, Investimentos, Transferências,
+  Pix e transferências, Outros); nomes cifrados, unicidade por HMAC normalizado.
+  Só duas não são gasto nem receita: `Transferências` (movimento interno) e
+  `Investimentos` (movimento patrimonial), ambas `kind=TRANSFER`
+  ([ADR-0026](adr/0026-taxonomia-enxuta-de-categorias.md)).
 - **Taxonomia de importação** (`CategoryTaxonomy`): rótulos conhecidos do provedor
   são mapeados para a categoria predefinida correspondente; nomes não mapeados ou
-  ausentes usam `Outros`. `Proceeds interests and dividends` usa
-  `Rendimentos de investimentos`. `Same person transfer`, `Transfer - Internal` e
-  `Credit card payment` usam `Transferências` (internas, fora dos totais).
-  `Transfers`, `Transfer - TED/PIX/DOC/Bank slip` e `Third-party transfers` usam
-  `Transferências externas` e seguem a direção: crédito é receita, débito é
-  despesa. A exceção é a descrição que nomeia explicitamente uma conta própria
-  (`conta investimento`, `mesma titularidade`, `entre contas`): nesse caso a
-  importação usa `Transferências`, mesmo que o rótulo do provedor seja genérico.
-  Categorias de investimento do provedor (`Investments`, `Automatic
-investment`, `Fixed income`, `Mutual funds`, `Variable income`, `Margin`,
-  `Pension`) são movimentos patrimoniais: débito de corretagem vira `Aplicações`,
-  crédito de venda/resgate vira `Resgates`, ambos `kind=TRANSFER` e fora de
-  receitas/despesas. O conceito de **aporte** (caixa que entra no perímetro de
-  investimento) continua no relatório de investimentos; ele não é a categoria do
-  débito de corretagem. `Proceeds
-interests and dividends` continua em `Rendimentos de investimentos`. Novos
-  imports não criam categorias soltas.
-- **Créditos em categorias de despesa:** em conta bancária, um `CREDIT` com
-  categoria de despesa (por exemplo, devolução de mercado) é direcionado para
-  `Outros`, para não aparecer como despesa no gráfico de receitas. Em cartão, o
-  crédito permanece na categoria original e reduz a despesa correspondente. Como
-  salvaguarda, a leitura do Dashboard também agrupa em `Outros` qualquer receita
-  antiga ou manual que ainda esteja sob categoria de despesa.
+  ausentes usam `Outros`. `Proceeds interests and dividends` usa `Rendimentos`.
+  `Same person transfer`, `Transfer - Internal` e `Credit card payment` usam
+  `Transferências` (internas, fora dos totais). `Transfers`, `Transfer -
+TED/PIX/DOC/Bank slip` e `Third-party transfers` usam `Pix e transferências`
+  (`kind=EXPENSE`): o débito é despesa; o crédito é receita de terceiros e o
+  gráfico o mostra como `Outras receitas`. A exceção é a descrição que nomeia
+  explicitamente uma conta própria (`conta investimento`, `mesma titularidade`,
+  `entre contas`): a importação usa `Transferências`, mesmo que o rótulo do
+  provedor seja genérico. Categorias de investimento do provedor (`Investments`,
+  `Automatic investment`, `Fixed income`, `Mutual funds`, `Variable income`,
+  `Margin`, `Pension`) são movimentos patrimoniais: aplicação e resgate são
+  `Investimentos`, fora de receitas/despesas, e a direção vem do sinal. O
+  conceito de **aporte** (caixa que entra no perímetro de investimento) continua
+  no relatório de investimentos, que usa o sinal e a conta, não a categoria.
+  Novos imports não criam categorias soltas.
+- **Créditos em categorias de despesa (R2):** um `CREDIT` com categoria de
+  despesa (por exemplo, devolução de mercado) fica na categoria original e
+  **abate** a despesa dela, na conta e no cartão. Não há mais desvio para
+  `Outros` nem salvaguarda no Dashboard. A exceção é `Pix e transferências`, cujo
+  crédito é receita.
+- **Migração de dados (F28):** `LeanCategoriesMigrationRunner` roda na
+  inicialização, é idempotente (marcador `DONE` em `category_history`) e só loga
+  contagens. Funde Aplicações, Resgates e Aportes em Investimentos (transações e
+  regras de categorização; as antigas ficam inativas, nunca apagadas), renomeia
+  `Rendimentos de investimentos` e `Transferências externas`, e devolve à
+  categoria do provedor os créditos que a regra antiga mandou para `Outros`
+  quando não há escolha do titular. Desligar: `delta.categories.lean-migration.enabled=false`;
+  simular: `...dry-run=true`; desfazer: `...rollback=true`
+  ([operations.md](operations.md#manutenção-histórica)).
 - **Classificação na importação**: cada lançamento recebe a categoria no próprio
   import, sem etapa manual posterior. A divisão interna/externa de transferências
   usa o histórico do provedor e a descrição que nomeia conta própria, de modo que
@@ -547,11 +555,11 @@ evolução, o donut e as distribuições ficam em “Ver análise”.
   confirmada; categorias `INCOME` (proventos) continuam entrando.
 - **Categorias** (`GET /api/v1/dashboard/categories`): distribuição de despesas
   (`direction=EXPENSE`, padrão) ou receitas (`direction=INCOME`). Transferências
-  internas, Aplicações e Resgates continuam fora dos dois totais; transferências
-  externas entram como receita (crédito) ou despesa (débito) até serem
-  conciliadas como movimento interno. Categorias usadas nos dois sentidos são
-  rotuladas pelo gráfico (`Outros gastos`/`Outras receitas`,
-  `Transferências externas (saídas)`/`(entradas)`), sem duplicar valores.
+  internas e Investimentos continuam fora dos dois totais; Pix e transferências
+  entram como despesa (débito) ou receita (crédito, rotulado `Outras receitas`)
+  até serem conciliadas como movimento interno. Crédito em categoria de despesa
+  abate a categoria. Categorias usadas nos dois sentidos são rotuladas pelo
+  gráfico (`Outros gastos`/`Outras receitas`), sem duplicar valores.
 - **Série temporal** (`GET /api/v1/dashboard/timeseries`): sem `bucket`, mantém
   a granularidade legada (dias para WEEK/MONTH e meses para YEAR). Com
   `bucket=MONTH`, exige `period=MONTH`, `from` no primeiro dia e `to` no último
@@ -781,7 +789,6 @@ dinheiro, não cria lançamentos e não altera saldos, investimentos ou patrimô
   recursos alheios respondem 404.
 
 **Telas:** [Metas](screens.md#metas).
-
 
 ---
 

@@ -411,17 +411,15 @@
 - **Identidade:** `CategoryIcon` + cores determinísticas por `predefinedKey`/nome
   canônico ou hash estável do `id` para personalizadas; fallback `Tag`.
 - **Taxonomia:** importações usam `CategoryTaxonomy`; nomes conhecidos são
-  consolidados e nomes desconhecidos vão para “Outros”. A lista local foi
-  reduzida de 47 para 16 categorias canônicas após o backfill (incluindo
-  Rendimentos de investimentos, Aplicações, Resgates e Transferências externas).
-  `Transferências` representa movimentos internos; `Transferências externas`
-  representa TED/PIX/DOC com terceiros e entra em receitas ou despesas conforme
-  a direção. Descrições que nomeiam conta própria (por exemplo, “conta
-  investimento” ou “mesma titularidade”) prevalecem sobre o rótulo genérico e
-  permanecem como transferência interna, inclusive em dados importados antes
-  dessa regra. `Aplicações` e `Resgates` são movimentos patrimoniais (aplicação e venda de
-  ativo), ficam no grupo de transferências e não entram em receitas/despesas.
-  O conceito de **aporte** continua no relatório de investimentos.
+  consolidados e nomes desconhecidos vão para “Outros”. A lista tem 14 categorias
+  canônicas (ADR-0026); só `Transferências` (movimento interno) e `Investimentos`
+  (aplicação e resgate, direção pelo sinal) ficam fora de receitas e despesas.
+  `Pix e transferências` é despesa; o Pix recebido aparece como “Outras receitas”.
+  Descrições que nomeiam conta própria (por exemplo, “conta investimento” ou
+  “mesma titularidade”) prevalecem sobre o rótulo genérico e permanecem como
+  transferência interna. Aplicações, Resgates e Aportes antigos ficam inativos,
+  com o histórico preservado em `Investimentos`. O conceito de **aporte** continua
+  no relatório de investimentos.
 - **Formulários:** criação/edição em dialog (`name`, `kind`); desativação em
   dialog com reatribuição (`reassignTo`) e explicação do impacto.
 - **Tags:** seção própria lista ativas e arquivadas, com criação/edição, cor,
@@ -850,12 +848,12 @@ o destino atual.
 
 ### Endereços antigos mantidos por adaptador
 
-| Endereço                                    | Resolve para                                                    |
-| ------------------------------------------- | --------------------------------------------------------------- |
-| `/reconciliation`                           | `/transactions?toConfirm=true`                                  |
-| `/cards`                                    | `/accounts#cartoes`, preservando a busca                        |
-| `/cards/:accountId/invoices`                | `/cards/:accountId?month=...`, preservando `tab`                |
-| `/invoices/:id`                             | `/cards/:accountId?month=<vencimento>&invoiceId=...`, preservando `itemId`, `paymentId` e `returnTo` de `/budgets` |
+| Endereço                     | Resolve para                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `/reconciliation`            | `/transactions?toConfirm=true`                                                                                     |
+| `/cards`                     | `/accounts#cartoes`, preservando a busca                                                                           |
+| `/cards/:accountId/invoices` | `/cards/:accountId?month=...`, preservando `tab`                                                                   |
+| `/invoices/:id`              | `/cards/:accountId?month=<vencimento>&invoiceId=...`, preservando `itemId`, `paymentId` e `returnTo` de `/budgets` |
 
 ## F02 — Instituições conectadas
 
@@ -876,11 +874,11 @@ Client Secret, API Key, PII ou valor financeiro real.
 
 ## F15 — Ignorar nas análises
 
-| Tela/estado            | Rota                          | Descrição                                                                                                 |
-| ---------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Linha marcada          | `/transactions`               | Texto **Ignorada**, linha esmaecida e ação inversa no menu “Ignorar/Incluir nas análises”.                |
-| Detalhe                | drawer da transação           | Badge “Ignorada nas análises”, explicação de que extrato/saldo/fatura não mudam e ação inversa.            |
-| Filtro                 | `/transactions?excludedFromAnalysis=true` | “Mais filtros → Ignoradas nas análises”; chip removível e estado vazio quando a última é incluída. |
-| Barra de totais        | `/transactions`               | “1 ignorada”/“N ignoradas nas análises”, com contagem de origens mesmo fora da página visível.             |
-| Composições            | Início, Orçamento e detalhes  | Motivo textual “Ignorada nas análises” nas linhas de exclusão.                                            |
-| Lote                   | seleção em `/transactions`    | “Ignorar nas análises” e “Incluir nas análises” abrem a prévia com estado pretendido e contagens.          |
+| Tela/estado     | Rota                                      | Descrição                                                                                          |
+| --------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Linha marcada   | `/transactions`                           | Texto **Ignorada**, linha esmaecida e ação inversa no menu “Ignorar/Incluir nas análises”.         |
+| Detalhe         | drawer da transação                       | Badge “Ignorada nas análises”, explicação de que extrato/saldo/fatura não mudam e ação inversa.    |
+| Filtro          | `/transactions?excludedFromAnalysis=true` | “Mais filtros → Ignoradas nas análises”; chip removível e estado vazio quando a última é incluída. |
+| Barra de totais | `/transactions`                           | “1 ignorada”/“N ignoradas nas análises”, com contagem de origens mesmo fora da página visível.     |
+| Composições     | Início, Orçamento e detalhes              | Motivo textual “Ignorada nas análises” nas linhas de exclusão.                                     |
+| Lote            | seleção em `/transactions`                | “Ignorar nas análises” e “Incluir nas análises” abrem a prévia com estado pretendido e contagens.  |
