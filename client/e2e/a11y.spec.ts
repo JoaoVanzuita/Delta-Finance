@@ -239,19 +239,18 @@ test('barra inferior mobile expõe os cinco destinos e mantém foco visível', a
   await expect(page).toHaveURL(/\/dashboard/)
 })
 
-test('troca de tema e paleta persiste e mantém contraste no escuro', async ({ page }) => {
+test('troca de tema persiste e mantém contraste no escuro', async ({ page }) => {
   await installStub(page)
   await page.goto('/dashboard')
   await page.waitForLoadState('networkidle')
 
   await page.getByRole('button', { name: 'Aparência' }).click()
   await page.getByText('Escuro', { exact: true }).click()
-  await page.getByText('Âmbar', { exact: true }).click()
   await page.keyboard.press('Escape')
 
   const root = page.locator('html')
   await expect(root).toHaveAttribute('data-theme', 'dark')
-  await expect(root).toHaveAttribute('data-accent', 'amber')
+  await expect(root).not.toHaveAttribute('data-accent', /.+/)
   await expect(root).toHaveAttribute('data-theme-preference', 'dark')
 
   const darkResults = await new AxeBuilder({ page: page as never })
@@ -262,27 +261,26 @@ test('troca de tema e paleta persiste e mantém contraste no escuro', async ({ p
   await page.reload()
   await page.waitForLoadState('networkidle')
   await expect(root).toHaveAttribute('data-theme', 'dark')
-  await expect(root).toHaveAttribute('data-accent', 'amber')
+  await expect(root).not.toHaveAttribute('data-accent', /.+/)
 })
 
-test('preferências aplicam tema e paleta e persistem ao recarregar', async ({ page }) => {
+test('preferências aplicam tema e persistem ao recarregar', async ({ page }) => {
   await installStub(page)
   await page.goto('/settings/preferences')
   await page.waitForLoadState('networkidle')
 
   await expect(page.getByRole('heading', { level: 1, name: 'Preferências' })).toBeVisible()
   await page.getByText('Escuro', { exact: true }).click()
-  await page.getByText('Âmbar', { exact: true }).click()
 
   const root = page.locator('html')
   await expect(root).toHaveAttribute('data-theme', 'dark')
-  await expect(root).toHaveAttribute('data-accent', 'amber')
+  await expect(root).not.toHaveAttribute('data-accent', /.+/)
   await expect(root).toHaveAttribute('data-theme-preference', 'dark')
 
   await page.reload()
   await page.waitForLoadState('networkidle')
   await expect(root).toHaveAttribute('data-theme', 'dark')
-  await expect(root).toHaveAttribute('data-accent', 'amber')
+  await expect(root).not.toHaveAttribute('data-accent', /.+/)
 
   await page
     .getByRole('link', { name: /Instituições/ })
