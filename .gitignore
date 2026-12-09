@@ -70,6 +70,7 @@ desktop.ini
 *.swo
 *~
 dev.sh
+client/e2e/simplicity/baseline/latest.json
 
 # Ferramentas de agente locais (não versionar)
 .claude/

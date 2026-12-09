@@ -64,8 +64,8 @@ Só conta texto renderizado e visível: ignora `aria-hidden="true"`, `hidden`, `
 
 ```sh
 cd client
-npm run simplicity:measure                      # sobrescreve baseline-2026-12-08.json
-SIMPLICITY_OUT=depois-redesign.json npm run simplicity:measure   # grava em outro arquivo
+npm run simplicity:measure                      # grava em latest.json (ignorado pelo git)
+SIMPLICITY_OUT=029-inicio.json npm run simplicity:measure   # grava uma medição nomeada (versionável)
 ```
 
 Usa `playwright.simplicity.config.ts` (build + preview na porta 4173) e fica fora de `npm run test:e2e`.

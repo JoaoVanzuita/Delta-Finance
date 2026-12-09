@@ -18,7 +18,7 @@ import { seedDb } from '../../screenshots/db'
 import { installMockApi } from '../../screenshots/mockApi'
 
 const OUTPUT_DIR = fileURLToPath(new URL('./baseline', import.meta.url))
-const OUTPUT_FILE = path.join(OUTPUT_DIR, process.env.SIMPLICITY_OUT ?? 'baseline-2026-12-08.json')
+const OUTPUT_FILE = path.join(OUTPUT_DIR, process.env.SIMPLICITY_OUT ?? 'latest.json')
 const VIEWPORT = { width: 390, height: 844 }
 
 const ROUTES = [
