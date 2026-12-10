@@ -603,6 +603,12 @@ public class InternalMatchService {
         invoiceDegree.merge(edge.invoiceId(), 1, Integer::sum);
       }
     }
+    // Ordem cronológica: a atribuição à fatura depende dos pagamentos anteriores.
+    Map<UUID, LocalDate> debitDates =
+        debits.stream()
+            .collect(
+                java.util.stream.Collectors.toMap(Transaction::getId, Transaction::getPostedOn));
+    edges.sort(java.util.Comparator.comparing(edge -> debitDates.get(edge.debitId())));
     List<ExactCandidate> result = new ArrayList<>();
     for (Edge edge : edges) {
       if (debitDegree.get(edge.debitId()) != 1) {

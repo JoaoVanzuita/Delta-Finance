@@ -88,7 +88,15 @@ public class InvoiceGenerationService {
             userId, cardAccountId);
     Set<UUID> transferCategoryIds = paymentClassifier.transferCategoryIds(userId);
     int created = 0;
-    for (Transaction transaction : transactions) {
+    // Pagamentos por último e em ordem cronológica: cada um precisa ver as compras e os anteriores.
+    List<Transaction> ordered =
+        transactions.stream()
+            .sorted(
+                java.util.Comparator.<Transaction, Boolean>comparing(
+                        t -> paymentClassifier.isCardPayment(t, transferCategoryIds))
+                    .thenComparing(Transaction::getPostedOn))
+            .toList();
+    for (Transaction transaction : ordered) {
       boolean payment = paymentClassifier.isCardPayment(transaction, transferCategoryIds);
       if (!(payment ? paymentReconciler.isEffective(transaction) : countsOnInvoice(transaction))
           || !mirrorsInvoice(transaction.getType())) {

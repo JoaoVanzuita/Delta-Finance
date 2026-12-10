@@ -185,6 +185,72 @@ class CardPendingReconciliationIT extends PostgresTestBase {
     assertThat(paidInvoices()).isEqualTo(1);
   }
 
+  @Test
+  void pagamentoAntecipadoQuitaCicloCorrente() throws Exception {
+    nubankProfile();
+    purchase("tx-c1", "65.00", "2026-03-20");
+    purchase("tx-c2", "100.00", "2026-03-20");
+    purchase("tx-c3", "90.00", "2026-04-01");
+    purchase("tx-c4", "90.00", "2026-04-13");
+    purchase("tx-c5", "28.60", "2026-05-14");
+    pairedPayment("p1", "165.00", "2026-03-28");
+    pairedPayment("p2", "90.00", "2026-04-05");
+    pairedPayment("p3", "90.00", "2026-05-04");
+    pairedPayment("p4", "28.60", "2026-05-16");
+    sync();
+
+    for (String closing : new String[] {"2026-04-12", "2026-05-12", "2026-06-12"}) {
+      assertThat(invoiceFor(closing).path("status").asString()).as(closing).isEqualTo("PAID");
+    }
+    for (JsonNode invoice : invoices().path("items")) {
+      if ("2026-03-12".equals(invoice.path("closingDate").asString())) {
+        assertThat(invoice.path("paymentsTotal").asString()).isEqualTo("0.00");
+      }
+    }
+  }
+
+  @Test
+  void pagamentoAposFechamentoQuitaFaturaAnterior() throws Exception {
+    nubankProfile();
+    purchase("tx-c6", "3.00", "2026-06-19");
+    pairedPayment("p5", "3.00", "2026-07-16");
+    sync();
+
+    assertThat(invoiceFor("2026-07-12").path("status").asString()).isEqualTo("PAID");
+  }
+
+  @Test
+  void pagamentoMaiorQueFaturaAnteriorGeraCredito() throws Exception {
+    nubankProfile();
+    purchase("tx-c7", "100.00", "2026-06-19");
+    pairedPayment("p6", "150.00", "2026-07-16");
+    sync();
+
+    assertThat(invoiceFor("2026-07-12").path("status").asString()).isEqualTo("PAID");
+    // O excedente abate a fatura seguinte (a da compra pendente do setUp), sem sumir.
+    java.math.BigDecimal applied = java.math.BigDecimal.ZERO;
+    for (JsonNode invoice : invoices().path("items")) {
+      applied = applied.add(new java.math.BigDecimal(invoice.path("appliedCredit").asString()));
+    }
+    assertThat(applied).isEqualByComparingTo("50.00");
+  }
+
+  private void nubankProfile() throws Exception {
+    PLUGGY.addAccount(
+        ITEM, new AccountFixture("acc-cc", "BANK", "CHECKING_ACCOUNT", "Conta", "1000.00", null));
+    alice
+        .put("/api/v1/cards/" + cardId + "/profile", Map.of("closingDay", 12, "dueDay", 19))
+        .andExpect(status().isOk());
+  }
+
+  private void pairedPayment(String id, String amount, String date) {
+    payment(id, "Pagamento recebido", "-" + amount, date, "POSTED");
+    PLUGGY.addTransaction(
+        "acc-cc",
+        new TransactionFixture(
+            "deb-" + id, "acc-cc", "Pagamento de fatura", "-" + amount, date, "POSTED", null));
+  }
+
   private void purchase(String id, String amount, String date) {
     PLUGGY.addTransaction(
         CARD, new TransactionFixture(id, CARD, "Compra " + id, amount, date, "POSTED", null));

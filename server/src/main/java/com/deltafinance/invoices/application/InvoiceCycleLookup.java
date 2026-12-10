@@ -31,14 +31,17 @@ class InvoiceCycleLookup {
   private final CardPaymentClassifier paymentClassifier;
   private final CryptoService cryptoService;
   private final BillInvoiceResolver billResolver;
+  private final InvoiceBalanceService balanceService;
 
   InvoiceCycleLookup(
       InvoiceRepository invoiceRepository,
       CardCycleService cardCycleService,
       CardPaymentClassifier paymentClassifier,
       CryptoService cryptoService,
-      BillInvoiceResolver billResolver) {
+      BillInvoiceResolver billResolver,
+      InvoiceBalanceService balanceService) {
     this.billResolver = billResolver;
+    this.balanceService = balanceService;
     this.invoiceRepository = invoiceRepository;
     this.cardCycleService = cardCycleService;
     this.paymentClassifier = paymentClassifier;
@@ -68,7 +71,9 @@ class InvoiceCycleLookup {
           invoiceForCycle(
               userId, cardAccountId, cardCycleService.cycleForBillMonth(profile, targetMonth));
       // Fatura paga é histórica; uma transação atrasada não pode reescrevê-la.
-      if (target.getStatus() != InvoiceStatus.PAID) {
+      if (cardPayment
+          ? balanceService.hasOutstanding(userId, target)
+          : target.getStatus() != InvoiceStatus.PAID) {
         return target;
       }
     }
@@ -80,8 +85,13 @@ class InvoiceCycleLookup {
       CardCycleService.CardCycle previous =
           cardCycleService.cycleFor(profile, nominal.cycleStart().minusDays(1));
       Invoice target = invoiceForCycle(userId, cardAccountId, previous);
-      if (target.getStatus() != InvoiceStatus.PAID) {
+      if (balanceService.hasOutstanding(userId, target)) {
         return target;
+      }
+      // Nada a quitar na anterior: é pagamento antecipado do ciclo da própria data.
+      Invoice current = invoiceForCycle(userId, cardAccountId, nominal);
+      if (current.getStatus() != InvoiceStatus.PAID) {
+        return current;
       }
     }
     return invoiceForDate(userId, cardAccountId, transaction.getPostedOn());

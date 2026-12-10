@@ -345,7 +345,8 @@ class InternalMatchIT extends PostgresTestBase {
                 .getContentAsString());
     JsonNode invoice = null;
     for (JsonNode candidate : invoices.path("items")) {
-      if ("2026-09-06".equals(candidate.path("cycleStart").asString())) {
+      // Sem saldo na fatura anterior, o pagamento antecipa o ciclo da própria data.
+      if ("2026-10-06".equals(candidate.path("cycleStart").asString())) {
         invoice = candidate;
       }
     }

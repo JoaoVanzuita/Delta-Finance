@@ -207,6 +207,17 @@ public class InvoiceBalanceService {
   }
 
   @Transactional
+  /** Saldo a quitar calculado na hora: durante a sincronização os totais gravados atrasam. */
+  boolean hasOutstanding(UUID userId, Invoice invoice) {
+    if (invoice.getStatus() == InvoiceStatus.PAID) {
+      return false;
+    }
+    List<InvoiceItem> items =
+        itemRepository.findByUserIdAndInvoiceIdAndRemovedAtIsNullOrderByOccurredOnAscCreatedAtAsc(
+            userId, invoice.getId());
+    return totals(items).total().compareTo(paymentsTotal(userId, invoice.getId())) > 0;
+  }
+
   public void recalculateInvoice(UUID userId, UUID invoiceId) {
     Invoice invoice =
         invoiceRepository.findByIdAndUserId(invoiceId, userId).orElseThrow(NotFoundException::new);
