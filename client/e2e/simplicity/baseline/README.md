@@ -69,3 +69,24 @@ SIMPLICITY_OUT=029-inicio.json npm run simplicity:measure   # grava uma mediçã
 ```
 
 Usa `playwright.simplicity.config.ts` (build + preview na porta 4173) e fica fora de `npm run test:e2e`.
+
+## Medição final (035 — Limpeza)
+
+Arquivo: `035-final.json`. Mesma régua, mesma fixture.
+
+| Destino       | Números na dobra | Palavras na dobra      | Palavras na página | Controles | Y do 1º valor | Caixa alta |
+| ------------- | ---------------- | ---------------------- | ------------------ | --------- | ------------- | ---------- |
+| Início        | 9 (meta ≤9)      | 51 (≤55)               | 65                 | 26        | 158 (≤160)    | 0          |
+| Extrato       | 13               | 75 (≤70, não atingida) | 143                | 25        | 110           | 0          |
+| Planejar      | 11               | 56                     | 85                 | 24        | 166 (≤170)    | 0          |
+| Metas         | 13               | 65                     | 85                 | 24        | 166           | 0          |
+| Contas        | 9                | 55                     | 67                 | 17        | 126           | 0          |
+| Cartão        | 8                | 67                     | 199                | 22        | 390           | 4          |
+| Contas fixas  | 4                | 50                     | 55                 | 18        | 666           | 0          |
+| Investimentos | 10               | 48                     | 52                 | 15        | 240           | 0          |
+| Patrimônio    | 9                | 52                     | 67                 | 17        | 126           | 0          |
+| Configurações | 0                | 44                     | 48                 | 13        | sem valor     | 1          |
+
+Ajustes da 035: o texto só para leitor de tela do anúncio ao vivo do Início e do cabeçalho do mês passou a aparecer apenas depois de uma mudança (antes contava 4 números e 14 palavras logo na carga); o contador de ação da navegação virou `aria-label`; fatura vencida mostra a data em vez da contagem de dias; o total por dia saiu do Extrato; o cabeçalho do mês e o herói ficaram mais compactos.
+
+**Meta não atingida: palavras na dobra do Extrato (75 contra 70).** A régua conta o texto só para leitor de tela de cada valor ("R$ 99,90" = 2 palavras), e a dobra do Extrato é ocupada por lançamentos, que são o conteúdo da tela: cada linha custa cerca de 8 palavras (descrição, conta e valor). Chegar a 70 exigiria esconder lançamentos ou tirar o valor por extenso do leitor de tela, o que piora a acessibilidade. Mantemos 75 (89 antes da 035).

@@ -24,9 +24,7 @@ async function installEmptyStub(page: Page, pendingInternalMatches = 0): Promise
     if (path === '/categories') return json({ items: [] })
     if (path === '/cards/overview') {
       return json({
-        totalOutstanding: '0.00',
         totalLimit: '0.00',
-        totalUsed: '0.00',
         nextDueDate: null,
         items: [],
       })

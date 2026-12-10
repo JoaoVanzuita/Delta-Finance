@@ -121,9 +121,7 @@ async function installStub(page: Page) {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          totalOutstanding: '0.00',
           totalLimit: '0.00',
-          totalUsed: '0.00',
           nextDueDate: null,
           items: [],
         }),

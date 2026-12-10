@@ -50,6 +50,7 @@ function BottomNavigation({
           to={navigationHref(item.to, location.pathname, location.search)}
           aria-current={active ? 'page' : undefined}
           title={item.label}
+          aria-label={count > 0 ? `${item.label}, ação necessária: ${count}` : undefined}
           className={cn(
             'flex min-h-14 flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-center',
             'text-[0.625rem] font-semibold leading-tight whitespace-nowrap',
@@ -66,7 +67,6 @@ function BottomNavigation({
             ) : null}
           </span>
           <span>{item.label}</span>
-          {count > 0 ? <span className="sr-only">Ação necessária: {count}</span> : null}
         </Link>
       </li>
     )

@@ -135,7 +135,6 @@ export function ExtratoList({
         <ListSection
           key={section.date}
           title={dayTitle(section.date)}
-          total={<Money value={section.total} />}
           variant="group"
           headingLevel={2}
         >

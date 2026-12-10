@@ -1,0 +1,131 @@
+{
+  "generatedAt": "2026-12-10T13:28:26.269Z",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "theme": "light",
+  "dataSource": "fixtures:e2e/mocks/db.ts (seedDb)",
+  "routes": [
+    {
+      "id": "inicio",
+      "name": "Início",
+      "route": "/dashboard",
+      "finalPath": "/dashboard",
+      "numbersInFold": 9,
+      "wordsInFold": 51,
+      "wordsTotal": 65,
+      "controls": 26,
+      "firstDataY": 158,
+      "uppercaseLabels": 0
+    },
+    {
+      "id": "transacoes",
+      "name": "Transações",
+      "route": "/transactions",
+      "finalPath": "/transactions",
+      "numbersInFold": 13,
+      "wordsInFold": 75,
+      "wordsTotal": 143,
+      "controls": 25,
+      "firstDataY": 110,
+      "uppercaseLabels": 0
+    },
+    {
+      "id": "contas",
+      "name": "Contas e cartões",
+      "route": "/accounts",
+      "finalPath": "/wealth",
+      "numbersInFold": 9,
+      "wordsInFold": 55,
+      "wordsTotal": 67,
+      "controls": 17,
+      "firstDataY": 126,
+      "uppercaseLabels": 0
+    },
+    {
+      "id": "cartao",
+      "name": "Detalhe do cartão",
+      "route": "/cards/acc-card?month=2026-11&invoiceId=inv-open",
+      "finalPath": "/cards/acc-card?month=2026-11&invoiceId=inv-open",
+      "numbersInFold": 8,
+      "wordsInFold": 67,
+      "wordsTotal": 199,
+      "controls": 22,
+      "firstDataY": 390,
+      "uppercaseLabels": 4
+    },
+    {
+      "id": "orcamento",
+      "name": "Orçamento",
+      "route": "/budgets",
+      "finalPath": "/budgets",
+      "numbersInFold": 11,
+      "wordsInFold": 56,
+      "wordsTotal": 85,
+      "controls": 24,
+      "firstDataY": 166,
+      "uppercaseLabels": 0
+    },
+    {
+      "id": "contas-fixas",
+      "name": "Contas fixas",
+      "route": "/recurring",
+      "finalPath": "/recurring",
+      "numbersInFold": 4,
+      "wordsInFold": 50,
+      "wordsTotal": 55,
+      "controls": 18,
+      "firstDataY": 666,
+      "uppercaseLabels": 0
+    },
+    {
+      "id": "metas",
+      "name": "Metas",
+      "route": "/goals",
+      "finalPath": "/budgets",
+      "numbersInFold": 13,
+      "wordsInFold": 65,
+      "wordsTotal": 85,
+      "controls": 24,
+      "firstDataY": 166,
+      "uppercaseLabels": 0
+    },
+    {
+      "id": "investimentos",
+      "name": "Investimentos",
+      "route": "/investments",
+      "finalPath": "/investments",
+      "numbersInFold": 10,
+      "wordsInFold": 48,
+      "wordsTotal": 52,
+      "controls": 15,
+      "firstDataY": 240,
+      "uppercaseLabels": 0
+    },
+    {
+      "id": "patrimonio",
+      "name": "Patrimônio",
+      "route": "/wealth",
+      "finalPath": "/wealth",
+      "numbersInFold": 9,
+      "wordsInFold": 52,
+      "wordsTotal": 67,
+      "controls": 17,
+      "firstDataY": 126,
+      "uppercaseLabels": 0
+    },
+    {
+      "id": "configuracoes",
+      "name": "Configurações",
+      "route": "/settings",
+      "finalPath": "/settings",
+      "numbersInFold": 0,
+      "wordsInFold": 44,
+      "wordsTotal": 48,
+      "controls": 13,
+      "firstDataY": null,
+      "uppercaseLabels": 1
+    }
+  ]
+}

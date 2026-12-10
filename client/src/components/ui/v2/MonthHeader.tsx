@@ -44,6 +44,10 @@ export function MonthHeader({
   const [open, setOpen] = useState(false)
   const startX = useRef<number | null>(null)
   const label = formatCivilMonth(month)
+  // O mês inicial já está no título; só mudanças são anunciadas.
+  const [initialMonth] = useState(month)
+  const [changed, setChanged] = useState(false)
+  if (!changed && month !== initialMonth) setChanged(true)
   const canPrev = month > FIRST_MONTH
   const canNext = month < LAST_MONTH
 
@@ -61,7 +65,7 @@ export function MonthHeader({
 
   return (
     <header
-      className={cn('flex items-center justify-between pb-1.5 pl-2 pr-4 pt-3.5', className)}
+      className={cn('flex items-center justify-between pb-0.5 pl-2 pr-4 pt-2', className)}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
       onPointerCancel={() => {
@@ -99,7 +103,7 @@ export function MonthHeader({
           <ChevronRight aria-hidden="true" className="size-5" />
         </button>
         <span className="sr-only" role="status">
-          {label}
+          {changed ? label : ''}
         </span>
       </div>
       {trailing ? <div className="flex items-center gap-2">{trailing}</div> : null}
