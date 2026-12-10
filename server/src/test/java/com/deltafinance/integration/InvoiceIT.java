@@ -1,11 +1,14 @@
 package com.deltafinance.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.deltafinance.connections.application.SyncJobService;
 import com.deltafinance.integrations.infrastructure.PluggyRateLimiter;
+import com.deltafinance.invoices.application.CardPaymentEligibility;
 import com.deltafinance.support.AuthTestClient;
 import com.deltafinance.support.PluggyStub;
 import com.deltafinance.support.PluggyStub.AccountFixture;
@@ -13,6 +16,8 @@ import com.deltafinance.support.PluggyStub.BillFixture;
 import com.deltafinance.support.PluggyStub.BillPaymentFixture;
 import com.deltafinance.support.PluggyStub.TransactionFixture;
 import com.deltafinance.support.PostgresTestBase;
+import com.deltafinance.transactions.domain.Transaction;
+import com.deltafinance.transactions.domain.TransactionStatus;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,6 +34,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -73,6 +79,8 @@ class InvoiceIT extends PostgresTestBase {
     PLUGGY.stop();
   }
 
+  @MockitoBean private CardPaymentEligibility cardPaymentEligibility;
+
   @Autowired private MockMvc mockMvc;
   @Autowired private JsonMapper jsonMapper;
   @Autowired private SyncJobService syncJobService;
@@ -86,6 +94,11 @@ class InvoiceIT extends PostgresTestBase {
 
   @BeforeEach
   void setUp() throws Exception {
+    // Estes cenários tratam da atribuição; a elegibilidade é coberta em
+    // CardPendingReconciliationIT.
+    when(cardPaymentEligibility.isEligible(any(), any()))
+        .thenAnswer(
+            call -> call.<Transaction>getArgument(1).getStatus() != TransactionStatus.PENDING);
     cleanIdentityData();
     PLUGGY.reset();
     rateLimiter.reset();

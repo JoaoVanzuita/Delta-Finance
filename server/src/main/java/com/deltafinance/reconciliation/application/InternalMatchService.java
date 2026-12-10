@@ -583,6 +583,13 @@ public class InternalMatchService {
                 Math.abs(ChronoUnit.DAYS.between(debit.getPostedOn(), target.dueDate()))));
       }
     }
+    // O crédito importado e o total fechado descrevem o mesmo pagamento: o crédito prevalece.
+    Set<UUID> debitsWithCredit =
+        edges.stream()
+            .filter(edge -> edge.creditId() != null)
+            .map(Edge::debitId)
+            .collect(java.util.stream.Collectors.toSet());
+    edges.removeIf(edge -> edge.creditId() == null && debitsWithCredit.contains(edge.debitId()));
     Map<UUID, Integer> debitDegree = new HashMap<>();
     Map<UUID, Integer> creditDegree = new HashMap<>();
     Map<UUID, Integer> invoiceDegree = new HashMap<>();

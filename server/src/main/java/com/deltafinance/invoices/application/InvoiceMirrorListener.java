@@ -104,9 +104,7 @@ public class InvoiceMirrorListener {
       return;
     }
     if (generationService.isCardPaymentTransaction(event.userId(), transaction)) {
-      if (isEffective(transaction)) {
-        generationService.ensureInvoiceForTransaction(event.userId(), transaction);
-      }
+      generationService.ensureInvoiceForTransaction(event.userId(), transaction);
       return;
     }
     List<InvoiceItem> related = relatedItems(event.userId(), event.transactionId());
@@ -132,7 +130,7 @@ public class InvoiceMirrorListener {
   }
 
   private void syncPaymentStatus(UUID userId, Transaction transaction, InvoicePayment payment) {
-    if (isEffective(transaction)) {
+    if (paymentReconciler.isEffective(transaction)) {
       // Uma duplicata PENDING/POSTED pode ter revertido o pagamento antes; ao voltar a valer,
       // confirma novamente e mantém o vínculo canônico.
       boolean statusChanged = payment.getStatus() != InvoicePaymentStatus.CONFIRMED;

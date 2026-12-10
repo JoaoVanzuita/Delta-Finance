@@ -29,16 +29,25 @@ public class InvoicePaymentMatchListener {
   private final InvoiceRepository invoiceRepository;
   private final TransactionRepository transactionRepository;
   private final EncryptedValueReader encryptedValueReader;
+  private final InvoiceGenerationService generationService;
+  private final CardPaymentEligibility eligibility;
+  private final InvoiceBalanceService balanceService;
 
   public InvoicePaymentMatchListener(
       InvoicePaymentRepository paymentRepository,
       InvoiceRepository invoiceRepository,
       TransactionRepository transactionRepository,
-      EncryptedValueReader encryptedValueReader) {
+      EncryptedValueReader encryptedValueReader,
+      InvoiceGenerationService generationService,
+      CardPaymentEligibility eligibility,
+      InvoiceBalanceService balanceService) {
     this.paymentRepository = paymentRepository;
     this.invoiceRepository = invoiceRepository;
     this.transactionRepository = transactionRepository;
     this.encryptedValueReader = encryptedValueReader;
+    this.generationService = generationService;
+    this.eligibility = eligibility;
+    this.balanceService = balanceService;
   }
 
   @EventListener
@@ -49,6 +58,7 @@ public class InvoicePaymentMatchListener {
       return;
     }
     // O crédito é o pagamento no cartão; o débito é a saída bancária.
+    ensureCardPayment(event.userId(), event.creditTransactionId());
     attribute(event.userId(), event.creditTransactionId(), event.debitTransactionId());
   }
 
@@ -56,6 +66,9 @@ public class InvoicePaymentMatchListener {
   @Transactional
   public void onUndone(InternalMatchUndoneEvent event) {
     if (event.creditTransactionId() == null) {
+      return;
+    }
+    if (reverseIfNoLongerEligible(event.userId(), event.creditTransactionId())) {
       return;
     }
     Transaction bank =
@@ -80,6 +93,36 @@ public class InvoicePaymentMatchListener {
       payment.updatePaymentAccountId(invoice.getCardAccountId());
       paymentRepository.save(payment);
     }
+  }
+
+  private void ensureCardPayment(UUID userId, UUID creditTransactionId) {
+    transactionRepository
+        .findByIdAndUserId(creditTransactionId, userId)
+        .filter(credit -> generationService.isCardPaymentTransaction(userId, credit))
+        .ifPresent(credit -> generationService.ensureInvoiceForTransaction(userId, credit));
+  }
+
+  /** Sem o par, o pagamento importado deixa de quitar a fatura; o registro vira histórico. */
+  private boolean reverseIfNoLongerEligible(UUID userId, UUID creditTransactionId) {
+    InvoicePayment payment =
+        paymentRepository
+            .findByUserIdAndSourceTransactionId(userId, creditTransactionId)
+            .orElse(null);
+    Transaction credit =
+        transactionRepository.findByIdAndUserId(creditTransactionId, userId).orElse(null);
+    if (payment == null || credit == null || eligibility.isEligible(userId, credit)) {
+      return false;
+    }
+    Invoice invoice =
+        invoiceRepository.findByIdAndUserId(payment.getInvoiceId(), userId).orElse(null);
+    if (invoice == null) {
+      return false;
+    }
+    payment.updatePaymentAccountId(invoice.getCardAccountId());
+    payment.reverse();
+    paymentRepository.save(payment);
+    balanceService.recalculateCard(userId, invoice.getCardAccountId());
+    return true;
   }
 
   private void attribute(UUID userId, UUID paymentTransactionId, UUID payingTransactionId) {

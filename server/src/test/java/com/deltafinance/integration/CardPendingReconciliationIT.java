@@ -10,6 +10,7 @@ import com.deltafinance.support.PluggyStub;
 import com.deltafinance.support.PluggyStub.AccountFixture;
 import com.deltafinance.support.PluggyStub.TransactionFixture;
 import com.deltafinance.support.PostgresTestBase;
+import java.time.LocalDate;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -114,6 +115,124 @@ class CardPendingReconciliationIT extends PostgresTestBase {
     JsonNode transaction = transaction();
     assertThat(transaction.path("status").asString()).isEqualTo("POSTED");
     assertThat(invoiceTotal()).isEqualByComparingTo("100.00");
+  }
+
+  @Test
+  void pagamentoPostadoSemParNaoQuitaFatura() throws Exception {
+    purchase("tx-compra", "166.10", "2026-09-03");
+    payment("tx-pag", "Pagamento recebido", "-6154.29", "2026-09-10", "POSTED");
+    sync();
+
+    assertThat(invoiceFor("2026-09-05").path("paymentsTotal").asString()).isEqualTo("0.00");
+    assertThat(creditBalance()).isEqualTo("0.00");
+  }
+
+  @Test
+  void pagamentoPostadoPareadoQuitaFatura() throws Exception {
+    PLUGGY.addAccount(
+        ITEM, new AccountFixture("acc-cc", "BANK", "CHECKING_ACCOUNT", "Conta", "1000.00", null));
+    purchase("tx-compra", "275.49", "2026-09-03");
+    payment("tx-pag", "Pagamento recebido", "-275.49", "2026-09-10", "POSTED");
+    PLUGGY.addTransaction(
+        "acc-cc",
+        new TransactionFixture(
+            "tx-debito",
+            "acc-cc",
+            "Pagamento de fatura cartao",
+            "-275.49",
+            "2026-09-10",
+            "POSTED",
+            null));
+    sync();
+
+    assertThat(invoiceFor("2026-09-05").path("status").asString()).isEqualTo("PAID");
+  }
+
+  @Test
+  void pendenteHaMaisDe5DiasQuitaSemPar() throws Exception {
+    LocalDate paidOn = LocalDate.now().minusDays(30);
+    purchase("tx-compra", "372.66", paidOn.minusMonths(1).toString());
+    payment("tx-pag", "PAGAMENTO-BOLETO BANCARIO", "-372.66", paidOn.toString(), "PENDING");
+    sync();
+
+    assertThat(paidInvoices()).isEqualTo(1);
+  }
+
+  @Test
+  void pendenteRecenteSemParNaoQuita() throws Exception {
+    LocalDate paidOn = LocalDate.now().minusDays(3);
+    purchase("tx-compra", "372.66", paidOn.minusMonths(1).toString());
+    payment("tx-pag", "PAGAMENTO-BOLETO BANCARIO", "-372.66", paidOn.toString(), "PENDING");
+    sync();
+
+    assertThat(paidInvoices()).isZero();
+  }
+
+  @Test
+  void pendenteQueViraPostadoNaoDuplicaPagamento() throws Exception {
+    LocalDate paidOn = LocalDate.now().minusDays(30);
+    purchase("tx-compra", "372.66", paidOn.minusMonths(1).toString());
+    payment("tx-pag", "PAGAMENTO-BOLETO BANCARIO", "-372.66", paidOn.toString(), "PENDING");
+    sync();
+    PLUGGY.updateTransactionStatus(CARD, "tx-pag", "POSTED");
+    sync();
+
+    int payments = 0;
+    for (JsonNode invoice : invoices().path("items")) {
+      payments += get("/api/v1/invoices/" + invoice.path("id").asString()).path("payments").size();
+    }
+    assertThat(payments).isEqualTo(1);
+    assertThat(paidInvoices()).isEqualTo(1);
+  }
+
+  private void purchase(String id, String amount, String date) {
+    PLUGGY.addTransaction(
+        CARD, new TransactionFixture(id, CARD, "Compra " + id, amount, date, "POSTED", null));
+  }
+
+  private void payment(String id, String description, String amount, String date, String status) {
+    PLUGGY.addTransaction(
+        CARD,
+        new TransactionFixture(id, CARD, description, amount, date, status, "Credit card payment"));
+  }
+
+  private void sync() throws Exception {
+    alice
+        .post("/api/v1/connections/" + firstConnectionId() + "/sync", null)
+        .andExpect(status().isAccepted());
+    syncJobService.processNext("worker", "pending-card");
+  }
+
+  private JsonNode get(String url) throws Exception {
+    return json(
+        alice.get(url).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+  }
+
+  private JsonNode invoices() throws Exception {
+    return get("/api/v1/cards/" + cardId + "/invoices");
+  }
+
+  private JsonNode invoiceFor(String closingDate) throws Exception {
+    for (JsonNode invoice : invoices().path("items")) {
+      if (closingDate.equals(invoice.path("closingDate").asString())) {
+        return invoice;
+      }
+    }
+    throw new AssertionError("Fatura não encontrada: " + closingDate);
+  }
+
+  private long paidInvoices() throws Exception {
+    long paid = 0;
+    for (JsonNode invoice : invoices().path("items")) {
+      if ("PAID".equals(invoice.path("status").asString())) {
+        paid++;
+      }
+    }
+    return paid;
+  }
+
+  private String creditBalance() throws Exception {
+    return get("/api/v1/accounts/" + cardId).path("cardProfile").path("creditBalance").asString();
   }
 
   private JsonNode transaction() throws Exception {

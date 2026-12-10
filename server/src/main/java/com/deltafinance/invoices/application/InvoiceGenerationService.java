@@ -89,17 +89,16 @@ public class InvoiceGenerationService {
     Set<UUID> transferCategoryIds = paymentClassifier.transferCategoryIds(userId);
     int created = 0;
     for (Transaction transaction : transactions) {
-      if (!countsOnInvoice(transaction) || !mirrorsInvoice(transaction.getType())) {
+      boolean payment = paymentClassifier.isCardPayment(transaction, transferCategoryIds);
+      if (!(payment ? paymentReconciler.isEffective(transaction) : countsOnInvoice(transaction))
+          || !mirrorsInvoice(transaction.getType())) {
         continue;
       }
       if (!cardCycleService.currencyMatchesCard(transaction)) {
         // Moeda efetiva diferente da moeda do cartão: preserva a origem sem compor o ciclo.
         continue;
       }
-      if (paymentClassifier.isCardPayment(transaction, transferCategoryIds)) {
-        if (!isEffective(transaction)) {
-          continue;
-        }
+      if (payment) {
         if (paymentReconciler.ensureCardPayment(
             userId, cardAccountId, transaction, profile, transferCategoryIds)) {
           created++;
@@ -174,7 +173,10 @@ public class InvoiceGenerationService {
   }
 
   public InvoiceItem ensureInvoiceForTransaction(UUID userId, Transaction transaction) {
-    if (!countsOnInvoice(transaction) || !mirrorsInvoice(transaction.getType())) {
+    Set<UUID> transferCategoryIds = paymentClassifier.transferCategoryIds(userId);
+    boolean payment = paymentClassifier.isCardPayment(transaction, transferCategoryIds);
+    if (!(payment ? paymentReconciler.isEffective(transaction) : countsOnInvoice(transaction))
+        || !mirrorsInvoice(transaction.getType())) {
       return null;
     }
     if (!cardCycleService.currencyMatchesCard(transaction)) {
@@ -186,13 +188,10 @@ public class InvoiceGenerationService {
     if (profile == null) {
       return null;
     }
-    Set<UUID> transferCategoryIds = paymentClassifier.transferCategoryIds(userId);
-    if (paymentClassifier.isCardPayment(transaction, transferCategoryIds)) {
-      if (isEffective(transaction)) {
-        paymentReconciler.ensureCardPayment(
-            userId, transaction.getAccountId(), transaction, profile, transferCategoryIds);
-        balanceService.recalculateCard(userId, transaction.getAccountId());
-      }
+    if (payment) {
+      paymentReconciler.ensureCardPayment(
+          userId, transaction.getAccountId(), transaction, profile, transferCategoryIds);
+      balanceService.recalculateCard(userId, transaction.getAccountId());
       return null;
     }
     if (!itemRepository
@@ -220,6 +219,18 @@ public class InvoiceGenerationService {
   public boolean isCardPaymentTransaction(UUID userId, Transaction transaction) {
     return paymentClassifier.isCardPayment(
         transaction, paymentClassifier.transferCategoryIds(userId));
+  }
+
+  /** Reavalia pagamentos pendentes, que passam a valer com o tempo sem mudar na origem. */
+  @Transactional
+  public void ensurePendingPayments(UUID userId, UUID cardAccountId) {
+    Set<UUID> transferCategoryIds = paymentClassifier.transferCategoryIds(userId);
+    transactionRepository
+        .findByUserIdAndAccountIdOrderByPostedOnDescIdDesc(userId, cardAccountId)
+        .stream()
+        .filter(transaction -> transaction.getStatus() == TransactionStatus.PENDING)
+        .filter(transaction -> paymentClassifier.isCardPayment(transaction, transferCategoryIds))
+        .forEach(transaction -> ensureInvoiceForTransaction(userId, transaction));
   }
 
   private static boolean isEffective(Transaction transaction) {

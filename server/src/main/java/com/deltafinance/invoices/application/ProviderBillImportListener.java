@@ -19,8 +19,12 @@ public class ProviderBillImportListener {
 
   private final ProviderBillImportService importService;
 
-  public ProviderBillImportListener(ProviderBillImportService importService) {
+  private final InvoiceGenerationService generationService;
+
+  public ProviderBillImportListener(
+      ProviderBillImportService importService, InvoiceGenerationService generationService) {
     this.importService = importService;
+    this.generationService = generationService;
   }
 
   @EventListener
@@ -33,5 +37,6 @@ public class ProviderBillImportListener {
           event.cardAccountId(),
           exception.getClass().getSimpleName());
     }
+    generationService.ensurePendingPayments(event.userId(), event.cardAccountId());
   }
 }

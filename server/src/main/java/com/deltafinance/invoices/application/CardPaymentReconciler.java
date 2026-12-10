@@ -48,6 +48,7 @@ class CardPaymentReconciler {
   private final EncryptedValueReader encryptedValueReader;
   private final IndexHmacService hmacService;
   private final Clock clock;
+  private final CardPaymentEligibility eligibility;
 
   CardPaymentReconciler(
       InvoiceRepository invoiceRepository,
@@ -62,7 +63,8 @@ class CardPaymentReconciler {
       CryptoService cryptoService,
       EncryptedValueReader encryptedValueReader,
       IndexHmacService hmacService,
-      Clock clock) {
+      Clock clock,
+      CardPaymentEligibility eligibility) {
     this.invoiceRepository = invoiceRepository;
     this.itemRepository = itemRepository;
     this.paymentRepository = paymentRepository;
@@ -76,6 +78,7 @@ class CardPaymentReconciler {
     this.encryptedValueReader = encryptedValueReader;
     this.hmacService = hmacService;
     this.clock = clock;
+    this.eligibility = eligibility;
   }
 
   boolean ensureCardPayment(
@@ -109,6 +112,12 @@ class CardPaymentReconciler {
         paymentRepository.save(existing);
         changed = true;
       }
+      if (existing.getStatus() == InvoicePaymentStatus.REVERSED
+          && eligibility.isEligible(userId, transaction)) {
+        existing.confirm();
+        paymentRepository.save(existing);
+        changed = true;
+      }
       if (!existing.getInvoiceId().equals(transaction.getInvoiceId())) {
         transaction.setInvoiceId(existing.getInvoiceId());
         transactionRepository.save(transaction);
@@ -123,6 +132,9 @@ class CardPaymentReconciler {
       return changed;
     }
 
+    if (!eligibility.isEligible(userId, transaction)) {
+      return changed;
+    }
     Invoice invoice =
         invoiceLookup.invoiceForTransaction(
             userId, cardAccountId, transaction, profile, transferCategoryIds);
@@ -403,10 +415,15 @@ class CardPaymentReconciler {
         .orElse("");
   }
 
-  private static boolean isEffective(Transaction transaction) {
-    return (transaction.getStatus() == TransactionStatus.POSTED
-            || transaction.getStatus() == TransactionStatus.RECONCILED)
-        && transaction.getReconciliationState()
-            != com.deltafinance.transactions.domain.ReconciliationState.SOURCE_REMOVED;
+  /** Origem que sustenta um pagamento: efetivada, ou pendente que já é elegível. */
+  boolean isEffective(Transaction transaction) {
+    if (transaction.getReconciliationState()
+        == com.deltafinance.transactions.domain.ReconciliationState.SOURCE_REMOVED) {
+      return false;
+    }
+    return transaction.getStatus() == TransactionStatus.POSTED
+        || transaction.getStatus() == TransactionStatus.RECONCILED
+        || (transaction.getStatus() == TransactionStatus.PENDING
+            && eligibility.isEligible(transaction.getUserId(), transaction));
   }
 }
