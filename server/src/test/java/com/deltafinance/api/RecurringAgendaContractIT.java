@@ -142,14 +142,12 @@ class RecurringAgendaContractIT extends RecurringTestBase {
 
   @Test
   void horizonteFixoAteOFimDoProximoMesEPutObsoletoIgnorado() throws Exception {
-    JsonNode initial = ok(alice.get(BASE + "/settings"));
-    assertThat(initial.path("today").asString()).isEqualTo("2027-05-04");
-    assertThat(initial.path("endsOn").asString()).isEqualTo("2027-06-30");
-    assertThat(initial.path("horizonDays").asInt()).isEqualTo(58);
-    long version = initial.path("version").asLong();
-    JsonNode ignored =
-        ok(alice.put(BASE + "/settings", Map.of("horizonDays", 1, "expectedVersion", version)));
-    assertThat(ignored.path("endsOn").asString()).isEqualTo("2027-06-30");
+    // O horizonte é fixo (fim do próximo mês) e não há mais endpoint de configurações.
+    json(alice.get(BASE + "/settings"), 404);
+    json(alice.put(BASE + "/settings", Map.of("horizonDays", 1, "expectedVersion", 1)), 404);
+    String account = account(alice, "Conta horizonte");
+    JsonNode rule = expense(alice, "Horizonte", account, "2027-05-05", "10.00");
+    assertThat(rule.path("generatedThrough").asString()).isEqualTo("2027-06-30");
   }
 
   @Test

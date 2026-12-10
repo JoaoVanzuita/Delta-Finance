@@ -52,8 +52,7 @@ class RecurringLifecycleIT extends RecurringTestBase {
     assertOccurrence(ids.get("2027-04-05"), "OVERDUE", "100.00");
     assertOccurrence(ids.get("2027-05-05"), "MATCHED", "100.00");
     assertOccurrence(ids.get("2027-06-05"), "SKIPPED", "100.00");
-    assertThat(openDates("Curso"))
-        .containsExactly("2027-04-05", "2027-05-10", "2027-06-10", "2027-07-10");
+    assertThat(openDates("Curso")).containsExactly("2027-04-05", "2027-05-10", "2027-06-10");
     assertThat(detail(alice, ids.get("2027-05-05")).path("match").path("matchId"))
         .isEqualTo(matched.path("match").path("matchId"));
     // Desfazer a data fora da nova cadência não a devolve à agenda.
@@ -85,8 +84,8 @@ class RecurringLifecycleIT extends RecurringTestBase {
     maintenance.run();
     JsonNode resumed = lifecycle(rule, "RESUME", 2);
     assertThat(resumed.path("nextExpectedOn").asString()).isEqualTo("2027-06-05");
-    // Janela [06/05, 03/08]: nada de 05/05, que caiu durante a pausa.
-    assertThat(openDates("Academia")).containsExactly("2027-06-05", "2027-07-05");
+    // Horizonte fixo até 30/06: nada de 05/05, que caiu durante a pausa.
+    assertThat(openDates("Academia")).containsExactly("2027-06-05");
     // A data materializada de abril mantém a identidade, fora de circulação.
     assertThat(count("select count(*) from recurring_occurrence where id = cast(? as uuid)", april))
         .isEqualTo(1);
