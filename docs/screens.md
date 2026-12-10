@@ -140,23 +140,14 @@
 
 ## Contas
 
-### Contas (`/accounts`)
+### Contas (`/accounts`) — adaptador
 
-- **Arquivo:** `features/accounts/pages/AccountsPage.tsx` · protegida.
-- **Propósito:** saldos de contas não-crédito, agrupados por instituição, com
-  total consolidado apenas de contas ativas em BRL e seção secundária para contas
-  inativas ou em outra moeda. O total do hero soma apenas `currentBalance`; saldos
-  reservados aparecem como informação separada.
-- **Componentes:** `AccountCard` (local) — apelido, tipo, origem, saldo atual,
-  total reservado quando houver, referência/data para conta manual, status,
-  atualização e links para detalhe e transações. `PageHeader`, `Card`, `Badge`,
-  `EmptyState`, `Skeleton`.
-- **Organização:** total no hero; grupos por instituição em “Contas em uso”;
-  “Outras contas” em disclosure, sem competir com o saldo principal. Contas com
-  reserva exibem o badge `Reserva` e a linha “Reservado: …” abaixo do saldo.
-- **API:** `accountsApi.accounts` → `GET /api/v1/accounts`.
-- **Estados:** skeleton; erro; vazio; aviso de moeda estrangeira; total ausente
-  quando não há conta elegível (nunca zero artificial).
+- **Desde a F33** não há tela própria: `/accounts` redireciona para `/wealth#contas`
+  (preservando busca e, se houver, a âncora, como `#cartoes`). A lista de contas é a
+  seção **Contas** de Patrimônio; cada linha abre a folha da conta (saldo, reserva,
+  últimos lançamentos e atalhos para o Extrato da conta e para o detalhe).
+- `features/accounts/pages/AccountsPage.tsx` permanece no repositório até a limpeza
+  (F35); não é roteado.
 - **Funcionalidades:** [Contas](features.md#7-contas-manuais-e-importadas),
   [Cartões](features.md#8-cartões-de-crédito).
 
@@ -208,20 +199,15 @@
 
 ## Cartões
 
-### Cartões (`/cards`)
+### Cartões (`/cards`) — adaptador
 
-- **Arquivo:** `features/cards/pages/CardsPage.tsx` · protegida.
-- **Propósito:** dívida total em BRL, limite, próximo vencimento e cartões
-  individuais com saldo devedor, limite, disponível, utilização e vencimento.
-- **Hierarquia:** hero de dívida; resumo sem recalcular utilização agregada;
-  cards compactos com a utilização informada por cartão.
-- **Multi-moeda:** cartões em outra moeda aparecem na moeda original e não entram
-  no total em BRL.
-- **Fatura:** “Fatura atual” somente quando `status=OPEN`; fechada/paga aparece
-  como “Última fatura”.
-- **API:** `GET /api/v1/cards/overview`.
-- **Estados:** skeleton; erro; vazio; ciclo não configurado; compras não alocadas;
-  fatura vencida.
+- **Desde a F33** `/cards` redireciona para `/wealth#cartoes`. A seção **Cartões**
+  de Patrimônio lista cada cartão ativo em BRL como passivo (fatura do mês, vencimento
+  ou “em atraso”); a linha abre a folha do cartão: fatura do mês com ‹ ›, itens e
+  limite disponível, só leitura (sem botão de pagar no cartão importado), com o
+  atalho “Abrir cartão” para a página mensal.
+- **API:** `GET /api/v1/cards/overview` (`invoiceSummary`, `availableLimit`,
+  `overdueAmount`) e `GET /api/v1/cards/{id}/invoices/by-month/{mês}`.
 - **Funcionalidade:** [Cartões](features.md#8-cartões-de-crédito).
 
 ### Detalhe do cartão (`/cards/:accountId`)
@@ -566,69 +552,36 @@ subrotas. A navegação global não inclui Configurações.
 ### Investimentos (`/investments`)
 
 - **Arquivo:** `features/investments/pages/InvestmentsPage.tsx` · protegida.
-- **Propósito:** acompanhar o rendimento e as posições importadas do provedor em
-  quatro abas preservadas em `?tab=`: `Rendimento` (padrão), `Resumo`, `Posições`
-  e `Proventos`. O mês civil é preservado em `?month=` e compartilhado com
-  Patrimônio. `?tab=contributions` da aba Aportes, removida na F21, cai em
-  `Rendimento`.
-- **Rendimento:** resumo do mês com ganho, taxa, referência pessoal e diferença
-  em p.p.; aplicado líquido, proventos, valorização e acumulado; filtro de classe;
-  barras mensais com tabela acessível equivalente; motivos de cobertura por mês;
-  formulário para salvar rótulo e taxa mensal; cobertura e frescor por conexão.
-  Mês em curso indica “até hoje” e a data de corte. A máscara de valores cobre o
-  resumo, o gráfico, a tabela e as descrições acessíveis.
-- **Resumo:** valor atual em destaque; proventos dos últimos 12 meses e posições
-  não disponíveis; posições ativas/encerradas/indisponíveis; alocação em donut por
-  classe, com detalhe das posições ao clicar na categoria; evolução mensal do valor
-  investido por classe; cobertura da importação por conexão. Resultado do
-  provedor e estimativa ficam no drawer da posição.
-- **Dados compartilhados:** `overview.coverage` é apresentado com estados
-  `AVAILABLE`, `NOT_SHARED`, `PENDING_AUTHORIZATION`, `UNKNOWN` e `ERROR`.
-  Ausência de posição não é tratada como saldo zero.
-- **Posições:** busca local por nome/código/ISIN, filtros de situação e classe,
-  cards compactos e carregamento progressivo. Detalhes e edição em drawer.
-- **Proventos:** total do período, gráfico mensal, agrupamento por ativo, lista de
-  lançamentos e cadastro/edição manual em drawer. Cada item indica a origem
-  “Instituição”, “Manual” ou “Conta de investimento”. O item de conta é somente
-  leitura e oferece “Abrir lançamento”; em Transações, “Voltar para
-  Investimentos” retorna à aba. Um manual próximo de um crédito de conta recebe o
-  selo “Possível duplicidade”, e o formulário avisa sem bloquear. A aba não tem
-  filtro de período; sem proventos, informa o intervalo consultado. O crédito de
-  conta que corresponde a um registro da instituição ou manual é exibido uma vez
-  só ([regra](../specs/010-proventos-conta-investimento/spec.md)).
-- **API:** `GET /api/v1/investments/overview`,
-  `GET /api/v1/investments/holdings`, `GET /api/v1/investments/history`,
-  `GET /api/v1/investments/income`,
-  `GET /api/v1/investments/returns?from&to&assetClass`,
-  `PUT /api/v1/investments/preferences`,
-  `GET /api/v1/investments/perimeter-suggestions`,
-  `PATCH /api/v1/investments/holdings/{id}/cost-basis`,
-  `PATCH /api/v1/investments/holdings/{id}/asset-class`,
-  `POST/PATCH/DELETE /api/v1/investments/income`.
-- **Estados:** skeleton; erro geral; erro por aba; sem posições; sem proventos;
-  cobertura indisponível; perímetro não configurado; referência antiga.
+- **Propósito (F33):** uma tela, sem abas. `MonthHeader`; herói **Rendimento do mês**
+  (R$ de `/investments/returns`, % no mês e valor investido); pergunta do perímetro
+  só quando há mais de uma candidata (R20); **posições por classe** em lista
+  (`ListSection` por classe com as posições ativas; sem donut); linha de
+  **proventos dos últimos 12 meses** que abre a lista (Drawer) com cadastro manual.
+- **Detalhe da posição** (`InvestmentHoldingDrawer`): resultado da instituição, resultado
+  estimado, custo informado e classificação. O resultado da instituição só aparece aqui.
+- **Fora da tela:** taxa de referência pessoal (Q8; `PUT /investments/preferences` e
+  `reference*` ficam `deprecated` até a F35), série mensal e tabela de rendimento,
+  alocação em donut, histórico por classe e cobertura técnica
+  (`InvestmentCoverage`, para Configurações na F34).
+- **Endereços antigos:** `?tab=income` abre a lista de proventos; as demais abas
+  (`returns`, `summary`, `positions`, `contributions`) apenas abrem a tela única.
+- **Estados:** skeleton; erro; sem posições (“Nenhuma posição ativa.”); sem proventos;
+  dados parciais no mês.
 - **Funcionalidade:** [Investimentos](features.md#14-investimentos).
 
 ### Componentes de investimentos
 
-- **`InvestmentSummary`**: valor atual, proventos e posições não disponíveis.
-  Resultado do provedor e estimativa aparecem no detalhe da posição.
-- **`InvestmentReturnSection`**: resumo do mês, decomposição, referência pessoal,
-  série mensal em barras, tabela acessível, acumulado e cobertura por motivo.
-- **`InvestmentPerimeterSuggestions`**: pergunta contextual com as contas
-  candidatas da conexão, confirmação explícita e nova tentativa em caso de falha.
-- **`InvestmentAllocation`**: donut por classe com total no centro, legenda
-  interativa e tabela acessível; percentuais vêm do backend. Cada classe abre o
-  `InvestmentClassDrawer` com as posições que compõem a fatia.
-- **`InvestmentClassDrawer`**: detalhe da classe com valor, participação,
-  posições ativas e acesso ao `InvestmentHoldingDrawer`.
-- **`InvestmentCoverage`**: cobertura e recursos por conexão, sem inventar dados.
-- **`InvestmentHoldings`** e **`InvestmentHoldingDrawer`**: cards compactos e
-  detalhes do provedor, resultado estimado e configuração de custo/classificação.
+- **`InvestmentPerimeterSuggestions`**: confirma sozinha a conta quando a conexão tem
+  exatamente uma candidata; com mais de uma (ou se a confirmação falhar) mostra uma
+  pergunta em linha.
+- **`InvestmentCoverage`**: cobertura e recursos por conexão. Fora da tela de
+  Investimentos; reaproveitável por Configurações (F34): `sources` e `connectionNames`.
+- **`InvestmentHoldingDrawer`**: detalhes do provedor, resultado estimado e
+  configuração de custo/classificação.
 - **`InvestmentIncomeChart`** e **`InvestmentIncomeSection`**: gráfico mensal,
   agrupamento por ativo, lista e ações (abrir lançamento ou editar manual).
-- **`InvestmentIncomeForm`**: provento manual em drawer, vinculado a uma posição,
-  com aviso quando já há crédito de conta próximo da data.
+- **`InvestmentIncomeForm`**: provento manual, vinculado a uma posição, com aviso
+  quando já há crédito de conta próximo da data.
 
 ---
 
@@ -637,32 +590,30 @@ subrotas. A navegação global não inclui Configurações.
 ### Patrimônio (`/wealth`)
 
 - **Arquivo:** `features/wealth/pages/WealthPage.tsx` · protegida.
-- **Propósito:** patrimônio líquido, ativos brutos, passivos, composição por
-  fonte e itens manuais.
-- **Hierarquia:** patrimônio líquido em destaque; ativos e passivos separados;
-  composição com gráficos por fonte; itens fora do cálculo com motivo.
-- **Regras:** cartões aparecem como passivos; itens excluídos não entram nos
-  totais; nenhuma soma entre moedas. Saldos reservados aparecem como fonte
-  `Saldo reservado` apenas quando o tratamento efetivo é `SEPARATE_ASSET`; com
-  `INCLUDED_IN_BALANCE` ficam só no detalhamento do saldo e com `UNKNOWN` não
-  somam. Reserva sem detalhe vira lacuna explícita, não zero.
-- **Composição:** ativos por fonte (conta, saldo reservado, investimento, ativo
-  manual) e passivos por fonte (cartão, passivo manual), com tabela acessível e
-  itens fora do cálculo com o motivo.
-- **Evolução:** gráfico mensal de ativos, passivos e patrimônio líquido, com
-  tabela acessível e sem coluna de detalhe: o registro não abre drawer. A série é
-  produzida pelo fechamento mensal, sem ação de registrar posição; mês sem
-  registro aparece como ausência com o último registro conhecido, nunca como
-  zero. Histórico começa no primeiro snapshot real; meses anteriores não são
-  reconstruídos.
-- **Itens manuais:** listados por natureza, com criação/edição em drawer e
-  exclusão com confirmação explícita.
+- **Propósito (F33):** o destino único de “quanto eu tenho”, sem abas. Herói
+  **Patrimônio líquido** (`HeroFigure`, com “ocultar valores”) e `Sparkbars` dos 12
+  últimos meses (snapshots do fechamento mensal; mês sem registro aparece como barra
+  mínima, nunca como valor inventado). Seções, cada uma com total e âncora:
+  - **Contas** (`#contas`): contas incluídas no patrimônio; a linha abre `AccountSheet`
+    (saldo, reserva que soma no patrimônio, últimos lançamentos, “Ver no Extrato”).
+    “Nova conta” leva a `/accounts/new`.
+  - **Investimentos** (`#investimentos`): total e, na cabeça da seção, o **rendimento do
+    mês** (R$ e %); leva a `/investments`.
+  - **Cartões** (`#cartoes`): passivo (fatura do mês e vencimento); a linha abre
+    `CardSheet` (fatura com ‹ ›, itens, disponível; só leitura).
+  - **Outros bens** (`#bens`): itens manuais (ativos e passivos), com criação/edição em
+    `Sheet` e exclusão com confirmação.
+- **Regras:** cartões são passivos; itens fora do cálculo não viram linha e a página
+  mostra apenas “Total parcial.”; nenhuma soma entre moedas. **Reserva (R19, Q6):**
+  o padrão é `SEPARATE_ASSET`, então a reserva soma no patrimônio sem pergunta na
+  interface; meses anteriores à mudança não são reescritos e a página avisa
+  “Meses antigos sem reservas.” quando há reserva.
+- **Layout:** `WealthLayout` não tem mais abas; em `/investments` mostra “Voltar para
+  Patrimônio”.
 - **API:** `GET /api/v1/wealth/overview`, `GET /api/v1/wealth/history`,
-  `GET /api/v1/wealth/manual-items`,
-  `POST/PATCH/DELETE /api/v1/wealth/manual-items[/{id}]`.
-- **Estados:** skeleton; erro; sem dados (`Sem dados suficientes`, não zero);
-  `COMPLETE`/`PARTIAL`/`ESTIMATED`; série vazia (“o primeiro registro é criado no
-  próximo fechamento mensal”); item manual vazio.
+  `GET /api/v1/wealth/manual-items`, `POST/PATCH/DELETE /api/v1/wealth/manual-items[/{id}]`,
+  `GET /api/v1/cards/overview`, `GET /api/v1/investments/returns`, `GET /api/v1/accounts/{id}`.
+- **Estados:** skeleton; erro; sem dados (não mostra zero); `PARTIAL`.
 - **Funcionalidade:** [Patrimônio](features.md#15-patrimônio).
 
 ---
@@ -793,7 +744,7 @@ o destino atual.
 | Início        | `/dashboard` | Início do mês: resultado, seis meses, atenção, gastos e cartões               | Início e relatórios                  |
 | Extrato       | `/transactions` | Lista, busca, filtros, “A confirmar” e lançamento rápido                  | Transações; Reconciliação; Ignorar nas análises; Tags |
 | Planejar      | `/budgets` | Seções Orçamento, Contas fixas (`/recurring`) e Metas (`/goals`)              | Orçamento mensal por categoria; Recorrência; Metas |
-| Patrimônio    | `/wealth` | Seções Patrimônio, Contas e cartões (`/accounts`, com o cartão abrindo em uma página mensal) e Investimentos (`/investments`) | Patrimônio; Contas; Cartões; Faturas; Investimentos |
+| Patrimônio    | `/wealth` | Uma página: herói, Contas, Investimentos (detalhe em `/investments`), Cartões e Outros bens; contas e cartões abrem em folha | Patrimônio; Contas; Cartões; Faturas; Investimentos |
 | Configurações | `/settings` | Instituições, Categorias e regras, Preferências, Privacidade e Conta, em âncoras | Índice das cinco seções administrativas |
 
 ### Telas com endereço próprio
@@ -823,7 +774,8 @@ o destino atual.
 | Endereço                     | Resolve para                                                                                                       |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `/reconciliation`            | `/transactions?toConfirm=true`                                                                                     |
-| `/cards`                     | `/accounts#cartoes`, preservando a busca                                                                           |
+| `/cards`                     | `/wealth#cartoes`, preservando a busca                                                                             |
+| `/accounts`                  | `/wealth#contas`, preservando a busca                                                                              |
 | `/cards/:accountId/invoices` | `/cards/:accountId?month=...`, preservando `tab`                                                                   |
 | `/invoices/:id`              | `/cards/:accountId?month=<vencimento>&invoiceId=...`, preservando `itemId`, `paymentId` e `returnTo` de `/budgets` |
 

@@ -826,6 +826,18 @@ inativa ou de outra natureza é rejeitada no PUT; a remoção aceita categoria p
 inativa ou com natureza alterada. O isolamento entre titulares usa
 `OwnershipGuard` e 404 indistinguível.
 
+**Patrimônio v2 (F33).** `/wealth` é o destino único, sem abas: herói do patrimônio líquido
+com 12 meses, seções Contas, Investimentos (rendimento do mês na cabeça), Cartões (passivo)
+e Outros bens; contas e cartões abrem em folha. `/accounts` e `/cards` redirecionam para a
+seção; `/investments` é uma tela sem abas (rendimento do mês em R$ e %, posições por classe,
+proventos dos últimos 12 meses). Q8: a taxa de referência pessoal saiu da interface, a
+migração V042 apagou os valores cifrados e a exportação deixou de incluí-los
+(`PUT /investments/preferences` e `reference*` ficam `deprecated` até a F35). R19/Q6: o
+padrão de `ReservedBalanceTreatment` das conexões é `SEPARATE_ASSET` (a V042 converte
+`UNKNOWN`; overrides de conta preservados), então a reserva soma no patrimônio; snapshots
+antigos não são reescritos ([ADR-0030](adr/0030-reserva-no-patrimonio-e-fim-da-taxa-de-referencia.md)).
+R20: o perímetro de investimento é confirmado sozinho quando há uma única candidata.
+
 **Planejar (F32).** `/budgets` reúne Orçamento, Contas fixas e Metas numa página.
 Contas fixas: horizonte fixo até o fim do próximo mês (sem preferência; o PUT de
 `/recurring/settings` é obsoleto), `status` PAID/DUE/OVERDUE e "não pagar este mês"
@@ -881,7 +893,7 @@ Componentes compartilhados que sustentam os módulos acima.
   Extrato, Planejar e Patrimônio — com “+” central na barra inferior do celular
   e “Novo” na lateral do desktop; Configurações, tema e “Ocultar valores” ficam
   no menu do avatar. Contas fixas e Metas são seções de Planejar; Contas e
-  cartões e Investimentos, de Patrimônio. Nenhuma URL deixou de existir.
+  cartões e Investimentos, de Patrimônio (F33: sem abas). Nenhuma URL deixou de existir.
 - **Performance** (`app/lazy-pages.ts`, `RootLayout`, `AuthenticatedLayout`):
   páginas de negócio carregadas sob demanda por rota, com fallback de esqueleto
   dentro dos layouts. O chunk principal passou a ficar abaixo do limite de aviso
