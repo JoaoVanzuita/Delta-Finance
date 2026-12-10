@@ -97,7 +97,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              'min-h-8 rounded-[8px] px-3 text-secondary transition-colors',
+              'min-h-11 rounded-[8px] px-3 text-secondary transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
               selected
                 ? 'bg-surface font-semibold text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]'

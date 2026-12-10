@@ -55,7 +55,7 @@ export function SyncPill({ status, label, description, onRefresh, className }: S
       aria-busy={status === 'syncing' || undefined}
       disabled={status === 'syncing'}
       onClick={onRefresh}
-      className={base}
+      className={cn(base, 'h-11')}
     >
       {content}
     </button>

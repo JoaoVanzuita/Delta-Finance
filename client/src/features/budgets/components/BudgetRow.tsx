@@ -49,7 +49,7 @@ export function BudgetRow({ group, month, onEditLimit }: BudgetRowProps) {
               type="button"
               onClick={() => onEditLimit(group)}
               aria-label={`Editar limite de ${group.categoryName}`}
-              className="-my-3 min-h-11 text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="-my-3 min-h-11 min-w-11 text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               {'/ '}
               <Money value={group.limit} bare hideCents tone="muted" />

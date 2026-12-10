@@ -652,20 +652,17 @@ export function TransactionsPage() {
 
 function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
-    <span
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={`Remover filtro ${label}`}
       className={cn(
-        'inline-flex min-h-9 items-center gap-1 rounded-pill bg-track py-1 pr-1 pl-3 text-secondary font-medium text-ink',
+        'inline-flex min-h-11 items-center gap-1 rounded-pill bg-track py-1 pr-3 pl-3 text-secondary font-medium text-ink',
+        'hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
       )}
     >
       {label}
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={`Remover filtro ${label}`}
-        className="inline-flex size-7 items-center justify-center rounded-pill text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-      >
-        <X aria-hidden="true" className="size-3.5" />
-      </button>
-    </span>
+      <X aria-hidden="true" className="size-3.5 text-ink-muted" />
+    </button>
   )
 }
