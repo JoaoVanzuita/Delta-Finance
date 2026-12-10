@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { ArrowDown, ArrowUp, Eye, EyeOff } from 'lucide-react'
 
 import { cn } from '@/lib/cn'
@@ -12,6 +13,8 @@ export interface HeroFlow {
   /** Rótulo lido por leitor de tela (`Entrou`, `Saiu`); não aparece na tela. */
   readonly label: string
   readonly value: string | number | null | undefined
+  /** Quando presente, o fluxo vira link (ex.: `Entrou` abre o Extrato só com entradas). */
+  readonly href?: string
 }
 
 export interface HeroFigureProps {
@@ -47,7 +50,7 @@ export function HeroFigure({
   const { hidden, toggle } = useValueVisibility()
 
   return (
-    <section aria-labelledby={captionId} className={cn('px-6 pb-2 pt-5', className)}>
+    <section aria-labelledby={captionId} className={cn('px-6 pb-2 pt-3', className)}>
       <div className="flex items-center justify-between">
         <span id={captionId} className="text-secondary text-ink-muted">
           {caption}
@@ -76,28 +79,42 @@ export function HeroFigure({
           {flows.map((flow) => (
             <li
               key={flow.kind + flow.label}
-              className={cn(
-                'flex items-center gap-1.5',
-                flow.kind === 'in' ? 'text-income' : 'text-ink',
-              )}
+              className={cn('flex items-center', flow.kind === 'in' ? 'text-income' : 'text-ink')}
             >
-              {flow.kind === 'in' ? (
-                <ArrowDown aria-hidden="true" className="size-4" strokeWidth={2.2} />
+              {flow.href ? (
+                <Link
+                  to={flow.href}
+                  className="-my-3 flex min-h-11 items-center rounded-pill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  <FlowFigure flow={flow} currency={currency} />
+                </Link>
               ) : (
-                <ArrowUp aria-hidden="true" className="size-4" strokeWidth={2.2} />
+                <FlowFigure flow={flow} currency={currency} />
               )}
-              <span className="sr-only">{flow.label}</span>
-              <Money
-                value={flow.value}
-                currency={currency}
-                bare
-                tone={flow.kind === 'in' ? 'income' : 'ink'}
-              />
             </li>
           ))}
         </ul>
       ) : null}
       {children ? <div className="mt-4">{children}</div> : null}
     </section>
+  )
+}
+
+function FlowFigure({ flow, currency }: { readonly flow: HeroFlow; readonly currency?: string }) {
+  return (
+    <>
+      {flow.kind === 'in' ? (
+        <ArrowDown aria-hidden="true" className="mr-1.5 size-4" strokeWidth={2.2} />
+      ) : (
+        <ArrowUp aria-hidden="true" className="mr-1.5 size-4" strokeWidth={2.2} />
+      )}
+      <span className="sr-only">{flow.label}</span>
+      <Money
+        value={flow.value}
+        currency={currency}
+        bare
+        tone={flow.kind === 'in' ? 'income' : 'ink'}
+      />
+    </>
   )
 }

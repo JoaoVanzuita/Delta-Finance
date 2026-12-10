@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 
 import { Skeleton } from '@/components/ui/skeleton'
+import { transactionsPath } from '@/lib/transaction-links'
 import { HeroFigure, MonthHeader, Money, Sparkbars } from '@/components/ui/v2'
 import type { SparkbarItem } from '@/components/ui/v2'
 import { dashboardApi, type DashboardBucket } from '@/features/dashboard/api'
@@ -210,7 +211,12 @@ function HomeContent() {
               value={expenseUnknown ? null : negate(summary.periodResult)}
               tone={deficit ? 'danger' : 'ink'}
               flows={[
-                { kind: 'in', label: 'Entrou', value: summary.income },
+                {
+                  kind: 'in',
+                  label: 'Entrou',
+                  value: summary.income,
+                  href: transactionsPath({ month, direction: 'IN' }),
+                },
                 ...(expenseUnknown
                   ? []
                   : [{ kind: 'out' as const, label: 'Saiu', value: summary.expenses }]),

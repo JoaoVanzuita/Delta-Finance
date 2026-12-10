@@ -20,8 +20,9 @@ import { transactionsPath } from '@/lib/transaction-links'
 
 const TOP_CATEGORIES = 5
 
-function dueText(days: number): string {
-  if (days < 0) return `venceu há ${plural(Math.abs(days), 'dia', 'dias')}`
+function dueText(days: number, dueDate: string): string {
+  // Vencida há muito tempo: a data diz mais do que a contagem de dias.
+  if (days < 0) return `venceu em ${formatDate(dueDate)}`
   if (days === 0) return 'vence hoje'
   return `vence em ${plural(days, 'dia', 'dias')}`
 }
@@ -53,7 +54,7 @@ export function HomeAttention({
         >
           <span className="block">Fatura {invoice.cardLabel}</span>
           <span className={cn('block text-secondary', invoice.overdue ? 'text-danger' : '')}>
-            {dueText(invoice.daysUntilDue)}
+            {dueText(invoice.daysUntilDue, invoice.dueDate)}
           </span>
         </AttentionRow>
       ) : null}

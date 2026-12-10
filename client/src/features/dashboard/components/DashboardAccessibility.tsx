@@ -1,10 +1,16 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
-/** Região viva única para anunciar mudanças de filtros, carregamento e erro. */
+/**
+ * Região viva única para anunciar mudanças de mês, ocultação e erro. A primeira mensagem não é
+ * anunciada nem renderizada: o conteúdo inicial já está visível na tela.
+ */
 export function DashboardLiveRegion({ message }: { message: string }) {
+  const [first] = useState(message)
+  const [changed, setChanged] = useState(false)
+  if (!changed && message !== first) setChanged(true)
   return (
     <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-      {message}
+      {changed ? message : ''}
     </p>
   )
 }

@@ -130,6 +130,11 @@ describe('Início v2', () => {
     expect(await screen.findByText('Sobrou')).toBeVisible()
     expect(screen.getByText('Entrou')).toBeInTheDocument()
     expect(screen.getByText('Saiu')).toBeInTheDocument()
+    // O drill-down das entradas abre o Extrato só com receitas.
+    expect(screen.getByText('Entrou').closest('a')).toHaveAttribute(
+      'href',
+      '/transactions?month=2026-12&direction=IN',
+    )
 
     const spending = await screen.findByRole('heading', { level: 2, name: 'Gastos' })
     const rows = within(spending.closest('section')!).getAllByRole('link')
