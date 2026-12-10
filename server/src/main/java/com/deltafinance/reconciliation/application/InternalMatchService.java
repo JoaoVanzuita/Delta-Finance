@@ -285,7 +285,6 @@ public class InternalMatchService {
     if (debit == null
         || credit == null
         || debit.getStatus() == TransactionStatus.PENDING
-        || credit.getStatus() == TransactionStatus.PENDING
         || debit.getStatus() == TransactionStatus.SOURCE_REMOVED
         || credit.getStatus() == TransactionStatus.SOURCE_REMOVED) {
       return false;
@@ -294,6 +293,9 @@ public class InternalMatchService {
         accountRepository.findByIdAndUserId(debit.getAccountId(), userId).orElse(null);
     FinancialAccount creditAccount =
         accountRepository.findByIdAndUserId(credit.getAccountId(), userId).orElse(null);
+    if (!matchableStatus(credit, creditAccount)) {
+      return false;
+    }
     BigDecimal debitAmount =
         encryptedValueReader
             .tryReadMoney(
@@ -457,21 +459,20 @@ public class InternalMatchService {
    */
   public List<ExactCandidate> exactCandidates(UUID userId) {
     LocalDate limit = clock.today().minusDays(LOOKBACK_DAYS);
+    Map<UUID, FinancialAccount> accounts = new HashMap<>();
+    for (FinancialAccount account : accountRepository.findByUserIdOrderByCreatedAtAsc(userId)) {
+      accounts.put(account.getId(), account);
+    }
     List<Transaction> transactions =
         transactionRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
             .filter(
                 transaction ->
                     transaction.getPostedOn() != null
                         && !transaction.getPostedOn().isBefore(limit)
-                        && (transaction.getStatus() == TransactionStatus.POSTED
-                            || transaction.getStatus() == TransactionStatus.RECONCILED))
+                        && matchableStatus(transaction, accounts.get(transaction.getAccountId())))
             .toList();
     if (transactions.size() < 2) {
       return List.of();
-    }
-    Map<UUID, FinancialAccount> accounts = new HashMap<>();
-    for (FinancialAccount account : accountRepository.findByUserIdOrderByCreatedAtAsc(userId)) {
-      accounts.put(account.getId(), account);
     }
     Map<UUID, BigDecimal> amounts = new HashMap<>();
     for (Transaction transaction : transactions) {
@@ -673,19 +674,18 @@ public class InternalMatchService {
   @Transactional
   public int suggest(UUID userId) {
     LocalDate limit = clock.today().minusDays(LOOKBACK_DAYS);
+    Map<UUID, FinancialAccount> accounts = new HashMap<>();
+    for (FinancialAccount account : accountRepository.findByUserIdOrderByCreatedAtAsc(userId)) {
+      accounts.put(account.getId(), account);
+    }
     List<Transaction> transactions =
         transactionRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
             .filter(
                 transaction ->
                     transaction.getPostedOn() != null
                         && !transaction.getPostedOn().isBefore(limit)
-                        && (transaction.getStatus() == TransactionStatus.POSTED
-                            || transaction.getStatus() == TransactionStatus.RECONCILED))
+                        && matchableStatus(transaction, accounts.get(transaction.getAccountId())))
             .toList();
-    Map<UUID, FinancialAccount> accounts = new HashMap<>();
-    for (FinancialAccount account : accountRepository.findByUserIdOrderByCreatedAtAsc(userId)) {
-      accounts.put(account.getId(), account);
-    }
     revalidateAfterImport(userId);
     // As sugestões são propostas sem efeito financeiro e podem ser recalculadas quando chega um
     // fato novo. Reconstruí-las mantém o empate determinístico e evita duplicidade por identidade.
@@ -729,8 +729,6 @@ public class InternalMatchService {
         if (debit.getId().equals(credit.getId())
             || usedTransactions.contains(debit.getId())
             || usedTransactions.contains(credit.getId())
-            || (isTransferCategory(debit, transferCategoryIds)
-                && isTransferCategory(credit, transferCategoryIds))
             || debit.getAccountId().equals(credit.getAccountId())
             || knownPairs.contains(pairKey(debit.getId(), credit.getId()))) {
           continue;
@@ -741,6 +739,13 @@ public class InternalMatchService {
         }
         FinancialAccount debitAccount = accounts.get(debit.getAccountId());
         FinancialAccount creditAccount = accounts.get(credit.getAccountId());
+        // Duas categorias de transferência já se explicam; pagamento de cartão ainda precisa do
+        // par.
+        if (isTransferCategory(debit, transferCategoryIds)
+            && isTransferCategory(credit, transferCategoryIds)
+            && !isCardCredit(creditAccount)) {
+          continue;
+        }
         PairEvaluation evaluation =
             evaluatePair(debit, credit, debitAccount, creditAccount, debitAmount, creditAmount);
         if (evaluation == null) {
@@ -866,6 +871,17 @@ public class InternalMatchService {
       Transaction transaction, Set<UUID> transferCategoryIds) {
     return transaction.getCategoryId() != null
         && transferCategoryIds.contains(transaction.getCategoryId());
+  }
+
+  private static boolean isCardCredit(FinancialAccount account) {
+    return account != null && account.getType() == AccountType.CREDIT;
+  }
+
+  /** Efetivada, ou pagamento ainda pendente no cartão (o débito já saiu do banco). */
+  private static boolean matchableStatus(Transaction transaction, FinancialAccount account) {
+    return transaction.getStatus() == TransactionStatus.POSTED
+        || transaction.getStatus() == TransactionStatus.RECONCILED
+        || (transaction.getStatus() == TransactionStatus.PENDING && isCardCredit(account));
   }
 
   private static InternalMatchKind kindOf(

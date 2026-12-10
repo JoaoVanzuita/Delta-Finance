@@ -952,6 +952,77 @@ class InternalMatchIT extends PostgresTestBase {
         .contains("VALUE_CHANGED");
   }
 
+  @Test
+  void pagamentoDeFaturaEntreCategoriasTransferenciaEPareado() throws Exception {
+    importar("acc-alice", "tx-t2-deb", "Pagamento de fatura", "-28.60", "2026-12-01", "POSTED");
+    importar("card-alice", "tx-t2-cred", "Pagamento recebido", "-28.60", "2026-12-01", "POSTED");
+    sync();
+
+    assertThat(categoriasDosPares()).containsOnly("Transferências");
+    JsonNode matches = internalMatches("CONFIRMED").path("items");
+    assertThat(matches).hasSize(1);
+    assertThat(matches.get(0).path("kind").asString()).isEqualTo("CARD_PAYMENT");
+    assertThat(matches.get(0).path("origin").asString()).isEqualTo("AUTO");
+  }
+
+  @Test
+  void pagamentoDeFaturaDivergenteEntreCategoriasTransferenciaESugerido() throws Exception {
+    importar("acc-alice", "tx-t2-deb-s", "Pagamento de fatura", "-28.60", "2026-12-01", "POSTED");
+    importar("card-alice", "tx-t2-cred-s", "Pagamento recebido", "-28.65", "2026-12-01", "POSTED");
+    sync();
+
+    JsonNode matches = internalMatches("PENDING").path("items");
+    assertThat(matches).hasSize(1);
+    assertThat(matches.get(0).path("kind").asString()).isEqualTo("CARD_PAYMENT");
+  }
+
+  @Test
+  void boletoPendenteNoCartaoEPareadoComDebitoPostado() throws Exception {
+    importar(
+        "acc-alice", "tx-t2-boleto", "DÉB. PAGAMENTO DE BOLETO", "-178.92", "2026-12-01", "POSTED");
+    importar(
+        "card-alice",
+        "tx-t2-pend",
+        "PAGAMENTO-BOLETO BANCARIO",
+        "-178.92",
+        "2026-12-01",
+        "PENDING");
+    sync();
+
+    JsonNode matches = internalMatches("CONFIRMED").path("items");
+    assertThat(matches).hasSize(1);
+    assertThat(matches.get(0).path("kind").asString()).isEqualTo("CARD_PAYMENT");
+  }
+
+  @Test
+  void transferenciaEntreCategoriasTransferenciaContinuaIgnorada() throws Exception {
+    PLUGGY.addAccount(
+        "item-alice",
+        new AccountFixture("acc-alice-2", "BANK", "CHECKING_ACCOUNT", "Conta Dois", "0.00", null));
+    importar("acc-alice", "tx-t2-pix-out", "Pix enviado", "-50.00", "2026-12-01", "POSTED");
+    importar("acc-alice-2", "tx-t2-pix-in", "Pix recebido", "50.10", "2026-12-01", "POSTED");
+    sync();
+
+    assertThat(internalMatches("CONFIRMED").path("items")).isEmpty();
+    assertThat(internalMatches("PENDING").path("items")).isEmpty();
+  }
+
+  private void importar(
+      String account, String id, String description, String amount, String date, String status) {
+    PLUGGY.addTransaction(
+        account,
+        new TransactionFixture(
+            id, account, description, amount, date, status, "Same person transfer"));
+  }
+
+  private java.util.List<String> categoriasDosPares() throws Exception {
+    java.util.List<String> names = new java.util.ArrayList<>();
+    for (JsonNode transaction : transactions(alice).path("items")) {
+      names.add(transaction.path("categoryName").asString());
+    }
+    return names;
+  }
+
   private void connectBank(String itemId, String institution, String accountId, String alias)
       throws Exception {
     PLUGGY.addItem(itemId, institution, "UPDATED");
