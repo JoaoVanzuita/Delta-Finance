@@ -86,6 +86,59 @@ class ImportIntegrityIT extends PostgresTestBase {
   }
 
   @Test
+  void espelhoDoCofrinhoEDescartado() throws Exception {
+    addItem("item-mp", "acc-mp", "BANK", "Conta MP", "1000.00");
+    reserve("tx-mirror", "5000.00", "Dinheiro reservado");
+    reserve("tx-real", "-5000.00", "Dinheiro reservado Cofrinho Vai Brasil");
+
+    connect("item-mp");
+
+    assertThat(transactions().path("items")).hasSize(1);
+    assertThat(transactionsMatching("Dinheiro reservado Cofrinho Vai Brasil")).isEqualTo(1);
+  }
+
+  @Test
+  void espelhoEmSyncPosteriorEDescartado() throws Exception {
+    addItem("item-mp", "acc-mp", "BANK", "Conta MP", "1000.00");
+    reserve("tx-real", "-5000.00", "Dinheiro reservado Cofrinho Vai Brasil");
+    String connectionId = connect("item-mp");
+
+    reserve("tx-mirror", "5000.00", "Dinheiro reservado");
+    alice
+        .post("/api/v1/connections/" + connectionId + "/sync", null)
+        .andExpect(status().isAccepted());
+    syncJobService.processNext("worker", "mirror");
+
+    assertThat(transactions().path("items")).hasSize(1);
+  }
+
+  @Test
+  void rendimentosDoCofrinhoSaoMantidos() throws Exception {
+    addItem("item-mp", "acc-mp", "BANK", "Conta MP", "1000.00");
+    reserve("tx-rend", "3.88", "Rendimentos");
+
+    connect("item-mp");
+
+    assertThat(transactionsMatching("Rendimentos")).isEqualTo(1);
+  }
+
+  @Test
+  void reservaSemContrapartidaEMantida() throws Exception {
+    addItem("item-mp", "acc-mp", "BANK", "Conta MP", "1000.00");
+    reserve("tx-solo", "-200.00", "Dinheiro retirado");
+
+    connect("item-mp");
+
+    assertThat(transactionsMatching("Dinheiro retirado")).isEqualTo(1);
+  }
+
+  private void reserve(String id, String amount, String description) {
+    PLUGGY.addTransaction(
+        "acc-mp",
+        new TransactionFixture(id, "acc-mp", description, amount, "2026-10-20", "POSTED", null));
+  }
+
+  @Test
   void transacaoSemValorOuDataEhDescartadaComDiagnostico() throws Exception {
     addItem("item-c06", "acc-c06", "BANK", "Conta C06", "1000.00");
     PLUGGY.addTransaction(

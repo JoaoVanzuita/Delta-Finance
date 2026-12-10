@@ -262,7 +262,14 @@ public class TransactionImportService {
       // A taxonomia tem poucas chaves distintas; resolver uma vez por lote evita 16 consultas por
       // linha importada.
       Map<String, UUID> categoryCache = new HashMap<>();
-      for (PluggyModels.PluggyTransaction imported : page.items()) {
+      // Espelhos de cofrinho por último, para que a linha real do mesmo lote já exista.
+      List<PluggyModels.PluggyTransaction> ordered =
+          page.items().stream()
+              .sorted(
+                  java.util.Comparator.comparing(
+                      item -> ImportTransactionRules.isReserveMirror(item.description())))
+              .toList();
+      for (PluggyModels.PluggyTransaction imported : ordered) {
         cancellationRegistry.checkpoint();
         read++;
         if (imported.externalId() == null || imported.externalId().isBlank()) {
@@ -443,6 +450,18 @@ public class TransactionImportService {
         && hasEffectivePaymentDuplicate(userId, account.getId(), postedOn, type, amount)) {
       // O provedor pode manter a via PENDING da instituição e a via POSTED sintética do mesmo
       // pagamento. A via efetiva já representa o evento; não crie uma segunda linha.
+      return Outcome.SKIPPED;
+    }
+
+    if (ImportTransactionRules.isReserveMirror(description)
+        && hasReserveCounterpart(userId, account.getId(), postedOn, amount, description)) {
+      if (transaction != null
+          && transaction.getReconciliationState() != ReconciliationState.SOURCE_REMOVED) {
+        transaction.markSourceRemoved();
+        transactionRepository.save(transaction);
+        eventPublisher.publishEvent(
+            new TransactionFinancialChangedEvent(userId, transaction.getId()));
+      }
       return Outcome.SKIPPED;
     }
 
@@ -866,6 +885,35 @@ public class TransactionImportService {
    * <p>Restrito a descrições de pagamento para não confundir duas compras legítimas idênticas no
    * mesmo dia.
    */
+  private boolean hasReserveCounterpart(
+      UUID userId, UUID accountId, LocalDate postedOn, BigDecimal amount, String description) {
+    String prefix = ImportTransactionRules.normalize(description) + " cofrinho";
+    return transactionRepository
+        .findByUserIdAndAccountIdAndPostedOn(userId, accountId, postedOn)
+        .stream()
+        .filter(
+            candidate -> candidate.getReconciliationState() != ReconciliationState.SOURCE_REMOVED)
+        .anyMatch(
+            candidate -> {
+              String other =
+                  decryptEffective(
+                      userId,
+                      candidate.getDescriptionSourceEnc(),
+                      "description_source",
+                      candidate.getId());
+              String value =
+                  decryptEffective(
+                      userId,
+                      candidate.getAmountEffectiveEnc(),
+                      "amount_effective",
+                      candidate.getId());
+              return other != null
+                  && value != null
+                  && ImportTransactionRules.normalize(other).startsWith(prefix)
+                  && new BigDecimal(value).add(amount).signum() == 0;
+            });
+  }
+
   private boolean hasEffectivePaymentDuplicate(
       UUID userId, UUID accountId, LocalDate postedOn, TransactionType type, BigDecimal amount) {
     for (Transaction candidate :

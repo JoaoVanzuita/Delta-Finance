@@ -122,6 +122,12 @@ final class ImportTransactionRules {
         .replaceAll("\\s+", " ");
   }
 
+  /** Contrapartida sem nome que o provedor emite para cada movimento de cofrinho. */
+  static boolean isReserveMirror(String description) {
+    String normalized = normalize(description);
+    return normalized.equals("dinheiro reservado") || normalized.equals("dinheiro retirado");
+  }
+
   static boolean looksLikeCardPayment(String description) {
     return CardPaymentDescription.looksLikePayment(description);
   }
