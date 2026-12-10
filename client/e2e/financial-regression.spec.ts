@@ -200,10 +200,13 @@ test('metas preservam alvo, progresso e fonte', async ({ page }) => {
   await page.goto('/goals')
   await page.waitForLoadState('networkidle')
 
-  await expect(page.getByRole('heading', { name: 'Reserva de emergência' })).toBeVisible()
-  await expect(page.getByText('R$ 20.000,00').first()).toBeVisible()
-  await expect(page.getByText('R$ 10.000,00').first()).toBeVisible()
-  await expect(page.getByText('50%').first()).toBeVisible()
+  // Planejar v2: a meta aparece na seção Metas com o progresso; alvo e valor atual ficam no detalhe.
+  const goals = page.getByRole('region', { name: 'Metas' })
+  await expect(goals.getByRole('img', { name: 'Reserva de emergência: 50%' })).toBeVisible()
+  await goals.getByRole('button', { name: /Reserva de emergência, abrir detalhes/ }).click()
+  const detail = page.getByRole('dialog')
+  await expect(detail.getByText('R$ 20.000,00').first()).toBeVisible()
+  await expect(detail.getByText('R$ 10.000,00').first()).toBeVisible()
 })
 
 test('total por categoria, Dashboard, Orçamento e composição consultam a mesma competência', async ({
@@ -276,7 +279,7 @@ test('total por categoria, Dashboard, Orçamento e composição consultam a mesm
   })
 
   await page.goto(`/transactions?month=2026-10&categoryId=${category}`)
-  await expect(page.getByRole('region', { name: 'Totais do filtro' })).toContainText(/R\$\s*880,50/)
+  await expect(page.getByRole('region', { name: 'Totais do mês' })).toContainText(/R\$\s*880,50/)
   await page.getByRole('link', { name: 'Início' }).click()
   // O Início mostra o mesmo total da categoria que a lista de Transações.
   await expect(page.getByRole('link', { name: /Alimentação/ }).first()).toContainText(/880,50/)
@@ -302,7 +305,7 @@ test('navegação entre os quatro destinos preserva valores, seleção e faturas
   const nav = page.getByRole('navigation', { name: 'Navegação principal' })
   await nav.getByRole('link', { name: /^Extrato/ }).click()
   await expect(page).toHaveURL(/\/transactions/)
-  await expect(page.getByRole('region', { name: 'Totais do filtro' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Totais do mês' })).toBeVisible()
   await nav.getByRole('link', { name: /^Início/ }).click()
   await expect(page.getByText('R$ 12.627,90').first()).toBeVisible()
 
@@ -316,8 +319,8 @@ test('navegação entre os quatro destinos preserva valores, seleção e faturas
   await expect(page.getByText('Fatura do banco')).toBeVisible()
 
   await nav.getByRole('link', { name: /^Planejar/ }).click()
-  await expect(page.getByRole('link', { name: 'Orçamento', exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Contas fixas', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Orçamento do mês' })).toBeVisible()
+  await page.getByRole('link', { name: 'Gerenciar', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Contas fixas' })).toBeVisible()
   await nav.getByRole('link', { name: /^Patrimônio/ }).click()
   await page.getByRole('link', { name: 'Investimentos', exact: true }).click()

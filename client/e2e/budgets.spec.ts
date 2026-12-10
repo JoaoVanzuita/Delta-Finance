@@ -367,7 +367,9 @@ for (const viewport of [
     // Clicar no link leva à lista com o mesmo recorte e preserva o mês.
     await page.getByRole('link', { name: 'Ver lançamentos de Alimentação' }).click()
     await expect(page).toHaveURL(/\/transactions\?month=2026-11&categoryId=cat-food/)
-    await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: /Remover filtro Categoria: Alimentação/ }),
+    ).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 }

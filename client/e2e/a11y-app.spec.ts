@@ -98,11 +98,9 @@ for (const theme of THEMES) {
 
     await page.goto('/transactions')
     await page.waitForLoadState('networkidle')
-    await page
-      .getByRole('button', { name: /Ações de/ })
-      .first()
-      .click()
-    await page.getByRole('dialog', { name: /Ações de/ }).waitFor({ timeout: 5_000 })
+    // No Extrato v2 a linha abre o detalhe do lançamento (não há mais menu de ações).
+    await page.getByRole('region').getByRole('listitem').getByRole('button').first().click()
+    await page.getByRole('dialog', { name: 'Detalhes' }).waitFor({ timeout: 5_000 })
     const menu = await new AxeBuilder({ page: page as never }).withTags(WCAG_TAGS).analyze()
     expect(menu.violations, JSON.stringify(menu.violations, null, 2)).toEqual([])
   })

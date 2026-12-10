@@ -138,7 +138,7 @@ function nextInvoiceFor(db: Db) {
   }
 }
 
-function budgetMonth() {
+function budgetMonth(month = '2026-10') {
   const general = {
     scope: 'GENERAL',
     categoryId: null,
@@ -197,9 +197,9 @@ function budgetMonth() {
     excludedCount: null,
   }
   return {
-    month: '2026-10',
-    periodStart: '2026-10-01',
-    periodEnd: '2026-10-31',
+    month,
+    periodStart: `${month}-01`,
+    periodEnd: `${month}-28`,
     timeZone: 'America/Sao_Paulo',
     currency: 'BRL',
     general,
@@ -897,6 +897,36 @@ export async function installMockApi(
     }
 
     // Transações (com filtros por conta/categoria/estado/tipo/origem e busca).
+    if (path === '/transactions/summary' && method === 'GET') {
+      const categoryId = url.searchParams.get('categoryId')
+      const from = url.searchParams.get('from') ?? '0000-01-01'
+      const to = url.searchParams.get('to') ?? '9999-12-31'
+      const counted = db.transactions.filter(
+        (t) =>
+          t.status !== 'PENDING' &&
+          t.type !== 'TRANSFER' &&
+          t.currency === 'BRL' &&
+          t.postedOn >= from &&
+          t.postedOn <= to &&
+          (!categoryId || t.categoryId === categoryId),
+      )
+      const income = counted.filter((t) => Number(t.amount) > 0)
+      const expenses = counted.filter((t) => Number(t.amount) < 0)
+      const sum = (items: typeof counted) =>
+        items.reduce((total, t) => total + Math.abs(Number(t.amount)), 0)
+      return json(route, 200, {
+        scope: 'PERIOD',
+        from,
+        to,
+        income: sum(income).toFixed(2),
+        expenses: sum(expenses).toFixed(2),
+        result: (sum(income) - sum(expenses)).toFixed(2),
+        countedCount: counted.length,
+        excluded: [],
+        otherCurrencies: [],
+        months: [],
+      })
+    }
     if (path === '/transactions' && method === 'GET') {
       const accountId = url.searchParams.get('accountId')
       const categoryId = url.searchParams.get('categoryId')
@@ -1455,23 +1485,23 @@ export async function installMockApi(
     }
 
     // Orçamento mensal.
-    if (path === '/budgets/months/2026-10') {
+    if (/^\/budgets\/months\/\d{4}-\d{2}$/.test(path)) {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
         headers: { 'Spending-Revision': 'rev-budget-2026-10' },
-        body: JSON.stringify(budgetMonth()),
+        body: JSON.stringify(budgetMonth(path.split('/')[3])),
       })
     }
-    if (path === '/budgets/months/2026-10/limits') {
-      const data = budgetMonth()
+    if (/^\/budgets\/months\/\d{4}-\d{2}\/limits$/.test(path)) {
+      const data = budgetMonth(path.split('/')[3])
       return json(route, 200, {
         month: data.month,
         currency: data.currency,
         items: [data.general, ...data.categories.filter((item) => item.limit)],
       })
     }
-    if (path === '/budgets/months/2026-10/entries') {
+    if (/^\/budgets\/months\/\d{4}-\d{2}\/entries$/.test(path)) {
       return json(route, 200, budgetEntries(url))
     }
 
