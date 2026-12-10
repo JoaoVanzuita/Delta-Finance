@@ -163,7 +163,7 @@
     reserva, valor, data de referência e aviso de lacuna quando o provedor
     sinaliza reserva sem detalhe; dados da conta; alerta de moeda estrangeira.
     O seletor de tratamento no patrimônio e o disclosure `Evolução mensal da
-    reserva` saíram na F21: o tratamento efetivo continua valendo no patrimônio,
+reserva` saíram na F21: o tratamento efetivo continua valendo no patrimônio,
     sem decisão do titular.
   - `Movimentações`: últimas 20 transações.
   - `Configurações`: nome de exibição para conta importada ou edição para conta
@@ -756,35 +756,35 @@ o destino atual.
 
 ### Destinos do menu
 
-| Destino       | Rota       | Abas e telas                                                                  | Funcionalidades                      |
-| ------------- | ---------- | ----------------------------------------------------------------------------- | ------------------------------------ |
-| Início        | `/dashboard` | Início do mês: resultado, seis meses, atenção, gastos e cartões               | Início e relatórios                  |
-| Extrato       | `/transactions` | Lista, busca, filtros, “A confirmar” e lançamento rápido                  | Transações; Reconciliação; Ignorar nas análises; Tags |
-| Planejar      | `/budgets` | Seções Orçamento, Contas fixas (`/recurring`) e Metas (`/goals`)              | Orçamento mensal por categoria; Recorrência; Metas |
-| Patrimônio    | `/wealth` | Uma página: herói, Contas, Investimentos (detalhe em `/investments`), Cartões e Outros bens; contas e cartões abrem em folha | Patrimônio; Contas; Cartões; Faturas; Investimentos |
-| Configurações | `/settings` | Lista de seções: Instituições, Categorias e regras, Tags, Aparência, Privacidade e Conta | Índice das seções administrativas |
+| Destino       | Rota            | Abas e telas                                                                                                                 | Funcionalidades                                       |
+| ------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Início        | `/dashboard`    | Início do mês: resultado, seis meses, atenção, gastos e cartões                                                              | Início e relatórios                                   |
+| Extrato       | `/transactions` | Lista, busca, filtros, “A confirmar” e lançamento rápido                                                                     | Transações; Reconciliação; Ignorar nas análises; Tags |
+| Planejar      | `/budgets`      | Seções Orçamento, Contas fixas (`/recurring`) e Metas (`/goals`)                                                             | Orçamento mensal por categoria; Recorrência; Metas    |
+| Patrimônio    | `/wealth`       | Uma página: herói, Contas, Investimentos (detalhe em `/investments`), Cartões e Outros bens; contas e cartões abrem em folha | Patrimônio; Contas; Cartões; Faturas; Investimentos   |
+| Configurações | `/settings`     | Lista de seções: Instituições, Categorias e regras, Tags, Aparência, Privacidade e Conta                                     | Índice das seções administrativas                     |
 
 ### Telas com endereço próprio
 
-| Tela (rota)                                                | Destino       | Funcionalidade(s) principal(is)        |
-| ---------------------------------------------------------- | ------------- | -------------------------------------- |
-| Home (`/`)                                                 | —             | Apresentação                           |
-| Login (`/login`)                                           | —             | Identidade e sessão                    |
-| Cadastro (`/register`)                                     | —             | Identidade e sessão                    |
-| Detalhe da conta (`/accounts/:id`)                         | Patrimônio    | Contas                                 |
-| Nova/Editar conta (`/accounts/new`, `/accounts/:id/edit`)   | Patrimônio    | Contas                                 |
-| Detalhe do cartão (`/cards/:accountId`)                    | Patrimônio    | Cartões; Faturas                       |
-| Novo lançamento (`/transactions/new`)                      | Extrato       | Transações                             |
-| Contas fixas (`/recurring`)                                | Planejar      | Recorrência                            |
-| Metas (`/goals`)                                           | Planejar      | Metas                                  |
-| Patrimônio (`/wealth`)                                     | Patrimônio    | Patrimônio                             |
-| Aparência (`/settings/preferences`)                        | Configurações | Tema e persistência local              |
-| Instituições (`/settings/integration`)                     | Configurações | Integração; Conexões; Sincronização    |
-| Conectar instituição (`/settings/integration/connect`)     | Configurações | Integração; Conexões                   |
-| Categorias (`/categories`) e regras (`/categories/rules`)   | Configurações | Categorias                             |
-| Privacidade (`/settings/privacy`)                          | Configurações | Privacidade e ciclo de vida            |
-| Conta (`/account`)                                         | Configurações | Identidade e sessão                    |
-| Página não encontrada (`*`)                                | —             | —                                      |
+| Tela (rota)                                               | Destino       | Funcionalidade(s) principal(is)     |
+| --------------------------------------------------------- | ------------- | ----------------------------------- |
+| Home (`/`)                                                | —             | Apresentação                        |
+| Login (`/login`)                                          | —             | Identidade e sessão                 |
+| Cadastro (`/register`)                                    | —             | Identidade e sessão                 |
+| Detalhe da conta (`/accounts/:id`)                        | Patrimônio    | Contas                              |
+| Nova/Editar conta (`/accounts/new`, `/accounts/:id/edit`) | Patrimônio    | Contas                              |
+| Detalhe do cartão (`/cards/:accountId`)                   | Patrimônio    | Cartões; Faturas                    |
+| Novo lançamento (`/transactions/new`)                     | Extrato       | Transações                          |
+| Contas fixas (`/recurring`)                               | Planejar      | Recorrência                         |
+| Metas (`/goals`)                                          | Planejar      | Metas                               |
+| Patrimônio (`/wealth`)                                    | Patrimônio    | Patrimônio                          |
+| Aparência (`/settings/preferences`)                       | Configurações | Tema e persistência local           |
+| Instituições (`/settings/integration`)                    | Configurações | Integração; Conexões; Sincronização |
+| Conectar instituição (`/settings/integration/connect`)    | Configurações | Integração; Conexões                |
+| Categorias (`/categories`) e regras (`/categories/rules`) | Configurações | Categorias                          |
+| Privacidade (`/settings/privacy`)                         | Configurações | Privacidade e ciclo de vida         |
+| Conta (`/account`)                                        | Configurações | Identidade e sessão                 |
+| Página não encontrada (`*`)                               | —             | —                                   |
 
 ### Endereços antigos mantidos por adaptador
 
@@ -798,17 +798,17 @@ o destino atual.
 
 ## F02 — Instituições conectadas
 
-| Tela/estado                 | Rota                                       | Descrição                                                                                                                                           |
-| --------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tela/estado                 | Rota                                       | Descrição                                                                                                                                                                                      |
+| --------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Instituições conectadas     | `/settings/integration`                    | CTA “Conectar instituição”, banner `?connected=1`, resumo do resultado, uma linha por conexão com selo, limite do conector e Diagnóstico recolhido (datas, cobertura, histórico e Meu Pluggy). |
-| Resultado pendente          | `/settings/integration?connected=1`        | Importação inicial em andamento; contagens “em andamento”, sem zero artificial.                                                                     |
-| Resultado concluído/parcial | idem                                       | Contagens separadas, cobertura por produto e timestamps distintos.                                                                                  |
-| Wizard — introdução         | `/settings/integration/connect?step=intro` | Explica Meu Pluggy, leitura autorizada, ausência de pagamentos, cadência do provedor e necessidade do código.                                       |
-| Wizard — credenciais        | `?step=credentials`                        | Seção avançada com Client ID, Client Secret write-only e validação antes de salvar.                                                                 |
-| Wizard — código             | `?step=code`                               | Campo “Código da conexão” (ajuda “também chamado de Item ID”), exemplo, colagem, limite e erro acessível.                                           |
-| Remoção                     | diálogo na página central                  | “Desativar e manter dados” (seguro) e “Excluir conexão e dados” (confirmação deliberada), com consequências explícitas.                             |
-| Dashboard vazio             | `/dashboard`                               | “Comece conectando uma instituição” somente sem conexões e sem dados.                                                                               |
-| Navegação                   | Configurações                              | Rótulo curto “Instituições” mantendo `/settings/integration`.                                                                                       |
+| Resultado pendente          | `/settings/integration?connected=1`        | Importação inicial em andamento; contagens “em andamento”, sem zero artificial.                                                                                                                |
+| Resultado concluído/parcial | idem                                       | Contagens separadas, cobertura por produto e timestamps distintos.                                                                                                                             |
+| Wizard — introdução         | `/settings/integration/connect?step=intro` | Explica Meu Pluggy, leitura autorizada, ausência de pagamentos, cadência do provedor e necessidade do código.                                                                                  |
+| Wizard — credenciais        | `?step=credentials`                        | Seção avançada com Client ID, Client Secret write-only e validação antes de salvar.                                                                                                            |
+| Wizard — código             | `?step=code`                               | Campo “Código da conexão” (ajuda “também chamado de Item ID”), exemplo, colagem, limite e erro acessível.                                                                                      |
+| Remoção                     | diálogo na página central                  | “Desativar e manter dados” (seguro) e “Excluir conexão e dados” (confirmação deliberada), com consequências explícitas.                                                                        |
+| Dashboard vazio             | `/dashboard`                               | “Comece conectando uma instituição” somente sem conexões e sem dados.                                                                                                                          |
+| Navegação                   | Configurações                              | Rótulo curto “Instituições” mantendo `/settings/integration`.                                                                                                                                  |
 
 Os dados fictícios dos testes (`client/e2e/mocks/`) não contêm Item ID integral,
 Client Secret, API Key, PII ou valor financeiro real.
@@ -823,3 +823,16 @@ Client Secret, API Key, PII ou valor financeiro real.
 | Barra de totais | `/transactions`                           | “1 ignorada”/“N ignoradas nas análises”, com contagem de origens mesmo fora da página visível.     |
 | Composições     | Início, Orçamento e detalhes              | Motivo textual “Ignorada nas análises” nas linhas de exclusão.                                     |
 | Lote            | seleção em `/transactions`                | “Ignorar nas análises” e “Incluir nas análises” abrem a prévia com estado pretendido e contagens.  |
+
+## F35 — Limpeza
+
+- **Início**: "Entrou" é um link para `/transactions?month=…&direction=IN`. Fatura vencida
+  mostra "venceu em dd/mm/aaaa". Os avisos só para leitor de tela (atualização do painel e
+  mês) aparecem somente depois de uma mudança.
+- **Extrato**: o total por dia saiu; a barra de totais do mês continua.
+- **Cartão**: no lugar de "Utilizado" e "Saldo devedor", mostra "Fatura do mês" (valor da
+  fatura e vencimento) e o atrasado quando existe. Um aviso aparece só quando a fatura do
+  banco está indisponível ou a última consulta falhou.
+- **Configurações → Instituições → Diagnóstico**: inclui a cobertura técnica de investimentos
+  ("Dados compartilhados da importação").
+- Telas e componentes sem rota foram removidos; `legacy-redirects` mantém os favoritos antigos.

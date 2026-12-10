@@ -1074,3 +1074,36 @@ Componentes compartilhados que sustentam os módulos acima.
   `MonthHistoryBars`, `CategorySpendList`, `DashboardCurrentPositions`,
   `DashboardOpenInvoices` e `DashboardAttention`. O saldo consolidado volta no
   Patrimônio (F33).
+
+## F35 — Limpeza
+
+Última feature da refatoração de produto e UI. Remove o que as telas novas
+substituíram; não cria funcionalidade.
+
+- **Contrato e servidor**: saem as operações que eram `deprecated`
+  (`PUT /accounts/{id}/reserved-balance-treatment`, `POST /invoices/{id}/reconcile-provider`,
+  `POST /internal-matches`, `GET /investments/contributions`, `PUT /investments/preferences`,
+  `GET /budgets/months/{month}/entries`, `GET|PUT /recurring/settings`) e os campos
+  `Goal.legacyStatus`, `Account.reservedBalanceTreatment`, `InvestmentReturnSeries.preference`,
+  `InvestmentReturnMonth.reference|differencePp`, `CardOverview.totalOutstanding|totalUsed` e
+  `CardOverviewItem.usedAmount|outstanding|invoicedOutstanding|providerDifference`.
+  O cliente migrou antes (escolha manual de conciliação usa `PUT /transactions/{id}/analysis`;
+  o cartão mostra "Fatura do mês" a partir de `invoiceSummary`).
+- **Mantido de propósito**: a tabela `investment_preference` (dados preservados; usada na
+  rotação de chaves e na exclusão da conta, sem coluna removida); o filtro `excludedFromAnalysis`
+  de `/transactions` ("Não contam", sem filtro substituto); `RecurringOccurrence.state`
+  (deixou de ser `deprecated`: a agenda ainda depende de `MATCHED`/`SKIPPED`/`UPCOMING`);
+  `CardOverviewView`, `AccountView.reservedBalanceTreatment` e `TransactionCorrectionRequest.excludedFromAnalysis`
+  como campos internos fora do JSON; `app/legacy-redirects.tsx`; `InvoiceItemDialog`,
+  `InvoicePaymentDialog` e `MatchReview` (ainda usados por cartão, contas fixas e recorrências).
+- **Telas e componentes removidos**: páginas e componentes sem rota ou sem uso (lista de
+  Contas e Cartões antigas, detalhe de fatura, `CardsSection`, `InvoiceProviderComparison`,
+  `DashboardMovements`, `CredentialsDialog`, `InvestmentPositionDrawer`, `DataFreshnessBadge`,
+  `Progress` e utilitários de donut e de data de análise).
+- **Runners de manutenção**: 9 runners históricos removidos (ver
+  [operações](operations.md#manutenção-histórica)).
+- **Pendências herdadas**: a cobertura técnica de investimentos (`InvestmentCoverage`) ficou
+  em Configurações → Instituições → Diagnóstico; `WealthItem.sourceType` inclui
+  `RESERVED_BALANCE`; "Entrou" no Início abre o Extrato com `direction=IN`. O botão duplicado
+  "Ocultar valores" já não existia no Início (o alternador fica no menu da conta).
+- **Simplicidade**: tabela final em `client/e2e/simplicity/baseline/README.md`.

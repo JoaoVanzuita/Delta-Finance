@@ -507,17 +507,17 @@ Os runners de correção pontual ficam em `com.deltafinance.maintenance` e só
 executam com a propriedade explícita. Eles não fazem parte do fluxo normal e
 devem ser removidos depois que a base de referência estiver corrigida.
 
-| Propriedade                                | Efeito                                  | Dry-run                                            |
-| ------------------------------------------ | --------------------------------------- | -------------------------------------------------- |
-| `delta.categories.backfill`                | consolida categorias duplicadas         | `delta.categories.backfill.dry-run`                |
-| `delta.categories.investment-rename`       | funde "Aportes" em Investimentos        | não                                                |
-| `delta.categories.salary-backfill`         | reclassifica salários                   | `delta.categories.salary-backfill.dry-run`         |
-| `delta.categories.card-payment-backfill`   | reclassifica pagamento de fatura        | `delta.categories.card-payment-backfill.dry-run`   |
-| `delta.transactions.currency-repair`       | converte ajuste manual de câmbio        | `delta.transactions.currency-repair.dry-run`       |
-| `delta.transactions.pending-dedup`         | limpa duplicatas `PENDING`/`POSTED`     | `delta.transactions.pending-dedup.dry-run`         |
-| `delta.cards.backfill`                     | promove compras pendentes para a fatura | `delta.cards.backfill.dry-run`                     |
-| `delta.invoices.payment-allocation-repair` | realoca pagamento importado             | `delta.invoices.payment-allocation-repair.dry-run` |
-| `delta.maintenance.invoice-merge.enabled`  | funde faturas inferidas na Bill (F30)   | `delta.maintenance.invoice-merge.dry-run` (padrão `true`) |
+Na feature 035 foram removidos os 9 runners já aplicados (consolidação de categorias,
+renomeação de Aportes, reclassificação de salários, de pagamento de fatura e de
+transferência interna, reparo de câmbio, limpeza de duplicatas pendentes, promoção de
+compras pendentes e realocação de pagamento) e os serviços exclusivos deles. As
+propriedades `delta.categories.*`, `delta.transactions.*`, `delta.cards.backfill` e
+`delta.invoices.payment-allocation-repair` deixaram de existir. Ficam a fusão de faturas
+(030) e a migração de categorias enxutas (028).
+
+| Propriedade                               | Efeito                                | Dry-run                                                   |
+| ----------------------------------------- | ------------------------------------- | --------------------------------------------------------- |
+| `delta.maintenance.invoice-merge.enabled` | funde faturas inferidas na Bill (F30) | `delta.maintenance.invoice-merge.dry-run` (padrão `true`) |
 
 A fusão de faturas (F30, [ADR-0027](adr/0027-uma-fatura-por-vencimento-no-cartao-importado.md))
 roda em simulação por padrão: faça o backup, rode `delta.maintenance.invoice-merge.enabled=true`,
