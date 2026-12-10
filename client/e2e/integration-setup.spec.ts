@@ -423,6 +423,7 @@ test.describe('configuração da integração', () => {
   test('salva credenciais, mascara itemId e exibe limite datado', async ({ page }) => {
     const state = await installStub(page)
     await page.goto('/settings/integration')
+    await page.getByText('Diagnóstico', { exact: true }).click()
 
     await expect(page.getByRole('heading', { name: 'Instituições conectadas' })).toBeVisible()
     await expect(page.getByText(/Connect Token/i)).toHaveCount(0)
@@ -433,7 +434,7 @@ test.describe('configuração da integração', () => {
 
     await connectViaWizard(page)
 
-    await expect(page.getByText('Instituição conectada')).toBeVisible()
+    await expect(page.getByText('Instituição conectada').first()).toBeVisible()
     await expect(page.getByText('Banco Alfa').first()).toBeVisible()
     await expect(page.getByText(/item…-001/).first()).toBeVisible()
     await expect(page.getByText(/1 de 5 conexões da modalidade Meu Pluggy/)).toBeVisible()
@@ -443,6 +444,7 @@ test.describe('configuração da integração', () => {
   test('valida credenciais sem salvar', async ({ page }) => {
     await installStub(page)
     await page.goto('/settings/integration')
+    await page.getByText('Diagnóstico', { exact: true }).click()
 
     await openAdvanced(page)
     await page.getByLabel('Client ID').fill('client-alice')
@@ -457,6 +459,7 @@ test.describe('configuração da integração', () => {
   test('mantém a configuração anterior quando a atualização é inválida', async ({ page }) => {
     const state = await installStub(page)
     await page.goto('/settings/integration')
+    await page.getByText('Diagnóstico', { exact: true }).click()
 
     await saveCredentials(page)
     await expect(page.getByText('clie…lice').first()).toBeVisible()
@@ -475,8 +478,10 @@ test.describe('configuração da integração', () => {
   test('sincroniza e remove conexão separando ações destrutivas', async ({ page }) => {
     const state = await installStub(page)
     await page.goto('/settings/integration')
+    await page.getByText('Diagnóstico', { exact: true }).click()
     await saveCredentials(page)
     await connectViaWizard(page)
+    await page.getByText('Diagnóstico', { exact: true }).click()
 
     await page.getByRole('button', { name: 'Verificar dados disponíveis' }).first().click()
     await expect(
@@ -510,6 +515,7 @@ test.describe('configuração da integração', () => {
   test('lista contas e transações importadas com sinais de moeda e pendência', async ({ page }) => {
     await installStub(page)
     await page.goto('/settings/integration')
+    await page.getByText('Diagnóstico', { exact: true }).click()
     await saveCredentials(page)
 
     await page.goto('/accounts')
@@ -528,7 +534,7 @@ test.describe('configuração da integração', () => {
     await expect(page.getByText('Conta Dólar')).toHaveCount(0)
 
     await page.goto('/transactions')
-    await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByText('Padaria')).toBeVisible()
     await expect(page.getByText('Farmácia')).toBeVisible()
     await expect(

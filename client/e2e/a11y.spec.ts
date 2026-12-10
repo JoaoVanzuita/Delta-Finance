@@ -269,7 +269,7 @@ test('preferências aplicam tema e persistem ao recarregar', async ({ page }) =>
   await page.goto('/settings/preferences')
   await page.waitForLoadState('networkidle')
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Preferências' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Aparência' })).toBeVisible()
   await page.getByText('Escuro', { exact: true }).click()
 
   const root = page.locator('html')

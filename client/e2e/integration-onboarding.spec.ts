@@ -366,7 +366,7 @@ test.describe('jornada de instituições conectadas', () => {
     await page.getByRole('button', { name: 'Validar e conectar' }).click()
 
     await expect(page).toHaveURL(/connected=1/)
-    await expect(page.getByText('Instituição conectada')).toBeVisible()
+    await expect(page.getByText('Instituição conectada').first()).toBeVisible()
     await expect(page.getByText('Resultado da conexão')).toBeVisible()
     await expect(page.getByText('Importação inicial em andamento').first()).toBeVisible()
 
@@ -454,6 +454,7 @@ test.describe('jornada de instituições conectadas', () => {
     const state = await installStub(page)
     state.connections = [connection(state, { quality: quality('UPDATED') })]
     await page.goto('/settings/integration')
+    await page.getByText('Diagnóstico', { exact: true }).click()
 
     await page.getByRole('button', { name: 'Remover' }).first().click()
     await expect(page.getByRole('button', { name: 'Desativar e manter dados' })).toBeVisible()
@@ -475,6 +476,7 @@ test.describe('jornada de instituições conectadas', () => {
     expect(wizard.violations).toEqual([])
 
     await page.goto('/settings/integration')
+    await page.getByText('Diagnóstico', { exact: true }).click()
     await expect(
       page.getByRole('heading', { level: 1, name: 'Instituições conectadas' }),
     ).toBeVisible()
@@ -496,6 +498,7 @@ test.describe('jornada de instituições conectadas', () => {
       state.qualityState = qualityState
       state.connections = [connection(state, { quality: quality(qualityState) })]
       await page.goto('/settings/integration?connected=1')
+      await page.getByText('Diagnóstico', { exact: true }).click()
       await expect(page.getByText(label).first()).toBeVisible()
       await page.getByText('Detalhes da conexão').first().click()
       await expect(page.getByText('Instituição atualizou').first()).toBeVisible()
@@ -507,10 +510,11 @@ test.describe('jornada de instituições conectadas', () => {
     const state = await installStub(page)
     state.connections = [connection(state, { quality: quality('UPDATED') })]
     await page.goto('/settings/integration')
+    await page.getByText('Diagnóstico', { exact: true }).click()
 
     await page.getByRole('button', { name: 'Renomear' }).click()
     await page.getByLabel('Nome de exibição').fill('Banco Principal')
-    await page.getByRole('button', { name: 'Salvar' }).click()
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click()
     await expect(page.getByText('Banco Principal').first()).toBeVisible()
     await expect(page.getByText('Instituição no Pluggy: Banco Alfa').first()).toBeVisible()
 
@@ -539,12 +543,13 @@ test.describe('jornada de instituições conectadas', () => {
     await page.getByRole('link', { name: 'Configurações' }).click()
     await expect(page).toHaveURL(/\/settings$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Instituições' })).toBeVisible()
+    await page.getByRole('link', { name: /Instituições/ }).click()
+    await expect(page).toHaveURL(/\/settings\/integration$/)
 
     await page.getByRole('link', { name: 'Conectar instituição' }).first().click()
     await expect(page).toHaveURL(/\/settings\/integration\/connect/)
     await page.goBack()
-    await expect(page).toHaveURL(/\/settings$/)
+    await expect(page).toHaveURL(/\/settings\/integration$/)
 
     await page.goto('/settings/integration/connect?from=settings&step=code')
     await expect(page.getByRole('heading', { name: 'Informe o código da conexão' })).toBeVisible()
@@ -553,6 +558,7 @@ test.describe('jornada de instituições conectadas', () => {
   test('credenciais inválidas preservam a configuração anterior', async ({ page }) => {
     const state = await installStub(page)
     await page.goto('/settings/integration')
+    await page.getByText('Diagnóstico', { exact: true }).click()
     await page.getByText('Configuração Meu Pluggy').click()
 
     state.invalidNextUpdate = true
@@ -605,11 +611,12 @@ test.describe('jornada de instituições conectadas', () => {
     }
     state.connections = [unavailable]
     await page.goto('/settings/integration')
+    await page.getByText('Diagnóstico', { exact: true }).click()
 
     await expect(page.getByText('Conexão indisponível').first()).toBeVisible()
     await page.getByRole('button', { name: 'Renomear' }).click()
     await page.getByLabel('Nome de exibição').fill('Banco Reativado')
-    await page.getByRole('button', { name: 'Salvar' }).click()
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click()
     await expect(page.getByText('Banco Reativado').first()).toBeVisible()
     await page.getByRole('button', { name: 'Restaurar nome original do Pluggy' }).click()
     await expect(page.getByText('Nome original restaurado.')).toBeVisible()
@@ -627,6 +634,7 @@ test.describe('jornada de instituições conectadas', () => {
     state.limit = 1
     state.connections = [connection(state, { quality: quality('UPDATED') })]
     await page.goto('/settings/integration')
+    await page.getByText('Diagnóstico', { exact: true }).click()
 
     await page.getByRole('button', { name: 'Administrar conexões' }).click()
     await expect(page).toHaveURL(/settings\/integration/)
@@ -676,6 +684,7 @@ test.describe('jornada de instituições conectadas', () => {
     const state = await installStub(page)
     state.connections = [connection(state, { quality: quality('UPDATED') })]
     await page.goto('/settings/integration')
+    await page.getByText('Diagnóstico', { exact: true }).click()
 
     const text = await page.locator('body').innerText()
     expect(text).not.toMatch(/connect\s*token/i)
@@ -705,6 +714,7 @@ test.describe('jornada de instituições conectadas', () => {
     state.connections = [connection(state, { quality: quality('UPDATED') })]
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/settings/integration')
+    await page.getByText('Diagnóstico', { exact: true }).click()
 
     const fits = await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
