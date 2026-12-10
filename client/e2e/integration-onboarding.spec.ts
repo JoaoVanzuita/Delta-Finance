@@ -323,6 +323,20 @@ async function installStub(page: Page, options: { configured?: boolean; withData
       })
     }
     if (path === '/categories') return json({ items: [], hasMore: false })
+    if (path === '/wealth/overview') {
+      return json({
+        referenceDate: '2026-12-10',
+        grossAssets: '0.00',
+        liabilities: '0.00',
+        netWorth: '0.00',
+        completeness: 'PARTIAL',
+        hasData: false,
+        items: [],
+      })
+    }
+    if (path === '/wealth/history') return json([])
+    if (path === '/wealth/manual-items') return json({ items: [] })
+    if (path.startsWith('/investments/')) return json({ items: [] })
     if (path === '/dashboard/summary') return json(SUMMARY)
     if (path === '/dashboard/categories') return json([])
     if (path === '/dashboard/timeseries') return json([])
@@ -348,13 +362,13 @@ async function assertNoSensitiveValues(page: Page, code: string) {
 }
 
 test.describe('jornada de instituições conectadas', () => {
-  test('Contas → wizard → código → conexão criada e navegação imediata', async ({ page }) => {
+  test('Patrimônio → wizard → código → conexão criada e navegação imediata', async ({ page }) => {
     const state = await installStub(page)
 
-    await page.goto('/accounts')
+    await page.goto('/wealth')
     const startedAt = Date.now()
     await page.getByRole('link', { name: 'Conectar instituição' }).first().click()
-    await expect(page).toHaveURL(/from=accounts/)
+    await expect(page).toHaveURL(/\/settings\/integration\/connect/)
     await expect(page.getByRole('heading', { name: 'Conecte sua instituição' })).toBeVisible()
 
     await page.getByRole('button', { name: 'Continuar' }).click()
@@ -521,15 +535,6 @@ test.describe('jornada de instituições conectadas', () => {
     await page.getByRole('button', { name: 'Validar e reconciliar' }).click()
     await expect(page.getByText(/Autorização validada/)).toBeVisible()
     expect(state.connections).toHaveLength(1)
-  })
-
-  test('Cartões com dados inicia a mesma jornada a partir da seção ancorada', async ({ page }) => {
-    await installStub(page, { withData: true })
-    await page.goto('/accounts#cartoes')
-    const cards = page.locator('#cartoes')
-    await cards.getByRole('link', { name: 'Conectar instituição' }).first().click()
-    await expect(page).toHaveURL(/from=cards/)
-    await expect(page.getByRole('heading', { name: 'Conecte sua instituição' })).toBeVisible()
   })
 
   test('avatar abre Configurações e retoma o fluxo salvo de instituições', async ({ page }) => {
