@@ -467,45 +467,62 @@
 
 As áreas administrativas compartilham `SettingsLayout`
 (`features/settings/pages/SettingsLayout.tsx`) e a navegação secundária
-`SettingsNav`. `/settings` é o índice com cinco seções ancoradas — Instituições,
-Categorias e regras, Preferências, Privacidade e Conta —, reutilizando os
-formulários de cada área. As URLs antigas continuam disponíveis e abrem a mesma
-seção em seu contexto:
+`SettingsNav` (oculta no índice). `/settings` é uma única lista de seções
+(`ListSection` com `ListRow`): Instituições, Categorias e regras, Tags, Aparência,
+Privacidade e Conta. Cada linha abre a página que já existe:
 
-- `/settings/preferences`
-- `/settings/integration` (e `/settings/integration/connect`)
-- `/settings/privacy`
-- `/categories` (e `/categories/rules`)
-- `/account`
+- Instituições → `/settings/integration` (e `/settings/integration/connect`)
+- Categorias e regras → `/categories` (e `/categories/rules`)
+- Tags → `/categories#tags`
+- Aparência → `/settings/preferences`
+- Privacidade → `/settings/privacy`
+- Conta → `/account`
+
+No celular, puxar para baixo no topo do índice pede a consulta de todas as
+conexões (`POST /api/v1/connections/{id}/sync`, a mesma chamada do selo de cada
+instituição) e recarrega o estado de sincronização.
 
 O avatar no topo abre `/settings` e indica o contexto administrativo em
 subrotas. A navegação global não inclui Configurações.
 
-### Preferências (`/settings/preferences`)
+### Configurações (`/settings`)
+
+- **Arquivo:** `features/settings/pages/SettingsPage.tsx` · protegida.
+- **Propósito:** índice único das seções administrativas. Sem formulários
+  próprios; cada linha abre a área correspondente.
+- **Componentes:** `PageHeader`, `ListSection`, `ListRow` (com chevron).
+- **Gesto:** puxar para baixo no topo (touch) dispara `usePullToSync`, que pede a
+  sincronização de todas as conexões e depois invalida o estado de sincronização.
+- **Estados:** pedido em andamento; pedido aceito (`n de m instituições`); erro.
+
+### Aparência (`/settings/preferences`)
 
 - **Arquivo:** `features/settings/pages/PreferencesPage.tsx` · protegida.
-- **Propósito:** escolher tema (Sistema, Claro, Escuro), com pré-visualização;
-  ligar/desligar o atalho `N` do lançamento rápido. Não há escolha de cor
-  principal (removida na feature 025).
+- **Propósito:** escolher só o tema (Sistema, Claro, Escuro) com
+  `SegmentedControl`. Sem prévia, sem paletas (removidas na feature 025) e sem
+  preferência do atalho `N`: o atalho está sempre ativo e continua ignorado dentro
+  de campos de texto, com modificadores ou com outro diálogo aberto.
 - **Persistência:** apenas `theme` em `localStorage`, namespaced por
-  usuário (`delta.prefs.<userId>`; `guest` antes da sessão), e a preferência
-  booleana do atalho em `delta.quick-entry.shortcut-disabled.<userId>`. Nenhum
+  usuário (`delta.prefs.<userId>`; `guest` antes da sessão). Nenhum
   dado financeiro, credencial ou identificador adicional é gravado. Não há
   sincronização entre dispositivos.
-- **Componentes:** `useTheme`, `Card`, `Button`, `Badge`, `Progress`.
-- **Estados:** tema resolvido exibido; prévia com valores explicitamente
-  ilustrativos; contraste preservado nos dois temas.
+- **Componentes:** `useTheme`, `ListSection`, `ListRow`, `SegmentedControl`.
+- **Estados:** tema resolvido exibido; contraste preservado nos dois temas.
 - **Funcionalidade:** [Fundações transversais](features.md#19-fundações-transversais-cross-cutting).
 
 ### Integração (`/settings/integration`)
 
 - **Arquivo:** `features/integration/pages/IntegrationSetupPage.tsx` · protegida.
-- **Propósito:** acompanhar o estado da integração, gerenciar conexões, consultar
-  o histórico e configurar credenciais do Meu Pluggy.
-- **Hierarquia:** estado geral e sincronização; conexões; adicionar conexão;
-  credenciais/limites em seção própria.
-- **Componentes:** `SyncStatusPanel`, `ConnectionsList`, `ConnectionQualityDrawer`,
-  `ConnectionForm`, `ConnectionLimitNotice`, `CredentialsDialog`, `SecretField`.
+- **Propósito:** acompanhar as instituições conectadas e, em Diagnóstico, as
+  datas, a cobertura, o histórico de execuções e as credenciais do Meu Pluggy.
+- **Hierarquia:** uma linha por conexão com `SyncPill` próprio (tocar no selo
+  pede a consulta dessa conexão); seção **Diagnóstico** recolhida por padrão, com
+  `SyncStatusPanel`, `ConnectionsList` (cartões com detalhes, ações e remoção) e
+  "Configuração Meu Pluggy". O botão "Administrar conexões" do limite abre o
+  Diagnóstico e rola até a lista.
+- **Componentes:** `ConnectionRows` (lista e selos), `SyncStatusPanel`,
+  `ConnectionsList`, `ConnectionQualityDrawer`, `ConnectionLimitNotice`,
+  `CredentialsDialog`, `SecretField`.
 - **Formulários:** credenciais em dialog (`clientId`, `clientSecret` write-only)
   com "Salvar credenciais" e "Validar sem salvar"; adição de conexão (`itemId`);
   atualização de autorização na própria conexão.
@@ -745,7 +762,7 @@ o destino atual.
 | Extrato       | `/transactions` | Lista, busca, filtros, “A confirmar” e lançamento rápido                  | Transações; Reconciliação; Ignorar nas análises; Tags |
 | Planejar      | `/budgets` | Seções Orçamento, Contas fixas (`/recurring`) e Metas (`/goals`)              | Orçamento mensal por categoria; Recorrência; Metas |
 | Patrimônio    | `/wealth` | Uma página: herói, Contas, Investimentos (detalhe em `/investments`), Cartões e Outros bens; contas e cartões abrem em folha | Patrimônio; Contas; Cartões; Faturas; Investimentos |
-| Configurações | `/settings` | Instituições, Categorias e regras, Preferências, Privacidade e Conta, em âncoras | Índice das cinco seções administrativas |
+| Configurações | `/settings` | Lista de seções: Instituições, Categorias e regras, Tags, Aparência, Privacidade e Conta | Índice das seções administrativas |
 
 ### Telas com endereço próprio
 
@@ -761,7 +778,7 @@ o destino atual.
 | Contas fixas (`/recurring`)                                | Planejar      | Recorrência                            |
 | Metas (`/goals`)                                           | Planejar      | Metas                                  |
 | Patrimônio (`/wealth`)                                     | Patrimônio    | Patrimônio                             |
-| Preferências (`/settings/preferences`)                     | Configurações | Tema e persistência local              |
+| Aparência (`/settings/preferences`)                        | Configurações | Tema e persistência local              |
 | Instituições (`/settings/integration`)                     | Configurações | Integração; Conexões; Sincronização    |
 | Conectar instituição (`/settings/integration/connect`)     | Configurações | Integração; Conexões                   |
 | Categorias (`/categories`) e regras (`/categories/rules`)   | Configurações | Categorias                             |
@@ -783,7 +800,7 @@ o destino atual.
 
 | Tela/estado                 | Rota                                       | Descrição                                                                                                                                           |
 | --------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Instituições conectadas     | `/settings/integration`                    | CTA “Conectar instituição”, banner `?connected=1`, resumo do resultado, lista de conexões, limite do conector e configuração Meu Pluggy recolhível. |
+| Instituições conectadas     | `/settings/integration`                    | CTA “Conectar instituição”, banner `?connected=1`, resumo do resultado, uma linha por conexão com selo, limite do conector e Diagnóstico recolhido (datas, cobertura, histórico e Meu Pluggy). |
 | Resultado pendente          | `/settings/integration?connected=1`        | Importação inicial em andamento; contagens “em andamento”, sem zero artificial.                                                                     |
 | Resultado concluído/parcial | idem                                       | Contagens separadas, cobertura por produto e timestamps distintos.                                                                                  |
 | Wizard — introdução         | `/settings/integration/connect?step=intro` | Explica Meu Pluggy, leitura autorizada, ausência de pagamentos, cadência do provedor e necessidade do código.                                       |
