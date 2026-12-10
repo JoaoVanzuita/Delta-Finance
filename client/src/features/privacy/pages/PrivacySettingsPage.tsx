@@ -139,7 +139,7 @@ export function PrivacySettingsPage({
 
   return (
     <div className="space-y-6">
-      {embedded ? null : <PageHeader overline="Configurações" title="Privacidade e dados" />}
+      {embedded ? null : <PageHeader title="Privacidade e dados" />}
 
       <Card className="p-5 sm:p-6">
         <SectionHeader

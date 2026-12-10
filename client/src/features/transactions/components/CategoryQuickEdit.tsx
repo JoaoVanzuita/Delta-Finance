@@ -122,7 +122,7 @@ export function CategoryQuickEdit({
       onSubmit={(event) => {
         event.preventDefault()
         if (unchanged) {
-          setError('Escolha uma categoria diferente ou limpe a categoria atual.')
+          setError('Escolha uma categoria diferente ou use “Sem categoria”.')
           return
         }
         update.mutate()
@@ -200,7 +200,7 @@ export function CategoryQuickEdit({
           }}
           disabled={update.isPending}
         >
-          Limpar seleção
+          Usar sem categoria
         </Button>
       </div>
     </form>

@@ -4,6 +4,8 @@
  */
 export { AttentionList, AttentionRow } from './AttentionRow'
 export type { AttentionRowProps } from './AttentionRow'
+export { BackLink } from './BackLink'
+export type { BackLinkProps } from './BackLink'
 export { GoalRing } from './GoalRing'
 export type { GoalRingProps } from './GoalRing'
 export { HeroFigure } from './HeroFigure'

@@ -2,11 +2,13 @@ import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/cn'
 
+import { BackLink } from './v2/BackLink'
+
 export interface PageHeaderProps {
   readonly title: string
   readonly description?: ReactNode
-  /** Rótulo curto de contexto; nunca um rótulo interno de roadmap. */
-  readonly overline?: string
+  /** Caminho de volta padrão, acima do título. */
+  readonly back?: { readonly to: string; readonly label: string }
   readonly actions?: ReactNode
   readonly meta?: ReactNode
   readonly className?: string
@@ -16,7 +18,7 @@ export interface PageHeaderProps {
 export function PageHeader({
   title,
   description,
-  overline,
+  back,
   actions,
   meta,
   className,
@@ -24,7 +26,7 @@ export function PageHeader({
   return (
     <header className={cn('flex flex-wrap items-start justify-between gap-4', className)}>
       <div className="min-w-0 space-y-1.5">
-        {overline ? <p className="overline text-ink-muted">{overline}</p> : null}
+        {back ? <BackLink to={back.to} label={back.label} className="mb-1" /> : null}
         <h1 className="text-page-title font-bold tracking-tight text-ink">{title}</h1>
         {description ? (
           <p className="max-w-prose text-body-sm text-ink-muted">{description}</p>

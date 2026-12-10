@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
  */
 export function RouteLoading() {
   return (
-    <div role="status" aria-live="polite" className="mx-auto w-full max-w-5xl space-y-4 py-6">
+    <div role="status" aria-live="polite" className="w-full max-w-5xl space-y-4 py-6">
       <span className="sr-only">Carregando página…</span>
       <Skeleton className="h-8 w-56" />
       <Skeleton className="h-4 w-80 max-w-full" />

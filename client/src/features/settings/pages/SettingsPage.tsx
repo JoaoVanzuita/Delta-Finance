@@ -98,8 +98,8 @@ export function SettingsPage() {
   }, true)
 
   return (
-    <div ref={pullRef} className="mx-auto w-full max-w-2xl space-y-4">
-      <PageHeader overline="Configurações" title="Configurações" />
+    <div ref={pullRef} className="w-full max-w-3xl space-y-4">
+      <PageHeader title="Configurações" />
 
       {pull.isPending ? (
         <p role="status" className="text-body-sm text-ink-muted">

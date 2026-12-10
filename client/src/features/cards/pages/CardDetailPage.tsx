@@ -17,13 +17,20 @@ import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
 import { Drawer } from '@/components/ui/drawer'
-import { MonthStepper } from '@/components/ui/month-stepper'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ListRow, ListSection, MonthHeader, Money } from '@/components/ui/v2'
 import { DisplayNameEditor } from '@/components/DisplayNameEditor'
 import { ApiError, INVOICE_MONTH_NOT_FOUND, nearestInvoiceOf } from '@/lib/api/problem'
 import { cn } from '@/lib/cn'
-import { formatDate, formatDateTime, formatMoney, isPositiveDecimal, plural } from '@/lib/format'
+import {
+  formatCivilMonth,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  isPositiveDecimal,
+  plural,
+} from '@/lib/format'
 import { invalidateCardViews, invalidateInvoiceViews } from '@/lib/invalidation'
 import { CARD_STATUS_LABELS } from '@/lib/labels'
 import { useMonthParam } from '@/lib/month/useMonthParam'
@@ -293,25 +300,8 @@ export function CardDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link
-          to="/cards"
-          className="inline-flex min-h-11 items-center text-body-sm font-medium text-action underline underline-offset-4 hover:text-action-hover"
-        >
-          ← Cartões
-        </Link>
-        {returnTo ? (
-          <Link
-            to={returnTo}
-            className="inline-flex min-h-11 items-center text-body-sm font-medium text-action underline underline-offset-4 hover:text-action-hover"
-          >
-            ← Voltar à composição
-          </Link>
-        ) : null}
-      </div>
-
       <PageHeader
-        overline="Cartão de crédito"
+        back={returnTo ? { to: returnTo, label: 'Composição' } : { to: '/cards', label: 'Cartões' }}
         title={account.alias ?? card.alias ?? 'Cartão'}
         description={[
           account.institutionName ?? card.institutionName ?? 'Instituição não informada',
@@ -326,7 +316,7 @@ export function CardDetailPage() {
             <Badge variant={account.status === 'ACTIVE' ? 'income' : 'warning'}>
               {CARD_STATUS_LABELS[account.status ?? card.status] ?? '—'}
             </Badge>
-            <Badge variant="warning">{currency}</Badge>
+            {currency !== 'BRL' ? <Badge variant="warning">{currency}</Badge> : null}
             {account.nameCustomized && account.providerName ? (
               <span className="text-caption text-ink-muted">
                 Nome original: {account.providerName}
@@ -356,34 +346,50 @@ export function CardDetailPage() {
         }
       />
 
-      <dl aria-label="Resumo do cartão" className="grid gap-3 sm:grid-cols-2">
-        <Metric
-          label="Limite total"
-          value={
-            card.creditLimit == null ? 'Não informado' : formatMoney(card.creditLimit, currency)
-          }
-          hint={creditLimitSourceLabel(card.creditLimitSource) ?? undefined}
-        />
-        <Metric
-          label="Limite disponível"
-          value={
-            card.availableCreditLimit == null
-              ? 'Não informado'
-              : formatMoney(card.availableCreditLimit, currency)
-          }
-        />
-        <Metric
-          label="Fatura do mês"
-          value={card.invoiceSummary ? formatMoney(card.invoiceSummary.amount, currency) : '—'}
-          hint={
-            card.overdueAmount
-              ? `${formatMoney(card.overdueAmount, currency)} em atraso`
-              : card.invoiceSummary
-                ? `Vence em ${formatDate(card.invoiceSummary.dueDate)}`
-                : undefined
-          }
-        />
-      </dl>
+      <section aria-label="Resumo do cartão" className="space-y-1">
+        <p className="text-secondary text-ink-muted">Fatura do mês</p>
+        {card.invoiceSummary ? (
+          <Money
+            value={card.invoiceSummary.amount}
+            currency={currency}
+            size="hero"
+            className="text-[2.5rem]"
+            tone={card.overdueAmount ? 'danger' : 'ink'}
+          />
+        ) : (
+          <p className="text-metric-sm font-semibold text-ink-muted">—</p>
+        )}
+        <p className="text-caption text-ink-muted">
+          {card.overdueAmount
+            ? `${formatMoney(card.overdueAmount, currency)} em atraso`
+            : card.invoiceSummary
+              ? `Vence em ${formatDate(card.invoiceSummary.dueDate)}`
+              : null}
+        </p>
+        <ListSection title="Limite">
+          <ListRow
+            title="Limite total"
+            subtitle={creditLimitSourceLabel(card.creditLimitSource) ?? undefined}
+            value={
+              card.creditLimit == null ? (
+                <span className="text-secondary text-ink-muted">Não informado</span>
+              ) : (
+                <Money value={card.creditLimit} currency={currency} bare />
+              )
+            }
+          />
+          <ListRow
+            title="Limite disponível"
+            value={
+              card.availableCreditLimit == null ? (
+                <span className="text-secondary text-ink-muted">Não informado</span>
+              ) : (
+                <Money value={card.availableCreditLimit} currency={currency} bare />
+              )
+            }
+          />
+        </ListSection>
+      </section>
       <details className="text-caption text-ink-muted">
         <summary className="cursor-pointer font-medium text-ink">De onde vêm estes números</summary>
         <p className="mt-1">
@@ -394,9 +400,9 @@ export function CardDetailPage() {
         </p>
       </details>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <MonthStepper month={month} onChange={selectMonth} />
-        <p className="text-caption text-ink-muted">Mês de vencimento da fatura</p>
+      <div>
+        <MonthHeader as="h2" month={month} onChange={selectMonth} />
+        <p className="px-2 text-caption text-ink-muted">Mês de vencimento da fatura</p>
       </div>
 
       {paymentNotice ? (
@@ -450,7 +456,7 @@ export function CardDetailPage() {
                 onClick={openNearest}
                 className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }))}
               >
-                Abrir fatura de {nearest.dueDate.slice(0, 7)}
+                Abrir fatura de {formatCivilMonth(nearest.dueDate.slice(0, 7))}
               </button>
             </div>
           ) : null}
@@ -465,8 +471,15 @@ export function CardDetailPage() {
                 {plural(sameMonth.length, 'ciclo vence', 'ciclos vencem')} neste mês
               </h2>
               <div className="flex flex-wrap gap-2">
-                {sameMonth.map((reference) => {
+                {sameMonth.map((reference, index) => {
                   const selected = reference.id === detail.id
+                  const base = `Vence ${formatDate(reference.dueDate)} · ciclo de ${formatDate(reference.cycleStart)}`
+                  const twins = sameMonth.filter(
+                    (other) =>
+                      other.dueDate === reference.dueDate &&
+                      other.cycleStart === reference.cycleStart,
+                  ).length
+                  const label = twins > 1 ? `${base} · fatura ${index + 1}` : base
                   return (
                     <button
                       key={reference.id}
@@ -477,8 +490,7 @@ export function CardDetailPage() {
                         buttonVariants({ variant: selected ? 'primary' : 'secondary', size: 'sm' }),
                       )}
                     >
-                      Vence {formatDate(reference.dueDate)} · ciclo de{' '}
-                      {formatDate(reference.cycleStart)}
+                      {label}
                     </button>
                   )
                 })}
@@ -599,8 +611,8 @@ export function CardDetailPage() {
                         {formatDate(transaction.postedOn)} ·{' '}
                         {transaction.description ?? 'Sem descrição'}
                       </span>
-                      <span className="numeric shrink-0 text-ink">
-                        {formatMoney(transaction.amount, transaction.currency)}
+                      <span className="shrink-0">
+                        <Money value={transaction.amount} currency={transaction.currency} />
                       </span>
                     </li>
                   ))}
@@ -724,13 +736,12 @@ export function CardDetailPage() {
                         {transaction.status === 'PENDING' ? ' · Pendente' : ''}
                       </p>
                     </div>
-                    <span
-                      className={cn(
-                        'numeric shrink-0 text-body-sm font-semibold',
-                        Number(transaction.amount) < 0 ? 'text-expense' : 'text-income',
-                      )}
-                    >
-                      {formatMoney(transaction.amount, transaction.currency)}
+                    <span className="shrink-0 text-body-sm font-semibold">
+                      <Money
+                        value={transaction.amount}
+                        currency={transaction.currency}
+                        tone={Number(transaction.amount) < 0 ? 'ink' : 'income'}
+                      />
                     </span>
                   </li>
                 ))}
@@ -803,26 +814,6 @@ export function CardDetailPage() {
   )
 }
 
-function Metric({
-  label,
-  value,
-  hint,
-}: {
-  readonly label: string
-  readonly value: string
-  readonly hint?: string
-}) {
-  return (
-    <div className="min-w-0 rounded-card border border-line bg-surface p-4">
-      <dt className="text-caption font-semibold tracking-[0.04em] text-ink-muted uppercase">
-        {label}
-      </dt>
-      <dd className="numeric mt-2 text-metric-sm font-semibold text-ink">{value}</dd>
-      {hint ? <dd className="mt-2 text-caption leading-relaxed text-ink-muted">{hint}</dd> : null}
-    </div>
-  )
-}
-
 function TransactionGroup({
   title,
   transactions,
@@ -849,8 +840,8 @@ function TransactionGroup({
               <span className="min-w-0 truncate text-ink">
                 {formatDate(transaction.postedOn)} · {transaction.description ?? 'Sem descrição'}
               </span>
-              <span className="numeric shrink-0 font-semibold text-ink">
-                {formatMoney(transaction.amount, currency)}
+              <span className="shrink-0 font-semibold">
+                <Money value={transaction.amount} currency={currency} />
               </span>
             </li>
           ))}

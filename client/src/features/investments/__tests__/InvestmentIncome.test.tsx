@@ -38,7 +38,7 @@ function rowOf(region: HTMLElement, text: RegExp): HTMLElement {
   return row!
 }
 
-const DASHBOARD_TOOLTIP = 'Também entra nas receitas do Dashboard.'
+const DASHBOARD_TOOLTIP = 'Também entra nas receitas do Início.'
 
 describe('proventos manuais e custo informado', () => {
   beforeEach(() => {

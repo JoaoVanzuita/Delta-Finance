@@ -296,5 +296,7 @@ test('navegação entre os quatro destinos preserva valores, seleção e faturas
   await expect(page.getByRole('heading', { level: 1, name: 'Contas fixas' })).toBeVisible()
   await nav.getByRole('link', { name: /^Patrimônio/ }).click()
   await page.getByRole('link', { name: /Rendimento do mês/ }).click()
-  await expect(page.getByRole('link', { name: 'Voltar para Patrimônio' })).toBeVisible()
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'Patrimônio', exact: true }),
+  ).toBeVisible()
 })

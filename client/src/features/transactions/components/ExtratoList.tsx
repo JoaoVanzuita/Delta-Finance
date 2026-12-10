@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { ChevronDown, ChevronUp, CreditCard } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Circle, CreditCard } from 'lucide-react'
 
 import { ListRow, ListSection, Money } from '@/components/ui/v2'
 import { categoryVisual } from '@/features/categories/visuals'
@@ -71,8 +71,16 @@ export function ExtratoList({
     return (
       <ListRow
         key={transaction.id}
-        icon={<Icon />}
-        tone={income ? 'green' : 'neutral'}
+        icon={selecting ? isSelected(transaction.id) ? <Check /> : <Circle /> : <Icon />}
+        tone={
+          selecting
+            ? isSelected(transaction.id)
+              ? 'blue'
+              : 'neutral'
+            : income
+              ? 'green'
+              : 'neutral'
+        }
         title={transaction.description || 'Sem descrição'}
         subtitle={subtitle}
         value={

@@ -4,7 +4,7 @@ import { openRecurring } from './recurringApp'
 
 test('edita e exclui a conta fixa', async ({ page }) => {
   await openRecurring(page)
-  await page.getByRole('button', { name: 'Regras' }).click()
+  await page.getByRole('radio', { name: 'Regras' }).click()
   const rule = page.getByRole('article', { name: /Aluguel/ })
 
   await rule.getByRole('button', { name: 'Editar' }).click()

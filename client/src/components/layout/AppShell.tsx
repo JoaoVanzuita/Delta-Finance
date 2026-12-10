@@ -164,7 +164,7 @@ export function AppShell({ children, actionCounts, sync }: AppShellProps) {
                           {item.label}
                         </span>
                         {actionCountFor(item, actionCounts) > 0 ? (
-                          <span className="rounded-pill bg-primary px-2 py-0.5 text-caption font-semibold text-on-primary md:sr-only lg:not-sr-only">
+                          <span className="shrink-0 rounded-pill bg-primary px-2 py-0.5 text-caption font-semibold text-on-primary md:sr-only lg:not-sr-only">
                             <span className="sr-only">Ação necessária: </span>
                             {actionCountFor(item, actionCounts)}
                           </span>
@@ -196,7 +196,7 @@ export function AppShell({ children, actionCounts, sync }: AppShellProps) {
                 tabIndex={-1}
                 className="flex-1 px-4 py-6 focus-visible:outline-none sm:px-6 md:px-6 lg:px-10 lg:py-10"
               >
-                <div className="mx-auto w-full max-w-[var(--content-max)]">{children}</div>
+                <div className="w-full max-w-[var(--content-max)]">{children}</div>
               </main>
             </div>
           </div>

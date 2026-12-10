@@ -198,7 +198,6 @@ export function TransactionDetailSheet({
           </section>
 
           <section>
-            <h4 className="mb-2 text-copy font-semibold text-ink">Categoria</h4>
             <CategoryQuickEdit transaction={display} key={display.categoryId ?? 'sem-categoria'} />
           </section>
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { Search, SlidersHorizontal, X } from 'lucide-react'
+import { ListChecks, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
@@ -424,16 +424,18 @@ export function TransactionsPage() {
         <button
           type="button"
           onClick={() => startSelecting()}
-          className="hidden min-h-11 items-center px-2 text-copy font-medium text-primary lg:inline-flex"
+          aria-label="Selecionar"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-2 text-copy font-medium text-primary"
         >
-          Selecionar
+          <ListChecks aria-hidden="true" className="size-5 lg:hidden" />
+          <span className="hidden lg:inline">Selecionar</span>
         </button>
       ) : null}
     </>
   )
 
   return (
-    <div className="-mt-5 pb-6 lg:mt-0">
+    <div className={selecting ? '-mt-5 pb-48 md:pb-28 lg:mt-0' : '-mt-5 pb-6 lg:mt-0'}>
       {reference.mode === 'month' ? (
         <MonthHeader
           month={reference.month}

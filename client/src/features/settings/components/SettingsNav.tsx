@@ -1,4 +1,4 @@
-import { Palette, Plug, ShieldCheck, Tags, UserRound, type LucideIcon } from 'lucide-react'
+import { Palette, Plug, ShieldCheck, Tag, Tags, UserRound, type LucideIcon } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router'
 
 import { cn } from '@/lib/cn'
@@ -12,6 +12,7 @@ interface SettingsDestination {
 const DESTINATIONS: readonly SettingsDestination[] = [
   { to: '/settings/integration', label: 'Instituições', icon: Plug },
   { to: '/categories', label: 'Categorias e regras', icon: Tags },
+  { to: '/categories#tags', label: 'Tags', icon: Tag },
   { to: '/settings/preferences', label: 'Aparência', icon: Palette },
   { to: '/settings/privacy', label: 'Privacidade', icon: ShieldCheck },
   { to: '/account', label: 'Conta', icon: UserRound },
@@ -34,18 +35,27 @@ const linkClasses = (active: boolean) =>
 export function SettingsNav() {
   const location = useLocation()
   if (location.pathname === '/settings') return null
+  // Tags vive em `/categories#tags`: o NavLink só compara o caminho, então o hash desempata.
+  const onTags = location.hash === '#tags'
+  const matchesHash = (to: string) => to.endsWith('#tags') === onTags
 
   return (
     <nav aria-label="Áreas das configurações" className="border-b border-line">
-      <ul className="-mb-px flex flex-wrap gap-1">
+      <ul className="-mb-px flex gap-1 overflow-x-auto">
         {DESTINATIONS.map((destination) => (
           <li key={destination.to} className="shrink-0">
-            <NavLink to={destination.to} className={({ isActive }) => linkClasses(isActive)}>
-              {({ isActive }) => (
+            <NavLink
+              to={destination.to}
+              className={({ isActive }) => linkClasses(isActive && matchesHash(destination.to))}
+            >
+              {({ isActive: pathActive }) => (
                 <>
                   <destination.icon
                     aria-hidden="true"
-                    className={cn('size-4', isActive ? 'text-primary' : 'text-ink-muted')}
+                    className={cn(
+                      'size-4',
+                      pathActive && matchesHash(destination.to) ? 'text-primary' : 'text-ink-muted',
+                    )}
                   />
                   <span>{destination.label}</span>
                 </>

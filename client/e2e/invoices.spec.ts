@@ -924,7 +924,7 @@ test('distingue Bill ausente de falha de sincronização e recupera a evidência
   await page.goto('/invoices/invoice-paid')
   await page.waitForLoadState('networkidle')
   await expect(page.getByText('Fatura do banco indisponível')).toBeVisible()
-  await expect(page.getByText('Total', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Total da fatura', { exact: true }).first()).toBeVisible()
   await expect(page.getByText(/Restante/).first()).toBeVisible()
 
   connectionStatus = 'ACTIVE'
@@ -1067,10 +1067,9 @@ test('favorito antigo de fatura preserva mês, item e retorno ao orçamento', as
   const highlighted = page.locator('#invoice-item-item-1')
   await expect(highlighted).toHaveAttribute('aria-current', 'true')
   await expect(highlighted).toBeFocused()
-  await expect(page.getByRole('link', { name: 'Voltar à composição' })).toHaveAttribute(
-    'href',
-    '/budgets?month=2026-10',
-  )
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'Composição', exact: true }),
+  ).toHaveAttribute('href', '/budgets?month=2026-10')
 })
 
 test('fechar a engrenagem devolve o foco ao acionador', async ({ page }) => {

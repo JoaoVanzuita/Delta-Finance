@@ -71,8 +71,10 @@ describe('barra de lote', () => {
       />,
     )
 
+    await user.click(screen.getByRole('button', { name: 'Mais ações' }))
     await user.click(screen.getByRole('button', { name: 'Ignorar nas análises' }))
     expect(onPreviewExcluded).toHaveBeenCalledWith(true)
+    await user.click(screen.getByRole('button', { name: 'Mais ações' }))
     await user.click(screen.getByRole('button', { name: 'Incluir nas análises' }))
     expect(onPreviewExcluded).toHaveBeenCalledWith(false)
   })
@@ -100,15 +102,16 @@ describe('barra de lote', () => {
       />,
     )
 
+    await user.click(screen.getByRole('button', { name: 'Mais ações' }))
     const add = screen.getByRole('button', { name: 'Adicionar tag' })
-    const remove = screen.getByRole('button', { name: 'Remover tag' })
     expect(add).toBeDisabled()
-    expect(remove).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Remover tag' })).toBeDisabled()
     await screen.findByRole('option', { name: 'trabalho' })
     await user.selectOptions(screen.getByLabelText('Tag-alvo'), 'tag-1')
     await user.click(add)
     expect(onPreviewTag).toHaveBeenCalledWith('tag-1', true)
-    await user.click(remove)
+    await user.click(screen.getByRole('button', { name: 'Mais ações' }))
+    await user.click(screen.getByRole('button', { name: 'Remover tag' }))
     expect(onPreviewTag).toHaveBeenCalledWith('tag-1', false)
   })
 

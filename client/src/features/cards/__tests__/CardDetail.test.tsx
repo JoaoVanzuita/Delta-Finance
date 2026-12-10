@@ -184,7 +184,7 @@ describe('cartão e fatura em uma página', () => {
       await screen.findByRole('heading', { level: 1, name: 'Cartão Alfa' }),
     ).toBeInTheDocument()
     expect(screen.getByText('Limite total')).toBeInTheDocument()
-    expect(screen.getAllByText('Total').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Total da fatura').length).toBeGreaterThan(0)
     expect(screen.getByText(/Total de compras/)).toBeInTheDocument()
     expect(screen.getByText('Fatura do mês')).toBeInTheDocument()
     expect(screen.getAllByText(/15\/12\/2026/).length).toBeGreaterThan(0)
@@ -268,7 +268,7 @@ describe('cartão e fatura em uma página', () => {
     expect(screen.getByText(/Fatura mais próxima/)).toBeInTheDocument()
     expect(screen.queryByText('Compra de novembro')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /Abrir fatura de 2026-12/ }))
+    await user.click(screen.getByRole('button', { name: /Abrir fatura de dezembro de 2026/ }))
 
     expect(await screen.findByText('Compra de novembro')).toBeInTheDocument()
     await waitFor(() => {

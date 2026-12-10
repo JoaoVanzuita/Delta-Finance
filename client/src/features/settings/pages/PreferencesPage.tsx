@@ -17,8 +17,8 @@ export function PreferencesPage() {
   const { theme, setTheme } = useTheme()
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
-      <PageHeader overline="Configurações" title="Aparência" />
+    <div className="w-full max-w-3xl space-y-6">
+      <PageHeader title="Aparência" />
 
       <ListSection title="Tema">
         <ListRow

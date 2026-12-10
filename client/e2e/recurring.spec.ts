@@ -7,7 +7,7 @@ test('entre dois lançamentos homônimos, confirma o escolhido e preserva a iden
   page,
 }) => {
   await openRecurring(page, '2027-05-06')
-  await page.getByRole('button', { name: 'Identificação' }).click()
+  await page.getByRole('radio', { name: 'Identificação' }).click()
   const search = page.getByRole('button', { name: /Procurar no extrato: Aluguel/ })
   await search.click()
 
@@ -76,7 +76,7 @@ for (const width of [320, 360, 390, 768, 1280]) {
     await expect(page.getByRole('article', { name: /Aluguel/ })).toBeVisible()
     await audit(page)
 
-    await page.getByRole('button', { name: 'Identificação' }).click()
+    await page.getByRole('radio', { name: 'Identificação' }).click()
     await page.getByRole('button', { name: /Procurar no extrato: Aluguel/ }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('radio').first().check()

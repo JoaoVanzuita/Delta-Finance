@@ -1,5 +1,6 @@
-import { Link, Navigate, Outlet, useLocation } from 'react-router'
+import { Navigate, Outlet, useLocation } from 'react-router'
 
+import { BackLink } from '@/components/ui/v2'
 import { isCivilMonth } from '@/lib/month/useMonthParam'
 
 function withMonth(to: string, search: string): string {
@@ -16,14 +17,7 @@ export function PlanningLayout() {
   const detail = location.pathname !== '/budgets'
   return (
     <div className="space-y-4">
-      {detail ? (
-        <Link
-          to={withMonth('/budgets', location.search)}
-          className="inline-flex min-h-11 items-center text-body-sm text-primary hover:underline"
-        >
-          Voltar para Planejar
-        </Link>
-      ) : null}
+      {detail ? <BackLink to={withMonth('/budgets', location.search)} label="Planejar" /> : null}
       <Outlet />
     </div>
   )
@@ -38,14 +32,7 @@ export function WealthLayout() {
   const detail = location.pathname !== '/wealth'
   return (
     <div className="space-y-4">
-      {detail ? (
-        <Link
-          to={withMonth('/wealth', location.search)}
-          className="inline-flex min-h-11 items-center text-body-sm text-primary hover:underline"
-        >
-          Voltar para Patrimônio
-        </Link>
-      ) : null}
+      {detail ? <BackLink to={withMonth('/wealth', location.search)} label="Patrimônio" /> : null}
       <Outlet />
     </div>
   )

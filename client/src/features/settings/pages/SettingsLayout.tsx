@@ -15,7 +15,7 @@ import { SettingsNav } from '../components/SettingsNav'
  */
 export function SettingsLayout() {
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <SettingsNav />
       <Suspense fallback={<RouteLoading />}>
         <Outlet />

@@ -12,7 +12,6 @@ export function ConnectionOnboardingPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        overline="Instituições conectadas"
         title="Conectar instituição"
         description="Autorize a instituição no Meu Pluggy e informe o código da conexão. A importação inicial continua em segundo plano."
       />

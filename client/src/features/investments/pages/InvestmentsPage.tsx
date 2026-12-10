@@ -97,7 +97,7 @@ function InvestmentsContent() {
   const negative = gain !== null && Number(gain) < 0
 
   return (
-    <div className="mx-auto max-w-3xl pb-6">
+    <div className="max-w-3xl pb-6">
       <h1 className="sr-only">Investimentos</h1>
       <MonthHeader month={month} onChange={setMonth} as="h2" />
 

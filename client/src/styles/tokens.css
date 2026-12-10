@@ -475,12 +475,44 @@
     top: var(--space-4);
   }
 
+  /* Rótulo de contexto v2: 13 px, sem caixa-alta (ADR-0029). */
   .overline {
-    font-size: var(--text-overline);
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    line-height: var(--text-overline--line-height);
-    text-transform: uppercase;
+    font-size: var(--text-secondary);
+    font-weight: 500;
+    line-height: var(--text-secondary--line-height);
+  }
+
+  /* `<details>` nativo com a mesma seta das telas v2, sem o triângulo do navegador. */
+  summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::after {
+    content: '';
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-left: 0.5rem;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: translateY(-0.15rem) rotate(45deg);
+    transition: transform var(--motion-fast) var(--ease-standard);
+    opacity: 0.6;
+  }
+  details[open] > summary::after {
+    transform: translateY(0.05rem) rotate(-135deg);
+  }
+
+  /* Seta própria nos seletores nativos, igual nos dois temas. */
+  select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
   }
 }
 

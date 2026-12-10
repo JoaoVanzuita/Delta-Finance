@@ -149,7 +149,7 @@ function WealthContent() {
 
   if (overviewQuery.isLoading) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4" role="status" aria-live="polite">
+      <div className="max-w-5xl space-y-4" role="status" aria-live="polite">
         <h1 className="sr-only">Patrimônio</h1>
         <span className="sr-only">Carregando patrimônio…</span>
         <Skeleton className="h-40 rounded-panel" />
@@ -173,7 +173,7 @@ function WealthContent() {
   )
 
   return (
-    <div className="mx-auto max-w-5xl pb-6">
+    <div className="max-w-5xl pb-6">
       <h1 className="sr-only">Patrimônio</h1>
       <HeroFigure
         caption="Patrimônio líquido"

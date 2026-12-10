@@ -1,7 +1,7 @@
-import { formatDate, plural } from '@/lib/format'
+import { ListRow, ListSection, Money } from '@/components/ui/v2'
+import { formatDate, formatMoney, plural } from '@/lib/format'
 import { INVOICE_STATUS_LABELS } from '@/lib/labels'
 
-import { formatMoney } from '@/features/accounts/format'
 import type { Invoice } from '@/lib/api/finance'
 
 interface InvoiceStatusProps {
@@ -13,10 +13,7 @@ interface InvoiceStatusProps {
 /** Estado, atraso, progresso de pagamento, ajustes e crédito separado dos totais. */
 export function InvoiceStatus({ invoice, creditBalance, currency = 'BRL' }: InvoiceStatusProps) {
   return (
-    <section
-      aria-labelledby="invoice-status-heading"
-      className="space-y-4 rounded-card border border-line bg-surface p-5"
-    >
+    <section aria-labelledby="invoice-status-heading" className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2
@@ -50,32 +47,31 @@ export function InvoiceStatus({ invoice, creditBalance, currency = 'BRL' }: Invo
         </div>
       </div>
 
-      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="min-w-0 rounded-card border border-line bg-surface-muted p-3">
-          <dt className="text-xs text-ink-muted">Total</dt>
-          <dd className="numeric mt-1 text-sm font-semibold text-ink">
-            {formatMoney(invoice.total, currency)}
-          </dd>
-        </div>
-        <div className="min-w-0 rounded-card border border-line bg-surface-muted p-3">
-          <dt className="text-xs text-ink-muted">Pago</dt>
-          <dd className="numeric mt-1 text-sm font-semibold text-ink">
-            {formatMoney(invoice.paymentsTotal, currency)}
-          </dd>
-        </div>
-        <div className="min-w-0 rounded-card border border-line bg-surface-muted p-3">
-          <dt className="text-xs text-ink-muted">Restante</dt>
-          <dd className="numeric mt-1 text-sm font-semibold text-ink">
-            {formatMoney(invoice.outstanding, currency)}
-          </dd>
-        </div>
-        <div className="min-w-0 rounded-card border border-line bg-surface-muted p-3">
-          <dt className="text-xs text-ink-muted">Crédito aplicado</dt>
-          <dd className="numeric mt-1 text-sm font-semibold text-ink">
-            {formatMoney(invoice.appliedCredit, currency)}
-          </dd>
-        </div>
-      </dl>
+      <div>
+        <p className="text-secondary text-ink-muted">Total da fatura</p>
+        <Money
+          value={invoice.total}
+          currency={currency}
+          size="hero"
+          className="text-[2.5rem]"
+          tone={invoice.status === 'OVERDUE' ? 'danger' : 'ink'}
+        />
+      </div>
+
+      <ListSection title="Pagamento">
+        <ListRow
+          title="Pago"
+          value={<Money value={invoice.paymentsTotal} currency={currency} bare />}
+        />
+        <ListRow
+          title="Restante"
+          value={<Money value={invoice.outstanding} currency={currency} bare />}
+        />
+        <ListRow
+          title="Crédito aplicado"
+          value={<Money value={invoice.appliedCredit} currency={currency} bare />}
+        />
+      </ListSection>
 
       {creditBalance ? (
         <p className="text-sm text-ink-muted">

@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import { ApiError } from '@/lib/api/problem'
-import { formatDate, formatMoney } from '@/lib/format'
+import { Money } from '@/components/ui/v2'
+import { formatDate } from '@/lib/format'
 import { queryKeys } from '@/lib/query-keys'
 
 import { InvoiceCorrections } from './InvoiceCorrections'
@@ -204,13 +205,13 @@ export function InvoiceItemsList({
 
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-ink">Itens da fatura</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-2">
+        <h2 className="text-[1.0625rem] font-semibold text-ink">Itens da fatura</h2>
         {!paid && !officialOnly && !managedByProvider ? (
           <button
             type="button"
             onClick={onAdd}
-            className="inline-flex min-h-11 items-center justify-center rounded-card bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover"
+            className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-surface-muted"
           >
             Adicionar item
           </button>
@@ -253,17 +254,12 @@ export function InvoiceItemsList({
                     ) : null}
                   </div>
                 </div>
-                <p
-                  className={[
-                    'numeric shrink-0 text-body-sm font-semibold',
-                    itemEffect(item) === 'DECREASE'
-                      ? 'text-income'
-                      : itemEffect(item) === 'INCREASE'
-                        ? 'text-expense'
-                        : 'text-ink',
-                  ].join(' ')}
-                >
-                  {formatMoney(itemDisplayAmount(item), currency)}
+                <p className="shrink-0 text-body-sm font-semibold">
+                  <Money
+                    value={itemDisplayAmount(item)}
+                    currency={currency}
+                    tone={itemEffect(item) === 'DECREASE' ? 'income' : 'ink'}
+                  />
                 </p>
               </div>
 

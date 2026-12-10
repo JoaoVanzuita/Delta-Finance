@@ -100,7 +100,7 @@ export function AccountSettingsPage({
 
   return (
     <div className="space-y-6">
-      {embedded ? null : <PageHeader overline="Configurações" title="Configurações da conta" />}
+      {embedded ? null : <PageHeader title="Configurações da conta" />}
 
       <Card className="p-5 sm:p-6">
         <SectionHeader

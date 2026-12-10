@@ -59,7 +59,14 @@ export function ListSection({
         >
           {title}
         </Heading>
-        {total ? <span className="text-secondary text-ink-muted">{total}</span> : null}
+        {/* Com ação, o total acompanha o título; sem ação, vai para a direita. */}
+        {total ? (
+          <span
+            className={cn('text-secondary text-ink-muted', action ? 'mr-auto ml-2' : 'ml-auto')}
+          >
+            {total}
+          </span>
+        ) : null}
         {action ? (
           action.href ? (
             <Link

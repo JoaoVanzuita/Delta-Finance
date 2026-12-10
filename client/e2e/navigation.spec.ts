@@ -207,7 +207,9 @@ test('Patrimônio reúne as seções sem abas e Planejar reúne Orçamento, Cont
   await expect(page.getByRole('navigation', { name: 'Seções de patrimônio' })).toHaveCount(0)
   await page.getByRole('link', { name: /Rendimento do mês/ }).click()
   await expect(page).toHaveURL(/\/investments/)
-  await expect(page.getByRole('link', { name: 'Voltar para Patrimônio' })).toBeVisible()
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'Patrimônio', exact: true }),
+  ).toBeVisible()
 
   await page.goto('/budgets')
   await expect(page.getByRole('heading', { level: 2, name: 'Contas fixas' })).toBeVisible()

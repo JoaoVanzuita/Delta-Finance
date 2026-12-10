@@ -111,8 +111,12 @@ export function useSession() {
         return user
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
+          // Só há expiração quando existia sessão nesta aba; visitante anônimo não recebe aviso.
+          const hadSession = sessionStartedAt !== null || readSessionStartedAt() !== null
           markSessionCleared()
-          markSessionExpired()
+          if (hadSession) {
+            markSessionExpired()
+          }
           sessionStartedAt = null
           writeSessionStartedAt(null)
           clearFinancialCache(queryClient)

@@ -173,7 +173,7 @@ describe('composição real de rotas', () => {
     expect(
       (await screen.findAllByRole('navigation', { name: 'Navegação principal' })).length,
     ).toBeGreaterThan(0)
-    expect(screen.getByRole('link', { name: 'Ir para o Dashboard' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Ir para o Início' })).toHaveAttribute(
       'href',
       '/dashboard',
     )

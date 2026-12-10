@@ -1,4 +1,4 @@
-import { formatMoney } from '@/lib/format'
+import { ListRow, ListSection, Money } from '@/components/ui/v2'
 import type { Invoice } from '@/lib/api/finance'
 
 import { InvoiceStatus } from './InvoiceStatus'
@@ -24,14 +24,18 @@ export function InvoiceSummary({
     <div className="space-y-4">
       <InvoiceStatus invoice={invoice} creditBalance={creditBalance} currency={currency} />
       {purchasesTotal !== undefined ? (
-        <div className="rounded-card border border-line bg-surface-muted p-3">
-          <p className="text-xs text-ink-muted">Total de compras (bruto)</p>
-          <p className="numeric mt-1 text-sm font-semibold text-ink">
-            {purchasesTotal == null
-              ? 'Detalhamento incompleto'
-              : formatMoney(purchasesTotal, currency)}
-          </p>
-        </div>
+        <ListSection title="Compras do ciclo">
+          <ListRow
+            title="Total de compras (bruto)"
+            value={
+              purchasesTotal == null ? (
+                <span className="text-secondary text-ink-muted">Detalhamento incompleto</span>
+              ) : (
+                <Money value={purchasesTotal} currency={currency} bare />
+              )
+            }
+          />
+        </ListSection>
       ) : null}
     </div>
   )

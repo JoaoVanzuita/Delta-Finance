@@ -9,12 +9,13 @@ import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
+import { HeroFigure, ListRow, ListSection, Money } from '@/components/ui/v2'
 import { PageHeader } from '@/components/ui/page-header'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/tabs'
 import { DisplayNameEditor } from '@/components/DisplayNameEditor'
-import { formatDate, formatDateTime, formatMoney, todayIsoDate } from '@/lib/format'
+import { formatDate, formatDateTime, todayIsoDate } from '@/lib/format'
 import { ACCOUNT_STATUS_LABELS, ACCOUNT_SUBTYPE_LABELS, ACCOUNT_TYPE_LABELS } from '@/lib/labels'
 import { invalidateAccountViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
@@ -172,7 +173,7 @@ export function AccountDetailPage() {
           : 'Não foi possível carregar a conta.'}{' '}
         {notFound ? (
           <Link
-            to="/accounts"
+            to="/wealth#contas"
             className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
           >
             Voltar para contas
@@ -198,15 +199,8 @@ export function AccountDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Link
-        to="/accounts"
-        className="inline-flex min-h-11 items-center gap-1 text-body-sm font-medium text-action underline underline-offset-4 hover:text-action-hover"
-      >
-        ← Contas
-      </Link>
-
       <PageHeader
-        overline={ACCOUNT_TYPE_LABELS[account.type] ?? account.type}
+        back={{ to: '/wealth#contas', label: 'Contas' }}
         title={account.alias ?? 'Sem apelido'}
         description={[
           account.institutionName ?? 'Instituição não informada',
@@ -231,51 +225,57 @@ export function AccountDetailPage() {
 
       <Tabs value={tab} onValueChange={selectTab}>
         <TabList label="Seções da conta">
-          <Tab value="overview">Visão geral</Tab>
-          <Tab value="transactions">Movimentações</Tab>
-          <Tab value="settings">Configurações</Tab>
+          <Tab value="overview">
+            <span className="whitespace-nowrap">Visão geral</span>
+          </Tab>
+          <Tab value="transactions">
+            <span className="whitespace-nowrap">Movimentações</span>
+          </Tab>
+          <Tab value="settings">
+            <span className="whitespace-nowrap">Configurações</span>
+          </Tab>
         </TabList>
 
         <TabPanel value="overview">
           <div className="space-y-4">
-            <Card className="p-5 sm:p-6">
-              <p className="overline text-ink-muted">Saldo atual</p>
-              <p className="numeric mt-2 text-metric-xl font-bold tracking-tight text-ink">
-                {formatMoney(account.currentBalance, account.currency)}
-              </p>
-              <p className="mt-2 text-body-sm text-ink-muted">
+            <div>
+              <HeroFigure
+                caption="Saldo atual"
+                value={account.currentBalance}
+                currency={account.currency}
+                className="px-2"
+              />
+              <p className="px-2 text-secondary text-ink-muted">
                 {account.origin === 'MANUAL'
                   ? account.balanceReferenceAt
                     ? `Saldo derivado do valor de referência de ${formatDate(account.balanceReferenceAt)}.`
                     : 'Data de referência não informada.'
                   : 'Valor informado pela instituição na última sincronização.'}
               </p>
-              <dl className="mt-4 grid gap-x-6 gap-y-2 text-body-sm sm:grid-cols-2">
-                <div>
-                  <dt className="text-caption text-ink-muted">
-                    {account.origin === 'MANUAL' ? 'Saldo de referência' : 'Saldo na origem'}
-                  </dt>
-                  <dd className="numeric text-ink">
-                    {account.referenceBalance == null
-                      ? 'Não informado'
-                      : formatMoney(account.referenceBalance, account.currency)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-caption text-ink-muted">Data de referência</dt>
-                  <dd className="text-ink">
-                    {account.balanceReferenceAt
+              <ListSection title="Referência do saldo" variant="group" flat>
+                <ListRow
+                  title={account.origin === 'MANUAL' ? 'Saldo de referência' : 'Saldo na origem'}
+                  value={
+                    account.referenceBalance == null ? (
+                      'Não informado'
+                    ) : (
+                      <Money value={account.referenceBalance} currency={account.currency} />
+                    )
+                  }
+                />
+                <ListRow
+                  title="Data de referência"
+                  value={
+                    account.balanceReferenceAt
                       ? formatDate(account.balanceReferenceAt)
-                      : 'Não informada'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-caption text-ink-muted">Origem do saldo atual</dt>
-                  <dd className="text-ink">
-                    {account.origin === 'MANUAL' ? 'Derivado dos movimentos' : 'Instituição'}
-                  </dd>
-                </div>
-              </dl>
+                      : 'Não informada'
+                  }
+                />
+                <ListRow
+                  title="Origem do saldo atual"
+                  value={account.origin === 'MANUAL' ? 'Derivado dos movimentos' : 'Instituição'}
+                />
+              </ListSection>
               {account.connectionStatus === 'ITEM_UNAVAILABLE' ||
               account.connectionStatus === 'AUTHORIZATION_EXPIRED' ||
               account.connectionStatus === 'CREDENTIAL_FAILURE' ? (
@@ -284,7 +284,7 @@ export function AccountDetailPage() {
                   os valores não são apresentados como atuais.
                 </p>
               ) : null}
-            </Card>
+            </div>
 
             <Card className="p-5">
               <div className="flex flex-wrap items-end justify-between gap-3">
@@ -330,26 +330,30 @@ export function AccountDetailPage() {
               ) : null}
               {cashQuery.data ? (
                 <>
-                  <dl className="mt-4 grid gap-3 sm:grid-cols-3">
-                    <div className="rounded-control border border-line bg-surface-muted p-3">
-                      <dt className="text-caption text-ink-muted">Entradas</dt>
-                      <dd className="numeric mt-1 text-body-sm font-semibold text-income">
-                        {formatMoney(cashQuery.data.inflows, cashQuery.data.currency)}
-                      </dd>
-                    </div>
-                    <div className="rounded-control border border-line bg-surface-muted p-3">
-                      <dt className="text-caption text-ink-muted">Saídas</dt>
-                      <dd className="numeric mt-1 text-body-sm font-semibold text-expense">
-                        {formatMoney(cashQuery.data.outflows, cashQuery.data.currency)}
-                      </dd>
-                    </div>
-                    <div className="rounded-control border border-line bg-surface-muted p-3">
-                      <dt className="text-caption text-ink-muted">Variação de caixa</dt>
-                      <dd className="numeric mt-1 text-body-sm font-semibold text-ink">
-                        {formatMoney(cashQuery.data.net, cashQuery.data.currency)}
-                      </dd>
-                    </div>
-                  </dl>
+                  <ul className="mt-2 divide-y divide-line">
+                    <ListRow
+                      title="Entradas"
+                      value={
+                        <Money
+                          value={cashQuery.data.inflows}
+                          currency={cashQuery.data.currency}
+                          tone="income"
+                        />
+                      }
+                    />
+                    <ListRow
+                      title="Saídas"
+                      value={
+                        <Money value={cashQuery.data.outflows} currency={cashQuery.data.currency} />
+                      }
+                    />
+                    <ListRow
+                      title="Variação de caixa"
+                      value={
+                        <Money value={cashQuery.data.net} currency={cashQuery.data.currency} />
+                      }
+                    />
+                  </ul>
                   <p className="mt-2 text-caption text-ink-muted">
                     {formatDate(cashQuery.data.from)} a {formatDate(cashQuery.data.to)} ·{' '}
                     {cashQuery.data.coverage === 'COMPLETE'
@@ -411,30 +415,20 @@ export function AccountDetailPage() {
                 </p>
               ) : null}
               {transactions.length > 0 ? (
-                <ul className="mt-3 divide-y divide-line rounded-card border border-line">
+                <ul className="mt-2 divide-y divide-line">
                   {transactions.map((transaction) => (
-                    <li
+                    <ListRow
                       key={transaction.id}
-                      className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-body-sm font-medium text-ink">
-                          {transaction.description || 'Sem descrição'}
-                        </p>
-                        <p className="text-caption text-ink-muted">
-                          {formatDate(transaction.postedOn)}
-                          {transaction.status === 'PENDING' ? ' · Pendente' : ''}
-                        </p>
-                      </div>
-                      <span
-                        className={cn(
-                          'numeric shrink-0 text-body-sm font-semibold',
-                          Number(transaction.amount) < 0 ? 'text-expense' : 'text-income',
-                        )}
-                      >
-                        {formatMoney(transaction.amount, transaction.currency)}
-                      </span>
-                    </li>
+                      title={transaction.description || 'Sem descrição'}
+                      subtitle={`${formatDate(transaction.postedOn)}${transaction.status === 'PENDING' ? ' · Pendente' : ''}`}
+                      value={
+                        <Money
+                          value={transaction.amount}
+                          currency={transaction.currency}
+                          tone={Number(transaction.amount) < 0 ? 'ink' : 'income'}
+                        />
+                      }
+                    />
                   ))}
                 </ul>
               ) : null}
@@ -461,32 +455,31 @@ export function AccountDetailPage() {
 
             <Card className="p-5">
               <h2 className="text-section-title font-semibold text-ink">Dados da conta</h2>
-              <dl className="mt-4 grid gap-x-6 gap-y-3 text-body-sm sm:grid-cols-[180px_1fr]">
-                <dt className="text-ink-muted">Tipo</dt>
-                <dd className="text-ink">{ACCOUNT_TYPE_LABELS[account.type] ?? account.type}</dd>
-                <dt className="text-ink-muted">Moeda</dt>
-                <dd className="text-ink">{account.currency}</dd>
-                <dt className="text-ink-muted">Estado</dt>
-                <dd className="text-ink">
-                  {ACCOUNT_STATUS_LABELS[account.status ?? ''] ?? 'Não informado'}
-                </dd>
+              <ul className="mt-2 divide-y divide-line">
+                <ListRow title="Tipo" value={ACCOUNT_TYPE_LABELS[account.type] ?? account.type} />
+                <ListRow title="Moeda" value={account.currency} />
+                <ListRow
+                  title="Estado"
+                  value={ACCOUNT_STATUS_LABELS[account.status ?? ''] ?? 'Não informado'}
+                />
                 {account.connectionStatus ? (
-                  <>
-                    <dt className="text-ink-muted">Conexão</dt>
-                    <dd className="text-ink">
-                      {connectionStatusLabels[account.connectionStatus] ?? account.connectionStatus}
-                    </dd>
-                  </>
+                  <ListRow
+                    title="Conexão"
+                    value={
+                      connectionStatusLabels[account.connectionStatus] ?? account.connectionStatus
+                    }
+                  />
                 ) : null}
-                <dt className="text-ink-muted">Última sincronização</dt>
-                <dd className="text-ink">{formatDateTime(account.lastSyncAt)}</dd>
-                <dt className="text-ink-muted">Subtipo</dt>
-                <dd className="text-ink">
-                  {account.subtype
-                    ? (ACCOUNT_SUBTYPE_LABELS[account.subtype] ?? 'Outro')
-                    : 'Não informado'}
-                </dd>
-              </dl>
+                <ListRow title="Última sincronização" value={formatDateTime(account.lastSyncAt)} />
+                <ListRow
+                  title="Subtipo"
+                  value={
+                    account.subtype
+                      ? (ACCOUNT_SUBTYPE_LABELS[account.subtype] ?? 'Outro')
+                      : 'Não informado'
+                  }
+                />
+              </ul>
             </Card>
 
             {account.currency !== 'BRL' ? (
@@ -558,14 +551,12 @@ export function AccountDetailPage() {
                         {transaction.status === 'PENDING' ? ' · Pendente' : ''}
                       </p>
                     </div>
-                    <span
-                      className={cn(
-                        'numeric shrink-0 text-body-sm font-semibold',
-                        Number(transaction.amount) < 0 ? 'text-expense' : 'text-income',
-                      )}
-                    >
-                      {formatMoney(transaction.amount, transaction.currency)}
-                    </span>
+                    <Money
+                      value={transaction.amount}
+                      currency={transaction.currency}
+                      tone={Number(transaction.amount) < 0 ? 'ink' : 'income'}
+                      className="shrink-0 text-body-sm font-semibold"
+                    />
                   </li>
                 ))}
               </ul>

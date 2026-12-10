@@ -5,7 +5,8 @@ import { useQueries } from '@tanstack/react-query'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { cardsApi, type Invoice } from '@/lib/api/finance'
-import { formatDate, formatMoney, plural, todayIsoDate } from '@/lib/format'
+import { Money } from '@/components/ui/v2'
+import { formatDate, plural, todayIsoDate } from '@/lib/format'
 import { queryKeys } from '@/lib/query-keys'
 
 /**
@@ -148,8 +149,8 @@ export function InstallmentsSection({
                     {item.totalInstallments}
                   </span>
                 </span>
-                <span className="numeric shrink-0 font-semibold text-ink">
-                  {formatMoney(item.amount, currency)}
+                <span className="shrink-0 font-semibold">
+                  <Money value={item.amount} currency={currency} />
                 </span>
               </li>
             ))}

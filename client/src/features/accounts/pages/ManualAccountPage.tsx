@@ -31,6 +31,14 @@ const TYPES = [
 
 type ManualType = (typeof TYPES)[number]['value']
 
+/** Decimal do contrato (`1250.00`) para exibição pt-BR (`1.250,00`). */
+function toBrDecimal(value: string): string {
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value.trim())
+  if (!match) return value
+  const integer = (match[2] ?? '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return `${match[1]}${integer},${(match[3] ?? '').padEnd(2, '0')}`
+}
+
 function todayReference(): string {
   return `${todayIsoDate()}T12:00:00Z`
 }
@@ -97,7 +105,7 @@ function ManualAccountForm({ account }: { readonly account?: Account }) {
   })
   const [alias, setAlias] = useState(account?.alias ?? '')
   const [referenceBalance, setReferenceBalance] = useState(
-    account?.referenceBalance ?? account?.currentBalance ?? '0.00',
+    toBrDecimal(account?.referenceBalance ?? account?.currentBalance ?? '0.00'),
   )
   const [referenceDate, setReferenceDate] = useState(
     account?.balanceReferenceAt ?? todayReference(),
@@ -170,16 +178,13 @@ function ManualAccountForm({ account }: { readonly account?: Account }) {
   const busy = create.isPending || update.isPending
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
-      <Link
-        to={editing && account ? `/accounts/${account.id}` : '/accounts'}
-        className="inline-flex min-h-11 items-center text-body-sm font-medium text-action underline underline-offset-4 hover:text-action-hover"
-      >
-        ← {editing ? 'Voltar para a conta' : 'Contas'}
-      </Link>
-
+    <div className="w-full max-w-2xl space-y-6">
       <PageHeader
-        overline="Conta manual"
+        back={
+          editing && account
+            ? { to: `/accounts/${account.id}`, label: 'Conta' }
+            : { to: '/wealth#contas', label: 'Contas' }
+        }
         title={editing ? 'Editar conta manual' : 'Nova conta manual'}
         description={
           editing

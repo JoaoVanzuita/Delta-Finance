@@ -58,7 +58,7 @@ function IncomeSource({ item }: { readonly item: InvestmentIncomeItem }) {
   const label = INCOME_SOURCE_LABELS[item.source] ?? item.source
   if (item.source !== 'BANK') return <>{label}</>
   return (
-    <Tooltip label="Também entra nas receitas do Dashboard.">
+    <Tooltip label="Também entra nas receitas do Início.">
       <span tabIndex={0} className="underline decoration-dotted underline-offset-4">
         {label}
       </span>

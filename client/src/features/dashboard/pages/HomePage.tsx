@@ -110,7 +110,7 @@ function HomeContent() {
 
   if (summaryQuery.isLoading) {
     return (
-      <div className="mx-auto max-w-5xl">
+      <div className="max-w-5xl">
         {header}
         <div
           role="status"
@@ -131,7 +131,7 @@ function HomeContent() {
 
   if (summaryQuery.isError || !summary) {
     return (
-      <div className="mx-auto max-w-5xl">
+      <div className="max-w-5xl">
         {header}
         <div className="px-4 pt-4">
           <DashboardError
@@ -155,7 +155,7 @@ function HomeContent() {
 
   if (noAccountsOrConnections) {
     return (
-      <div className="mx-auto max-w-5xl">
+      <div className="max-w-5xl">
         {header}
         <div className="px-4 pt-4">
           <DashboardEmptyOnboarding />
@@ -185,13 +185,13 @@ function HomeContent() {
   const canSpend = general?.limit != null && general.remaining != null ? general.remaining : null
   const attention = hasAttention(summary, connectionActionCount)
   const announcement = hidden
-    ? 'Dashboard atualizado. Valores ocultos.'
+    ? 'Início atualizado. Valores ocultos.'
     : expenseUnknown
-      ? 'Dashboard atualizado. Despesas e resultado indisponíveis por cobertura.'
-      : `Dashboard atualizado. Entrou ${formatMoney(summary.income, 'BRL')}, saiu ${formatMoney(summary.expenses, 'BRL')}, resultado ${formatMoney(summary.periodResult, 'BRL')}.`
+      ? 'Início atualizado. Despesas e resultado indisponíveis por cobertura.'
+      : `Início atualizado. Entrou ${formatMoney(summary.income, 'BRL')}, saiu ${formatMoney(summary.expenses, 'BRL')}, resultado ${formatMoney(summary.periodResult, 'BRL')}.`
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="max-w-5xl">
       {header}
       <DashboardLiveRegion message={announcement} />
 

@@ -97,7 +97,6 @@ export function IntegrationSetupPage({
         </div>
       ) : (
         <PageHeader
-          overline="Configurações"
           title="Instituições conectadas"
           description="Autorize instituições no Meu Pluggy e acompanhe o que foi importado, os dados compartilhados e a atualização."
           meta={

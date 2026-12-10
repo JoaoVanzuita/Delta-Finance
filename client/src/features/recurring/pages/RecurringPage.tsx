@@ -18,7 +18,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Field } from '@/components/ui/field'
-import { MonthStepper } from '@/components/ui/month-stepper'
+import { MonthHeader, SegmentedControl } from '@/components/ui/v2'
 import { useMonthParam } from '@/lib/month/useMonthParam'
 import { PageHeader } from '@/components/ui/page-header'
 import { Select } from '@/components/ui/select'
@@ -36,10 +36,10 @@ import { accountName, monthBounds, SOURCE_PURGED } from '../labels'
 
 type View = 'agenda' | 'identification' | 'rules'
 
-const VIEWS: ReadonlyArray<readonly [View, string]> = [
-  ['agenda', 'Agenda'],
-  ['identification', 'Identificação'],
-  ['rules', 'Regras'],
+const VIEWS: ReadonlyArray<{ readonly value: View; readonly label: string }> = [
+  { value: 'agenda', label: 'Agenda' },
+  { value: 'identification', label: 'Identificação' },
+  { value: 'rules', label: 'Regras' },
 ]
 
 type Overlay =
@@ -137,7 +137,6 @@ function Agenda() {
       <PageHeader
         title="Contas fixas"
         description="Compromissos previstos, identificação e regras de recorrência."
-        meta={view !== 'rules' ? <MonthStepper month={month} onChange={setMonth} /> : undefined}
         actions={firstRule ? undefined : createButton}
       />
       {purged ? <Alert variant="warning">{SOURCE_PURGED}</Alert> : null}
@@ -161,19 +160,17 @@ function Agenda() {
         />
       ) : (
         <>
-          <nav aria-label="Seções de contas fixas" className="flex flex-wrap gap-2">
-            {VIEWS.map(([value, label]) => (
-              <Button
-                key={value}
-                type="button"
-                variant={view === value ? 'primary' : 'secondary'}
-                aria-pressed={view === value}
-                onClick={() => setView(value)}
-              >
-                {label}
-              </Button>
-            ))}
-          </nav>
+          {view !== 'rules' ? (
+            <MonthHeader month={month} onChange={setMonth} as="h2" className="px-0" />
+          ) : null}
+          <SegmentedControl
+            label="Seções de contas fixas"
+            options={VIEWS}
+            value={view}
+            onChange={setView}
+            width="fill"
+            className="max-w-md"
+          />
 
           {view === 'rules' ? (
             <RuleList

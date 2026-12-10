@@ -97,7 +97,7 @@ export function HomePage() {
           </p>
         </div>
         <Link to="/dashboard" className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }))}>
-          Abrir Dashboard
+          Abrir Início
           <LayoutDashboard aria-hidden="true" className="size-4" />
         </Link>
       </Card>

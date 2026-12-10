@@ -1,6 +1,7 @@
 import type { Account, InvoicePayment, InvoicePaymentPair } from '@/lib/api/finance'
 
 import { ApiError } from '@/lib/api/problem'
+import { Money } from '@/components/ui/v2'
 import { formatDate, formatMoney } from '@/lib/format'
 
 const PAYMENT_STATUS_LABELS: Record<string, string> = {
@@ -142,8 +143,8 @@ export function InvoicePaymentsList({
 
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-ink">Pagamentos</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-2">
+        <h2 className="text-[1.0625rem] font-semibold text-ink">Pagamentos</h2>
         {!paid && !officialOnly && !managedByProvider && canRegister ? (
           <button
             type="button"
@@ -203,9 +204,7 @@ export function InvoicePaymentsList({
                   </span>
                 ) : null}
               </span>
-              <span className="numeric shrink-0 font-medium text-ink">
-                {formatMoney(payment.amount, currency)}
-              </span>
+              <Money value={payment.amount} currency={currency} className="shrink-0 font-medium" />
             </li>
           ))}
         </ul>

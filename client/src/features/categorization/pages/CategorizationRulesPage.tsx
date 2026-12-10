@@ -2,14 +2,14 @@ import { categorizationApi, type CategorizationRule } from '@/lib/api/finance'
 import { useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Pencil, Play, Plus, Trash2 } from 'lucide-react'
-import { Link } from 'react-router'
+import { Pencil, Play, Plus, Trash2 } from 'lucide-react'
 
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
+import { BackLink } from '@/components/ui/v2'
 import { RuleFormDialog } from '@/features/categorization/components/RuleFormDialog'
 import { RulePreviewDialog } from '@/features/categorization/components/RulePreviewDialog'
 import { ApiError } from '@/lib/api/problem'
@@ -72,15 +72,7 @@ export function CategorizationRulesPage({
   // para Categorias, que já está na mesma seção.
   const actions = (
     <div className="flex flex-wrap gap-2">
-      {embedded ? null : (
-        <Link
-          to="/categories"
-          className="inline-flex min-h-11 items-center gap-2 text-body-sm font-medium text-ink"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          Categorias
-        </Link>
-      )}
+      {embedded ? null : <BackLink to="/categories" label="Categorias" />}
       <Button
         type="button"
         onClick={() => setEditing(null)}
@@ -133,54 +125,56 @@ export function CategorizationRulesPage({
       {rules.length > 0 ? (
         <ul className="divide-y divide-line rounded-card border border-line bg-surface">
           {rules.map((rule) => (
-            <li key={rule.id} className="flex flex-wrap items-center gap-3 p-4">
-              <div className="min-w-0 flex-1">
-                <p className="font-medium text-ink">{rule.name}</p>
-                <p className="mt-0.5 text-caption text-ink-muted">
-                  {rule.categoryName ?? 'Categoria'} ·{' '}
-                  {criterionLabel(rule.matcherKind, rule.matcherValue)} · prioridade {rule.priority}
-                </p>
+            <li key={rule.id} className="space-y-2 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <p className="min-w-0 break-words font-medium text-ink">{rule.name}</p>
+                <Badge variant={rule.active ? 'income' : 'neutral'} className="shrink-0">
+                  {rule.active ? 'Ativa' : 'Inativa'}
+                </Badge>
               </div>
-              <Badge variant={rule.active ? 'income' : 'neutral'}>
-                {rule.active ? 'Ativa' : 'Inativa'}
-              </Badge>
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-11"
-                onClick={() => setPreviewId(rule.id)}
-                leadingIcon={<Play aria-hidden="true" className="size-4" />}
-              >
-                Testar
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-11"
-                onClick={() => setEditing(rule)}
-                leadingIcon={<Pencil aria-hidden="true" className="size-4" />}
-              >
-                Editar
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-11"
-                onClick={() => toggle.mutate(rule)}
-                loading={toggle.isPending}
-                loadingLabel="Alterando…"
-              >
-                {rule.active ? 'Desativar' : 'Reativar'}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-11 text-expense"
-                onClick={() => remove.mutate(rule.id)}
-                leadingIcon={<Trash2 aria-hidden="true" className="size-4" />}
-              >
-                Excluir
-              </Button>
+              <p className="text-caption text-ink-muted">
+                {rule.categoryName ?? 'Categoria'} ·{' '}
+                {criterionLabel(rule.matcherKind, rule.matcherValue)} · prioridade {rule.priority}
+              </p>
+              <div className="-ml-3 flex flex-wrap gap-x-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="min-h-11"
+                  onClick={() => setPreviewId(rule.id)}
+                  leadingIcon={<Play aria-hidden="true" className="size-4" />}
+                >
+                  Testar
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="min-h-11"
+                  onClick={() => setEditing(rule)}
+                  leadingIcon={<Pencil aria-hidden="true" className="size-4" />}
+                >
+                  Editar
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="min-h-11"
+                  onClick={() => toggle.mutate(rule)}
+                  loading={toggle.isPending}
+                  loadingLabel="Alterando…"
+                >
+                  {rule.active ? 'Desativar' : 'Reativar'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="min-h-11 text-expense"
+                  onClick={() => remove.mutate(rule.id)}
+                  leadingIcon={<Trash2 aria-hidden="true" className="size-4" />}
+                >
+                  Excluir
+                </Button>
+              </div>
             </li>
           ))}
         </ul>
