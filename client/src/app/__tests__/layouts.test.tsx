@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -179,20 +179,16 @@ describe('composição real de rotas', () => {
     )
   })
 
-  it('/settings mostra o índice das seções administrativas', async () => {
+  it('/settings mostra o índice das seções administrativas como lista de links', async () => {
     stubAuthenticated()
     await renderRealRoute('/settings')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible()
-    const nav = screen.getByRole('navigation', { name: 'Áreas das configurações' })
-    expect(within(nav).getByRole('link', { name: 'Instituições' })).toHaveAttribute(
+    expect(screen.queryByRole('navigation', { name: 'Áreas das configurações' })).toBeNull()
+    expect(screen.getByRole('link', { name: /Instituições/ })).toHaveAttribute(
       'href',
-      '#instituicoes',
+      '/settings/integration',
     )
-    expect(within(nav).getByRole('link', { name: 'Conta' })).toHaveAttribute('href', '#conta')
-    expect(screen.getByRole('heading', { level: 2, name: 'Categorias e regras' })).toBeVisible()
-
-    fireEvent.click(within(nav).getByRole('link', { name: 'Conta' }))
-    await waitFor(() => expect(document.getElementById('conta')).toHaveFocus())
+    expect(screen.getByRole('link', { name: /Conta/ })).toHaveAttribute('href', '/account')
   })
 })

@@ -1,109 +1,137 @@
-import { PageHeader, SectionHeader } from '@/components/ui/page-header'
-import { AccountSettingsPage } from '@/features/auth/pages/AccountSettingsPage'
-import { CategoriesPage } from '@/features/categories/pages/CategoriesPage'
-import { CategorizationRulesPage } from '@/features/categorization/pages/CategorizationRulesPage'
-import { IntegrationSetupPage } from '@/features/integration/pages/IntegrationSetupPage'
-import { PrivacySettingsPage } from '@/features/privacy/pages/PrivacySettingsPage'
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { Landmark, Palette, ShieldCheck, Tag, Tags, UserRound } from 'lucide-react'
 
-import { PreferencesPage } from './PreferencesPage'
+import { Alert } from '@/components/ui/alert'
+import { PageHeader } from '@/components/ui/page-header'
+import { ListRow, ListSection } from '@/components/ui/v2'
+import { connectionsApi } from '@/lib/api/finance'
+import { queryKeys } from '@/lib/query-keys'
+import { refreshSyncState } from '@/lib/sync-status'
 
-const SECTIONS = [
-  { id: 'instituicoes', label: 'Instituições' },
-  { id: 'categorias', label: 'Categorias e regras' },
-  { id: 'preferencias', label: 'Preferências' },
-  { id: 'privacidade', label: 'Privacidade' },
-  { id: 'conta', label: 'Conta' },
+import { usePullToSync } from '../hooks/usePullToSync'
+
+/**
+ * Pede a consulta de todas as conexões, com a mesma chamada do selo de cada
+ * instituição (`POST /connections/{id}/sync`). Devolve quantas foram pedidas.
+ */
+async function syncAllConnections(queryClient: QueryClient) {
+  const page = await queryClient.fetchQuery({
+    queryKey: queryKeys.connections,
+    queryFn: connectionsApi.connections,
+  })
+  const results = await Promise.allSettled(
+    page.items.map((connection) => connectionsApi.syncConnection(connection.id)),
+  )
+  const accepted = results.filter((result) => result.status === 'fulfilled').length
+  if (page.items.length > 0 && accepted === 0) {
+    throw new Error('Nenhuma consulta foi aceita.')
+  }
+  return { requested: page.items.length, accepted }
+}
+
+const ROWS = [
+  {
+    key: 'instituicoes',
+    icon: Landmark,
+    tone: 'blue',
+    title: 'Instituições',
+    subtitle: 'Conexões do Meu Pluggy e atualização',
+    href: '/settings/integration',
+  },
+  {
+    key: 'categorias',
+    icon: Tags,
+    tone: 'orange',
+    title: 'Categorias e regras',
+    subtitle: 'Classificação dos lançamentos',
+    href: '/categories',
+  },
+  {
+    key: 'tags',
+    icon: Tag,
+    tone: 'violet',
+    title: 'Tags',
+    subtitle: 'Marcadores para somar compras',
+    href: '/categories#tags',
+  },
+  {
+    key: 'aparencia',
+    icon: Palette,
+    tone: 'sky',
+    title: 'Aparência',
+    subtitle: 'Sistema, claro ou escuro',
+    href: '/settings/preferences',
+  },
+  {
+    key: 'privacidade',
+    icon: ShieldCheck,
+    tone: 'green',
+    title: 'Privacidade',
+    subtitle: 'Exportação, desconexão e exclusão',
+    href: '/settings/privacy',
+  },
+  {
+    key: 'conta',
+    icon: UserRound,
+    tone: 'neutral',
+    title: 'Conta',
+    subtitle: 'Identidade, senha e sessão',
+    href: '/account',
+  },
 ] as const
 
 /**
- * Índice de Configurações.
- *
- * Reúne as cinco seções em uma página com âncoras, reutilizando os formulários
- * existentes. As URLs antigas continuam abrindo a mesma seção em seu contexto.
+ * Índice de Configurações: uma lista de seções. Cada linha abre a página que já
+ * existe. No celular, puxar para baixo no topo pede a consulta de todas as
+ * conexões (mesma regra do selo de cada instituição).
  */
 export function SettingsPage() {
+  const queryClient = useQueryClient()
+  const pull = useMutation({
+    mutationFn: () => syncAllConnections(queryClient),
+    onSettled: () => {
+      refreshSyncState(queryClient)
+    },
+  })
+  const pullRef = usePullToSync<HTMLDivElement>(() => {
+    if (!pull.isPending) pull.mutate()
+  }, true)
+
   return (
-    <div className="space-y-8">
-      <PageHeader
-        overline="Configurações"
-        title="Configurações"
-        description="Instituições, categorias e regras, preferências, privacidade e conta no mesmo lugar."
-      />
+    <div ref={pullRef} className="mx-auto w-full max-w-2xl space-y-4">
+      <PageHeader overline="Configurações" title="Configurações" />
 
-      <nav aria-label="Seções desta página" className="border-b border-line">
-        <ul className="-mb-px flex flex-wrap gap-1">
-          {SECTIONS.map((section) => (
-            <li key={section.id}>
-              <a
-                href={`#${section.id}`}
-                onClick={() => {
-                  document.getElementById(section.id)?.focus({ preventScroll: true })
-                }}
-                className="inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-body-sm font-semibold text-ink-muted hover:border-line-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-              >
-                {section.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {pull.isPending ? (
+        <p role="status" className="text-body-sm text-ink-muted">
+          Pedindo atualização das instituições…
+        </p>
+      ) : null}
+      {pull.isSuccess ? (
+        <p role="status" className="text-body-sm text-ink-muted">
+          {pull.data.requested === 0
+            ? 'Nenhuma instituição conectada.'
+            : `Atualização pedida para ${pull.data.accepted} de ${pull.data.requested} instituições.`}
+        </p>
+      ) : null}
+      {pull.isError ? (
+        <Alert variant="danger" role="alert">
+          Não foi possível pedir a atualização das instituições.
+        </Alert>
+      ) : null}
 
-      <section
-        id="instituicoes"
-        tabIndex={-1}
-        className="scroll-mt-24 space-y-4 focus-visible:outline-none"
-      >
-        <SectionHeader
-          title="Instituições"
-          description="Conexões do Meu Pluggy, importação e atualização dos dados."
-        />
-        <IntegrationSetupPage embedded />
-      </section>
-
-      <section
-        id="categorias"
-        tabIndex={-1}
-        className="scroll-mt-24 space-y-4 focus-visible:outline-none"
-      >
-        <SectionHeader
-          title="Categorias e regras"
-          description="Classificação das transações e regras locais."
-        />
-        <h3 className="text-section-title font-semibold text-ink">Categorias</h3>
-        <CategoriesPage embedded />
-        <h3 className="pt-2 text-section-title font-semibold text-ink">Regras</h3>
-        <CategorizationRulesPage embedded />
-      </section>
-
-      <section
-        id="preferencias"
-        tabIndex={-1}
-        className="scroll-mt-24 space-y-4 focus-visible:outline-none"
-      >
-        <SectionHeader title="Preferências" description="Tema e cor principal." />
-        <PreferencesPage embedded />
-      </section>
-
-      <section
-        id="privacidade"
-        tabIndex={-1}
-        className="scroll-mt-24 space-y-4 focus-visible:outline-none"
-      >
-        <SectionHeader
-          title="Privacidade"
-          description="Exportação, desconexão e exclusão de dados."
-        />
-        <PrivacySettingsPage embedded />
-      </section>
-
-      <section
-        id="conta"
-        tabIndex={-1}
-        className="scroll-mt-24 space-y-4 focus-visible:outline-none"
-      >
-        <SectionHeader title="Conta" description="Identidade, senha e sessão." />
-        <AccountSettingsPage embedded />
-      </section>
+      <ListSection title="Áreas">
+        {ROWS.map((row) => (
+          <ListRow
+            key={row.key}
+            icon={<row.icon />}
+            tone={row.tone}
+            title={row.title}
+            subtitle={row.subtitle}
+            href={row.href}
+            chevron
+          />
+        ))}
+      </ListSection>
     </div>
   )
 }

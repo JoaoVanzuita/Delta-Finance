@@ -7,24 +7,15 @@ interface SettingsDestination {
   readonly to: string
   readonly label: string
   readonly icon: LucideIcon
-  readonly hash?: string
 }
 
 const DESTINATIONS: readonly SettingsDestination[] = [
   { to: '/settings/integration', label: 'Instituições', icon: Plug },
   { to: '/categories', label: 'Categorias e regras', icon: Tags },
-  { to: '/settings/preferences', label: 'Preferências', icon: Palette },
+  { to: '/settings/preferences', label: 'Aparência', icon: Palette },
   { to: '/settings/privacy', label: 'Privacidade', icon: ShieldCheck },
   { to: '/account', label: 'Conta', icon: UserRound },
 ]
-
-const INDEX_SECTIONS = [
-  { hash: '#instituicoes', label: 'Instituições', icon: Plug },
-  { hash: '#categorias', label: 'Categorias e regras', icon: Tags },
-  { hash: '#preferencias', label: 'Preferências', icon: Palette },
-  { hash: '#privacidade', label: 'Privacidade', icon: ShieldCheck },
-  { hash: '#conta', label: 'Conta', icon: UserRound },
-] as const
 
 const linkClasses = (active: boolean) =>
   cn(
@@ -37,55 +28,31 @@ const linkClasses = (active: boolean) =>
   )
 
 /**
- * Navegação secundária das configurações.
- *
- * No índice `/settings`, os itens são âncoras da própria página. Nas URLs
- * antigas, continuam sendo links reais para a página correspondente.
+ * Navegação secundária das áreas de configuração. O índice `/settings` é a própria
+ * lista de seções, então não repete a navegação.
  */
 export function SettingsNav() {
   const location = useLocation()
-  const atIndex = location.pathname === '/settings'
-  const currentHash = location.hash || '#instituicoes'
+  if (location.pathname === '/settings') return null
 
   return (
     <nav aria-label="Áreas das configurações" className="border-b border-line">
       <ul className="-mb-px flex flex-wrap gap-1">
-        {atIndex
-          ? INDEX_SECTIONS.map((section) => {
-              const active = currentHash === section.hash
-              return (
-                <li key={section.hash} className="shrink-0">
-                  <a
-                    href={section.hash}
-                    onClick={() => {
-                      document.getElementById(section.hash.slice(1))?.focus({ preventScroll: true })
-                    }}
-                    className={linkClasses(active)}
-                  >
-                    <section.icon
-                      aria-hidden="true"
-                      className={cn('size-4', active ? 'text-primary' : 'text-ink-muted')}
-                    />
-                    <span>{section.label}</span>
-                  </a>
-                </li>
-              )
-            })
-          : DESTINATIONS.map((destination) => (
-              <li key={destination.to} className="shrink-0">
-                <NavLink to={destination.to} className={({ isActive }) => linkClasses(isActive)}>
-                  {({ isActive }) => (
-                    <>
-                      <destination.icon
-                        aria-hidden="true"
-                        className={cn('size-4', isActive ? 'text-primary' : 'text-ink-muted')}
-                      />
-                      <span>{destination.label}</span>
-                    </>
-                  )}
-                </NavLink>
-              </li>
-            ))}
+        {DESTINATIONS.map((destination) => (
+          <li key={destination.to} className="shrink-0">
+            <NavLink to={destination.to} className={({ isActive }) => linkClasses(isActive)}>
+              {({ isActive }) => (
+                <>
+                  <destination.icon
+                    aria-hidden="true"
+                    className={cn('size-4', isActive ? 'text-primary' : 'text-ink-muted')}
+                  />
+                  <span>{destination.label}</span>
+                </>
+              )}
+            </NavLink>
+          </li>
+        ))}
       </ul>
     </nav>
   )

@@ -460,7 +460,7 @@ function TagsSection() {
   const tags = tagsQuery.data?.tags ?? []
 
   return (
-    <section aria-labelledby="tags-title" className="space-y-3">
+    <section id="tags" aria-labelledby="tags-title" className="scroll-mt-24 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="tags-title" className="text-section-title font-semibold text-ink">
