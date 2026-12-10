@@ -76,7 +76,6 @@ class ExportIT extends PostgresTestBase {
           "provider_investment_transactions",
           "provider_investment_syncs",
           "investment_incomes",
-          "investment_preferences",
           "invoice_item_corrections",
           "transaction_corrections",
           "internal_matches",
@@ -424,9 +423,8 @@ class ExportIT extends PostgresTestBase {
         .doesNotContain("Meta Bob");
     assertThat(files.get("goal_allocations.jsonl")).isBlank();
     assertThat(files.get("goal_progress_snapshots.jsonl")).isBlank();
-    assertThat(files.get("investment_preferences.jsonl"))
-        .contains("Cofrinho Alice", "0.800000")
-        .doesNotContain("Cofrinho Bob", "0.500000");
+    // Q8 (033): a taxa de referência pessoal deixou de ser exportada.
+    assertThat(files).doesNotContainKey("investment_preferences.jsonl");
     assertThat(files.get("financial_goals.jsonl"))
         .doesNotContain("initialValue", "DEBT_REDUCTION", "MANUAL_LIABILITY");
 

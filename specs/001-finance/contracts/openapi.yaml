@@ -2846,6 +2846,11 @@ paths:
       tags:
         - Investments
       summary: Salva ou substitui a referência pessoal mensal
+      description: >
+        Obsoleto (033, Q8): a taxa de referência pessoal saiu da interface. Os valores cifrados
+        foram apagados pela migração V042 e a exportação deixou de incluí-los. A remoção física
+        do endpoint pertence à limpeza (035).
+      deprecated: true
       security:
         - sessionCookie: []
           csrfToken: []
@@ -9824,7 +9829,10 @@ components:
           oneOf:
             - $ref: "#/components/schemas/InvestmentPreference"
             - type: "null"
-          description: Referência vigente; nula até o titular salvar uma.
+          deprecated: true
+          description: >
+            Obsoleto (033, Q8): sai na limpeza (035). Referência vigente; nula até o titular
+            salvar uma.
         months:
           type: array
           items:
@@ -9911,9 +9919,12 @@ components:
             conhecido.
         reference:
           type: [string, "null"]
+          deprecated: true
         differencePp:
           type: [string, "null"]
-          description: "`rate - reference` em pontos percentuais; positivo supera a referência."
+          deprecated: true
+          description: >
+            Obsoleto (033, Q8): sai na limpeza (035). `rate - reference` em pontos percentuais.
         quality:
           type: string
           enum:

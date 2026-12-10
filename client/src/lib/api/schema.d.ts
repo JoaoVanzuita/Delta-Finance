@@ -1417,7 +1417,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Salva ou substitui a referência pessoal mensal */
+        /**
+         * Salva ou substitui a referência pessoal mensal
+         * @deprecated
+         * @description Obsoleto (033, Q8): a taxa de referência pessoal saiu da interface. Os valores cifrados foram apagados pela migração V042 e a exportação deixou de incluí-los. A remoção física do endpoint pertence à limpeza (035).
+         */
         put: operations["putInvestmentsPreferences"];
         post?: never;
         delete?: never;
@@ -4335,7 +4339,10 @@ export interface components {
             assetClass: string | null;
             /** @enum {string} */
             currency: "BRL";
-            /** @description Referência vigente; nula até o titular salvar uma. */
+            /**
+             * @deprecated
+             * @description Obsoleto (033, Q8): sai na limpeza (035). Referência vigente; nula até o titular salvar uma.
+             */
             preference: components["schemas"]["InvestmentPreference"] | null;
             months: components["schemas"]["InvestmentReturnMonth"][];
             accumulated: components["schemas"]["InvestmentReturnAccumulated"];
@@ -4373,8 +4380,12 @@ export interface components {
             gain: string | null;
             /** @description Taxa em pontos percentuais com seis casas. Nula é indisponível; 0.000000 é zero conhecido. */
             rate: string | null;
+            /** @deprecated */
             reference: string | null;
-            /** @description `rate - reference` em pontos percentuais; positivo supera a referência. */
+            /**
+             * @deprecated
+             * @description Obsoleto (033, Q8): sai na limpeza (035). `rate - reference` em pontos percentuais.
+             */
             differencePp: string | null;
             /** @enum {string} */
             quality: "COMPLETE" | "PARTIAL" | "UNAVAILABLE";

@@ -110,11 +110,20 @@ class ReservedBalanceFallbackIT extends PostgresTestBase {
     PLUGGY.setReservedBalances(ACCOUNT, List.of(reservation("Caixinha Open Finance", "500.00")));
     connect();
 
+    // Depois (R19, 033): a conexão nova já soma a reserva como ativo à parte.
+    assertThat(overview().path("grossAssets").asString()).isEqualTo("1500.00");
+
+    String accountId = account().path("items").get(0).path("id").asString();
+    // Antes (UNKNOWN escolhido na conexão): a reserva não soma.
+    alice
+        .put(
+            "/api/v1/connections/" + connectionId() + "/reserved-balance-treatment",
+            Map.of("treatment", "UNKNOWN"))
+        .andExpect(status().isOk());
     JsonNode semTratamento = overview();
     assertThat(semTratamento.path("grossAssets").asString()).isEqualTo("1000.00");
     assertThat(semTratamento.path("items").toString()).doesNotContain("RESERVED_BALANCE");
 
-    String accountId = account().path("items").get(0).path("id").asString();
     // Operação obsoleta desde a F21: continua respondendo e o efeito no patrimônio é preservado.
     alice
         .put(

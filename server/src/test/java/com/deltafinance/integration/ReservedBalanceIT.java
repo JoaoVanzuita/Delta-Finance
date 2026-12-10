@@ -89,7 +89,9 @@ class ReservedBalanceIT extends PostgresTestBase {
     JsonNode account = account(accountId);
     assertThat(account.path("hasReservedBalance").asBoolean()).isTrue();
     assertThat(account.path("reservedBalanceTotal").asString()).isEqualTo("9000.00");
-    assertThat(account.path("reservedBalanceTreatment").asString()).isEqualTo("UNKNOWN");
+    // R19 (033): conexão nova nasce com SEPARATE_ASSET e a conta herda o padrão.
+    assertThat(account.path("reservedBalanceTreatment").asString()).isEqualTo("SEPARATE_ASSET");
+    assertThat(account.path("reservedBalanceTreatmentSource").asString()).isEqualTo("CONNECTION");
 
     JsonNode reserved = reserved(accountId);
     assertThat(reserved.path("items")).hasSize(1);
@@ -104,7 +106,15 @@ class ReservedBalanceIT extends PostgresTestBase {
     assertThat(item.path("amounts").get(0).path("rateType").asString()).isEqualTo("EXPONENCIAL");
     String reservedId = item.path("id").asString();
 
-    // UNKNOWN: a reserva aparece, mas não é somada ao patrimônio.
+    // Depois (padrão novo): a reserva soma no patrimônio como ativo à parte.
+    assertThat(wealth().path("grossAssets").asString()).isEqualTo("9759.81");
+
+    // Antes (comportamento anterior, UNKNOWN escolhido na conexão): a reserva não soma.
+    alice
+        .put(
+            "/api/v1/connections/" + connectionId() + "/reserved-balance-treatment",
+            Map.of("treatment", "UNKNOWN"))
+        .andExpect(status().isOk());
     assertThat(wealth().path("grossAssets").asString()).isEqualTo("759.81");
 
     JsonNode renamed =

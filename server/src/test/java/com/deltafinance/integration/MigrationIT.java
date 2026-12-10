@@ -1259,6 +1259,73 @@ class MigrationIT extends PostgresTestBase {
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
+  @Test
+  void v042ConverteReservaDasConexoesEApagaTaxaDeReferencia() {
+    cleanDatabase();
+    migrateTo("041");
+
+    UUID userId = UUID.randomUUID();
+    insertUser(userId, "migration.patrimonio");
+    UUID integrationId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into pluggy_integration (id, user_id, provider, status, created_at,"
+            + " updated_at, version) values (?, ?, 'MEU_PLUGGY', 'ACTIVE', now(), now(), 0)",
+        integrationId,
+        userId);
+    UUID unknownConnection = UUID.randomUUID();
+    UUID includedConnection = UUID.randomUUID();
+    for (UUID id : List.of(unknownConnection, includedConnection)) {
+      jdbcTemplate.update(
+          "insert into pluggy_connection (id, user_id, integration_id, status,"
+              + " consecutive_failures, reserved_balance_treatment, created_at, updated_at,"
+              + " version) values (?, ?, ?, 'ACTIVE', 0, ?, now(), now(), 0)",
+          id,
+          userId,
+          integrationId,
+          id.equals(unknownConnection) ? "UNKNOWN" : "INCLUDED_IN_BALANCE");
+    }
+    jdbcTemplate.update(
+        "insert into investment_preference (id, user_id, reference_label_enc,"
+            + " reference_monthly_rate_enc, version, created_at, updated_at)"
+            + " values (?, ?, ?, ?, 0, now(), now())",
+        UUID.randomUUID(),
+        userId,
+        new byte[] {1},
+        new byte[] {2});
+
+    migrate();
+
+    assertThat(treatmentOf(unknownConnection)).isEqualTo("SEPARATE_ASSET");
+    // A escolha explícita da pessoa é preservada.
+    assertThat(treatmentOf(includedConnection)).isEqualTo("INCLUDED_IN_BALANCE");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from pluggy_connection_treatment_v042", Integer.class))
+        .isEqualTo(1);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from investment_preference", Integer.class))
+        .isZero();
+
+    // Conexão nova sem tratamento informado herda o novo padrão.
+    UUID fresh = UUID.randomUUID();
+    jdbcTemplate.update(
+        "insert into pluggy_connection (id, user_id, integration_id, status,"
+            + " consecutive_failures, created_at, updated_at, version)"
+            + " values (?, ?, ?, 'ACTIVE', 0, now(), now(), 0)",
+        fresh,
+        userId,
+        integrationId);
+    assertThat(treatmentOf(fresh)).isEqualTo("SEPARATE_ASSET");
+  }
+
+  private String treatmentOf(UUID connectionId) {
+    return jdbcTemplate.queryForObject(
+        "select reserved_balance_treatment from pluggy_connection where id = ?",
+        String.class,
+        connectionId);
+  }
+
   private void insertUser(UUID id, String username) {
     jdbcTemplate.update(
         "insert into app_user (id, username_normalized, username_display, password_hash, status,"

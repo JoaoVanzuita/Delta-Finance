@@ -41,7 +41,8 @@ public class PluggyConnection extends BaseEntity {
 
   @Enumerated(EnumType.STRING)
   @Column(name = "reserved_balance_treatment", nullable = false, length = 32)
-  private ReservedBalanceTreatment reservedBalanceTreatment = ReservedBalanceTreatment.UNKNOWN;
+  private ReservedBalanceTreatment reservedBalanceTreatment =
+      ReservedBalanceTreatment.SEPARATE_ASSET;
 
   @Enumerated(EnumType.STRING)
   @Column(name = "status", nullable = false, length = 32)
