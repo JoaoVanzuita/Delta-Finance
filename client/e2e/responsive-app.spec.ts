@@ -109,10 +109,9 @@ test('US1–4 sem overflow com zoom de 200%', async ({ page }) => {
 test('links de ação das superfícies F05 têm ao menos 44 px em 360 e 390', async ({ page }) => {
   test.setTimeout(120_000)
   const routes = [
-    '/accounts',
+    '/wealth',
     '/accounts/acc-bank',
     '/accounts/acc-cash',
-    '/cards',
     '/cards/acc-card',
     '/cards/acc-card/invoices',
     '/invoices/inv-open',

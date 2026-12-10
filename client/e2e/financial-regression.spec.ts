@@ -25,38 +25,39 @@ test('dashboard preserva resultado, receitas, despesas, saldo e dívida de cart�
   await expect(page.getByRole('heading', { level: 2, name: 'Cartões' })).toBeVisible()
 })
 
-test('patrimônio separa ativos, passivos, cartão e moeda não consolidada', async ({ page }) => {
+test('patrimônio mostra o líquido, os cartões como passivo e deixa a moeda não consolidada fora', async ({
+  page,
+}) => {
   await installMockApi(page)
   await page.goto('/wealth')
   await page.waitForLoadState('networkidle')
 
-  for (const value of ['R$ 266.682,10', 'R$ 253.612,10', 'R$ 13.070,00']) {
-    await expect(page.getByText(value).first()).toBeVisible()
-  }
-  await expect(page.getByText('Cartão Alfa').first()).toBeVisible()
-  await expect(page.getByText('Conta Dólar').first()).toBeVisible()
-  await expect(page.getByText('Moeda não suportada na consolidação (USD).').first()).toBeVisible()
-  await expect(page.getByText(/Alguns itens não compõem os totais/)).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'Patrimônio líquido' }).getByText('R$ 253.612,10').first(),
+  ).toBeAttached()
+  await expect(page.getByRole('region', { name: 'Cartões' }).getByText('Cartão Alfa')).toBeVisible()
+  // Moeda não consolidada não vira linha nem entra no total.
+  await expect(page.getByText('Conta Dólar')).toHaveCount(0)
+  await expect(page.getByText(/Total parcial/)).toBeVisible()
 })
 
 test('investimentos preservam valor atual, proventos e resultados distintos', async ({ page }) => {
   await installMockApi(page)
   await page.goto('/investments')
   await page.waitForLoadState('networkidle')
-  // A aba inicial é "Rendimento" (F17); os valores atuais ficam em "Resumo".
-  await page.getByRole('tab', { name: 'Resumo' }).click()
 
+  await expect(page.getByRole('region', { name: 'Rendimento do mês' })).toBeVisible()
   await expect(page.getByText('R$ 1.500,00').first()).toBeVisible()
+
+  // Resultado informado e estimado ficam só no detalhe da posição.
+  await page.getByRole('button', { name: /FII Alfa/ }).click()
+  const holding = page.getByRole('dialog', { name: 'FII Alfa' })
+  await expect(holding.getByText('Resultado da instituição')).toBeVisible()
+  await expect(holding.getByText('Resultado estimado', { exact: true }).first()).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: /Últimos 12 meses/ }).click()
   await expect(page.getByText('R$ 12,50').first()).toBeVisible()
-  await expect(page.getByText(/Resultado informado pela instituição e estimativa/)).toBeVisible()
-  await expect(page.getByText(/O resultado estimado não é rendimento realizado/)).toBeVisible()
-
-  // Resultado informado e estimado ficam por posição, na aba "Posições".
-  await page.getByRole('tab', { name: 'Posições' }).click()
-  await expect(page.getByText('R$ 50,00').first()).toBeVisible()
-  await expect(page.getByText('Resultado estimado', { exact: true }).first()).toBeVisible()
-
-  await page.getByRole('tab', { name: 'Proventos' }).click()
   const income = page.getByRole('region', { name: 'Proventos', exact: true })
   await expect(income.getByRole('heading', { name: 'Por ativo' })).toBeVisible()
 })
@@ -66,9 +67,11 @@ test('cartões e faturas mantêm status, saldo devedor e origem', async ({ page 
   await page.goto('/cards')
   await page.waitForLoadState('networkidle')
 
-  await expect(page.getByText('Limite total', { exact: true }).first()).toBeVisible()
-  await expect(page.getByText('R$ 1.070,00').first()).toBeVisible()
-  await expect(page.getByText('Cartão Alfa').first()).toBeVisible()
+  await expect(page).toHaveURL(/\/wealth#cartoes$/)
+  await page.getByRole('button', { name: /Cartão Alfa/ }).click()
+  const card = page.getByRole('dialog', { name: 'Cartão Alfa' })
+  await expect(card.getByText('Fatura', { exact: true })).toBeVisible()
+  await expect(card.getByText(/Disponível/)).toBeVisible()
 
   await page.goto('/invoices/inv-open')
   await page.waitForLoadState('networkidle')
@@ -80,13 +83,13 @@ test('cartões e faturas mantêm status, saldo devedor e origem', async ({ page 
 
 test('conta manual percorre lista, detalhe, movimentos e reserva por teclado', async ({ page }) => {
   await installMockApi(page)
-  await page.goto('/accounts')
+  await page.goto('/wealth')
   await page.waitForLoadState('networkidle')
 
+  await page.getByRole('button', { name: /Conta Corrente/ }).click()
   const accountLink = page
-    .getByRole('article')
-    .filter({ hasText: 'Conta Corrente' })
-    .getByRole('link', { name: 'Ver detalhes' })
+    .getByRole('dialog', { name: 'Conta Corrente' })
+    .getByRole('link', { name: 'Detalhes' })
   await accountLink.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 1, name: 'Conta Corrente' })).toBeVisible()
@@ -108,15 +111,10 @@ test('contas excluídas identificam instituição, referência e falha isolada',
   await page.goto('/accounts')
   await page.waitForLoadState('networkidle')
 
-  await expect(page.getByText('R$ 6.682,10')).toBeVisible()
-  await expect(page.getByText(/2 de 2 contas ativas em BRL/)).toBeVisible()
-  await expect(page.getByText('Banco Alfa').first()).toBeVisible()
-
-  await page.getByText('Outras contas').click()
-  await expect(page.getByRole('heading', { name: 'Banco Dólar' })).toBeVisible()
-  await expect(page.getByText('Conta Dólar')).toBeVisible()
-  const dollar = page.getByRole('article').filter({ hasText: 'Conta Dólar' })
-  await expect(dollar.getByText(/Data do saldo indisponível|Saldo em/)).toBeVisible()
+  await expect(page).toHaveURL(/\/wealth#contas$/)
+  const accounts = page.getByRole('region', { name: 'Contas', exact: true })
+  await expect(accounts.getByText('Conta Corrente')).toBeVisible()
+  await expect(accounts.getByText('Conta Dólar')).toHaveCount(0)
 
   // Falha isolada do caixa preserva o saldo e a referência já lidos.
   await page.route('**/api/v1/accounts/acc-bank/cash-summary**', (route) =>
@@ -310,10 +308,8 @@ test('navegação entre os quatro destinos preserva valores, seleção e faturas
   await expect(page.getByText('R$ 12.627,90').first()).toBeVisible()
 
   await nav.getByRole('link', { name: /^Patrimônio/ }).click()
-  await page.getByRole('link', { name: 'Contas e cartões', exact: true }).click()
   await expect(page.getByRole('heading', { level: 2, name: 'Cartões', exact: true })).toBeVisible()
   await expect(page.getByText('Cartão Alfa').first()).toBeVisible()
-  await expect(page.getByText('R$ 1.070,00').first()).toBeVisible()
   await page.goto('/invoices/inv-open')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.getByText('Fatura do banco')).toBeVisible()
@@ -323,6 +319,6 @@ test('navegação entre os quatro destinos preserva valores, seleção e faturas
   await page.getByRole('link', { name: 'Gerenciar', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Contas fixas' })).toBeVisible()
   await nav.getByRole('link', { name: /^Patrimônio/ }).click()
-  await page.getByRole('link', { name: 'Investimentos', exact: true }).click()
-  await expect(page.getByRole('link', { name: 'Patrimônio', exact: true }).first()).toBeVisible()
+  await page.getByRole('link', { name: /Rendimento do mês/ }).click()
+  await expect(page.getByRole('link', { name: 'Voltar para Patrimônio' })).toBeVisible()
 })

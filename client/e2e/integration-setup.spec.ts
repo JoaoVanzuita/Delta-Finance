@@ -255,6 +255,44 @@ async function installStub(page: Page): Promise<StubState> {
       })
       return
     }
+    if (path === '/wealth/overview' && method === 'GET') {
+      const items = state.configured
+        ? [
+            {
+              sourceType: 'ACCOUNT',
+              sourceId: 'acc-1',
+              description: 'Conta Alfa',
+              value: '1000.00',
+              included: true,
+              origin: 'IMPORTED',
+              stale: false,
+            },
+            {
+              sourceType: 'CARD',
+              sourceId: 'acc-2',
+              description: 'Cartão Alfa',
+              value: '250.00',
+              included: true,
+              origin: 'IMPORTED',
+              stale: false,
+            },
+          ]
+        : []
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          referenceDate: '2026-10-24',
+          grossAssets: '1000.00',
+          liabilities: '250.00',
+          netWorth: '750.00',
+          completeness: 'COMPLETE',
+          hasData: items.length > 0,
+          items,
+        }),
+      })
+      return
+    }
     if (path === '/cards/overview' && method === 'GET') {
       const items = state.configured
         ? [
@@ -475,22 +513,19 @@ test.describe('configuração da integração', () => {
     await saveCredentials(page)
 
     await page.goto('/accounts')
-    await expect(page.getByRole('heading', { level: 1, name: 'Contas e cartões' })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 4, name: 'Conta Alfa' })).toBeVisible()
-    await page.getByText('Outras contas').click()
-    await expect(page.getByText('Conta Dólar')).toBeVisible()
-    await expect(page.getByText(/Moeda USD/)).toBeVisible()
+    await expect(page).toHaveURL(/\/wealth#contas$/)
+    await expect(page.locator('#contas').getByText('Conta Alfa')).toBeVisible()
     await expect(page.locator('#contas').getByText('Cartão Alfa')).toHaveCount(0)
     await expect(page.locator('#cartoes').getByText('Cartão Alfa')).toHaveCount(1)
 
     await page.goto('/accounts#cartoes')
-    await expect(page.getByRole('heading', { level: 1, name: 'Contas e cartões' })).toBeVisible()
-    await expect(
-      page.getByRole('heading', { level: 2, name: 'Cartões', exact: true }),
-    ).toBeVisible()
-    await expect(page.getByText('Cartão Alfa')).toBeVisible()
-    await expect(page.getByText('Limite total', { exact: true }).first()).toBeVisible()
-    await expect(page.getByText('Fechada')).toBeVisible()
+    await expect(page).toHaveURL(/\/wealth#cartoes$/)
+    await expect(page.getByRole('region', { name: 'Cartões', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: /Cartão Alfa/ }).click()
+    await expect(page.getByRole('dialog', { name: 'Cartão Alfa' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    // Conta em moeda estrangeira fica fora da lista do patrimônio.
+    await expect(page.getByText('Conta Dólar')).toHaveCount(0)
 
     await page.goto('/transactions')
     await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()

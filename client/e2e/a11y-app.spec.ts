@@ -280,14 +280,14 @@ for (const theme of THEMES) {
   }) => {
     await page.emulateMedia({ colorScheme: theme })
     await installMockApi(page)
-    await page.goto('/accounts')
+    await page.goto('/wealth')
     await page.waitForLoadState('networkidle')
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
 
+    await page.getByRole('button', { name: /Conta Corrente/ }).click()
     const trigger = page
-      .getByRole('article')
-      .filter({ hasText: 'Conta Corrente' })
-      .getByRole('link', { name: 'Ver detalhes' })
+      .getByRole('dialog', { name: 'Conta Corrente' })
+      .getByRole('link', { name: 'Detalhes' })
     await trigger.focus()
     await page.keyboard.press('Enter')
 
@@ -306,17 +306,11 @@ for (const theme of THEMES) {
     await wealth.focus()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/wealth(\?|$)/)
-    const accounts = page.getByRole('link', { name: 'Contas e cartões', exact: true })
-    await accounts.focus()
-    await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/accounts(\?|$)/)
     await expect(page.locator('#conteudo')).toBeFocused()
-    await expect(page.getByRole('heading', { level: 1, name: 'Contas e cartões' })).toBeVisible()
-
-    const card = page
-      .getByRole('article')
-      .filter({ hasText: 'Cartão Alfa' })
-      .getByRole('link', { name: 'Abrir cartão' })
+    await page.getByRole('button', { name: /Cartão Alfa/ }).click()
+    const sheet = page.getByRole('dialog', { name: 'Cartão Alfa' })
+    await expect(sheet).toBeVisible()
+    const card = sheet.getByRole('link', { name: 'Abrir cartão' })
     await card.focus()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/cards\/acc-card\?month=/)
@@ -328,7 +322,7 @@ for (const theme of THEMES) {
     await page.emulateMedia({ colorScheme: theme })
     await installMockApi(page)
     for (const path of [
-      '/accounts',
+      '/wealth',
       '/cards/acc-card?month=2026-11',
       '/cards/acc-card?month=2026-11&invoiceId=inv-open',
     ]) {

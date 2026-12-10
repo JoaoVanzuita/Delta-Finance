@@ -196,19 +196,20 @@ test('fatura e cartão ficam sob Patrimônio, com as seções à mostra', async 
   )
 })
 
-test('Patrimônio dá acesso por seções e Planejar reúne Orçamento, Contas fixas e Metas', async ({
+test('Patrimônio reúne as seções sem abas e Planejar reúne Orçamento, Contas fixas e Metas', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await installMockApi(page)
   await page.goto('/wealth')
 
-  const sections = page.getByRole('navigation', { name: 'Seções de patrimônio' })
-  await sections.getByRole('link', { name: 'Contas e cartões' }).click()
-  await expect(page).toHaveURL(/\/accounts/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Contas e cartões' })).toBeVisible()
-  await sections.getByRole('link', { name: 'Investimentos' }).click()
+  await expect(page.getByRole('region', { name: 'Contas' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Investimentos' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Cartões' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Seções de patrimônio' })).toHaveCount(0)
+  await page.getByRole('link', { name: /Rendimento do mês/ }).click()
   await expect(page).toHaveURL(/\/investments/)
+  await expect(page.getByRole('link', { name: 'Voltar para Patrimônio' })).toBeVisible()
 
   await page.goto('/budgets')
   await expect(page.getByRole('heading', { level: 2, name: 'Contas fixas' })).toBeVisible()
@@ -223,12 +224,13 @@ test('Patrimônio dá acesso por seções e Planejar reúne Orçamento, Contas f
   ).toHaveAttribute('aria-current', 'page')
 })
 
-test('/cards redireciona para a seção Cartões preservando a busca', async ({ page }) => {
+test('/cards e /accounts redirecionam para a seção de Patrimônio preservando a busca', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await installEmptyStub(page)
   await page.goto('/cards?month=2026-11')
-
-  await expect(page).toHaveURL(/\/accounts\?month=2026-11#cartoes$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Contas e cartões' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Cartões' })).toBeVisible()
+  await expect(page).toHaveURL(/\/wealth\?month=2026-11#cartoes$/)
+  await page.goto('/accounts?month=2026-11')
+  await expect(page).toHaveURL(/\/wealth\?month=2026-11#contas$/)
 })

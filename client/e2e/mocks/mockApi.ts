@@ -415,6 +415,35 @@ function scaledMoney(value: string, factor: number): string {
   return (Number(value) * factor).toFixed(2)
 }
 
+function investmentReturns() {
+  const months = ['2026-11', '2026-12'].map((month) => ({
+    month,
+    startDate: `${month}-01`,
+    endDate: `${month}-28`,
+    throughToday: month === '2026-12',
+    startValue: '50000.00',
+    endValue: '50400.00',
+    netApplied: '0.00',
+    income: '400.00',
+    appreciation: '0.00',
+    gain: '400.00',
+    rate: '0.800000',
+    reference: null,
+    differencePp: null,
+    quality: 'COMPLETE',
+    reasons: [],
+  }))
+  return {
+    from: '2026-11',
+    to: '2026-12',
+    assetClass: null,
+    currency: 'BRL',
+    preference: null,
+    months,
+    accumulated: { from: '2026-11', to: '2026-12', rate: '1.600000', quality: 'COMPLETE' },
+  }
+}
+
 function wealthHistory(db: Db) {
   const overview = wealthOverview(db)
   return [
@@ -1372,6 +1401,12 @@ export async function installMockApi(
     }
     if (path === '/investments/contributions') {
       return json(route, 200, investmentContribution())
+    }
+    if (path === '/investments/returns' && method === 'GET') {
+      return json(route, 200, investmentReturns())
+    }
+    if (path === '/investments/perimeter-suggestions') {
+      return json(route, 200, { items: [] })
     }
     if (path === '/investments/overview') {
       return json(route, 200, db.investmentOverview)

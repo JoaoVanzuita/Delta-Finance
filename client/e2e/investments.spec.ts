@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 /**
  * E2E do dashboard de investimentos com stub de API.
  *
- * Prova resumo, alocação, cobertura, filtros, proventos e CRUD manual, sem
+ * Prova rendimento do mês, posições por classe, proventos e CRUD manual, sem
  * recomendação de compra/venda/alocação e sem cotação em tempo real.
  */
 
@@ -660,50 +660,40 @@ async function installStub(page: Page, overrides: Overrides = {}): Promise<void>
   })
 }
 
-test('mostra resumo, filtros e proventos sem recomendação', async ({ page }) => {
+async function expectNoViolations(page: Page): Promise<void> {
+  const { violations } = await new AxeBuilder({ page: page as never })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  expect(violations.map((violation) => violation.id)).toEqual([])
+}
+
+async function noOverflow(page: Page): Promise<number> {
+  return page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+}
+
+test('mostra rendimento do mês, posições por classe e proventos sem recomendação', async ({
+  page,
+}) => {
   await installStub(page)
   await page.goto('/investments')
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Investimentos' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Rendimento do mês' })).toBeVisible()
-  await expect(
-    page.getByRole('heading', { name: 'Dados compartilhados da importação' }),
-  ).toBeVisible()
-  await expect(page.getByText('0,80% no mês').first()).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Investimentos' })).toBeAttached()
+  const hero = page.getByRole('region', { name: 'Rendimento do mês' })
+  await expect(hero.getByText(/0,80% no mês/)).toBeVisible()
+  // Sem abas, sem taxa de referência e sem cobertura técnica na tela.
+  await expect(page.getByRole('tab')).toHaveCount(0)
+  await expect(page.getByText(/referência pessoal|Rótulo/i)).toHaveCount(0)
+  await expect(page.getByText('Dados compartilhados da importação')).toHaveCount(0)
 
-  // Quatro abas, na ordem fixa: a aba Aportes deixou de existir na F21.
-  await expect(page.getByRole('tab')).toHaveText(['Rendimento', 'Resumo', 'Posições', 'Proventos'])
-  await expect(page.getByText('Aplicado no mês')).toBeVisible()
+  const fiis = page.getByRole('region', { name: 'Fundos imobiliários' })
+  await expect(fiis.getByText('FII Alfa')).toBeVisible()
+  await expect(fiis.getByText('FII Beta')).toBeVisible()
+  await expect(page.getByText('FII Gama')).toHaveCount(0)
 
-  // Link antigo com a aba removida abre Rendimento.
-  await page.goto('/investments?tab=contributions')
-  await expect(page.getByRole('tab', { name: 'Rendimento' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
-  await expect(page).not.toHaveURL(/tab=contributions/)
-  await expect(page.getByRole('tab', { name: 'Aportes' })).toHaveCount(0)
-
-  await page.getByRole('tab', { name: 'Resumo' }).click()
-  await expect(page.getByText('R$ 1.500,00').first()).toBeVisible()
-
-  await page.getByRole('tab', { name: 'Posições' }).click()
-  await expect(page).toHaveURL(/tab=positions/)
-  await page.reload()
-  await expect(page.getByRole('tab', { name: 'Posições' })).toHaveAttribute('aria-selected', 'true')
-  const holdings = page.getByRole('region', { name: 'Posições importadas' })
-  await expect(holdings.getByText('FII Alfa')).toBeVisible()
-  await expect(holdings.getByText('FII Gama')).toHaveCount(0)
-  await page.getByLabel('Buscar').fill('Beta')
-  await expect(holdings.getByText('FII Beta')).toBeVisible()
-  await expect(holdings.getByText('FII Alfa')).toHaveCount(0)
-  await page.getByLabel('Buscar').fill('')
-  await page.getByLabel('Situação').selectOption('CLOSED')
-  await expect(holdings.getByText('FII Gama')).toBeVisible()
-
-  await page.getByRole('tab', { name: 'Proventos' }).click()
-  await expect(page).toHaveURL(/tab=income/)
-  const income = page.getByRole('region', { name: 'Proventos' })
+  await page.getByRole('button', { name: /Últimos 12 meses/ }).click()
+  const income = page.getByRole('region', { name: 'Proventos', exact: true })
   await expect(income.getByText(/R\$\s*12,50/).first()).toBeVisible()
   await expect(page.getByRole('button', { name: /comprar|vender|investir agora/i })).toHaveCount(0)
 })
@@ -712,10 +702,8 @@ test('registra provento manual e custo informado', async ({ page }) => {
   await installStub(page)
   await page.goto('/investments')
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Investimentos' })).toBeVisible()
-  await page.getByRole('tab', { name: 'Proventos' }).click()
-  await expect(page).toHaveURL(/tab=income/)
-  const income = page.getByRole('region', { name: 'Proventos' })
+  await page.getByRole('button', { name: /Últimos 12 meses/ }).click()
+  const income = page.getByRole('region', { name: 'Proventos', exact: true })
   await income.getByRole('button', { name: 'Registrar provento' }).click()
   const incomeDialog = page.getByRole('dialog', { name: 'Registrar provento manual' })
   await incomeDialog.getByLabel('Posição').selectOption({ label: 'FII Alfa (AAAA11)' })
@@ -723,17 +711,19 @@ test('registra provento manual e custo informado', async ({ page }) => {
   await incomeDialog.getByLabel('Descrição (opcional)').fill('Dividendo manual')
   await incomeDialog.getByRole('button', { name: 'Registrar provento' }).click()
 
-  await expect(income.getByRole('cell', { name: 'Dividendo' })).toBeVisible()
-  await expect(income.getByText('R$ 20,00').first()).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'Proventos', exact: true }).getByRole('cell', {
+      name: 'Dividendo',
+    }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
 
-  await page.getByRole('tab', { name: 'Posições' }).click()
-  const card = page.getByRole('listitem').filter({ hasText: 'FII Alfa' })
-  await card.getByRole('button', { name: 'Ver detalhes' }).click()
+  await page.getByRole('button', { name: /FII Alfa/ }).click()
   const holdingDialog = page.getByRole('dialog', { name: 'FII Alfa' })
   await holdingDialog.getByLabel('Custo informado (BRL)').fill('900.00')
   await holdingDialog.getByRole('button', { name: 'Salvar custo' }).click()
   await expect(holdingDialog.getByText('Custo informado atualizado.')).toBeVisible()
-  await expect(card.getByText('R$ 112,50')).toBeVisible()
+  await expect(holdingDialog.getByText('Resultado da instituição')).toBeVisible()
 })
 
 test('mostra o período quando não há proventos', async ({ page }) => {
@@ -763,21 +753,11 @@ test('mostra o período quando não há proventos', async ({ page }) => {
   })
   await page.goto('/investments')
 
-  await expect(
-    page.getByText('Dados compartilhados de investimentos não informados').first(),
-  ).toBeVisible()
-  await page.getByRole('tab', { name: 'Proventos' }).click()
+  await expect(page.getByText('Nenhuma posição ativa.')).toBeVisible()
+  await page.getByRole('button', { name: /Últimos 12 meses/ }).click()
   await expect(page.getByText('Nenhum provento entre 27/10/2025 e 27/10/2026.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Posições manuais' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /importar/i })).toHaveCount(0)
 })
-
-async function expectNoViolations(page: Page): Promise<void> {
-  const { violations } = await new AxeBuilder({ page: page as never })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze()
-  expect(violations.map((violation) => violation.id)).toEqual([])
-}
 
 for (const width of [375, 768, 1280]) {
   test(`proventos de conta: origem, lançamento e retorno em ${width}px`, async ({ page }) => {
@@ -788,10 +768,7 @@ for (const width of [375, 768, 1280]) {
     })
     await page.goto('/investments')
 
-    await expect(page.getByRole('heading', { name: 'Rendimento do mês' })).toBeVisible()
-    await page.getByRole('tab', { name: 'Resumo' }).click()
-    await expect(page.getByText('Mais de uma origem')).toBeVisible()
-    await page.getByRole('tab', { name: 'Proventos' }).click()
+    await page.getByRole('button', { name: /Últimos 12 meses/ }).click()
     const income = page.getByRole('region', { name: 'Proventos', exact: true })
     await expect(income.getByText('Possível duplicidade').filter({ visible: true })).toBeVisible()
     const link = income
@@ -799,44 +776,32 @@ for (const width of [375, 768, 1280]) {
       .filter({ visible: true })
     await expect(link).toBeVisible()
     await expectNoViolations(page)
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    )
-    expect(overflow).toBeLessThanOrEqual(0)
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0)
 
-    // Somente teclado: abrir o lançamento e voltar para a aba.
+    // Somente teclado: abrir o lançamento e voltar para a lista de proventos.
     await link.focus()
     await expect(link).toBeFocused()
     await page.keyboard.press('Enter')
-    const detail = page.getByRole('dialog', { name: 'Detalhes da transação' })
+    const detail = page.getByRole('dialog', { name: 'Detalhes' })
     await expect(detail.getByText('RENDIMENTOS BBBB11').first()).toBeVisible()
     const back = detail.getByRole('link', { name: 'Voltar para Investimentos' })
     await expectNoViolations(page)
     await back.focus()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/investments\?tab=income$/)
-    await expect(page.getByRole('tab', { name: 'Proventos' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    )
+    await expect(page.getByRole('dialog', { name: 'Proventos' })).toBeVisible()
   })
 }
 
-test('salva referência pessoal e mostra a diferença em pontos percentuais', async ({ page }) => {
-  await installStub(page)
-  await page.goto('/investments')
-
-  await expect(page.getByRole('heading', { name: 'Rendimento do mês' })).toBeVisible()
-  await expect(page.getByText('Sem referência pessoal cadastrada.')).toBeVisible()
-  await page.getByLabel('Rótulo').fill('Cofrinho')
-  await page.getByLabel('Taxa mensal (% a.m.)').fill('0,80')
-  await page.getByRole('button', { name: 'Salvar referência' }).click()
-
-  await expect(page.getByText(/0,00 p\.p\. vs\. referência/).first()).toBeVisible()
-  await expect(page.getByLabel('Rótulo')).toHaveValue('Cofrinho')
-})
-
-test('confirma a conta sugerida e remove a pergunta da conexão', async ({ page }) => {
+test('confirma sozinha a conta única e pergunta só quando há mais de uma candidata', async ({
+  page,
+}) => {
+  const confirmed: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().endsWith('/investment')) {
+      confirmed.push(request.url())
+    }
+  })
   await installStub(page, {
     suggestions: {
       items: [
@@ -856,32 +821,45 @@ test('confirma a conta sugerida e remove a pergunta da conexão', async ({ page 
   })
   await page.goto('/investments')
 
-  const prompt = page.getByRole('region', {
-    name: 'Qual conta é a sua conta de investimento?',
+  // Uma candidata só: confirmada sem pergunta (R20).
+  await expect.poll(() => confirmed.some((url) => url.includes('account-bank-3'))).toBe(true)
+  expect(confirmed.some((url) => url.includes('account-bank-1'))).toBe(false)
+  await expect(page.getByRole('region', { name: 'Rendimento do mês' })).toBeVisible()
+})
+
+test('pergunta em linha quando a conexão tem mais de uma candidata', async ({ page }) => {
+  await installStub(page, {
+    suggestions: {
+      items: [
+        {
+          connectionId: 'connection-1',
+          accounts: [
+            { accountId: 'account-bank-1', displayName: 'Conta Corrente Alfa' },
+            { accountId: 'account-bank-2', displayName: 'Conta Investimento Alfa' },
+          ],
+        },
+      ],
+    },
   })
-  await expect(prompt).toBeVisible()
+  await page.goto('/investments')
+
+  const prompt = page.getByRole('region', { name: 'Qual é a sua conta de investimento?' })
   await expect(prompt.getByText('Conta Corrente Alfa')).toBeVisible()
   await expect(prompt.getByText('Conta Investimento Alfa')).toBeVisible()
   await prompt.getByRole('radio').first().check()
-  await prompt.getByRole('button', { name: 'Confirmar conta' }).first().click()
-
+  await prompt.getByRole('button', { name: 'Confirmar' }).click()
   await expect(prompt).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Rendimento do mês' })).toBeVisible()
 })
 
 for (const width of [320, 375, 768, 1280]) {
-  test(`rendimento acessível e sem overflow em ${width}px`, async ({ page }) => {
+  test(`investimentos acessível e sem overflow em ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await installStub(page)
     await page.goto('/investments')
 
-    await expect(page.getByRole('heading', { name: 'Rendimento do mês' })).toBeVisible()
-    await expect(page.getByRole('table', { name: 'Rendimento por mês' })).toBeVisible()
-    await expect(page.getByText('0,80% no mês').first()).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Rendimento do mês' })).toBeVisible()
+    await expect(page.getByText(/0,80% no mês/)).toBeVisible()
     await expectNoViolations(page)
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    )
-    expect(overflow).toBeLessThanOrEqual(0)
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0)
   })
 }
