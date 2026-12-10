@@ -35,7 +35,6 @@ import { InvoiceItemDialog } from '@/features/invoices/components/InvoiceItemDia
 import { InvoiceItemsList } from '@/features/invoices/components/InvoiceItemsList'
 import { InvoicePaymentDialog } from '@/features/invoices/components/InvoicePaymentDialog'
 import { InvoicePaymentsList } from '@/features/invoices/components/InvoicePaymentsList'
-import { InvoiceProviderComparison } from '@/features/invoices/components/InvoiceProviderComparison'
 import { InvoiceSummary } from '@/features/invoices/components/InvoiceSummary'
 import { creditLimitSourceLabel, cycleSourceLabel, usedAmountSourceLabel } from '../sourceLabels'
 
@@ -549,38 +548,7 @@ export function CardDetailPage() {
             ) : null}
           </div>
 
-          {providerBill ? (
-            <>
-              <InvoiceProviderComparison bill={providerBill} currency={currency} />
-              {billSyncUnavailable ? (
-                <section
-                  role="alert"
-                  className="space-y-2 rounded-card border border-warning/40 bg-warning/5 p-3 text-sm text-ink"
-                >
-                  <p className="font-semibold">
-                    {billSyncFailed
-                      ? 'Última consulta oficial falhou'
-                      : 'Conexão indisponível para atualizar a fatura do banco'}
-                  </p>
-                  <p className="text-ink-muted">
-                    A fatura do banco importada em {formatDate(providerBill.syncedOn)} é a última
-                    informação conhecida. Total, Pago, Restante e histórico continuam disponíveis.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void accountQuery.refetch()
-                      void accountsQuery.refetch()
-                      void monthQuery.refetch()
-                    }}
-                    className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
-                  >
-                    Tentar novamente
-                  </button>
-                </section>
-              ) : null}
-            </>
-          ) : billSyncUnavailable ? (
+          {billSyncUnavailable ? (
             <section
               role="alert"
               className="space-y-2 rounded-card border border-warning/40 bg-warning/5 p-3 text-sm text-ink"
@@ -604,11 +572,7 @@ export function CardDetailPage() {
                 Tentar novamente
               </button>
             </section>
-          ) : (
-            <p className="rounded-card border border-line bg-surface-muted p-3 text-sm text-ink-muted">
-              Fatura do banco ainda não informada para este ciclo.
-            </p>
-          )}
+          ) : null}
 
           {detail.status === 'OPEN' ? (
             <section

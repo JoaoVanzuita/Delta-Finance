@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/tabs'
 
@@ -37,7 +36,7 @@ describe('estados compartilhados', () => {
     expect(alert).toHaveTextContent('Tente novamente em instantes.')
   })
 
-  it('badge, skeleton, empty state e progresso expõem estado semântico', () => {
+  it('badge, skeleton, empty state expõem estado semântico', () => {
     render(
       <div>
         <Badge variant="expense">Vencida</Badge>
@@ -47,7 +46,6 @@ describe('estados compartilhados', () => {
           description="Crie uma conta manual para começar."
           action={<button type="button">Criar conta</button>}
         />
-        <Progress value={45} label="Limite usado" />
       </div>,
     )
 
@@ -55,9 +53,6 @@ describe('estados compartilhados', () => {
     expect(screen.getByTestId('skeleton')).toHaveAttribute('aria-hidden', 'true')
     expect(screen.getByRole('heading', { name: 'Nenhuma conta' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Criar conta' })).toBeInTheDocument()
-    const progress = screen.getByRole('progressbar', { name: 'Limite usado' })
-    expect(progress).toHaveAttribute('aria-valuenow', '45')
-    expect(progress).toHaveAttribute('aria-valuetext', '45%')
   })
 
   it('tabs seguem o padrão ARIA e respondem ao teclado', async () => {

@@ -32,17 +32,9 @@ export const ManualAccountPage = lazy(() =>
     default: module.ManualAccountPage,
   })),
 )
-export const CardsPage = lazy(() =>
-  import('@/features/cards/pages/CardsPage').then((module) => ({ default: module.CardsPage })),
-)
 export const CardDetailPage = lazy(() =>
   import('@/features/cards/pages/CardDetailPage').then((module) => ({
     default: module.CardDetailPage,
-  })),
-)
-export const InvoiceDetailPage = lazy(() =>
-  import('@/features/invoices/pages/InvoiceDetailPage').then((module) => ({
-    default: module.InvoiceDetailPage,
   })),
 )
 export const TransactionsPage = lazy(() =>

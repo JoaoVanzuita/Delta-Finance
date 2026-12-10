@@ -1,8 +1,6 @@
 import { createContext, useContext, useId, useRef } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 
-import { NavLink } from 'react-router'
-
 import { cn } from '@/lib/cn'
 
 interface TabsContextValue {
@@ -132,55 +130,6 @@ export function Tab({ value, children, disabled = false }: TabProps) {
     >
       {children}
     </button>
-  )
-}
-
-export interface TabNavProps {
-  readonly label: string
-  readonly children: ReactNode
-  readonly className?: string
-}
-
-/**
- * Navegação em abas entre páginas.
- *
- * Usa links reais porque troca de rota, não de painel local. A apresentação
- * acompanha a família visual de `Tabs`, mas mantém semântica de navegação: o
- * link ativo recebe `aria-current="page"` do `NavLink`.
- */
-export function TabNav({ label, children, className }: TabNavProps) {
-  return (
-    <nav aria-label={label} className={cn('min-w-0', className)}>
-      <div className="flex min-w-0 max-w-full gap-1 overflow-x-auto border-b border-line">
-        {children}
-      </div>
-    </nav>
-  )
-}
-
-export interface TabLinkProps {
-  readonly to: string
-  readonly children: ReactNode
-  readonly end?: boolean
-}
-
-export function TabLink({ to, children, end = false }: TabLinkProps) {
-  return (
-    <NavLink
-      to={to}
-      end={end}
-      className={({ isActive }) =>
-        cn(
-          'inline-flex min-h-11 shrink-0 items-center border-b-2 px-3 text-body-sm font-semibold transition-colors',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
-          isActive
-            ? 'border-primary text-ink'
-            : 'border-transparent text-ink-muted hover:border-line-strong hover:text-ink',
-        )
-      }
-    >
-      {children}
-    </NavLink>
   )
 }
 
