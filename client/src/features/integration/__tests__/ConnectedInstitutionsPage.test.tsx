@@ -130,7 +130,9 @@ describe('ConnectedInstitutionsPage', () => {
     stub([CONNECTION])
     renderPage('/settings/integration')
 
-    expect(await screen.findByText('Banco Alfa')).toBeInTheDocument()
+    // Linha da lista e cartão do Diagnóstico mostram o mesmo nome.
+    expect((await screen.findAllByText('Banco Alfa')).length).toBeGreaterThan(0)
+    expect(screen.getByText('Diagnóstico')).toBeInTheDocument()
     expect(screen.queryByText('Instituição conectada')).not.toBeInTheDocument()
   })
 

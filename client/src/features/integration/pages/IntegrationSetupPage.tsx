@@ -17,9 +17,10 @@ import { ConnectInstitutionLink } from '../components/ConnectInstitutionLink'
 import { ConnectionCreatedBanner } from '../components/ConnectionCreatedBanner'
 import { ConnectionLimitNotice } from '../components/ConnectionLimitNotice'
 import { ConnectionResultSummary } from '../components/ConnectionResultSummary'
+import { ConnectionRows } from '../components/ConnectionRows'
 import { ConnectionsList } from '../components/ConnectionsList'
 import { SyncStatusPanel } from '../components/SyncStatusPanel'
-import { connectionStatusLabels, overallSyncState } from '../syncLabels'
+import { overallSyncState } from '../syncLabels'
 
 interface ConnectedLocationState {
   readonly connectionId?: string
@@ -41,6 +42,7 @@ export function IntegrationSetupPage({
   const location = useLocation()
   const [bannerDismissed, setBannerDismissed] = useState(false)
   const [savedMessage, setSavedMessage] = useState<string | null>(null)
+  const [diagnosticOpen, setDiagnosticOpen] = useState(false)
 
   const integrationQuery = useQuery({
     queryKey: queryKeys.integration,
@@ -157,11 +159,15 @@ export function IntegrationSetupPage({
             <Button
               variant="secondary"
               size="sm"
-              onClick={() =>
-                document
-                  .getElementById('connections-heading')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-              }
+              onClick={() => {
+                setDiagnosticOpen(true)
+                // Espera o Diagnóstico abrir antes de rolar até a lista de conexões.
+                window.setTimeout(() => {
+                  document
+                    .getElementById('connections-heading')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }, 0)
+              }}
             >
               Administrar conexões
             </Button>
@@ -169,63 +175,71 @@ export function IntegrationSetupPage({
         />
       ) : null}
 
-      <SyncStatusPanel connections={connections} integrationConfigured={configured} />
-
-      <ConnectionsList
-        connections={connections}
-        configured={configured}
-        connectionLimit={connectionLimit}
-      />
+      <ConnectionRows connections={connections} configured={configured} />
 
       <Card className="p-0">
-        <details className="group">
-          <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-4 marker:content-none">
+        <details
+          className="group"
+          open={diagnosticOpen}
+          onToggle={(event) => setDiagnosticOpen(event.currentTarget.open)}
+        >
+          <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-4 marker:content-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">
             <div>
-              <p className="text-section-title font-semibold text-ink">Configuração Meu Pluggy</p>
+              <p className="text-section-title font-semibold text-ink">Diagnóstico</p>
               <p className="text-caption text-ink-muted">
-                Acesso avançado às credenciais da aplicação pessoal.
+                Datas, cobertura, histórico de execuções e credenciais.
               </p>
             </div>
-            <span className="flex items-center gap-2">
-              <Badge variant={configured ? 'income' : 'neutral'}>
-                {integration
-                  ? (connectionStatusLabels[integration.status] ?? integration.status)
-                  : 'Carregando…'}
-              </Badge>
-              <ChevronDown
-                aria-hidden="true"
-                className="size-4 text-ink-muted transition-transform group-open:rotate-180"
-              />
-            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className="size-4 text-ink-muted transition-transform group-open:rotate-180"
+            />
           </summary>
 
-          <div className="border-t border-line p-5 pt-4">
-            <dl className="grid gap-3 text-body-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-caption text-ink-muted">Client ID</dt>
-                <dd className="mt-0.5 font-medium text-ink">
-                  {integration?.clientIdMasked ?? 'Não configurado'}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-caption text-ink-muted">Conexões</dt>
-                <dd className="numeric mt-0.5 text-ink">
-                  {connectionCount}
-                  {connectionLimit !== undefined ? ` de ${connectionLimit}` : ''}
-                </dd>
-              </div>
-            </dl>
+          <div className="space-y-6 border-t border-line p-5 pt-4">
+            <SyncStatusPanel connections={connections} integrationConfigured={configured} />
 
-            <div className="mt-4">
-              <SectionHeader title="Revisar credenciais" level={3} />
-              <div className="mt-3">
-                <AdvancedPluggyCredentialsSection
-                  integration={integration}
-                  submitLabel="Salvar credenciais"
-                  onSaved={() => setSavedMessage('Credenciais validadas e salvas.')}
-                />
+            <ConnectionsList
+              connections={connections}
+              configured={configured}
+              connectionLimit={connectionLimit}
+            />
+
+            <section aria-labelledby="meu-pluggy-heading" className="space-y-4">
+              <div>
+                <h3 id="meu-pluggy-heading" className="text-section-title font-semibold text-ink">
+                  Configuração Meu Pluggy
+                </h3>
+                <p className="text-caption text-ink-muted">
+                  Acesso avançado às credenciais da aplicação pessoal.
+                </p>
               </div>
-            </div>
+              <dl className="grid gap-3 text-body-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-caption text-ink-muted">Client ID</dt>
+                  <dd className="mt-0.5 font-medium text-ink">
+                    {integration?.clientIdMasked ?? 'Não configurado'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-caption text-ink-muted">Conexões</dt>
+                  <dd className="numeric mt-0.5 text-ink">
+                    {connectionCount}
+                    {connectionLimit !== undefined ? ` de ${connectionLimit}` : ''}
+                  </dd>
+                </div>
+              </dl>
+              <div>
+                <SectionHeader title="Revisar credenciais" level={3} />
+                <div className="mt-3">
+                  <AdvancedPluggyCredentialsSection
+                    integration={integration}
+                    submitLabel="Salvar credenciais"
+                    onSaved={() => setSavedMessage('Credenciais validadas e salvas.')}
+                  />
+                </div>
+              </div>
+            </section>
           </div>
         </details>
       </Card>
