@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Connection, Integration } from '@/lib/api/finance'
@@ -54,6 +55,24 @@ function stub(connections: Connection[] = [], integration: Integration = INTEGRA
       if (value.includes('/sync/status')) {
         return Promise.resolve(jsonResponse({ integrations: [], connections, pendingJobs: 0 }))
       }
+      if (value.includes('/investments/sources')) {
+        return Promise.resolve(
+          jsonResponse({
+            items: [
+              {
+                connectionId: 'conn-1',
+                scope: 'AVAILABLE',
+                resourceCount: 3,
+                availableResourceCount: 3,
+                pendingResourceCount: 0,
+                unavailableResourceCount: 0,
+                lastSyncedAt: '2026-11-23T10:00:00Z',
+                resourcesCollectedAt: '2026-11-23T10:00:00Z',
+              },
+            ],
+          }),
+        )
+      }
       if (value.includes('/sync/runs'))
         return Promise.resolve(jsonResponse({ items: [], hasMore: false }))
       if (value.includes('/connections/') && value.includes('/quality')) {
@@ -100,6 +119,17 @@ describe('ConnectedInstitutionsPage', () => {
     // O formulário inline de Item ID foi absorvido pelo wizard.
     expect(screen.queryByLabelText(/itemId da conexão/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Adicionar conexão' })).not.toBeInTheDocument()
+  })
+
+  it('mostra a cobertura técnica de investimentos dentro do Diagnóstico', async () => {
+    const user = userEvent.setup()
+    stub([CONNECTION])
+    renderPage()
+
+    await user.click(await screen.findByText('Diagnóstico'))
+    expect(
+      await screen.findByRole('heading', { name: 'Dados compartilhados da importação' }),
+    ).toBeInTheDocument()
   })
 
   it('mostra limite do conector com data de referência', async () => {

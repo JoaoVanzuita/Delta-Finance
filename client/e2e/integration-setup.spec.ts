@@ -307,8 +307,6 @@ async function installStub(page: Page): Promise<StubState> {
               dueDay: 15,
               creditLimit: '5000.00',
               creditBalance: '0.00',
-              usedAmount: '250.00',
-              outstanding: '250.00',
               utilization: '5.00',
               nextDueDate: '2026-11-15',
               currentInvoice: {
@@ -340,9 +338,7 @@ async function installStub(page: Page): Promise<StubState> {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          totalOutstanding: state.configured ? '250.00' : '0.00',
           totalLimit: state.configured ? '5000.00' : '0.00',
-          totalUsed: state.configured ? '250.00' : '0.00',
           nextDueDate: state.configured ? '2026-11-15' : null,
           items,
         }),

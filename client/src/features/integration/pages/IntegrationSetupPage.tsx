@@ -11,7 +11,8 @@ import { Card } from '@/components/ui/card'
 import { PageHeader, SectionHeader } from '@/components/ui/page-header'
 import { queryKeys } from '@/lib/query-keys'
 
-import { connectionsApi, integrationsApi, syncApi } from '@/lib/api/finance'
+import { connectionsApi, integrationsApi, investmentsApi, syncApi } from '@/lib/api/finance'
+import { InvestmentCoverage } from '@/features/investments/components/InvestmentCoverage'
 import { AdvancedPluggyCredentialsSection } from '../components/AdvancedPluggyCredentialsSection'
 import { ConnectInstitutionLink } from '../components/ConnectInstitutionLink'
 import { ConnectionCreatedBanner } from '../components/ConnectionCreatedBanner'
@@ -66,6 +67,13 @@ export function IntegrationSetupPage({
     queryKey: queryKeys.syncStatus,
     queryFn: syncApi.syncStatus,
     enabled: Boolean(integrationQuery.data?.clientIdMasked),
+  })
+
+  // Cobertura técnica de investimentos (saiu do Patrimônio na 033): só busca com o Diagnóstico aberto.
+  const sourcesQuery = useQuery({
+    queryKey: queryKeys.investmentSources,
+    queryFn: investmentsApi.investmentSources,
+    enabled: diagnosticOpen,
   })
 
   const integration = integrationQuery.data
@@ -204,6 +212,21 @@ export function IntegrationSetupPage({
               configured={configured}
               connectionLimit={connectionLimit}
             />
+
+            {sourcesQuery.data ? (
+              <InvestmentCoverage
+                sources={sourcesQuery.data.items}
+                connectionNames={
+                  new Map(
+                    connections.flatMap((connection) =>
+                      connection.institutionName
+                        ? ([[connection.id, connection.institutionName]] as const)
+                        : [],
+                    ),
+                  )
+                }
+              />
+            ) : null}
 
             <section aria-labelledby="meu-pluggy-heading" className="space-y-4">
               <div>
