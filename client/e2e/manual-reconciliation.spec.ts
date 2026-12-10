@@ -196,6 +196,6 @@ test('favorito da reconciliação abre a lista A confirmar', async ({ page }) =>
 
   await page.goto('/reconciliation')
   await expect(page).toHaveURL(/\/transactions\?toConfirm=true/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Transações' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /Escolher mês/ })).toBeVisible()
   await expect(page.getByText('Transferência para poupança')).toBeVisible()
 })

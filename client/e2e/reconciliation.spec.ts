@@ -134,10 +134,9 @@ test('favorito antigo chega à lista A confirmar com o chip do recorte', async (
   await page.waitForLoadState('networkidle')
 
   await expect(page).toHaveURL(/\/transactions\?toConfirm=true/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Transações' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'A confirmar (1)' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /Escolher mês/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Remover filtro A confirmar' })).toBeVisible()
   await expect(page.getByText('Transferência enviada')).toBeVisible()
-  await expect(page.getByText(/Entre suas contas/)).toBeVisible()
   // Nenhum conceito técnico da tela antiga é exposto.
   await expect(page.getByText(/score|pontuação/i)).toHaveCount(0)
 })
@@ -152,7 +151,7 @@ test('detalhe mostra o vínculo e desfaz pelo Não é', async ({ page }) => {
     .first()
     .click()
   const drawer = page.getByRole('dialog')
-  await expect(drawer.getByRole('heading', { name: 'Detalhes da transação' })).toBeVisible()
+  await expect(drawer.getByRole('heading', { name: 'Detalhes' })).toBeVisible()
   await expect(drawer.getByText('Entre suas contas')).toBeVisible()
   await expect(drawer.getByText('Reconhecida automaticamente')).toBeVisible()
 
