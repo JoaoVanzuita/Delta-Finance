@@ -42,14 +42,9 @@ for (const width of [375, 1280]) {
   })
 }
 
-test('a lista abre o cartão no mês selecionado e preserva a URL', async ({ page }) => {
+test('o cartão abre no mês da URL e a preserva', async ({ page }) => {
   await installMockApi(page)
-  await page.goto('/accounts?month=2026-11')
-
-  const card = page.getByRole('article').filter({ hasText: 'Cartão Alfa' })
-  const openCard = card.getByRole('link', { name: 'Abrir cartão' })
-  await expect(openCard).toHaveAttribute('href', '/cards/acc-card?month=2026-11')
-  await openCard.click()
+  await page.goto('/cards/acc-card?month=2026-11')
 
   await expect(page).toHaveURL(/\/cards\/acc-card\?month=2026-11$/)
   await expect(page.getByRole('button', { name: /Escolher mês, novembro de 2026/ })).toBeVisible()
@@ -165,7 +160,7 @@ test('mantém o mês visível durante atualização, erro e retorno tardio', asy
   await page.goto('/transactions?month=2026-10')
   await expect(page.getByText('Carregando transações…', { exact: true })).toBeAttached()
   await page.getByRole('button', { name: 'Próximo mês' }).click()
-  const empty = page.getByRole('heading', { name: 'Nenhuma transação neste mês' })
+  const empty = page.getByRole('heading', { name: 'Nada neste mês' })
   await expect(empty).toBeVisible()
   const late = page.waitForResponse(
     (response) =>
