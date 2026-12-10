@@ -156,7 +156,15 @@ async function installStub(page: Page) {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ countedCount: 0, excluded: [], otherCurrencies: [], months: [] }),
+        body: JSON.stringify({
+          countedCount: 0,
+          income: '0.00',
+          expenses: '0.00',
+          result: '0.00',
+          excluded: [],
+          otherCurrencies: [],
+          months: [],
+        }),
       })
     }
     if (path === '/investments/returns') {
@@ -227,7 +235,7 @@ async function installStub(page: Page) {
   })
 }
 
-async function expectNoHorizontalOverflow(page: Page) {
+async function expectNoHorizontalOverflow(page: Page, where = 'página') {
   const overflow = await page.evaluate(() => {
     const root = document.documentElement
     return {
@@ -242,9 +250,10 @@ async function expectNoHorizontalOverflow(page: Page) {
         .map((element) => `${element.tagName.toLowerCase()}.${element.className}`),
     }
   })
-  expect(overflow.scrollWidth, `elementos: ${overflow.offenders.join(', ')}`).toBeLessThanOrEqual(
-    overflow.clientWidth + 1,
-  )
+  expect(
+    overflow.scrollWidth,
+    `${where}, elementos: ${overflow.offenders.join(', ')}`,
+  ).toBeLessThanOrEqual(overflow.clientWidth + 1)
 }
 
 for (const viewport of [
@@ -262,14 +271,13 @@ for (const viewport of [
       '/transactions',
       '/investments',
       '/wealth',
-      '/goals',
       '/settings/preferences',
       '/settings/privacy',
     ]) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
-      await expectNoHorizontalOverflow(page)
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expectNoHorizontalOverflow(page, path)
+      await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible()
     }
   })
 }

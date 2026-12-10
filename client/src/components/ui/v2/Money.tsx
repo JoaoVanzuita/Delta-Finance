@@ -65,7 +65,10 @@ export function Money({
         {hidden ? (
           <span>{bare ? '••••' : 'R$ ••••'}</span>
         ) : parts.fallback ? (
-          <span>{parts.text}</span>
+          // Texto de fallback ("Não informado") no tamanho do herói estouraria 360 px.
+          <span className={cn(hero && 'text-[0.5em] font-medium text-ink-muted')}>
+            {parts.text}
+          </span>
         ) : (
           <>
             {parts.sign ? <span>{parts.sign}</span> : null}
