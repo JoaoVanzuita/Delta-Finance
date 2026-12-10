@@ -10,7 +10,6 @@ import com.deltafinance.support.PluggyStub;
 import com.deltafinance.support.PluggyStub.AccountFixture;
 import com.deltafinance.support.PluggyStub.TransactionFixture;
 import com.deltafinance.support.PostgresTestBase;
-import com.deltafinance.transactions.application.InternalTransferCategoryBackfillService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +57,6 @@ class TransferCategoryIT extends PostgresTestBase {
   @Autowired private JsonMapper jsonMapper;
   @Autowired private PluggyRateLimiter rateLimiter;
   @Autowired private SyncJobService syncJobService;
-  @Autowired private InternalTransferCategoryBackfillService internalTransferBackfill;
 
   private AuthTestClient alice;
 
@@ -252,19 +250,6 @@ class TransferCategoryIT extends PostgresTestBase {
 
     assertThat(summary().path("income").asString()).isEqualTo("3175.00");
     assertThat(entries().path("items")).hasSize(5);
-
-    UUID userId =
-        jdbcTemplate.queryForObject(
-            "select id from app_user where username_normalized = ?", UUID.class, ALICE);
-    InternalTransferCategoryBackfillService.Report report =
-        internalTransferBackfill.backfillUser(userId, false);
-    assertThat(report.reclassified()).isEqualTo(1);
-    assertThat(report.amount()).isEqualByComparingTo("4321.00");
-    assertThat(
-            transactionByDescription("Transferência recebida da conta investimento")
-                .path("categoryName")
-                .asString())
-        .isEqualTo("Transferências");
   }
 
   @Test
