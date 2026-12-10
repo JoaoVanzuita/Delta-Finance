@@ -1,5 +1,7 @@
 package com.deltafinance.invoices.application;
 
+import com.deltafinance.accounts.domain.CardProfile;
+import com.deltafinance.accounts.domain.CardProfileRepository;
 import com.deltafinance.accounts.domain.FinancialAccount;
 import com.deltafinance.accounts.domain.FinancialAccountRepository;
 import com.deltafinance.integrations.infrastructure.PluggyModels;
@@ -11,9 +13,12 @@ import com.deltafinance.shared.crypto.CryptoContext;
 import com.deltafinance.shared.crypto.CryptoService;
 import com.deltafinance.shared.crypto.IndexHmacService;
 import com.deltafinance.shared.money.Money;
+import com.deltafinance.shared.time.BankingCalendar;
 import com.deltafinance.shared.time.Clock;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -43,6 +48,7 @@ public class ProviderBillImportService {
   private final IndexHmacService hmacService;
   private final Clock clock;
   private final BillDivergenceLogger divergenceLogger;
+  private final CardProfileRepository cardProfileRepository;
 
   public ProviderBillImportService(
       ProviderBillRepository billRepository,
@@ -52,7 +58,9 @@ public class ProviderBillImportService {
       CryptoService cryptoService,
       IndexHmacService hmacService,
       Clock clock,
-      BillDivergenceLogger divergenceLogger) {
+      BillDivergenceLogger divergenceLogger,
+      CardProfileRepository cardProfileRepository) {
+    this.cardProfileRepository = cardProfileRepository;
     this.divergenceLogger = divergenceLogger;
     this.billRepository = billRepository;
     this.paymentRepository = paymentRepository;
@@ -151,12 +159,41 @@ public class ProviderBillImportService {
       syncPayments(userId, entity.getId(), bill, currency);
       imported++;
     }
+    detectBusinessDayClosing(userId, cardAccountId, bills);
     if (imported > 0) {
       // O total oficial participa do cálculo de crédito por pagamento excedente.
       balanceService.recalculateCard(userId, cardAccountId);
       divergenceLogger.log(userId, cardAccountId);
     }
     return imported;
+  }
+
+  /** Uma Bill fechada no dia útil seguinte ao nominal revela o adiamento; nunca o desliga. */
+  private void detectBusinessDayClosing(
+      UUID userId, UUID cardAccountId, List<PluggyModels.PluggyBill> bills) {
+    CardProfile profile =
+        cardProfileRepository.findByAccountIdAndUserId(cardAccountId, userId).orElse(null);
+    if (profile == null
+        || profile.getClosingDay() == null
+        || profile.isClosingShiftsToBusinessDay()) {
+      return;
+    }
+    for (PluggyModels.PluggyBill bill : bills) {
+      LocalDate closing = bill.closingDate();
+      if (closing == null) {
+        continue;
+      }
+      YearMonth month = YearMonth.from(closing);
+      for (YearMonth candidate : List.of(month, month.minusMonths(1))) {
+        LocalDate nominal =
+            candidate.atDay(Math.min(profile.getClosingDay(), candidate.lengthOfMonth()));
+        if (!closing.equals(nominal) && closing.equals(BankingCalendar.nextBusinessDay(nominal))) {
+          profile.enableBusinessDayClosing();
+          cardProfileRepository.save(profile);
+          return;
+        }
+      }
+    }
   }
 
   private void syncPayments(

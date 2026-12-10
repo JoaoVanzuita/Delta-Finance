@@ -1,5 +1,7 @@
 package com.deltafinance.invoices.application;
 
+import com.deltafinance.accounts.domain.CardProfile;
+import com.deltafinance.accounts.domain.CardProfileRepository;
 import com.deltafinance.invoices.domain.Invoice;
 import com.deltafinance.invoices.domain.InvoiceRepository;
 import com.deltafinance.invoices.domain.InvoiceSource;
@@ -8,6 +10,7 @@ import com.deltafinance.invoices.domain.ProviderBill;
 import com.deltafinance.invoices.domain.ProviderBillRepository;
 import com.deltafinance.shared.crypto.CryptoContext;
 import com.deltafinance.shared.crypto.CryptoService;
+import com.deltafinance.shared.time.BankingCalendar;
 import com.deltafinance.transactions.domain.Transaction;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -40,11 +43,14 @@ class BillInvoiceResolver {
   private final ProviderBillRepository billRepository;
   private final InvoiceRepository invoiceRepository;
   private final CryptoService cryptoService;
+  private final CardProfileRepository cardProfileRepository;
 
   BillInvoiceResolver(
       ProviderBillRepository billRepository,
       InvoiceRepository invoiceRepository,
-      CryptoService cryptoService) {
+      CryptoService cryptoService,
+      CardProfileRepository cardProfileRepository) {
+    this.cardProfileRepository = cardProfileRepository;
     this.billRepository = billRepository;
     this.invoiceRepository = invoiceRepository;
     this.cryptoService = cryptoService;
@@ -74,6 +80,16 @@ class BillInvoiceResolver {
     }
     ProviderBill target = target(bills, transaction, cardPayment);
     if (target == null) {
+      return Optional.empty();
+    }
+    // Com fechamento adiado, uma data até o fechamento anterior é do ciclo inferido, não desta
+    // Bill.
+    if (!cardPayment
+        && transaction.getProviderBillMonth() == null
+        && shiftedClosingDay(userId, cardAccountId) != null
+        && !transaction
+            .getPostedOn()
+            .isAfter(previousClosing(userId, cardAccountId, bills, target, closingOf(target)))) {
       return Optional.empty();
     }
     Invoice invoice = invoiceForBill(userId, cardAccountId, target, bills);
@@ -133,7 +149,7 @@ class BillInvoiceResolver {
     if (!sameDue.isEmpty()) {
       return sameDue.getFirst();
     }
-    LocalDate cycleStart = previousClosing(bills, bill, closing).plusDays(1);
+    LocalDate cycleStart = previousClosing(userId, cardAccountId, bills, bill, closing).plusDays(1);
     Optional<Invoice> sameStart =
         invoiceRepository.findByUserIdAndCardAccountIdAndCycleStart(
             userId, cardAccountId, cycleStart);
@@ -161,8 +177,21 @@ class BillInvoiceResolver {
     return invoiceRepository.save(invoice);
   }
 
-  private static LocalDate previousClosing(
-      List<ProviderBill> bills, ProviderBill bill, LocalDate closing) {
+  /** Dia nominal de fechamento quando o cartão o adia para dia útil; senão {@code null}. */
+  private Integer shiftedClosingDay(UUID userId, UUID cardAccountId) {
+    return cardProfileRepository
+        .findByAccountIdAndUserId(cardAccountId, userId)
+        .filter(CardProfile::isClosingShiftsToBusinessDay)
+        .map(CardProfile::getClosingDay)
+        .orElse(null);
+  }
+
+  private LocalDate previousClosing(
+      UUID userId,
+      UUID cardAccountId,
+      List<ProviderBill> bills,
+      ProviderBill bill,
+      LocalDate closing) {
     LocalDate previous = null;
     for (ProviderBill candidate : bills) {
       if (candidate.getId().equals(bill.getId())) {
@@ -173,7 +202,12 @@ class BillInvoiceResolver {
     if (previous != null && ChronoUnit.DAYS.between(previous, closing) <= MAX_WINDOW_DAYS) {
       return previous;
     }
-    return closing.minusMonths(1);
+    Integer day = shiftedClosingDay(userId, cardAccountId);
+    if (day == null) {
+      return closing.minusMonths(1);
+    }
+    YearMonth month = YearMonth.from(closing).minusMonths(1);
+    return BankingCalendar.nextBusinessDay(month.atDay(Math.min(day, month.lengthOfMonth())));
   }
 
   private List<ProviderBill> bills(UUID userId, UUID cardAccountId, String currency) {

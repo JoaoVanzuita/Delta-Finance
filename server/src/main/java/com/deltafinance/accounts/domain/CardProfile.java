@@ -26,6 +26,9 @@ public class CardProfile extends BaseEntity {
   @Column(name = "due_day")
   private Integer dueDay;
 
+  @Column(name = "closing_shifts_to_business_day", nullable = false)
+  private boolean closingShiftsToBusinessDay;
+
   @Column(name = "credit_limit_enc", columnDefinition = "bytea")
   private byte[] creditLimitEnc;
 
@@ -82,6 +85,14 @@ public class CardProfile extends BaseEntity {
   }
 
   /** Sem os dois dias, o cartão pode ter limites e bandeira, mas não possui ciclo nem faturas. */
+  public boolean isClosingShiftsToBusinessDay() {
+    return closingShiftsToBusinessDay;
+  }
+
+  public void enableBusinessDayClosing() {
+    this.closingShiftsToBusinessDay = true;
+  }
+
   public boolean hasCycle() {
     return closingDay != null && dueDay != null;
   }

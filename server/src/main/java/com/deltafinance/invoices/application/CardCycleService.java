@@ -5,6 +5,7 @@ import com.deltafinance.accounts.domain.CardProfileRepository;
 import com.deltafinance.accounts.domain.FinancialAccount;
 import com.deltafinance.accounts.domain.FinancialAccountRepository;
 import com.deltafinance.shared.errors.NotFoundException;
+import com.deltafinance.shared.time.BankingCalendar;
 import com.deltafinance.shared.time.Clock;
 import com.deltafinance.transactions.domain.Transaction;
 import java.time.LocalDate;
@@ -74,19 +75,18 @@ public class CardCycleService {
     if (!profile.hasCycle()) {
       throw new IllegalArgumentException("Perfil de cartão sem ciclo não gera fatura.");
     }
-    LocalDate closingThisMonth = closingDate(date.getYear(), date.getMonthValue(), profile);
-    LocalDate start;
-    LocalDate end;
-    if (!date.isAfter(closingThisMonth)) {
-      end = closingThisMonth;
-      YearMonth previous = YearMonth.from(closingThisMonth).minusMonths(1);
-      start = closingDate(previous.getYear(), previous.getMonthValue(), profile).plusDays(1);
-    } else {
-      start = closingThisMonth.plusDays(1);
-      YearMonth next = YearMonth.from(closingThisMonth).plusMonths(1);
-      end = closingDate(next.getYear(), next.getMonthValue(), profile);
+    // O mês nominal do ciclo: um fechamento adiado pode cair já no mês seguinte.
+    YearMonth month = YearMonth.from(date);
+    if (!date.isAfter(closingDate(month.minusMonths(1), profile))) {
+      month = month.minusMonths(1);
+    } else if (date.isAfter(closingDate(month, profile))) {
+      month = month.plusMonths(1);
     }
-    LocalDate due = dueDate(end, profile);
+    LocalDate start = closingDate(month.minusMonths(1), profile).plusDays(1);
+    LocalDate end = closingDate(month, profile);
+    LocalDate due =
+        dueDate(
+            YearMonth.from(end).equals(month) ? end : nominalClosingDate(month, profile), profile);
     return new CardCycle(start, end, end, due);
   }
 
@@ -98,7 +98,7 @@ public class CardCycleService {
    * foi lançado.
    */
   public CardCycle cycleForBillMonth(CardProfile profile, YearMonth month) {
-    return cycleFor(profile, closingDate(month.getYear(), month.getMonthValue(), profile));
+    return cycleFor(profile, closingDate(month, profile));
   }
 
   public CardCycle nextCycle(CardProfile profile, CardCycle current) {
@@ -140,10 +140,16 @@ public class CardCycleService {
     return clock.today();
   }
 
-  private static LocalDate closingDate(int year, int month, CardProfile profile) {
-    YearMonth yearMonth = YearMonth.of(year, month);
-    int day = Math.min(requireDay(profile.getClosingDay()), yearMonth.lengthOfMonth());
-    return yearMonth.atDay(day);
+  private static LocalDate nominalClosingDate(YearMonth month, CardProfile profile) {
+    int day = Math.min(requireDay(profile.getClosingDay()), month.lengthOfMonth());
+    return month.atDay(day);
+  }
+
+  private static LocalDate closingDate(YearMonth month, CardProfile profile) {
+    LocalDate nominal = nominalClosingDate(month, profile);
+    return profile.isClosingShiftsToBusinessDay()
+        ? BankingCalendar.nextBusinessDay(nominal)
+        : nominal;
   }
 
   private static LocalDate dueDate(LocalDate closingDate, CardProfile profile) {

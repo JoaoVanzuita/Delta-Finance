@@ -39,6 +39,7 @@ public class InvoiceBalanceService {
   private static final String INVOICE_TABLE = "invoice";
   private static final String CARD_TABLE = "card_profile";
   private static final BigDecimal ZERO = Money.scaled(BigDecimal.ZERO);
+  private static final BigDecimal CENT_TOLERANCE = new BigDecimal("0.05");
 
   private final InvoiceRepository invoiceRepository;
   private final InvoiceItemRepository itemRepository;
@@ -106,8 +107,7 @@ public class InvoiceBalanceService {
       BigDecimal providerTotal = settlement == null ? null : settlement.providerTotal();
       // O provedor pode confirmar um total maior que o local (compras ausentes). O excedente de
       // pagamento só vira crédito sobre a maior obrigação conhecida, nunca sobre dados parciais.
-      BigDecimal effectiveTotal =
-          providerTotal == null ? totals.total() : totals.total().max(providerTotal);
+      BigDecimal effectiveTotal = effectiveTotal(totals.total(), providerTotal);
       InvoiceStatus status;
 
       CreditStep credit = applyCredit(invoice, totals, payments, effectiveTotal, creditPool);
@@ -172,13 +172,22 @@ public class InvoiceBalanceService {
           settlement == null ? ZERO : settlement.appliedToInvoice().min(totals.total()).max(ZERO);
       BigDecimal payments = localPayments.max(officialApplied);
       BigDecimal providerTotal = settlement == null ? null : settlement.providerTotal();
-      BigDecimal effectiveTotal =
-          providerTotal == null ? totals.total() : totals.total().max(providerTotal);
+      BigDecimal effectiveTotal = effectiveTotal(totals.total(), providerTotal);
       // Mesmo passo do recálculo: o crédito consumido por esta fatura sai do pool antes de chegar
       // à fatura alvo, sem confiar no valor de crédito aplicado persistido.
       creditPool = applyCredit(invoice, totals, payments, effectiveTotal, creditPool).creditPool();
     }
     return creditPool.max(ZERO);
+  }
+
+  /** Diferença de arredondamento prevalece o total oficial; senão, a maior obrigação conhecida. */
+  private static BigDecimal effectiveTotal(BigDecimal local, BigDecimal provider) {
+    if (provider == null) {
+      return local;
+    }
+    return local.subtract(provider).abs().compareTo(CENT_TOLERANCE) <= 0
+        ? provider
+        : local.max(provider);
   }
 
   /**
@@ -215,7 +224,8 @@ public class InvoiceBalanceService {
     List<InvoiceItem> items =
         itemRepository.findByUserIdAndInvoiceIdAndRemovedAtIsNullOrderByOccurredOnAscCreatedAtAsc(
             userId, invoice.getId());
-    return totals(items).total().compareTo(paymentsTotal(userId, invoice.getId())) > 0;
+    BigDecimal open = totals(items).total().subtract(paymentsTotal(userId, invoice.getId()));
+    return open.compareTo(CENT_TOLERANCE) > 0;
   }
 
   public void recalculateInvoice(UUID userId, UUID invoiceId) {
@@ -285,7 +295,8 @@ public class InvoiceBalanceService {
     if (total.signum() <= 0) {
       return today.isAfter(invoice.getClosingDate()) ? InvoiceStatus.CLOSED : InvoiceStatus.OPEN;
     }
-    if (outstanding.signum() == 0) {
+    if (outstanding.signum() == 0
+        || (payments.signum() > 0 && outstanding.compareTo(CENT_TOLERANCE) <= 0)) {
       return InvoiceStatus.PAID;
     }
     if (invoice.getDueDate().isBefore(today)) {

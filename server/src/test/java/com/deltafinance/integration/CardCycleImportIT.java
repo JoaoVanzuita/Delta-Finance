@@ -3,6 +3,7 @@ package com.deltafinance.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.deltafinance.connections.application.SyncJobService;
 import com.deltafinance.integrations.infrastructure.PluggyRateLimiter;
 import com.deltafinance.support.AuthTestClient;
 import com.deltafinance.support.PluggyStub;
@@ -46,6 +47,8 @@ class CardCycleImportIT extends PostgresTestBase {
   @Autowired private MockMvc mockMvc;
   @Autowired private JsonMapper jsonMapper;
   @Autowired private PluggyRateLimiter rateLimiter;
+
+  @Autowired private SyncJobService syncJobService;
 
   private AuthTestClient alice;
   private String cardWithoutCycleId;
@@ -150,6 +153,85 @@ class CardCycleImportIT extends PostgresTestBase {
     assertThat(cardWithoutCycleId).isNotBlank();
     assertThat(cardWithCycleId).isNotBlank();
     assertThat(cardWithBillsId).isNotBlank();
+  }
+
+  @Test
+  void fechamentoAdiadoDetectadoPelasBills() throws Exception {
+    alice
+        .put(
+            "/api/v1/cards/" + cardWithoutCycleId + "/profile",
+            Map.of("closingDay", 1, "dueDay", 10))
+        .andExpect(status().isOk());
+    String[][] bills = {{"09-01", "09-10"}, {"10-01", "10-12"}, {"11-03", "11-10"}};
+    for (String[] bill : bills) {
+      PLUGGY.addBill(
+          "acc-no-cycle",
+          new BillFixture(
+              "shift-" + bill[0],
+              "2026-" + bill[0] + "T00:00:00.000Z",
+              "2026-" + bill[1] + "T00:00:00.000Z",
+              "10.00",
+              "1.00"));
+    }
+    sync();
+    purchase(cardWithoutCycleId, "2026-05-02");
+    purchase(cardWithoutCycleId, "2026-08-02");
+
+    assertThat(cycleEnds(cardWithoutCycleId)).contains("2026-05-04", "2026-08-03");
+  }
+
+  @Test
+  void cartaoSemAdiamentoMantemDiaFixo() throws Exception {
+    sync();
+    purchase(cardWithBillsId, "2026-05-11");
+
+    assertThat(cycleEnds(cardWithBillsId)).contains("2026-05-12");
+  }
+
+  private void sync() throws Exception {
+    String connectionId =
+        jsonMapper
+            .readTree(
+                alice
+                    .get("/api/v1/connections")
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+            .path("items")
+            .get(0)
+            .path("id")
+            .asString();
+    alice
+        .post("/api/v1/connections/" + connectionId + "/sync", null)
+        .andExpect(status().isAccepted());
+    syncJobService.processNext("card-cycle", "card-cycle");
+  }
+
+  private void purchase(String cardId, String postedOn) throws Exception {
+    alice
+        .post(
+            "/api/v1/transactions",
+            Map.of(
+                "accountId",
+                cardId,
+                "type",
+                "DEBIT",
+                "postedOn",
+                postedOn,
+                "amount",
+                "10.00",
+                "description",
+                "Compra " + postedOn))
+        .andExpect(status().isCreated());
+  }
+
+  private java.util.List<String> cycleEnds(String cardId) throws Exception {
+    java.util.List<String> ends = new java.util.ArrayList<>();
+    for (JsonNode invoice : invoices(cardId).path("items")) {
+      ends.add(invoice.path("cycleEnd").asString());
+    }
+    return ends;
   }
 
   @Test

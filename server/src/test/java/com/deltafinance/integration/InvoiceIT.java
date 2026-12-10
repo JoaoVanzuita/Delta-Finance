@@ -2792,6 +2792,52 @@ class InvoiceIT extends PostgresTestBase {
         .asString();
   }
 
+  @Test
+  void diferencaDeUmCentavoComTotalDoProvedorFicaPaga() throws Exception {
+    PLUGGY.addBill(
+        "acc-card",
+        new PluggyStub.BillFixture(
+            "bill-cent",
+            "2026-09-05T00:00:00.000Z",
+            "2026-09-15T00:00:00.000Z",
+            "455.75",
+            "10.00"));
+    cardRow("tx-cent-buy", "Compra", "455.76", "2026-09-03");
+    sync();
+    cardRow("tx-cent-pay", "Pagamento recebido", "-455.75", "2026-09-10");
+    sync();
+
+    assertThat(statusByClosing("2026-09-05")).isEqualTo("PAID");
+  }
+
+  @Test
+  void diferencaDeCincoCentavosSemBillFicaPaga() throws Exception {
+    cardRow("tx-five-buy", "Compra", "100.05", "2026-07-03");
+    cardRow("tx-six-buy", "Compra maior", "100.06", "2026-09-03");
+    sync();
+    cardRow("tx-five-pay", "Pagamento recebido", "-100.00", "2026-07-10");
+    cardRow("tx-six-pay", "Pagamento recebido", "-100.00", "2026-09-10");
+    sync();
+
+    assertThat(statusByClosing("2026-07-05")).isEqualTo("PAID");
+    assertThat(statusByClosing("2026-09-05")).isNotEqualTo("PAID");
+  }
+
+  private void cardRow(String id, String description, String amount, String date) {
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(id, "acc-card", description, amount, date, "POSTED", null));
+  }
+
+  private String statusByClosing(String closingDate) throws Exception {
+    for (JsonNode invoice : invoices().path("items")) {
+      if (closingDate.equals(invoice.path("closingDate").asString())) {
+        return invoice.path("status").asString();
+      }
+    }
+    throw new AssertionError("Fatura não encontrada: " + closingDate);
+  }
+
   private void sync() throws Exception {
     alice
         .post("/api/v1/connections/" + connectionId + "/sync", null)
