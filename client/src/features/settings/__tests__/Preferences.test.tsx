@@ -69,7 +69,7 @@ describe('preferências visuais', () => {
     renderPreferences()
 
     await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1, name: 'Preferências' })).toBeVisible(),
+      expect(screen.getByRole('heading', { level: 1, name: 'Aparência' })).toBeVisible(),
     )
     await waitFor(() => expect(window.localStorage.getItem('delta.prefs.active')).toBe(USER.id))
     expect(screen.getByRole('radio', { name: /Sistema/ })).toBeChecked()
@@ -88,14 +88,15 @@ describe('preferências visuais', () => {
     })
   })
 
-  it('oferece prévia sem apresentar valores como dados reais', async () => {
+  it('mostra só o tema: sem prévia, sem paleta e sem atalho N', async () => {
     stubAuthenticated()
     renderPreferences()
 
-    expect(await screen.findByText('Pré-visualização')).toBeVisible()
-    expect(screen.getByText('Saldo em contas')).toBeVisible()
-    expect(screen.queryByText('Valores ilustrativos')).not.toBeInTheDocument()
-    expect(screen.getByText('Preferência salva neste navegador.')).toBeVisible()
+    await screen.findByRole('heading', { level: 1, name: 'Aparência' })
+    expect(screen.queryByText('Pré-visualização')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Usar N/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Atalho de teclado')).not.toBeInTheDocument()
+    expect(screen.getByRole('radiogroup', { name: 'Tema' })).toBeVisible()
   })
 
   it('marca a área atual na navegação secundária e preserva URLs próprias', async () => {
@@ -117,7 +118,7 @@ describe('preferências visuais', () => {
     stubAuthenticated()
     renderPreferences()
 
-    await screen.findByRole('heading', { level: 1, name: 'Preferências' })
+    await screen.findByRole('heading', { level: 1, name: 'Aparência' })
     await expectNoA11yViolations()
   })
 })

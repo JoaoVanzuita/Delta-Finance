@@ -6,7 +6,6 @@ import { fireEvent } from '@testing-library/react'
 
 import { AppShell } from '@/components/layout/AppShell'
 import { NAVIGATION_ITEMS } from '@/components/layout/navigation'
-import { writeShortcutDisabled } from '@/features/transactions/quick-entry-preferences'
 import { expectNoA11yViolations } from '@/test/axe'
 import { renderWithProviders } from '@/test/render'
 
@@ -269,16 +268,6 @@ describe('AppShell', () => {
     await user.keyboard('n')
     expect(screen.queryByRole('dialog', { name: 'Novo lançamento' })).not.toBeInTheDocument()
     existing.remove()
-  })
-
-  it('respeita a desativação do atalho N nas preferências', async () => {
-    writeShortcutDisabled('user-1', true)
-    const user = userEvent.setup()
-    renderShell('/dashboard')
-    await waitForSession()
-
-    await user.keyboard('n')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('não tem violações WCAG 2.1 A/AA', async () => {

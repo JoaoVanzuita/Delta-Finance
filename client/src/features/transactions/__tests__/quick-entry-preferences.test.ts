@@ -3,11 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   lastAccountStorageKey,
   readLastAccountId,
-  readShortcutDisabled,
   rememberLastAccountId,
   resolveLastAccountId,
-  shortcutStorageKey,
-  writeShortcutDisabled,
 } from '@/features/transactions/quick-entry-preferences'
 
 describe('preferências do lançamento rápido', () => {
@@ -79,17 +76,5 @@ describe('preferências do lançamento rápido', () => {
     expect(() => rememberLastAccountId('user-a', 'acc-1')).not.toThrow()
     expect(readLastAccountId('user-a')).toBeNull()
     expect(resolveLastAccountId('user-a', [])).toBeNull()
-  })
-
-  it('mantém a desativação do atalho N por titular', () => {
-    expect(readShortcutDisabled('user-a')).toBe(false)
-
-    writeShortcutDisabled('user-a', true)
-    expect(readShortcutDisabled('user-a')).toBe(true)
-    expect(window.localStorage.getItem(shortcutStorageKey('user-a'))).toBe('true')
-    expect(readShortcutDisabled('user-b')).toBe(false)
-
-    writeShortcutDisabled('user-a', false)
-    expect(readShortcutDisabled('user-a')).toBe(false)
   })
 })

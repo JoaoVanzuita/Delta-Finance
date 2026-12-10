@@ -1,22 +1,9 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { useLocation, useSearchParams } from 'react-router'
 
 import { useSession } from '@/features/auth/hooks/useSession'
-import {
-  readShortcutDisabled,
-  subscribeToShortcutPreference,
-} from '@/features/transactions/quick-entry-preferences'
 import type { ManualTransactionInput, Transaction } from '@/lib/api/finance'
 
 import { QuickEntrySheet } from './QuickEntrySheet'
@@ -64,9 +51,6 @@ export function QuickEntryProvider({ children }: { readonly children: ReactNode 
   const [isOpen, setIsOpen] = useState(false)
   const [announcement, setAnnouncement] = useState<string | null>(null)
   const consumedRouteIntent = useRef(false)
-  const shortcutDisabled = useSyncExternalStore(subscribeToShortcutPreference, () =>
-    readShortcutDisabled(user?.id),
-  )
 
   const open = useCallback(() => setIsOpen(true), [])
   const close = useCallback(() => setIsOpen(false), [])
@@ -74,7 +58,6 @@ export function QuickEntryProvider({ children }: { readonly children: ReactNode 
   useEffect(() => {
     if (isOpen || !user) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (shortcutDisabled) return
       if (event.defaultPrevented || event.isComposing || event.repeat) return
       if (event.ctrlKey || event.metaKey || event.altKey) return
       if (event.key.toLowerCase() !== 'n') return
@@ -84,7 +67,7 @@ export function QuickEntryProvider({ children }: { readonly children: ReactNode 
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [isOpen, open, shortcutDisabled, user])
+  }, [isOpen, open, user])
 
   useEffect(() => {
     if (location.pathname !== '/dashboard') {
