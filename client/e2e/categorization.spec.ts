@@ -230,7 +230,7 @@ test('corrige e limpa categoria sem sair da transação', async ({ page }) => {
   await page.goto('/transactions')
   await page.waitForLoadState('networkidle')
   await page.getByText('Padaria Central').first().click()
-  const drawer = page.getByRole('dialog', { name: 'Detalhes da transação' })
+  const drawer = page.getByRole('dialog', { name: 'Detalhes' })
   // A proveniência fica recolhida nos detalhes técnicos, fora da primeira camada.
   await drawer.getByRole('button', { name: 'Detalhes técnicos' }).click()
   await expect(drawer.getByText('Proveniência da categoria')).toBeVisible()
@@ -248,7 +248,11 @@ test('lote pequeno aplica direto, desfaz e mantém acessibilidade', async ({ pag
   await installStub(page)
   await page.goto('/transactions')
   await page.waitForLoadState('networkidle')
-  await page.getByLabel('Selecionar Padaria Central').check()
+  await page.getByRole('button', { name: 'Selecionar', exact: true }).click()
+  await page
+    .getByRole('button', { name: /^Padaria Central/ })
+    .first()
+    .click()
   await page.getByLabel('Categoria de destino').selectOption('cat-2')
   await page.getByRole('button', { name: 'Aplicar categoria' }).click()
   const dialog = page.getByRole('dialog', { name: 'Aplicação em lote' })
@@ -272,7 +276,11 @@ test('lote acima de 50 lançamentos exige revisão antes de aplicar', async ({ p
   page.on('request', (request) => {
     if (request.url().includes('/category-batches/batch-1/apply')) applied = true
   })
-  await page.getByLabel('Selecionar Padaria Central').check()
+  await page.getByRole('button', { name: 'Selecionar', exact: true }).click()
+  await page
+    .getByRole('button', { name: /^Padaria Central/ })
+    .first()
+    .click()
   await page
     .getByRole('button', { name: /Selecionar todos os/ })
     .first()
@@ -289,7 +297,11 @@ test('lote de análise ignora e inclui a seleção pela barra', async ({ page })
   await installStub(page)
   await page.goto('/transactions')
   await page.waitForLoadState('networkidle')
-  await page.getByLabel('Selecionar Padaria Central').check()
+  await page.getByRole('button', { name: 'Selecionar', exact: true }).click()
+  await page
+    .getByRole('button', { name: /^Padaria Central/ })
+    .first()
+    .click()
   await page.getByRole('button', { name: 'Ignorar nas análises' }).click()
   const dialog = page.getByRole('dialog', { name: 'Aplicação em lote' })
   await expect(dialog.getByText(/Estado: ignorar nas análises/)).toBeVisible()
