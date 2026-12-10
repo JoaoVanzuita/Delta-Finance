@@ -240,16 +240,6 @@ class ExportIT extends PostgresTestBase {
         .delete("/api/v1/connections/" + connectionId + "?deleteHistory=true")
         .andExpect(status().isNoContent());
 
-    alice
-        .put(
-            "/api/v1/investments/preferences",
-            Map.of("referenceLabel", "Cofrinho Alice", "referenceMonthlyRate", "0.80"))
-        .andExpect(status().isOk());
-    bob.put(
-            "/api/v1/investments/preferences",
-            Map.of("referenceLabel", "Cofrinho Bob", "referenceMonthlyRate", "0.50"))
-        .andExpect(status().isOk());
-
     MvcResult result = alice.get("/api/v1/me/export").andExpect(status().isOk()).andReturn();
     if (result.getRequest().isAsyncStarted()) {
       result = mockMvc.perform(asyncDispatch(result)).andExpect(status().isOk()).andReturn();
@@ -337,16 +327,6 @@ class ExportIT extends PostgresTestBase {
         .andExpect(status().isOk());
     // Arquivar depois de vincular preserva a associação e exporta a tag arquivada.
     alice.patch("/api/v1/tags/" + archived, Map.of("archived", true)).andExpect(status().isOk());
-
-    alice
-        .put(
-            "/api/v1/investments/preferences",
-            Map.of("referenceLabel", "Cofrinho Alice", "referenceMonthlyRate", "0.80"))
-        .andExpect(status().isOk());
-    bob.put(
-            "/api/v1/investments/preferences",
-            Map.of("referenceLabel", "Cofrinho Bob", "referenceMonthlyRate", "0.50"))
-        .andExpect(status().isOk());
 
     MvcResult result = alice.get("/api/v1/me/export").andExpect(status().isOk()).andReturn();
     if (result.getRequest().isAsyncStarted()) {

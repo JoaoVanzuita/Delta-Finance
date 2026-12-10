@@ -6,7 +6,6 @@ import com.deltafinance.accounts.application.AccountDisplayNameService;
 import com.deltafinance.accounts.application.AccountInvestmentService;
 import com.deltafinance.accounts.application.AccountQueryService;
 import com.deltafinance.accounts.application.AccountView;
-import com.deltafinance.accounts.application.ReservedBalanceTreatmentService;
 import com.deltafinance.security.AuthenticatedUser;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
@@ -29,7 +28,6 @@ public class AccountController {
   private final AccountBalanceService accountBalanceService;
   private final AccountDisplayNameService accountDisplayNameService;
   private final AccountInvestmentService accountInvestmentService;
-  private final ReservedBalanceTreatmentService reservedBalanceTreatmentService;
   private final AuthenticatedUser authenticatedUser;
 
   public AccountController(
@@ -37,13 +35,11 @@ public class AccountController {
       AccountBalanceService accountBalanceService,
       AccountDisplayNameService accountDisplayNameService,
       AccountInvestmentService accountInvestmentService,
-      ReservedBalanceTreatmentService reservedBalanceTreatmentService,
       AuthenticatedUser authenticatedUser) {
     this.accountQueryService = accountQueryService;
     this.accountBalanceService = accountBalanceService;
     this.accountDisplayNameService = accountDisplayNameService;
     this.accountInvestmentService = accountInvestmentService;
-    this.reservedBalanceTreatmentService = reservedBalanceTreatmentService;
     this.authenticatedUser = authenticatedUser;
   }
 
@@ -83,20 +79,5 @@ public class AccountController {
       @PathVariable UUID id, @Valid @RequestBody AccountInvestmentRequest request) {
     return accountInvestmentService.update(
         authenticatedUser.requireId(), id, request.investmentAccount());
-  }
-
-  /**
-   * Define como o saldo reservado entra no patrimônio.
-   *
-   * @deprecated a partir da F21 a escolha deixa de existir na interface. O efeito atual do
-   *     tratamento continua valendo no patrimônio até a limpeza da fase seguinte; a operação segue
-   *     respondendo e sendo auditada por {@code ReservedBalanceTreatmentService}.
-   */
-  @Deprecated(since = "0.2.0")
-  @PutMapping("/{id}/reserved-balance-treatment")
-  public AccountView updateReservedBalanceTreatment(
-      @PathVariable UUID id, @Valid @RequestBody ReservedBalanceTreatmentRequest request) {
-    return reservedBalanceTreatmentService.update(
-        authenticatedUser.requireId(), id, request.treatment());
   }
 }

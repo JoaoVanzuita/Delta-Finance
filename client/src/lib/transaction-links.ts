@@ -27,6 +27,8 @@ export interface TransactionSlice {
   readonly to?: string | null
   /** Natureza do lançamento: `DEBIT`, `CREDIT` ou outra aceita pela lista. */
   readonly type?: string | null
+  /** Sentido do lançamento: `IN` (entradas) ou `OUT` (saídas); apelido de `type` no Extrato. */
+  readonly direction?: 'IN' | 'OUT' | null
 }
 
 /** Parâmetros de `/transactions` para o recorte, na ordem fixa da URL. */
@@ -44,6 +46,7 @@ export function transactionSliceParams(slice: TransactionSlice): URLSearchParams
   if (slice.from) params.set('from', slice.from)
   if (slice.to) params.set('to', slice.to)
   if (slice.type) params.set('type', slice.type)
+  if (slice.direction) params.set('direction', slice.direction)
   return params
 }
 

@@ -393,7 +393,7 @@ class TransactionSummaryIT extends PostgresTestBase {
   @Test
   void marcaDeAnaliseRecortaTotaisESerieEFiltraALista() throws Exception {
     alice
-        .patch("/api/v1/transactions/" + coffee12, Map.of("excludedFromAnalysis", true))
+        .put("/api/v1/transactions/" + coffee12 + "/analysis", Map.of("counts", false))
         .andExpect(status().isOk());
 
     JsonNode body = totals(alice, "q=caf&" + NOVEMBER);

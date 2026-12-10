@@ -252,7 +252,7 @@ class TransactionCorrectionIT extends PostgresTestBase {
   @Test
   void marcaDeAnalisePersisteReimportacaoERepeticaoENoOp() throws Exception {
     alice
-        .patch("/api/v1/transactions/" + transactionId, Map.of("excludedFromAnalysis", true))
+        .put("/api/v1/transactions/" + transactionId + "/analysis", Map.of("counts", false))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.excludedFromAnalysis").value(true))
         .andExpect(
@@ -268,7 +268,7 @@ class TransactionCorrectionIT extends PostgresTestBase {
         .isEqualTo(1);
 
     alice
-        .patch("/api/v1/transactions/" + transactionId, Map.of("excludedFromAnalysis", true))
+        .put("/api/v1/transactions/" + transactionId + "/analysis", Map.of("counts", false))
         .andExpect(status().isOk());
     assertThat(
             count(
@@ -290,12 +290,13 @@ class TransactionCorrectionIT extends PostgresTestBase {
         .isTrue();
 
     alice
-        .patch(
-            "/api/v1/transactions/" + transactionId,
-            Map.of("description", "Mercado misto", "excludedFromAnalysis", false))
+        .patch("/api/v1/transactions/" + transactionId, Map.of("description", "Mercado misto"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.excludedFromAnalysis").value(false))
         .andExpect(jsonPath("$.description").value("Mercado misto"));
+    alice
+        .put("/api/v1/transactions/" + transactionId + "/analysis", Map.of("counts", true))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.excludedFromAnalysis").value(false));
     assertThat(
             count(
                 "select count(*) from transaction_correction"
@@ -303,7 +304,7 @@ class TransactionCorrectionIT extends PostgresTestBase {
                 java.util.UUID.fromString(transactionId)))
         .isEqualTo(2);
 
-    bob.patch("/api/v1/transactions/" + transactionId, Map.of("excludedFromAnalysis", true))
+    bob.put("/api/v1/transactions/" + transactionId + "/analysis", Map.of("counts", false))
         .andExpect(status().isNotFound());
   }
 

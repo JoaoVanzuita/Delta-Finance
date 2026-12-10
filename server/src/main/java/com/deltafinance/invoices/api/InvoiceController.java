@@ -7,7 +7,6 @@ import com.deltafinance.invoices.application.InvoicePaymentPairService;
 import com.deltafinance.invoices.application.InvoicePaymentService;
 import com.deltafinance.invoices.application.InvoicePaymentView;
 import com.deltafinance.invoices.application.InvoiceQueryService;
-import com.deltafinance.invoices.application.InvoiceReconciliationService;
 import com.deltafinance.invoices.application.InvoiceView;
 import com.deltafinance.security.AuthenticatedUser;
 import com.deltafinance.shared.pagination.CursorPage;
@@ -39,7 +38,6 @@ public class InvoiceController {
   private final InvoiceItemService itemService;
   private final InvoicePaymentService paymentService;
   private final InvoicePaymentPairService paymentPairService;
-  private final InvoiceReconciliationService reconciliationService;
   private final AuthenticatedUser authenticatedUser;
 
   public InvoiceController(
@@ -47,13 +45,11 @@ public class InvoiceController {
       InvoiceItemService itemService,
       InvoicePaymentService paymentService,
       InvoicePaymentPairService paymentPairService,
-      InvoiceReconciliationService reconciliationService,
       AuthenticatedUser authenticatedUser) {
     this.queryService = queryService;
     this.itemService = itemService;
     this.paymentService = paymentService;
     this.paymentPairService = paymentPairService;
-    this.reconciliationService = reconciliationService;
     this.authenticatedUser = authenticatedUser;
   }
 
@@ -141,22 +137,6 @@ public class InvoiceController {
       @PathVariable UUID id, @Valid @RequestBody InvoicePaymentPairDecisionRequest request) {
     UUID userId = authenticatedUser.requireId();
     paymentPairService.decide(userId, id, request);
-    return InvoiceDetailResponse.from(queryService.detail(userId, id));
-  }
-
-  /**
-   * Conciliação manual do total local com o total do banco.
-   *
-   * @deprecated a partir da F21 o total exibido já é o do banco e a divergência aparece como aviso.
-   *     Nenhuma tela chama esta rota; ela continua respondendo e sendo auditada até a limpeza
-   *     técnica da fase seguinte.
-   */
-  @Deprecated(since = "0.2.0")
-  @PostMapping("/invoices/{id}/reconcile-provider")
-  public InvoiceDetailResponse reconcileWithProvider(
-      @PathVariable UUID id, @Valid @RequestBody InvoiceReconciliationRequest request) {
-    UUID userId = authenticatedUser.requireId();
-    reconciliationService.reconcile(userId, id, request.reason());
     return InvoiceDetailResponse.from(queryService.detail(userId, id));
   }
 }

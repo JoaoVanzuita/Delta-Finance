@@ -8,7 +8,7 @@ import java.util.UUID;
  * Visão completa de uma meta, já calculada e decifrada.
  *
  * <p>{@code status} é ACTIVE, DONE ou ARCHIVED (R18); {@code behindSchedule} indica prazo vencido
- * sem a meta concluída. {@code legacyStatus} guarda o estado de seis valores, obsoleto até a 035.
+ * sem a meta concluída.
  *
  * <p>Valores monetários e percentuais são nulos quando a qualidade é {@code UNAVAILABLE}; o cliente
  * usa {@code quality} em vez de inferir zero.
@@ -33,8 +33,7 @@ public record GoalView(
     LocalDate referenceDate,
     boolean negativeBalance,
     MigrationNotice migrationNotice,
-    boolean behindSchedule,
-    String legacyStatus) {
+    boolean behindSchedule) {
 
   /** Motivo pendente da conversão para manual; nunca contém nome ou valor. */
   public record MigrationNotice(String reason) {}

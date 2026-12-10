@@ -316,8 +316,7 @@ public class GoalService {
         goal.hasPendingMigrationNotice()
             ? new GoalView.MigrationNotice(goal.getMigrationNoticeReason().name())
             : null,
-        status == GoalStatus.OVERDUE,
-        status.name());
+        status == GoalStatus.OVERDUE);
   }
 
   /** Estado visível (R18): em andamento, concluída ou arquivada; atraso e aviso são derivados. */

@@ -8,8 +8,6 @@ export type BudgetQuality = components['schemas']['BudgetQuality']
 export type BudgetLimit = components['schemas']['BudgetLimit']
 export type BudgetLimitList = components['schemas']['BudgetLimitList']
 export type BudgetLimitInput = components['schemas']['BudgetLimitRequest']
-export type BudgetEntryPage = components['schemas']['BudgetEntryPage']
-export type BudgetEntry = components['schemas']['BudgetEntry']
 
 export const BUDGET_PRECONDITION_HEADER = 'Budget-Precondition'
 export const SPENDING_REVISION_HEADER = 'Spending-Revision'
@@ -21,21 +19,9 @@ function applyQuery(apply?: BudgetApply): string {
   return apply === 'ONLY_THIS_MONTH' ? '?apply=ONLY_THIS_MONTH' : ''
 }
 
-export type BudgetScope = 'GENERAL' | 'CATEGORY' | 'UNCATEGORIZED'
-export type BudgetEntryView = 'CONTRIBUTIONS' | 'EXCLUSIONS'
-
 export interface BudgetMonthResult {
   readonly month: BudgetMonth
   readonly revision: string | null
-}
-
-export interface BudgetEntryQuery {
-  readonly scope: BudgetScope
-  readonly categoryId?: string
-  readonly view?: BudgetEntryView
-  readonly expectedRevision?: string
-  readonly cursor?: string
-  readonly pageSize?: number
 }
 
 export const budgetsApi = {
@@ -78,17 +64,4 @@ export const budgetsApi = {
       `/budgets/months/${encodeURIComponent(month)}/limits/categories/${encodeURIComponent(categoryId)}${applyQuery(apply)}`,
       { [BUDGET_PRECONDITION_HEADER]: precondition },
     ),
-  entries: (month: string, query: BudgetEntryQuery) => {
-    const params = new URLSearchParams({
-      scope: query.scope,
-      pageSize: String(query.pageSize ?? 50),
-    })
-    if (query.categoryId) params.set('categoryId', query.categoryId)
-    if (query.view) params.set('view', query.view)
-    if (query.expectedRevision) params.set('expectedRevision', query.expectedRevision)
-    if (query.cursor) params.set('cursor', query.cursor)
-    return api.get<BudgetEntryPage>(
-      `/budgets/months/${encodeURIComponent(month)}/entries?${params.toString()}`,
-    )
-  },
 }

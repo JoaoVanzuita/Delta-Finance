@@ -119,24 +119,6 @@ class BudgetRecalculationIT extends PostgresTestBase {
     JsonNode pending = month("2026-11");
     assertThat(category(pending, transportCategory).path("spent").asString()).isEqualTo("0.00");
     assertThat(category(pending, transportCategory).path("excludedCount").asInt()).isEqualTo(1);
-    String pendingRevision =
-        alice
-            .get("/api/v1/budgets/months/2026-11")
-            .andReturn()
-            .getResponse()
-            .getHeader("Spending-Revision");
-    JsonNode exclusions =
-        json(
-            alice
-                .get(
-                    "/api/v1/budgets/months/2026-11/entries?scope=GENERAL&view=EXCLUSIONS&expectedRevision="
-                        + pendingRevision)
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
-    assertThat(exclusions.path("items").toString()).contains("PENDING_PURCHASE");
-
     jdbcTemplate.update(
         "update transaction set status = 'POSTED', updated_at = now() where id = ?",
         UUID.fromString(purchaseId));
@@ -162,7 +144,7 @@ class BudgetRecalculationIT extends PostgresTestBase {
     assertThat(category(before, foodCategory).path("remaining").asString()).isEqualTo("130.00");
 
     alice
-        .patch("/api/v1/transactions/" + purchaseId, Map.of("excludedFromAnalysis", true))
+        .put("/api/v1/transactions/" + purchaseId + "/analysis", Map.of("counts", false))
         .andExpect(status().isOk());
     JsonNode ignored = month("2026-11");
     assertThat(category(ignored, foodCategory).path("spent").asString()).isEqualTo("0.00");
@@ -170,7 +152,7 @@ class BudgetRecalculationIT extends PostgresTestBase {
     assertThat(category(ignored, foodCategory).path("excludedCount").asInt()).isEqualTo(1);
 
     alice
-        .patch("/api/v1/transactions/" + purchaseId, Map.of("excludedFromAnalysis", false))
+        .put("/api/v1/transactions/" + purchaseId + "/analysis", Map.of("counts", true))
         .andExpect(status().isOk());
     JsonNode restored = month("2026-11");
     assertThat(category(restored, foodCategory).path("spent").asString()).isEqualTo("70.00");
@@ -230,11 +212,6 @@ class BudgetRecalculationIT extends PostgresTestBase {
     JsonNode first = month(imported, "2026-11");
     assertThat(first.path("general").path("spent").asString()).isEqualTo("200.00");
     assertThat(category(first, food).path("spent").asString()).isEqualTo("140.00");
-    String revision = revision(imported, "2026-11");
-    JsonNode exclusions =
-        entries(imported, "2026-11", "view=EXCLUSIONS&expectedRevision=" + revision);
-    assertThat(exclusions.path("items").toString())
-        .contains("PENDING_PURCHASE", "FOREIGN_CURRENCY");
 
     imported
         .patch("/api/v1/transactions/" + bank60, Map.of("categoryId", transport))
@@ -267,12 +244,6 @@ class BudgetRecalculationIT extends PostgresTestBase {
     JsonNode unlinked = month(imported, "2026-11");
     assertThat(category(unlinked, food).path("spent").asString()).isEqualTo("100.00");
     assertThat(unlinked.path("general").path("spent").asString()).isEqualTo("220.00");
-    String unlinkedRevision = revision(imported, "2026-11");
-    assertThat(
-            entries(imported, "2026-11", "view=EXCLUSIONS&expectedRevision=" + unlinkedRevision)
-                .path("items")
-                .toString())
-        .contains("UNLINKED_REFUND");
 
     imported
         .patch("/api/v1/transactions/" + refund, Map.of("relatedTransactionId", bank60))
@@ -299,11 +270,8 @@ class BudgetRecalculationIT extends PostgresTestBase {
         .isEqualTo("90.00");
 
     String stableRevision = revision(imported, "2026-11");
-    java.util.Set<String> stableIds = entryIds(imported, "2026-11", stableRevision);
     sync(imported);
     assertThat(revision(imported, "2026-11")).isEqualTo(stableRevision);
-    assertThat(entryIds(imported, "2026-11", stableRevision))
-        .containsExactlyInAnyOrderElementsOf(stableIds);
 
     String cash = createAccount(imported, "CASH", "Carteira importada", "BRL");
     PLUGGY.addTransaction(
@@ -530,38 +498,6 @@ class BudgetRecalculationIT extends PostgresTestBase {
         .andReturn()
         .getResponse()
         .getHeader("Spending-Revision");
-  }
-
-  private JsonNode entries(AuthTestClient client, String month, String query) throws Exception {
-    return json(
-        client
-            .get("/api/v1/budgets/months/" + month + "/entries?scope=GENERAL&" + query)
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getContentAsString());
-  }
-
-  private java.util.Set<String> entryIds(AuthTestClient client, String month, String revision)
-      throws Exception {
-    JsonNode page =
-        json(
-            client
-                .get(
-                    "/api/v1/budgets/months/"
-                        + month
-                        + "/entries?scope=GENERAL&expectedRevision="
-                        + revision
-                        + "&pageSize=100")
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
-    java.util.Set<String> ids = new java.util.LinkedHashSet<>();
-    for (JsonNode item : page.path("items")) {
-      ids.add(item.path("lineId").asString());
-    }
-    return ids;
   }
 
   private JsonNode month(AuthTestClient client, String month) throws Exception {

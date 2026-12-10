@@ -397,29 +397,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/accounts/{id}/reserved-balance-treatment": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["PathId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Define como o saldo reservado entra no patrimônio
-         * @deprecated
-         * @description Obsoleto (F21). A escolha de tratamento deixa de existir na interface e o efeito atual na composição do patrimônio é preservado até a limpeza da fase seguinte. A operação continua respondendo e sendo auditada.
-         */
-        put: operations["putAccountsIdReservedBalanceTreatment"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reserved-balances/{id}/display-name": {
         parameters: {
             query?: never;
@@ -944,27 +921,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/invoices/{id}/reconcile-provider": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Alinha o total da fatura ao total da Bill oficial
-         * @deprecated
-         * @description Cria um item manual auditado com a diferença entre o total local e o total da Bill oficial. Em fatura paga, o status é preservado e o crédito aplicado é normalizado. Obsoleto (F21): a fatura de cartão importado passa a exibir o total do banco e a divergência vira informação derivada de `providerBill.totalDifference`. A remoção física pertence à limpeza da fase seguinte, com migração própria.
-         */
-        post: operations["postInvoicesIdReconcileProvider"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/invoices/{id}/items": {
         parameters: {
             query?: never;
@@ -1060,12 +1016,7 @@ export interface paths {
         /** Lista sugestões de movimentos internos */
         get: operations["getInternalMatches"];
         put?: never;
-        /**
-         * Registra uma transferência própria escolhida no detalhe
-         * @deprecated
-         * @description Obsoleto; use PUT /transactions/{id}/analysis com ownTransfer. Sai na F35. Sem contraparte, aplica a categoria canônica de transferência; com contraparte, confirma a escolha USER. Exige Idempotency-Key.
-         */
-        post: operations["postInternalMatches"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1330,27 +1281,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/investments/contributions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Aportes, resgates e aplicações do perímetro de investimento
-         * @deprecated
-         * @description Separa o caixa que entra ou sai da conta de investimento das compras e vendas de ativos registradas pelo provedor. Não soma aporte e aplicação como o mesmo evento. Obsoleto (F21): o valor aplicado no mês passa a ser lido em `GET /investments/returns`, no campo `netApplied`. A remoção física pertence à limpeza da fase seguinte.
-         */
-        get: operations["getInvestmentsContributions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/investments/income": {
         parameters: {
             query?: never;
@@ -1402,27 +1332,6 @@ export interface paths {
          */
         get: operations["getInvestmentsReturns"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/investments/preferences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Salva ou substitui a referência pessoal mensal
-         * @deprecated
-         * @description Obsoleto (033, Q8): a taxa de referência pessoal saiu da interface. Os valores cifrados foram apagados pela migração V042 e a exportação deixou de incluí-los. A remoção física do endpoint pertence à limpeza (035).
-         */
-        put: operations["putInvestmentsPreferences"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1819,52 +1728,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/budgets/months/{month}/entries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Composição e exclusões do orçamento
-         * @deprecated
-         * @description Exige exatamente um entre expectedRevision e cursor. A revisão antiga retorna 409 SPENDING_VIEW_CHANGED sem linhas. Obsoleto (F21): a composição de lançamentos do Orçamento passa a ser o link `GET /transactions` com `categoryId` e `month`. A remoção física pertence à limpeza da fase seguinte.
-         */
-        get: operations["getBudgetEntries"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/recurring/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Janela da agenda (fixa até o fim do próximo mês)
-         * @deprecated
-         */
-        get: operations["getRecurringSettings"];
-        /**
-         * Altera os dias de previsão (obsoleto; ignorado, o horizonte é fixo)
-         * @deprecated
-         * @description Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro.
-         */
-        put: operations["putRecurringSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/recurring/rules": {
         parameters: {
             query?: never;
@@ -2121,18 +1984,6 @@ export interface components {
             id: string;
             name: string;
         };
-        RecurringSettings: {
-            horizonDays: number;
-            version: number;
-            /** Format: date */
-            today: string;
-            /** Format: date */
-            endsOn: string;
-        };
-        RecurringSettingsRequest: {
-            horizonDays: number;
-            expectedVersion: number;
-        };
         RecurringRule: {
             /** Format: uuid */
             id: string;
@@ -2219,8 +2070,7 @@ export interface components {
             ruleId: string;
             name: string;
             /**
-             * @deprecated
-             * @description Use status e skipped; sai na 035.
+             * @description Estado do ciclo de vida da ocorrência (inclui MATCHED, conciliada). Complementa status e skipped, que descrevem a conta para o titular; o cliente da agenda ainda depende deste campo.
              * @enum {string}
              */
             state: "UPCOMING" | "DUE" | "OVERDUE" | "MATCHED" | "SKIPPED";
@@ -2680,12 +2530,6 @@ export interface components {
             /** @description Soma dos saldos reservados ativos na moeda da conta. Não é somada automaticamente ao saldo disponível. */
             reservedBalanceTotal?: string;
             /**
-             * @deprecated
-             * @description Como o saldo reservado entra no patrimônio. UNKNOWN não soma; INCLUDED_IN_BALANCE apenas detalha; SEPARATE_ASSET soma como ativo separado. Obsoleto (F21): continua sendo devolvido com o valor resolvido hoje, mas a interface não lê nem oferece a escolha; o efeito no patrimônio é preservado até a limpeza da fase seguinte.
-             * @enum {string}
-             */
-            reservedBalanceTreatment?: "UNKNOWN" | "INCLUDED_IN_BALANCE" | "SEPARATE_ASSET";
-            /**
              * @description Origem do tratamento efetivo (override da conta, padrão da conexão ou não definido).
              * @enum {string}
              */
@@ -2760,13 +2604,6 @@ export interface components {
         AccountInvestmentRequest: {
             /** @description Marca a conta como fronteira de caixa do perímetro de investimento. */
             investmentAccount: boolean;
-        };
-        ReservedBalanceTreatmentRequest: {
-            /**
-             * @description Como o saldo reservado entra no patrimônio.
-             * @enum {string}
-             */
-            treatment: "UNKNOWN" | "INCLUDED_IN_BALANCE" | "SEPARATE_ASSET";
         };
         ReservedBalanceDisplayNameRequest: {
             /** @description Nome local exibido; não altera o nome do provedor. */
@@ -2866,18 +2703,8 @@ export interface components {
             cycleSource?: "PROVIDER" | "USER" | null;
         };
         CardOverview: {
-            /**
-             * @deprecated
-             * @description Soma do saldo devedor dos cartões em BRL. Obsoleto (F30, ADR-0027); sai na F35. Use `items[].invoiceSummary` e `items[].overdueAmount`.
-             */
-            totalOutstanding: string;
             /** @description Soma dos limites conhecidos dos cartões em BRL. */
             totalLimit: string;
-            /**
-             * @deprecated
-             * @description Soma do valor utilizado informado pelos cartões em BRL. Obsoleto (F30, ADR-0027); sai na F35. Use `items[].availableLimit`.
-             */
-            totalUsed: string;
             /** Format: date */
             nextDueDate: string | null;
             items: components["schemas"]["CardOverviewItem"][];
@@ -2917,11 +2744,6 @@ export interface components {
             brand?: string | null;
             level?: string | null;
             last4?: string | null;
-            /**
-             * @deprecated
-             * @description Obsoleto (F30, ADR-0027); sai na F35. Use `availableLimit`. Uso do limite. Com total positivo e disponível oficial, é a diferença; sem essa combinação, é a estimativa apurada a partir da dívida.
-             */
-            usedAmount: string;
             /** @description Verdadeiro quando o utilizado foi estimado pela dívida por faltar total positivo e disponível oficial. */
             usedAmountEstimated?: boolean;
             /**
@@ -2929,21 +2751,6 @@ export interface components {
              * @description Sincronização local que referencia a posição do cartão.
              */
             lastSyncAt?: string;
-            /**
-             * @deprecated
-             * @description Obsoleto (F30, ADR-0027); sai na F35. Use `invoiceSummary` e `overdueAmount`. Dívida total do cartão, somando faturas não pagas e a diferença do saldo do provedor em relação à fatura corrente.
-             */
-            outstanding: string;
-            /**
-             * @deprecated
-             * @description Obsoleto (F30, ADR-0027); sai na F35. Parte da dívida já faturada (faturas não pagas).
-             */
-            invoicedOutstanding: string;
-            /**
-             * @deprecated
-             * @description Obsoleto (F30, ADR-0027): no cartão importado a fatura é a Bill e não há diferença a exibir; sai na F35. Diferença entre o saldo do provedor e a fatura corrente local; não representa compras a faturar.
-             */
-            providerDifference: string;
             /** @description Percentual utilizado do limite, com duas casas decimais. */
             utilization: string | null;
             /** Format: date */
@@ -3492,11 +3299,6 @@ export interface components {
             relatedTransactionId?: string;
             /** @description Remove o vínculo de um reembolso/chargeback; exclusivo com relatedTransactionId. */
             clearRelatedTransactionId?: boolean;
-            /**
-             * @deprecated
-             * @description Obsoleto; use PUT /transactions/{id}/analysis. True retira a transação das análises; false a inclui novamente. Ausente mantém a escolha. Repetir o estado é no-op. Sai na F35.
-             */
-            excludedFromAnalysis?: boolean;
         };
         Category: {
             /** Format: uuid */
@@ -3741,10 +3543,6 @@ export interface components {
             decision: "SAME_PAYMENT" | "DISTINCT_PAYMENTS";
             reason?: string;
         };
-        InvoiceReconciliationRequest: {
-            /** @description Motivo do ajuste, preservado na descrição do item e na auditoria. */
-            reason: string;
-        };
         InvoicePaymentRequest: {
             /** Format: uuid */
             paymentAccountId: string;
@@ -3794,23 +3592,6 @@ export interface components {
             amount: string;
             currency: string;
             status: string;
-        };
-        ManualMatchRequest: {
-            /** Format: uuid */
-            transactionId: string;
-            /**
-             * Format: uuid
-             * @description Ausente representa a escolha explícita de carteira não conectada.
-             */
-            counterpartTransactionId?: string | null;
-        };
-        ManualMatchOutcome: {
-            /** @enum {string} */
-            outcome: "MATCHED" | "CATEGORIZED";
-            /** Format: uuid */
-            transactionId: string;
-            /** Format: uuid */
-            matchId?: string;
         };
         InternalMatchPage: {
             items: components["schemas"]["InternalMatch"][];
@@ -4177,98 +3958,6 @@ export interface components {
         InvestmentSourceList: {
             items: components["schemas"]["InvestmentSource"][];
         };
-        InvestmentContribution: {
-            /** Format: date */
-            from: string;
-            /** Format: date */
-            to: string;
-            currency: string;
-            /** @description Créditos externos que entraram na conta de investimento. */
-            contributions: string;
-            /** @description Débitos externos que saíram da conta de investimento. */
-            withdrawals: string;
-            /** @description contributions - withdrawals. */
-            netContributions: string;
-            /** @description Soma das compras (BUY) registradas pelo provedor. */
-            applied: string;
-            /** @description Soma das vendas, amortizações e resgates de ativos. */
-            redeemed: string;
-            /** @description Proventos INTEREST do provedor no período. */
-            income: string;
-            /** @description Custos informados pelo provedor ou derivados da diferença entre o débito de corretagem e as compras. */
-            fees: string;
-            /** @description Caixa gerado no período e ainda não aplicado. */
-            idleCash: string;
-            /** @description Soma do saldo das posições ativas no perímetro. */
-            portfolioValue: string;
-            /** @description Saldo atual das contas de caixa do perímetro. */
-            cashBalance: string;
-            /** @description Débitos de liquidação de corretagem identificados no período. */
-            settlementDebits: string;
-            /** @description portfolioValue + cashBalance - aportes líquidos acumulados; nulo quando o período não termina hoje ou não há aportes rastreados. */
-            result?: string | null;
-            resultPercentage?: string | null;
-            /** @description Aportes desde o primeiro lançamento rastreado até `to`. */
-            cumulativeContributions: string;
-            cumulativeWithdrawals: string;
-            /** @enum {string} */
-            feeSource: "PROVIDER" | "DERIVED" | "UNAVAILABLE";
-            /** @description Falso quando alguma conexão não tem conta marcada como investimento; os fluxos bancários do perímetro ficam zerados. */
-            trackingAvailable: boolean;
-            /** @description settlementDebits - applied - fees; nulo sem débito de corretagem no período. */
-            reconciliationDifference?: string | null;
-            contributionCount: number;
-            withdrawalCount: number;
-            applicationCount: number;
-            positionCount: number;
-            months: components["schemas"]["InvestmentContributionMonth"][];
-            flows: components["schemas"]["InvestmentContributionFlow"][];
-            sources: components["schemas"]["InvestmentContributionSource"][];
-        };
-        InvestmentContributionMonth: {
-            /** @description Ano e mês no formato YYYY-MM. */
-            month: string;
-            contributions: string;
-            withdrawals: string;
-            netContributions: string;
-            applied: string;
-            redeemed: string;
-            income: string;
-            fees: string;
-            idleCash: string;
-        };
-        InvestmentContributionFlow: {
-            /** Format: date */
-            date: string;
-            /** @enum {string} */
-            kind: "CONTRIBUTION" | "WITHDRAWAL" | "INTERNAL_TRANSFER" | "APPLICATION" | "REDEMPTION" | "INCOME" | "FEE";
-            /** @description Valor assinado; transferências internas aparecem com valor absoluto e não entram nos totais. */
-            amount: string;
-            description?: string | null;
-            /** Format: uuid */
-            accountId?: string | null;
-            /** Format: uuid */
-            connectionId?: string | null;
-            /** Format: uuid */
-            transactionId?: string | null;
-            /** Format: uuid */
-            investmentId?: string | null;
-            investmentName?: string | null;
-            investmentCode?: string | null;
-            /** @enum {string} */
-            source: "BANK" | "PROVIDER";
-            /** @enum {string} */
-            status: "CONFIRMED" | "SUGGESTED" | "PROVIDER";
-        };
-        InvestmentContributionSource: {
-            /** Format: uuid */
-            connectionId: string;
-            name?: string | null;
-            accountCount: number;
-            positionCount: number;
-            /** @enum {string} */
-            perimeterSource: "ACCOUNT_FLAG" | "CONNECTION_FALLBACK" | "NOT_CONFIGURED";
-        };
         InvestmentHolding: {
             /** Format: uuid */
             id: string;
@@ -4339,23 +4028,8 @@ export interface components {
             assetClass: string | null;
             /** @enum {string} */
             currency: "BRL";
-            /**
-             * @deprecated
-             * @description Obsoleto (033, Q8): sai na limpeza (035). Referência vigente; nula até o titular salvar uma.
-             */
-            preference: components["schemas"]["InvestmentPreference"] | null;
             months: components["schemas"]["InvestmentReturnMonth"][];
             accumulated: components["schemas"]["InvestmentReturnAccumulated"];
-        };
-        InvestmentPreference: {
-            referenceLabel: string;
-            /** @description Taxa mensal em pontos percentuais, até seis casas decimais. */
-            referenceMonthlyRate: string;
-        };
-        InvestmentPreferenceRequest: {
-            referenceLabel: string;
-            /** @description Decimal finito em pontos percentuais, até seis casas e maior ou igual a -100. A escrita substitui o par completo. */
-            referenceMonthlyRate: string;
         };
         InvestmentReturnMonth: {
             /** @description Mês civil no formato YYYY-MM. */
@@ -4380,13 +4054,6 @@ export interface components {
             gain: string | null;
             /** @description Taxa em pontos percentuais com seis casas. Nula é indisponível; 0.000000 é zero conhecido. */
             rate: string | null;
-            /** @deprecated */
-            reference: string | null;
-            /**
-             * @deprecated
-             * @description Obsoleto (033, Q8): sai na limpeza (035). `rate - reference` em pontos percentuais.
-             */
-            differencePp: string | null;
             /** @enum {string} */
             quality: "COMPLETE" | "PARTIAL" | "UNAVAILABLE";
             reasons: ("NO_OPENING_VALUE" | "MISSING_SNAPSHOT" | "PARTIAL_PERIOD" | "POSITION_UNAVAILABLE" | "FOREIGN_CURRENCY" | "INCOMPLETE_FLOWS" | "CLASS_UNATTRIBUTED" | "STALE_POSITION" | "INVALID_RATE_BASE")[];
@@ -4567,7 +4234,7 @@ export interface components {
         };
         WealthItem: {
             /** @enum {string} */
-            sourceType: "ACCOUNT" | "CARD" | "INVESTMENT" | "MANUAL_ASSET" | "MANUAL_LIABILITY";
+            sourceType: "ACCOUNT" | "CARD" | "INVESTMENT" | "RESERVED_BALANCE" | "MANUAL_ASSET" | "MANUAL_LIABILITY";
             /** Format: uuid */
             sourceId: string;
             description: string;
@@ -4630,12 +4297,6 @@ export interface components {
             status: "ACTIVE" | "DONE" | "ARCHIVED";
             /** @description Prazo vencido sem a meta concluída; calculado, não é estado. */
             behindSchedule: boolean;
-            /**
-             * @deprecated
-             * @description Estado de seis valores; sai na 035. O aviso de "valor antigo" é changedAt não nulo.
-             * @enum {string}
-             */
-            legacyStatus: "ACTIVE" | "ACHIEVED" | "PAUSED" | "ARCHIVED" | "OVERDUE" | "CHANGED";
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -4786,53 +4447,6 @@ export interface components {
             limit: string;
             /** @enum {string} */
             currency: "BRL";
-        };
-        BudgetEntryPage: {
-            items: components["schemas"]["BudgetEntry"][];
-            nextCursor?: string | null;
-            hasMore: boolean;
-        };
-        BudgetEntry: {
-            lineId: string;
-            /** @enum {string} */
-            sourceType: "TRANSACTION" | "INVOICE_ITEM" | "INVOICE_PAYMENT" | "OFFICIAL_BILL";
-            /** Format: uuid */
-            sourceId: string;
-            /** Format: uuid */
-            transactionId?: string | null;
-            /** Format: uuid */
-            invoiceId?: string | null;
-            /** Format: uuid */
-            itemId?: string | null;
-            /** Format: uuid */
-            paymentId?: string | null;
-            /** Format: date */
-            occurredOn: string;
-            description?: string | null;
-            origin?: string | null;
-            /** Format: uuid */
-            sourceCategoryId?: string | null;
-            /** Format: uuid */
-            allocatedCategoryId?: string | null;
-            originalAmount: string;
-            originalCurrency: string;
-            contribution?: string | null;
-            /** Format: uuid */
-            purchaseId?: string | null;
-            received?: string | null;
-            acceptedAgainstPurchase?: string | null;
-            appliedToMonth?: string | null;
-            unappliedAmount?: string | null;
-            /** @description Motivo exato da exclusão (nove valores); nulo em contribuições. */
-            reasonCode?: string | null;
-            /** @description Agrupamento do motivo para um único ícone; nulo em contribuições. */
-            reasonGroup?: components["schemas"]["SpendingExclusionGroup"] | null;
-            /**
-             * Format: date
-             * @description Data que coloca o item no mês (ADR-0016); exclusões usam a própria data.
-             */
-            analysisDate: string;
-            analysisDateSource: components["schemas"]["AnalysisDateSource"];
         };
         /**
          * @description NOT_SPENDING, o lançamento não é gasto (transferência própria, pagamento de fatura, investimento, ignorado, removido na origem, estorno sem vínculo, sem efeito); PENDING, aguarda efetivação (pendentes de conta que não é cartão; compras pendentes de cartão contam); OTHER_CURRENCY, moeda diferente de BRL.
@@ -5678,44 +5292,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    putAccountsIdReservedBalanceTreatment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["PathId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReservedBalanceTreatmentRequest"];
-            };
-        };
-        responses: {
-            /** @description Conta com o tratamento atualizado. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Account"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            /** @description Conta manual ou cartão não aceita tratamento de saldo reservado. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            422: components["responses"]["UnprocessableEntity"];
-        };
-    };
     putReservedBalancesIdDisplayName: {
         parameters: {
             query?: never;
@@ -5843,10 +5419,7 @@ export interface operations {
                 currency?: string;
                 /** @description Com true, retorna apenas lançamentos com decisão pendente no recorte. */
                 toConfirm?: boolean;
-                /**
-                 * @deprecated
-                 * @description Ausente abrange ambos; true recorta as marcadas e false as desmarcadas. Combinável com busca, toConfirm e demais filtros. Obsoleto; sai na F35.
-                 */
+                /** @description Ausente abrange ambos; true recorta os lançamentos que não contam nos gastos e false os que contam. Combinável com busca, toConfirm e demais filtros. Alimenta o filtro "Não contam" do Extrato. */
                 excludedFromAnalysis?: boolean;
                 /** @description Recorta pela tag indicada; tag inexistente ou de outro titular retorna 404. */
                 tagId?: string;
@@ -5949,10 +5522,7 @@ export interface operations {
                 currency?: string;
                 /** @description Aplica o recorte de lançamentos revisáveis antes da projeção. */
                 toConfirm?: boolean;
-                /**
-                 * @deprecated
-                 * @description Ausente abrange ambos; true recorta as marcadas e false as desmarcadas. O resumo usa o recorte completo. Obsoleto; sai na F35.
-                 */
+                /** @description Ausente abrange ambos; true recorta os lançamentos que não contam nos gastos e false os que contam. O resumo usa o recorte completo. */
                 excludedFromAnalysis?: boolean;
                 /** @description Recorta pela tag indicada; tag inexistente ou de outro titular retorna 404. */
                 tagId?: string;
@@ -6881,38 +6451,6 @@ export interface operations {
             422: components["responses"]["UnprocessableEntity"];
         };
     };
-    postInvoicesIdReconcileProvider: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                id: components["parameters"]["PathId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["InvoiceReconciliationRequest"];
-            };
-        };
-        responses: {
-            /** @description Fatura reconciliada com a Bill oficial. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvoiceDetail"];
-                };
-            };
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["UnprocessableEntity"];
-        };
-    };
     postInvoicesIdItems: {
         parameters: {
             query?: never;
@@ -7136,36 +6674,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-        };
-    };
-    postInternalMatches: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ManualMatchRequest"];
-            };
-        };
-        responses: {
-            /** @description Resultado da escolha manual. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ManualMatchOutcome"];
-                };
-            };
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["UnprocessableEntity"];
         };
     };
     postInternalMatchesIdUndo: {
@@ -7663,42 +7171,6 @@ export interface operations {
             };
         };
     };
-    getInvestmentsContributions: {
-        parameters: {
-            query?: {
-                /** @description Data inicial; o padrão é o primeiro dia do mês atual. */
-                from?: string;
-                /** @description Data final; o padrão é hoje. */
-                to?: string;
-                /** @description Restringe o relatório a uma conexão com investimentos. */
-                connectionId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Aportes, resgates, aplicações, custos e conciliação. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvestmentContribution"];
-                };
-            };
-            /** @description Erro do cliente. */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     getInvestmentsIncome: {
         parameters: {
             query?: {
@@ -7844,32 +7316,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-        };
-    };
-    putInvestmentsPreferences: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["InvestmentPreferenceRequest"];
-            };
-        };
-        responses: {
-            /** @description Referência normalizada. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvestmentPreference"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["UnprocessableEntity"];
         };
     };
     getInvestmentsPerimeterSuggestions: {
@@ -8726,109 +8172,6 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["UnprocessableEntity"];
-        };
-    };
-    getBudgetEntries: {
-        parameters: {
-            query: {
-                scope: "GENERAL" | "CATEGORY" | "UNCATEGORIZED";
-                categoryId?: string;
-                view?: "CONTRIBUTIONS" | "EXCLUSIONS";
-                expectedRevision?: string;
-                cursor?: string;
-                pageSize?: number;
-            };
-            header?: never;
-            path: {
-                month: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Página de composição. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BudgetEntryPage"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["UnprocessableEntity"];
-        };
-    };
-    getRecurringSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Resposta privada, sem cache. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecurringSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    putRecurringSettings: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Chave de idempotência por operação, aceita em transações, itens de fatura, pagamentos de fatura e escritas de previsões. Repetições com o mesmo método, caminho, query string e corpo recebem a resposta original por 24 h; corpo divergente retorna 409 IDEMPOTENCY_KEY_REUSED. Nas demais mutações o cabeçalho é ignorado. */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecurringSettingsRequest"];
-            };
-        };
-        responses: {
-            /** @description Resposta privada, sem cache. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecurringSettings"];
-                };
-            };
-            /** @description JSON ou parâmetro malformado. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            /** @description CSRF ausente ou inválido. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableEntity"];

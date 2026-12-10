@@ -43,12 +43,6 @@ describe('atualização das previsões', () => {
   })
 
   it('fecha o detalhe e avisa quando o comprovante foi revogado', async () => {
-    vi.spyOn(recurringApi, 'settings').mockResolvedValue({
-      horizonDays: 90,
-      version: 0,
-      today: '2027-05-04',
-      endsOn: '2027-08-02',
-    })
     vi.spyOn(recurringApi, 'rules').mockResolvedValue({ items: [rule], nextCursor: null })
     vi.spyOn(recurringApi, 'agenda').mockResolvedValue({
       items: [{ ...occurrence, state: 'SKIPPED' }],

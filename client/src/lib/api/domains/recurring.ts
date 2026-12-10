@@ -4,7 +4,6 @@ import { api } from '../client'
 
 type Schemas = components['schemas']
 
-export type RecurringSettings = Schemas['RecurringSettings']
 export type RecurringRule = Schemas['RecurringRule']
 export type RecurringRuleList = Schemas['RecurringRuleList']
 export type RecurringRuleInput = Schemas['RecurringRuleCreateRequest']
@@ -54,9 +53,6 @@ const occurrence = (id: string) => `/recurring/occurrences/${encodeURIComponent(
 const rule = (id: string) => `/recurring/rules/${encodeURIComponent(id)}`
 
 export const recurringApi = {
-  settings: () => api.get<RecurringSettings>('/recurring/settings'),
-  updateSettings: (horizonDays: number, expectedVersion: number) =>
-    api.put<RecurringSettings>('/recurring/settings', { horizonDays, expectedVersion }),
   rules: (cursor?: string) =>
     api.get<RecurringRuleList>(`/recurring/rules${query({ cursor, pageSize: '100' })}`),
   createRule: (input: RecurringRuleInput, key?: string) =>

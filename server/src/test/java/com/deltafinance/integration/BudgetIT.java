@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.deltafinance.support.AuthTestClient;
 import com.deltafinance.support.PostgresTestBase;
-import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -148,64 +147,6 @@ class BudgetIT extends PostgresTestBase {
     assertThat(category(refreshed, foodCategory).path("remaining").asString()).isEqualTo("260.00");
     assertThat(category(refreshed, foodCategory).path("percentage").asString()).isEqualTo("35");
     assertThat(refreshed.path("general").path("remaining").asString()).isEqualTo("260.00");
-
-    JsonNode entries =
-        json(
-            alice
-                .get(
-                    "/api/v1/budgets/months/2026-11/entries?scope=CATEGORY&categoryId="
-                        + foodCategory
-                        + "&expectedRevision="
-                        + revision
-                        + "&pageSize=1")
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
-    assertThat(entries.path("items").size()).isEqualTo(1);
-    assertThat(entries.path("hasMore").asBoolean()).isTrue();
-    assertThat(entries.path("nextCursor").asString()).isNotBlank();
-    BigDecimal total = BigDecimal.ZERO;
-    int pages = 0;
-    String cursor = null;
-    do {
-      JsonNode page =
-          json(
-              alice
-                  .get(
-                      "/api/v1/budgets/months/2026-11/entries?scope=CATEGORY&categoryId="
-                          + foodCategory
-                          + (cursor == null ? "&expectedRevision=" + revision : "&cursor=" + cursor)
-                          + "&pageSize=1")
-                  .andExpect(status().isOk())
-                  .andReturn()
-                  .getResponse()
-                  .getContentAsString());
-      for (JsonNode item : page.path("items")) {
-        total = total.add(new BigDecimal(item.path("contribution").asString()));
-      }
-      cursor = page.path("nextCursor").isNull() ? null : page.path("nextCursor").asString();
-      pages++;
-    } while (cursor != null);
-    assertThat(total).isEqualByComparingTo("140.00");
-    assertThat(pages).isEqualTo(3);
-
-    alice
-        .patch(
-            "/api/v1/transactions/" + transactionId(alice, "Compra 60"),
-            Map.of("categoryId", transportCategory))
-        .andExpect(status().isOk());
-
-    JsonNode stale =
-        json(
-            alice
-                .get(
-                    "/api/v1/budgets/months/2026-11/entries?scope=GENERAL&expectedRevision="
-                        + revision)
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
-    assertThat(stale.path("code").asString()).isEqualTo("SPENDING_VIEW_CHANGED");
   }
 
   @Test

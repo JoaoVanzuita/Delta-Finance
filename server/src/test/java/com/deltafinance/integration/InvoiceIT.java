@@ -437,7 +437,8 @@ class InvoiceIT extends PostgresTestBase {
                 .andReturn()
                 .getResponse()
                 .getContentAsString());
-    assertThat(overview.path("totalOutstanding").asString()).isEqualTo("50.00");
+    assertThat(overview.path("items").get(0).path("invoiceSummary").path("amount").asString())
+        .isEqualTo("50.00");
   }
 
   @Test
@@ -1132,132 +1133,6 @@ class InvoiceIT extends PostgresTestBase {
   }
 
   @Test
-  void conciliacaoComBillOficialAjustaFaturaAbertaComItemAuditado() throws Exception {
-    PLUGGY.addBill(
-        "acc-card",
-        new BillFixture("bill-reconcile-open", "2026-10-05", "2026-10-15", "120.00", "12.00"));
-    PLUGGY.addTransaction(
-        "acc-card",
-        new TransactionFixture(
-            "tx-reconcile-purchase",
-            "acc-card",
-            "Compra conciliação",
-            "100.00",
-            "2026-10-03",
-            "POSTED",
-            null));
-    PLUGGY.setCreditCardMetadata("tx-reconcile-purchase", Map.of("billForecastDate", "2026-10"));
-    sync();
-
-    JsonNode invoice = invoiceForCycle("2026-09-06");
-    // O total exibido é o do banco; a soma das compras conhecidas aparece só na divergência.
-    assertThat(invoice.path("total").asString()).isEqualTo("120.00");
-    assertThat(invoice.path("totalSource").asString()).isEqualTo("PROVIDER_BILL");
-    assertThat(invoice.path("providerBill").path("total").asString()).isEqualTo("120.00");
-    assertThat(invoice.path("providerBill").path("totalDifference").asString()).isEqualTo("-20.00");
-
-    JsonNode reconciled =
-        json(
-            alice
-                .post(
-                    "/api/v1/invoices/" + invoice.path("id").asString() + "/reconcile-provider",
-                    Map.of("reason", "Compra ausente no histórico do conector"))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
-    assertThat(reconciled.path("total").asString()).isEqualTo("120.00");
-    assertThat(reconciled.path("providerBill").path("total").asString()).isEqualTo("120.00");
-    assertThat(reconciled.path("providerBill").path("totalDifference").asString())
-        .isEqualTo("0.00");
-    assertThat(reconciled.path("providerBill").path("reconciled").asBoolean()).isTrue();
-    assertThat(reconciled.path("items")).hasSize(2);
-    JsonNode adjustment = reconciled.path("items").get(1);
-    assertThat(adjustment.path("kind").asString()).isEqualTo("MANUAL_ADJUSTMENT");
-    assertThat(adjustment.path("reportingEffect").asString()).isEqualTo("EXPENSE_INCREASE");
-    assertThat(adjustment.path("amount").asString()).isEqualTo("20.00");
-    assertThat(adjustment.path("description").asString())
-        .contains("Compra ausente no histórico do conector");
-
-    alice
-        .post(
-            "/api/v1/invoices/" + invoice.path("id").asString() + "/reconcile-provider",
-            Map.of("reason", "Tentativa repetida"))
-        .andExpect(status().isConflict());
-  }
-
-  @Test
-  void conciliacaoEmFaturaPagaPreservaStatusENormalizaCreditoAplicado() throws Exception {
-    PLUGGY.addBill(
-        "acc-card",
-        new BillFixture("bill-reconcile-paid", "2026-10-05", "2026-10-15", "120.00", "12.00"));
-    PLUGGY.addBill(
-        "acc-card",
-        new BillFixture("bill-reconcile-next", "2026-11-05", "2026-11-15", "0.00", "0.00"));
-    // A Bill seguinte é a evidência de pagamento da Bill anterior.
-    PLUGGY.addBillPayment(
-        "acc-card",
-        "bill-reconcile-next",
-        new BillPaymentFixture(
-            "pay-reconcile-next", "2026-10-04", "100.00", "PIX", "PARTIAL_PAYMENT"));
-    PLUGGY.addTransaction(
-        "acc-card",
-        new TransactionFixture(
-            "tx-reconcile-paid-purchase",
-            "acc-card",
-            "Compra paga",
-            "100.00",
-            "2026-10-03",
-            "POSTED",
-            null));
-    PLUGGY.setCreditCardMetadata(
-        "tx-reconcile-paid-purchase", Map.of("billForecastDate", "2026-10"));
-    PLUGGY.addTransaction(
-        "acc-card",
-        new TransactionFixture(
-            "tx-reconcile-paid-payment",
-            "acc-card",
-            "Pagamento recebido",
-            "-100.00",
-            "2026-10-04",
-            "POSTED",
-            "Credit card payment"));
-    PLUGGY.setCreditCardMetadata(
-        "tx-reconcile-paid-payment", Map.of("billForecastDate", "2026-11"));
-    sync();
-
-    JsonNode invoice = invoiceForCycle("2026-09-06");
-    assertThat(invoice.path("status").asString()).isEqualTo("PAID");
-    assertThat(invoice.path("total").asString()).isEqualTo("120.00");
-    assertThat(invoice.path("totalSource").asString()).isEqualTo("PROVIDER_BILL");
-    assertThat(invoice.path("paymentsTotal").asString()).isEqualTo("100.00");
-    assertThat(invoice.path("appliedCredit").asString()).isEqualTo("0.00");
-
-    JsonNode reconciled =
-        json(
-            alice
-                .post(
-                    "/api/v1/invoices/" + invoice.path("id").asString() + "/reconcile-provider",
-                    Map.of("reason", "Compra ausente já faturada"))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
-
-    assertThat(reconciled.path("status").asString()).isEqualTo("PAID");
-    assertThat(reconciled.path("total").asString()).isEqualTo("120.00");
-    assertThat(reconciled.path("paymentsTotal").asString()).isEqualTo("100.00");
-    assertThat(reconciled.path("appliedCredit").asString()).isEqualTo("20.00");
-    assertThat(reconciled.path("outstanding").asString()).isEqualTo("0.00");
-    assertThat(reconciled.path("providerBill").path("totalDifference").asString())
-        .isEqualTo("0.00");
-    assertThat(reconciled.path("providerBill").path("paymentsDifference").asString())
-        .isEqualTo("0.00");
-    assertThat(reconciled.path("providerBill").path("reconciled").asBoolean()).isTrue();
-    assertThat(cardCreditBalance()).isEqualTo("0.00");
-  }
-
-  @Test
   void pagamentoSemComprasLocaisSinalizaHistoricoIncompleto() throws Exception {
     PLUGGY.addTransaction(
         "acc-card",
@@ -1501,7 +1376,7 @@ class InvoiceIT extends PostgresTestBase {
     int itemCountBefore = before.path("items").size();
 
     alice
-        .patch("/api/v1/transactions/" + purchase, Map.of("excludedFromAnalysis", true))
+        .put("/api/v1/transactions/" + purchase + "/analysis", Map.of("counts", false))
         .andExpect(status().isOk());
 
     JsonNode after = invoiceDetail(invoiceId);
@@ -1512,7 +1387,7 @@ class InvoiceIT extends PostgresTestBase {
     assertThat(totalBefore).isEqualTo("100.00");
 
     alice
-        .patch("/api/v1/transactions/" + purchase, Map.of("excludedFromAnalysis", false))
+        .put("/api/v1/transactions/" + purchase + "/analysis", Map.of("counts", true))
         .andExpect(status().isOk());
     assertThat(invoiceDetail(invoiceId).path("total").asString()).isEqualTo(totalBefore);
   }

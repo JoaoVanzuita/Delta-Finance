@@ -979,56 +979,6 @@ class InternalMatchIT extends PostgresTestBase {
     syncJobService.processNext("internal-match-it", "internal-match-it");
   }
 
-  @Test
-  void escolhaManualComContraparteConfirmaUserESemContraparteCategoriza() throws Exception {
-    String wallet = createAccount("CASH", "Carteira manual");
-    String debit = createTransaction("DEBIT", bankAccountId, "-60.00", "2026-10-22");
-    String credit = createTransaction("CREDIT", wallet, "60.00", "2026-10-22");
-
-    JsonNode outcome =
-        json(
-            alice
-                .post(
-                    "/api/v1/internal-matches",
-                    Map.of("transactionId", debit, "counterpartTransactionId", credit))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
-    assertThat(outcome.path("outcome").asString()).isEqualTo("MATCHED");
-    JsonNode confirmed = internalMatches("CONFIRMED");
-    assertThat(confirmed.path("items")).hasSize(1);
-    assertThat(confirmed.path("items").get(0).path("origin").asString()).isEqualTo("USER");
-
-    // A escolha unilateral aplica a categoria canônica e não cria contrapartida nem saldo.
-    alice
-        .post("/api/v1/categories", Map.of("name", "Transferências F13", "kind", "TRANSFER"))
-        .andExpect(status().isCreated());
-    String single = createTransaction("DEBIT", bankAccountId, "-25.00", "2026-10-23");
-    int before = jdbcTemplate.queryForObject("select count(*) from transaction", Integer.class);
-    JsonNode categorized =
-        json(
-            alice
-                .post("/api/v1/internal-matches", Map.of("transactionId", single))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
-    assertThat(categorized.path("outcome").asString()).isEqualTo("CATEGORIZED");
-    assertThat(jdbcTemplate.queryForObject("select count(*) from transaction", Integer.class))
-        .isEqualTo(before);
-    JsonNode detail =
-        json(
-            alice
-                .get("/api/v1/transactions/" + single)
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
-    assertThat(detail.path("categorySource").asString()).isEqualTo("USER_OVERRIDE");
-    assertThat(detail.path("type").asString()).isEqualTo("DEBIT");
-  }
-
   private void insertPendingMatch(
       UUID matchId, UUID userId, String debitTransactionId, String creditTransactionId) {
     java.sql.Timestamp now = java.sql.Timestamp.from(java.time.Instant.now());

@@ -9,7 +9,6 @@ import com.deltafinance.recurring.application.RecurringViews.DecisionOutcome;
 import com.deltafinance.recurring.application.RecurringViews.OccurrenceDetail;
 import com.deltafinance.recurring.application.RecurringViews.RuleList;
 import com.deltafinance.recurring.application.RecurringViews.RuleView;
-import com.deltafinance.recurring.application.RecurringViews.Settings;
 import com.deltafinance.recurring.application.RecurringViews.Summary;
 import com.deltafinance.security.AuthenticatedUser;
 import java.time.LocalDate;
@@ -19,7 +18,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -61,18 +59,6 @@ public class RecurringAgendaController {
     this.agendaQuery = agendaQuery;
     this.decisionService = decisionService;
     this.authenticatedUser = authenticatedUser;
-  }
-
-  @GetMapping("/settings")
-  public Settings settings() {
-    return generationService.settings(authenticatedUser.requireId());
-  }
-
-  /** Obsoleto (R17): o horizonte é fixo; a chamada é aceita e ignorada até a limpeza da 035. */
-  @PutMapping("/settings")
-  @Deprecated
-  public Settings updateSettings(@RequestBody JsonNode request) {
-    return generationService.settings(authenticatedUser.requireId());
   }
 
   @GetMapping("/rules")

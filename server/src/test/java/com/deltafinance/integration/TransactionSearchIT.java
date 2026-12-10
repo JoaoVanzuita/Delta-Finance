@@ -449,7 +449,7 @@ class TransactionSearchIT extends PostgresTestBase {
             .asString();
     create(alice, aliceAccount, "DEBIT", "-30.00", "Padaria", "2026-11-03", null);
     alice
-        .patch("/api/v1/transactions/" + ignored, Map.of("excludedFromAnalysis", true))
+        .put("/api/v1/transactions/" + ignored + "/analysis", Map.of("counts", false))
         .andExpect(status().isOk());
 
     JsonNode onlyIgnored =

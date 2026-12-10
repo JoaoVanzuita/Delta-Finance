@@ -32,7 +32,6 @@ interface Goal {
   manualAmount?: string | null
   status: string
   behindSchedule: boolean
-  legacyStatus: string
   createdAt: string
   changedAt?: string | null
   currentValue?: string | null
@@ -61,7 +60,6 @@ function goal(overrides: Partial<Goal> = {}): Goal {
     sourceLabel: 'Conta Corrente',
     status: 'ACTIVE',
     behindSchedule: false,
-    legacyStatus: 'ACTIVE',
     createdAt: '2026-05-01T12:00:00Z',
     currentValue: '1200.00',
     percentage: '40.00',
@@ -105,7 +103,6 @@ async function installStub(page: Page): Promise<State> {
       goal({
         id: 'goal-changed',
         name: 'Meta alterada',
-        legacyStatus: 'CHANGED',
         changedAt: '2026-10-20T12:00:00Z',
       }),
       goal({
@@ -234,7 +231,6 @@ async function installStub(page: Page): Promise<State> {
         targetAmount: String(body.targetAmount),
         manualAmount: (body.manualAmount as string | null) ?? null,
         currentValue: (body.manualAmount as string | null) ?? updated.currentValue,
-        legacyStatus: 'CHANGED',
       }
       state.goals = state.goals.map((item) => (item.id === id ? next : item))
       return respond(next)

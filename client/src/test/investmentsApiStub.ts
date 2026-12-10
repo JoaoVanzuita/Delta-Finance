@@ -6,7 +6,6 @@ import type {
   InvestmentIncomeItem,
   InvestmentOverview,
   InvestmentPerimeterSuggestionList,
-  InvestmentPreference,
   InvestmentReturnSeries,
 } from '@/lib/api/finance'
 
@@ -381,17 +380,15 @@ interface StubOptions {
   readonly overview?: InvestmentOverview
   readonly income?: InvestmentIncome
   readonly returns?: InvestmentReturnSeries
-  readonly preference?: InvestmentPreference | null
   readonly suggestions?: InvestmentPerimeterSuggestionList
 }
 
-/** Meses completo, parcial e indisponível, com referência inicialmente ausente. */
+/** Meses completo, parcial e indisponível. */
 export const RETURN_SERIES: InvestmentReturnSeries = {
   from: '2026-08',
   to: '2026-11',
   assetClass: null,
   currency: 'BRL',
-  preference: null,
   months: [
     {
       month: '2026-08',
@@ -405,8 +402,6 @@ export const RETURN_SERIES: InvestmentReturnSeries = {
       appreciation: null,
       gain: null,
       rate: null,
-      reference: null,
-      differencePp: null,
       quality: 'UNAVAILABLE',
       reasons: ['NO_OPENING_VALUE'],
     },
@@ -422,8 +417,6 @@ export const RETURN_SERIES: InvestmentReturnSeries = {
       appreciation: '0.00',
       gain: '400.00',
       rate: '0.800000',
-      reference: null,
-      differencePp: null,
       quality: 'COMPLETE',
       reasons: [],
     },
@@ -439,8 +432,6 @@ export const RETURN_SERIES: InvestmentReturnSeries = {
       appreciation: '0.00',
       gain: '0.00',
       rate: '0.000000',
-      reference: null,
-      differencePp: null,
       quality: 'PARTIAL',
       reasons: ['FOREIGN_CURRENCY'],
     },
@@ -456,8 +447,6 @@ export const RETURN_SERIES: InvestmentReturnSeries = {
       appreciation: '0.00',
       gain: '400.00',
       rate: '0.800000',
-      reference: null,
-      differencePp: null,
       quality: 'COMPLETE',
       reasons: [],
     },
@@ -571,23 +560,9 @@ export function stubInvestmentsApi(options: StubOptions = {}) {
   let manualIncomes: InvestmentIncomeItem[] = baseItems
     .filter((item) => item.source === 'MANUAL')
     .map((item) => ({ ...item }))
-  let preference: InvestmentPreference | null = options.preference ?? null
 
   function currentReturns(): InvestmentReturnSeries {
-    const base = options.returns ?? RETURN_SERIES
-    const reference = preference?.referenceMonthlyRate ?? null
-    return {
-      ...base,
-      preference,
-      months: base.months.map((month) => ({
-        ...month,
-        reference,
-        differencePp:
-          reference == null || month.rate == null
-            ? null
-            : (Number(month.rate) - Number(reference)).toFixed(6),
-      })),
-    }
+    return options.returns ?? RETURN_SERIES
   }
 
   function incomeItems(): InvestmentIncomeItem[] {
@@ -672,20 +647,6 @@ export function stubInvestmentsApi(options: StubOptions = {}) {
     if (path === '/auth/csrf') return new Response(null, { status: 204 })
     if (path === '/investments/overview') return jsonResponse(overview)
     if (path === '/investments/returns' && method === 'GET') return jsonResponse(currentReturns())
-    if (path === '/investments/preferences' && method === 'PUT') {
-      const body = JSON.parse(String(init.body)) as Record<string, string>
-      const label = String(body.referenceLabel ?? '').trim()
-      const rateText = String(body.referenceMonthlyRate ?? '')
-        .trim()
-        .replace(',', '.')
-      const rate = Number(rateText)
-      if (!label || rateText === '' || Number.isNaN(rate)) return jsonResponse({}, 422)
-      preference = {
-        referenceLabel: label,
-        referenceMonthlyRate: rate.toFixed(6),
-      }
-      return jsonResponse(preference)
-    }
     if (path === '/investments/perimeter-suggestions') {
       return jsonResponse(options.suggestions ?? PERIMETER_SUGGESTIONS)
     }

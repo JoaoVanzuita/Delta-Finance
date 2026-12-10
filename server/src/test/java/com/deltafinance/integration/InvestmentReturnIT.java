@@ -251,23 +251,6 @@ class InvestmentReturnIT extends PostgresTestBase {
   }
 
   @Test
-  void referenciaPessoalApareceNaSerieEDiferencaUsaOMesmoSinal() throws Exception {
-    snapshots("2026-10-31", "2026-11-30");
-    alice
-        .put(
-            "/api/v1/investments/preferences",
-            Map.of("referenceLabel", "Cofrinho", "referenceMonthlyRate", "1.00"))
-        .andExpect(status().isOk());
-
-    JsonNode series = returns(alice, "?from=2026-11&to=2026-11");
-    JsonNode november = month(series, "2026-11");
-
-    assertThat(series.path("preference").path("referenceLabel").asString()).isEqualTo("Cofrinho");
-    assertThat(november.path("reference").asString()).isEqualTo("1.000000");
-    assertThat(november.path("differencePp").asString()).isEqualTo("-0.200000");
-  }
-
-  @Test
   void validacoesRejeitamMesFuturoIntervaloLongoEClasseDesconhecida() throws Exception {
     returnsStatus(alice, "?to=2027-01", 422);
     returnsStatus(alice, "?from=2023-11&to=2026-11", 422);

@@ -1,6 +1,5 @@
 package com.deltafinance.recurring.application;
 
-import com.deltafinance.recurring.application.RecurringViews.Settings;
 import com.deltafinance.recurring.domain.Availability;
 import com.deltafinance.recurring.domain.RecurringCalendar;
 import com.deltafinance.recurring.domain.RecurringOccurrence;
@@ -68,20 +67,6 @@ public class OccurrenceGenerationService {
           generateLocked(userId);
           return null;
         });
-  }
-
-  /**
-   * Janela fixa (R17): a preferência de horizonte foi removida; os campos seguem por
-   * compatibilidade.
-   */
-  public Settings settings(UUID userId) {
-    ensureWindow(userId);
-    Preference preference = store.findPreference(userId).orElse(null);
-    long version = preference == null ? 0 : preference.version();
-    LocalDate today = clock.today();
-    LocalDate end = RecurringCalendar.fixedWindowEnd(today);
-    int days = (int) (end.toEpochDay() - today.toEpochDay() + 1);
-    return new Settings(days, version, today, end);
   }
 
   /** Último dia da janela fixa do titular: o fim do próximo mês. */

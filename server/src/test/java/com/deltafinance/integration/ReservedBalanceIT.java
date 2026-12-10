@@ -90,7 +90,6 @@ class ReservedBalanceIT extends PostgresTestBase {
     assertThat(account.path("hasReservedBalance").asBoolean()).isTrue();
     assertThat(account.path("reservedBalanceTotal").asString()).isEqualTo("9000.00");
     // R19 (033): conexão nova nasce com SEPARATE_ASSET e a conta herda o padrão.
-    assertThat(account.path("reservedBalanceTreatment").asString()).isEqualTo("SEPARATE_ASSET");
     assertThat(account.path("reservedBalanceTreatmentSource").asString()).isEqualTo("CONNECTION");
 
     JsonNode reserved = reserved(accountId);
@@ -146,7 +145,6 @@ class ReservedBalanceIT extends PostgresTestBase {
 
     // A conta sem override herda o padrão da conexão.
     JsonNode inherited = account(accountId);
-    assertThat(inherited.path("reservedBalanceTreatment").asString()).isEqualTo("SEPARATE_ASSET");
     assertThat(inherited.path("reservedBalanceTreatmentSource").asString()).isEqualTo("CONNECTION");
 
     JsonNode wealth = wealth();
@@ -173,35 +171,6 @@ class ReservedBalanceIT extends PostgresTestBase {
     assertThat(accountItem).isNotNull();
     assertThat(accountItem.path("value").asString()).isEqualTo("759.81");
     assertThat(wealth.path("items").toString()).doesNotContain("9159.81");
-
-    JsonNode overridden =
-        json(
-            alice
-                .put(
-                    "/api/v1/accounts/" + accountId + "/reserved-balance-treatment",
-                    Map.of("treatment", "INCLUDED_IN_BALANCE"))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
-    assertThat(overridden.path("reservedBalanceTreatment").asString())
-        .isEqualTo("INCLUDED_IN_BALANCE");
-    assertThat(overridden.path("reservedBalanceTreatmentSource").asString()).isEqualTo("ACCOUNT");
-    assertThat(wealth().path("grossAssets").asString()).isEqualTo("759.81");
-
-    JsonNode cleared =
-        json(
-            alice
-                .put(
-                    "/api/v1/accounts/" + accountId + "/reserved-balance-treatment",
-                    Map.of("treatment", "UNKNOWN"))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
-    assertThat(cleared.path("reservedBalanceTreatment").asString()).isEqualTo("SEPARATE_ASSET");
-    assertThat(cleared.path("reservedBalanceTreatmentSource").asString()).isEqualTo("CONNECTION");
-    assertThat(wealth().path("grossAssets").asString()).isEqualTo("9759.81");
 
     alice
         .post("/api/v1/wealth/history", Map.of("referenceDate", LocalDate.now().toString()))

@@ -189,9 +189,9 @@ class CardOverviewIT extends PostgresTestBase {
   void consolidaFaturaLimiteUsoEProximoVencimentoSemMisturarContas() throws Exception {
     JsonNode overview = overview();
 
-    assertThat(overview.path("totalOutstanding").asString()).isEqualTo("100.00");
+    assertThat(overview.has("totalOutstanding")).isFalse();
+    assertThat(overview.has("totalUsed")).isFalse();
     assertThat(overview.path("totalLimit").asString()).isEqualTo("5000.00");
-    assertThat(overview.path("totalUsed").asString()).isEqualTo("100.00");
     assertThat(overview.path("nextDueDate").asString()).isEqualTo("2026-10-15");
     assertThat(overview.path("items")).hasSize(2);
 
@@ -200,10 +200,11 @@ class CardOverviewIT extends PostgresTestBase {
     assertThat(card.path("closingDay").asInt()).isEqualTo(5);
     assertThat(card.path("dueDay").asInt()).isEqualTo(15);
     assertThat(card.path("creditLimit").asString()).isEqualTo("5000.00");
-    assertThat(card.path("usedAmount").asString()).isEqualTo("100.00");
+    assertThat(card.has("usedAmount")).isFalse();
     assertThat(card.path("usedAmountEstimated").asBoolean()).isTrue();
     assertThat(card.path("lastSyncAt").isNull()).isFalse();
-    assertThat(card.path("outstanding").asString()).isEqualTo("100.00");
+    assertThat(card.has("outstanding")).isFalse();
+    assertThat(card.path("invoiceSummary").path("amount").asString()).isEqualTo("100.00");
     assertThat(card.path("utilization").asString()).isEqualTo("2.00");
     assertThat(card.path("nextDueDate").asString()).isEqualTo("2026-10-15");
     assertThat(card.path("currentInvoice").path("total").asString()).isEqualTo("100.00");
@@ -216,7 +217,7 @@ class CardOverviewIT extends PostgresTestBase {
     JsonNode withoutCycle = item(overview, cardWithoutCycleId);
     assertThat(withoutCycle.path("hasCycle").asBoolean()).isFalse();
     assertThat(withoutCycle.path("currentInvoice").isNull()).isTrue();
-    assertThat(withoutCycle.path("outstanding").asString()).isEqualTo("0.00");
+    assertThat(withoutCycle.path("invoiceSummary").isNull()).isTrue();
     assertThat(withoutCycle.path("unallocatedCount").asInt()).isZero();
   }
 
@@ -289,7 +290,7 @@ class CardOverviewIT extends PostgresTestBase {
                 .getContentAsString());
 
     assertThat(overview.path("items")).isEmpty();
-    assertThat(overview.path("totalOutstanding").asString()).isEqualTo("0.00");
+    assertThat(overview.path("totalLimit").asString()).isEqualTo("0.00");
   }
 
   @Test
@@ -319,7 +320,7 @@ class CardOverviewIT extends PostgresTestBase {
     assertThat(summary.path("availableCreditLimit").asString()).isEqualTo("1200.00");
     assertThat(summary.path("creditLimitSource").asString()).isEqualTo("PROVIDER");
     assertThat(summary.path("brand").asString()).isEqualTo("VISA");
-    assertThat(summary.path("usedAmount").asString()).isEqualTo("300.00");
+    assertThat(summary.path("availableLimit").asString()).isEqualTo("1200.00");
     assertThat(summary.path("currentInvoice").isNull()).isTrue();
     assertThat(summary.path("latestInvoice").isNull()).isTrue();
 
@@ -401,7 +402,6 @@ class CardOverviewIT extends PostgresTestBase {
     JsonNode card = item(overview(), accountIdByAlias("Cartão limite oficial"));
     assertThat(card.path("creditLimit").asString()).isEqualTo("5000.00");
     assertThat(card.path("availableCreditLimit").asString()).isEqualTo("3800.00");
-    assertThat(card.path("usedAmount").asString()).isEqualTo("1200.00");
     assertThat(card.path("usedAmountEstimated").asBoolean()).isFalse();
     assertThat(card.path("utilization").asString()).isEqualTo("24.00");
     assertThat(card.path("currentInvoice").path("total").asString()).isEqualTo("700.00");

@@ -1,7 +1,5 @@
 package com.deltafinance.budgets.api;
 
-import com.deltafinance.budgets.application.BudgetEntriesService;
-import com.deltafinance.budgets.application.BudgetEntryPageView;
 import com.deltafinance.budgets.application.BudgetLimitListView;
 import com.deltafinance.budgets.application.BudgetLimitService;
 import com.deltafinance.budgets.application.BudgetLimitView;
@@ -34,17 +32,14 @@ public class BudgetController {
 
   private final BudgetMonthService monthService;
   private final BudgetLimitService limitService;
-  private final BudgetEntriesService entriesService;
   private final AuthenticatedUser authenticatedUser;
 
   public BudgetController(
       BudgetMonthService monthService,
       BudgetLimitService limitService,
-      BudgetEntriesService entriesService,
       AuthenticatedUser authenticatedUser) {
     this.monthService = monthService;
     this.limitService = limitService;
-    this.entriesService = entriesService;
     this.authenticatedUser = authenticatedUser;
   }
 
@@ -122,26 +117,6 @@ public class BudgetController {
         BudgetTarget.category(categoryId),
         precondition,
         parseScope(apply));
-  }
-
-  @GetMapping("/months/{month}/entries")
-  public BudgetEntryPageView entries(
-      @PathVariable String month,
-      @RequestParam(required = false) String scope,
-      @RequestParam(required = false) UUID categoryId,
-      @RequestParam(required = false) String view,
-      @RequestParam(required = false) String expectedRevision,
-      @RequestParam(required = false) String cursor,
-      @RequestParam(defaultValue = "50") int pageSize) {
-    return entriesService.entries(
-        authenticatedUser.requireId(),
-        parseMonth(month),
-        scope,
-        categoryId,
-        view,
-        expectedRevision,
-        cursor,
-        pageSize);
   }
 
   private static BudgetLimitService.Scope parseScope(String value) {

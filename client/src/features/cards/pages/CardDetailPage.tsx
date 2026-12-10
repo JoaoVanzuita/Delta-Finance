@@ -36,7 +36,7 @@ import { InvoiceItemsList } from '@/features/invoices/components/InvoiceItemsLis
 import { InvoicePaymentDialog } from '@/features/invoices/components/InvoicePaymentDialog'
 import { InvoicePaymentsList } from '@/features/invoices/components/InvoicePaymentsList'
 import { InvoiceSummary } from '@/features/invoices/components/InvoiceSummary'
-import { creditLimitSourceLabel, cycleSourceLabel, usedAmountSourceLabel } from '../sourceLabels'
+import { creditLimitSourceLabel, cycleSourceLabel } from '../sourceLabels'
 
 function isCreditTransaction(transaction: Transaction): boolean {
   return (
@@ -365,16 +365,6 @@ export function CardDetailPage() {
           hint={creditLimitSourceLabel(card.creditLimitSource) ?? undefined}
         />
         <Metric
-          label={`Utilizado${card.usedAmountEstimated ? ' (estimativa)' : ''}`}
-          value={formatMoney(card.usedAmount, currency)}
-          hint={
-            card.usedAmountEstimated
-              ? 'Estimado pela dívida do cartão; faltam limite total e disponível oficiais.'
-              : (usedAmountSourceLabel(card.usedAmountEstimated, card.creditLimitSource) ??
-                undefined)
-          }
-        />
-        <Metric
           label="Limite disponível"
           value={
             card.availableCreditLimit == null
@@ -383,19 +373,21 @@ export function CardDetailPage() {
           }
         />
         <Metric
-          label="Saldo devedor"
-          value={formatMoney(card.outstanding, currency)}
-          hint={`${formatMoney(card.invoicedOutstanding, currency)} faturado · ${formatMoney(card.providerDifference, currency)} de diferença da instituição`}
+          label="Fatura do mês"
+          value={card.invoiceSummary ? formatMoney(card.invoiceSummary.amount, currency) : '—'}
+          hint={
+            card.overdueAmount
+              ? `${formatMoney(card.overdueAmount, currency)} em atraso`
+              : card.invoiceSummary
+                ? `Vence em ${formatDate(card.invoiceSummary.dueDate)}`
+                : undefined
+          }
         />
       </dl>
       <details className="text-caption text-ink-muted">
         <summary className="cursor-pointer font-medium text-ink">De onde vêm estes números</summary>
         <p className="mt-1">
-          {[
-            usedAmountSourceLabel(card.usedAmountEstimated, card.creditLimitSource),
-            creditLimitSourceLabel(card.creditLimitSource),
-            cycleSourceLabel(card.cycleSource),
-          ]
+          {[creditLimitSourceLabel(card.creditLimitSource), cycleSourceLabel(card.cycleSource)]
             .filter(Boolean)
             .join(' · ') || 'Origem não informada'}
           {card.lastSyncAt ? ` · última leitura ${formatDateTime(card.lastSyncAt)}` : ''}.
@@ -557,8 +549,9 @@ export function CardDetailPage() {
                 {billSyncFailed ? 'Última consulta oficial falhou' : 'Fatura do banco indisponível'}
               </p>
               <p className="text-ink-muted">
-                Total, Pago e Restante continuam disponíveis. A fatura do banco será atualizada na
-                próxima sincronização.
+                {providerBill
+                  ? `A fatura do banco importada em ${formatDate(providerBill.syncedOn)} é a última informação conhecida. Total, Pago e Restante continuam disponíveis.`
+                  : 'Total, Pago e Restante continuam disponíveis. A fatura do banco será atualizada na próxima sincronização.'}
               </p>
               <button
                 type="button"

@@ -17,8 +17,6 @@ public final class RecurringViews {
 
   public record Reference(UUID id, String name) {}
 
-  public record Settings(int horizonDays, long version, LocalDate today, LocalDate endsOn) {}
-
   public record RuleView(
       UUID id,
       long version,

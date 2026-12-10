@@ -199,16 +199,6 @@ class InvestmentReturnCalculatorTest {
   }
 
   @Test
-  void diferencaUsaTaxaMenosReferenciaEmPontosPercentuais() {
-    assertThat(
-            InvestmentReturnCalculator.difference(
-                new BigDecimal("0.800000"), new BigDecimal("1.000000")))
-        .isEqualByComparingTo("-0.200000");
-    assertThat(InvestmentReturnCalculator.difference(null, new BigDecimal("1.0"))).isNull();
-    assertThat(InvestmentReturnCalculator.difference(new BigDecimal("0.8"), null)).isNull();
-  }
-
-  @Test
   void previaAteHojeEhParcialEEntradaIntramensal() {
     MonthResult result =
         InvestmentCalculatorScenario.of(

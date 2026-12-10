@@ -133,7 +133,7 @@ class GoalsIT extends PostgresTestBase {
     assertThat(goal.path("currentValue").asString()).isEqualTo("3200.00");
     assertThat(goal.path("percentage").asString()).isEqualTo("100.00");
     assertThat(goal.path("remainingAmount").asString()).isEqualTo("0.00");
-    assertThat(goal.path("legacyStatus").asString()).isEqualTo("ACHIEVED");
+    assertThat(goal.path("status").asString()).isEqualTo("DONE");
   }
 
   @Test
@@ -146,7 +146,7 @@ class GoalsIT extends PostgresTestBase {
 
     JsonNode paused = setStatus(alice, goalId, "PAUSED");
     // R18: pausar equivale a arquivar, com o valor congelado.
-    assertThat(paused.path("legacyStatus").asString()).isEqualTo("ARCHIVED");
+    assertThat(paused.path("status").asString()).isEqualTo("ARCHIVED");
     assertThat(paused.path("status").asString()).isEqualTo("ARCHIVED");
     assertThat(paused.path("quality").asString()).isEqualTo("FROZEN");
     assertThat(paused.path("currentValue").asString()).isEqualTo("1200.00");
@@ -157,7 +157,7 @@ class GoalsIT extends PostgresTestBase {
     assertThat(getGoal(alice, goalId).path("currentValue").asString()).isEqualTo("1200.00");
 
     JsonNode reactivated = setStatus(alice, goalId, "ACTIVE");
-    assertThat(reactivated.path("legacyStatus").asString()).isEqualTo("ACTIVE");
+    assertThat(reactivated.path("status").asString()).isEqualTo("ACTIVE");
     assertThat(reactivated.path("quality").asString()).isEqualTo("AVAILABLE");
     assertThat(reactivated.path("currentValue").asString()).isEqualTo("1500.00");
 
@@ -351,7 +351,7 @@ class GoalsIT extends PostgresTestBase {
         createGoal(
             alice, body("Ontem", "1000.00", "MANUAL", null, "0.00", today.minusDays(1).toString()));
     assertThat(expired.path("monthlyAmount").isNull()).isTrue();
-    assertThat(expired.path("legacyStatus").asString()).isEqualTo("OVERDUE");
+    assertThat(expired.path("behindSchedule").asBoolean()).isTrue();
 
     JsonNode achieved =
         createGoal(
@@ -472,7 +472,7 @@ class GoalsIT extends PostgresTestBase {
     JsonNode afterAck = getGoal(alice, goalId.toString());
     assertThat(afterAck.path("migrationNotice").isNull()).isTrue();
     // A confirmação do aviso não reconhece CHANGED nem altera o estado.
-    assertThat(afterAck.path("legacyStatus").asString()).isEqualTo("CHANGED");
+    assertThat(afterAck.path("changedAt").isNull()).isFalse();
     assertThat(afterAck.path("changedAt").isNull()).isFalse();
   }
 
@@ -484,10 +484,8 @@ class GoalsIT extends PostgresTestBase {
             alice,
             goal.path("id").asString(),
             body("Reserva", "2000.00", "MANUAL", null, "100.00", null));
-    assertThat(changed.path("legacyStatus").asString()).isEqualTo("CHANGED");
     assertThat(changed.path("changedAt").isNull()).isFalse();
-    assertThat(
-            setStatus(alice, goal.path("id").asString(), "ACTIVE").path("legacyStatus").asString())
+    assertThat(setStatus(alice, goal.path("id").asString(), "ACTIVE").path("status").asString())
         .isEqualTo("ACTIVE");
   }
 

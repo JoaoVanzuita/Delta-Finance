@@ -77,8 +77,6 @@ test('cartões e faturas mantêm status, saldo devedor e origem', async ({ page 
   await page.waitForLoadState('networkidle')
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
   await expect(page.getByText('R$ 220,00').first()).toBeVisible()
-  await expect(page.getByText('Fatura do banco')).toBeVisible()
-  await expect(page.getByRole('columnheader', { name: 'Instituição' })).toBeVisible()
 })
 
 test('conta manual percorre lista, detalhe, movimentos e reserva por teclado', async ({ page }) => {
@@ -252,27 +250,6 @@ test('total por categoria, Dashboard, Orçamento e composição consultam a mesm
         { categoryId: category, categoryName: 'Alimentação', amount: total, transactionCount: 1 },
       ])
     }
-    if (url.pathname === '/api/v1/budgets/months/2026-10/entries') {
-      expect(url.searchParams.get('categoryId')).toBe(category)
-      expect(url.searchParams.get('expectedRevision')).toBe(revision)
-      return answer({
-        items: [
-          {
-            lineId: 'linha-outubro',
-            sourceType: 'TRANSACTION',
-            sourceId: 'compra-outubro',
-            transactionId: 'compra-outubro',
-            occurredOn: '2026-10-01',
-            description: 'Compra classificada em Alimentação',
-            origin: 'MANUAL',
-            originalAmount: '-880.50',
-            originalCurrency: 'BRL',
-            contribution: '880.50',
-          },
-        ],
-        hasMore: false,
-      })
-    }
     return route.fallback()
   })
 
@@ -312,7 +289,6 @@ test('navegação entre os quatro destinos preserva valores, seleção e faturas
   await expect(page.getByText('Cartão Alfa').first()).toBeVisible()
   await page.goto('/invoices/inv-open')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(page.getByText('Fatura do banco')).toBeVisible()
 
   await nav.getByRole('link', { name: /^Planejar/ }).click()
   await expect(page.getByRole('region', { name: 'Orçamento do mês' })).toBeVisible()

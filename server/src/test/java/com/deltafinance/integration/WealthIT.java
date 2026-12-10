@@ -216,13 +216,7 @@ class WealthIT extends PostgresTestBase {
     assertThat(conta).isNotNull();
     assertThat(conta.path("value").asString()).isEqualTo("1000.00");
 
-    // Operação obsoleta desde a F21: continua respondendo e o efeito no patrimônio é preservado.
-    alice
-        .put(
-            "/api/v1/accounts/" + bankId + "/reserved-balance-treatment",
-            Map.of("treatment", "SEPARATE_ASSET"))
-        .andExpect(status().isOk());
-
+    // R19 (033): a conexão nova já soma a reserva como ativo separado.
     JsonNode comReserva = overview(alice);
     assertThat(comReserva.path("grossAssets").asString()).isEqualTo("1300.00");
     JsonNode reserva = null;

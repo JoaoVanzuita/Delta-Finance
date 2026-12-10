@@ -127,14 +127,6 @@ public final class InvestmentReturnCalculator {
         from, to, rate, partial || months.size() != count(from, to) ? "PARTIAL" : "COMPLETE");
   }
 
-  /** {@code rate − reference}, em pontos percentuais, ou nulo quando falta um dos dois. */
-  public static BigDecimal difference(BigDecimal rate, BigDecimal reference) {
-    if (rate == null || reference == null) {
-      return null;
-    }
-    return rate.subtract(reference).setScale(RATE_SCALE, RoundingMode.HALF_EVEN);
-  }
-
   private static BigDecimal weightedBase(
       BigDecimal startValue, List<Flow> flows, LocalDate startDate, LocalDate endDate) {
     if (startDate == null || endDate == null) {

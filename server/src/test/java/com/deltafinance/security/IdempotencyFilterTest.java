@@ -41,7 +41,6 @@ class IdempotencyFilterTest {
   @Test
   void protegeSomenteAsEscritasDePrevisoes() {
     String occurrence = "/api/v1/recurring/occurrences/abc";
-    assertThat(IdempotencyFilter.isProtected("PUT", "/api/v1/recurring/settings")).isTrue();
     assertThat(IdempotencyFilter.isProtected("POST", "/api/v1/recurring/rules")).isTrue();
     assertThat(IdempotencyFilter.isProtected("PATCH", "/api/v1/recurring/rules/abc")).isTrue();
     assertThat(IdempotencyFilter.isProtected("POST", "/api/v1/recurring/rules/abc/lifecycle"))

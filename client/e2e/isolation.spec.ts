@@ -135,7 +135,7 @@ async function installApiStub(context: BrowserContext): Promise<ApiStub> {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ cards: [], totalOutstanding: '0.00' }),
+        body: JSON.stringify({ cards: [] }),
       })
       return
     }

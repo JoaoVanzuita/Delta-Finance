@@ -18,8 +18,6 @@ export type InvestmentHistoryPoint = components['schemas']['InvestmentHistoryPoi
 export type InvestmentClassSlice = components['schemas']['InvestmentClassSlice']
 export type InvestmentReturnSeries = components['schemas']['InvestmentReturnSeries']
 export type InvestmentReturnMonth = components['schemas']['InvestmentReturnMonth']
-export type InvestmentPreference = components['schemas']['InvestmentPreference']
-export type InvestmentPreferenceInput = components['schemas']['InvestmentPreferenceRequest']
 export type InvestmentPerimeterSuggestionList =
   components['schemas']['InvestmentPerimeterSuggestionList']
 export type InvestmentPerimeterSuggestion = components['schemas']['InvestmentPerimeterSuggestion']
@@ -67,8 +65,6 @@ export const investmentsApi = {
     const query = params.toString()
     return api.get<InvestmentReturnSeries>(`/investments/returns${query ? `?${query}` : ''}`)
   },
-  saveInvestmentPreference: (input: InvestmentPreferenceInput) =>
-    api.put<InvestmentPreference>('/investments/preferences', input),
   investmentPerimeterSuggestions: () =>
     api.get<InvestmentPerimeterSuggestionList>('/investments/perimeter-suggestions'),
 }

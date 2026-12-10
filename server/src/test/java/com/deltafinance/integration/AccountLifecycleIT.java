@@ -11,6 +11,7 @@ import com.deltafinance.support.PluggyStub.AccountFixture;
 import com.deltafinance.support.PluggyStub.TransactionFixture;
 import com.deltafinance.support.PostgresTestBase;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
@@ -270,15 +271,27 @@ class AccountLifecycleIT extends PostgresTestBase {
             "manualAmount", "100.00");
     alice.post("/api/v1/goals", goal).andExpect(status().isCreated());
 
-    alice
-        .put(
-            "/api/v1/investments/preferences",
-            Map.of("referenceLabel", "Cofrinho Alice", "referenceMonthlyRate", "0.80"))
-        .andExpect(status().isOk());
-    bob.put(
-            "/api/v1/investments/preferences",
-            Map.of("referenceLabel", "Cofrinho Bob", "referenceMonthlyRate", "0.50"))
-        .andExpect(status().isOk());
+    // A tabela de referência pessoal saiu do produto (033); as linhas legadas ainda são apagadas
+    // junto com a conta.
+    UUID bobId =
+        UUID.fromString(
+            json(bob.get("/api/v1/auth/me")
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+                .path("id")
+                .asString());
+    for (UUID owner : List.of(aliceId, bobId)) {
+      jdbcTemplate.update(
+          "insert into investment_preference (id, user_id, reference_label_enc,"
+              + " reference_monthly_rate_enc, version, created_at, updated_at)"
+              + " values (?, ?, ?, ?, 0, now(), now())",
+          UUID.randomUUID(),
+          owner,
+          new byte[] {1},
+          new byte[] {2});
+    }
 
     assertThat(count("manual_asset_liability")).isEqualTo(1);
     assertThat(count("financial_goal")).isEqualTo(1);

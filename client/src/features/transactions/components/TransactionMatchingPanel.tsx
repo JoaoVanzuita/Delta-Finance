@@ -64,7 +64,10 @@ export function TransactionMatchingPanel({
   })
   const manual = useMutation({
     mutationFn: (counterpart?: string) =>
-      reconciliationApi.decideManually(transaction.id, counterpart),
+      transactionsApi.setAnalysis(transaction.id, {
+        counts: false,
+        ownTransfer: counterpart ? { counterpartId: counterpart } : {},
+      }),
     onSuccess: refresh,
   })
 

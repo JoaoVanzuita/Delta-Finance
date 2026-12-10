@@ -94,13 +94,6 @@ function stubApi() {
       }
       return jsonResponse(currentReserved)
     }
-    if (url.includes('/accounts/acc-1/reserved-balance-treatment') && init.method === 'PUT') {
-      const body = JSON.parse(String(init.body)) as {
-        treatment: NonNullable<Account['reservedBalanceTreatment']>
-      }
-      currentAccount = { ...currentAccount, reservedBalanceTreatment: body.treatment }
-      return jsonResponse(currentAccount)
-    }
     if (url.includes('/accounts/acc-1/investment') && init.method === 'PUT') {
       const body = JSON.parse(String(init.body)) as { investmentAccount: boolean }
       currentAccount = { ...currentAccount, investmentAccount: body.investmentAccount }
@@ -260,7 +253,6 @@ describe('detalhe da conta com nome personalizado', () => {
       ...ACCOUNT,
       hasReservedBalance: true,
       reservedBalanceTotal: '9000.00',
-      reservedBalanceTreatment: 'SEPARATE_ASSET',
       reservedBalanceTreatmentSource: 'ACCOUNT',
     }
     const fetchMock = stubApi()
@@ -312,7 +304,6 @@ describe('detalhe da conta com nome personalizado', () => {
       ...ACCOUNT,
       hasReservedBalance: true,
       reservedBalanceTotal: undefined,
-      reservedBalanceTreatment: 'UNKNOWN',
     }
     stubApi()
     renderPage()

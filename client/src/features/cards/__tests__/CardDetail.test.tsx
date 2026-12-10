@@ -45,15 +45,14 @@ const CARD = {
   brand: 'VISA',
   level: 'PLATINUM',
   last4: '1234',
-  usedAmount: '100.00',
   usedAmountEstimated: false,
   creditLimitSource: 'PROVIDER',
   cycleSource: 'PROVIDER',
   lastSyncAt: '2026-12-03T12:00:00Z',
-  outstanding: '100.00',
-  invoicedOutstanding: '100.00',
-  providerDifference: '0.00',
   utilization: '2.00',
+  availableLimit: '4900.00',
+  invoiceSummary: { amount: '100.00', dueDate: '2026-12-15', status: 'OPEN' },
+  overdueAmount: null,
   unallocatedCount: 1,
   unallocatedPurchaseCount: 1,
   unallocatedCreditCount: 0,
@@ -187,7 +186,7 @@ describe('cartão e fatura em uma página', () => {
     expect(screen.getByText('Limite total')).toBeInTheDocument()
     expect(screen.getAllByText('Total').length).toBeGreaterThan(0)
     expect(screen.getByText(/Total de compras/)).toBeInTheDocument()
-    expect(screen.getAllByText('Saldo devedor').length).toBeGreaterThan(0)
+    expect(screen.getByText('Fatura do mês')).toBeInTheDocument()
     expect(screen.getAllByText(/15\/12\/2026/).length).toBeGreaterThan(0)
     // A compra conserva a data original de novembro.
     expect(screen.getByText(/20\/11\/2026/)).toBeInTheDocument()

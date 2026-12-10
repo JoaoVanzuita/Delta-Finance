@@ -317,9 +317,7 @@ async function installStub(page: Page, options: { configured?: boolean; withData
       return json({ items: options.withData ? [ACCOUNT] : [], hasMore: false })
     if (path === '/cards/overview') {
       return json({
-        totalOutstanding: '0.00',
         totalLimit: '0.00',
-        totalUsed: '0.00',
         nextDueDate: null,
         items: [],
       })

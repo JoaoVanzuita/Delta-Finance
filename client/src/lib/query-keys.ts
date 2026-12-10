@@ -72,7 +72,6 @@ export const queryKeys = {
   budgetLimits: (month: string) => ['budgets', 'limits', month] as const,
 
   recurring: ['recurring'] as const,
-  recurringSettings: ['recurring', 'settings'] as const,
   recurringRules: ['recurring', 'rules'] as const,
   recurringRuleHistory: (id: string) => ['recurring', 'history', id] as const,
   recurringAgenda: (filters: unknown) => ['recurring', 'agenda', filters] as const,
@@ -92,6 +91,7 @@ export const queryKeys = {
   investmentOverview: ['investments', 'overview'] as const,
   investmentHoldings: (status?: string, assetClass?: string) =>
     ['investments', 'holdings', status ?? '', assetClass ?? ''] as const,
+  investmentSources: ['investments', 'sources'] as const,
   investmentIncome: ['investments', 'income'] as const,
   investmentIncomeWindow: (from: string, to: string) =>
     ['investments', 'income', from, to] as const,

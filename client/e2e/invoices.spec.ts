@@ -152,9 +152,7 @@ async function installStub(page: Page): Promise<State> {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          totalOutstanding: '100.00',
           totalLimit: '5000.00',
-          totalUsed: '0.00',
           nextDueDate: '2026-11-15',
           items: [
             {
@@ -172,13 +170,9 @@ async function installStub(page: Page): Promise<State> {
               brand: 'VISA',
               level: 'PLATINUM',
               last4: '1234',
-              usedAmount: '0.00',
               usedAmountEstimated: false,
               creditLimitSource: 'PROVIDER',
               cycleSource: 'PROVIDER',
-              outstanding: '100.00',
-              invoicedOutstanding: '100.00',
-              providerDifference: '0.00',
               utilization: '0.00',
               unallocatedCount: 0,
               unallocatedPurchaseCount: 0,
@@ -777,17 +771,14 @@ test('recupera a mesma intenção após o servidor gravar e perder a resposta', 
   expect(payments).toHaveLength(2)
 })
 
-test('mostra a divergência da Bill sem conciliação e preserva a quitação', async ({ page }) => {
+test('mostra o total do banco sem conciliação e preserva a quitação', async ({ page }) => {
   await installStub(page)
   await page.goto('/invoices/invoice-paid')
   await page.waitForLoadState('networkidle')
 
-  // O total exibido é o do banco; a diferença com as compras conhecidas é um aviso.
+  // O total exibido é o do banco; a divergência não aparece na tela (vai para o log do servidor).
   await expect(page.getByText('R$ 320,00').first()).toBeVisible()
-  await expect(page.getByText('Divergente')).toBeVisible()
-  await expect(page.getByText('Soma das compras difere do banco')).toBeVisible()
-  await expect(page.getByText('Total do banco', { exact: true })).toBeVisible()
-  await expect(page.getByText('Compras conhecidas', { exact: true })).toBeVisible()
+  await expect(page.getByText('Divergente')).toHaveCount(0)
   // A conciliação manual não existe mais nesta fatura.
   await expect(page.getByRole('button', { name: 'Conciliar fatura' })).toHaveCount(0)
   // Fatura do banco não oferece item nem pagamento manual.
@@ -797,7 +788,6 @@ test('mostra a divergência da Bill sem conciliação e preserva a quitação', 
 
   await page.reload()
   await page.waitForLoadState('networkidle')
-  await expect(page.getByText('Divergente')).toBeVisible()
   await expect(page.getByText('Paga', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('R$ 320,00').first()).toBeVisible()
 })
@@ -940,9 +930,8 @@ test('distingue Bill ausente de falha de sincronização e recupera a evidência
   connectionStatus = 'ACTIVE'
   state.paidInvoice = { ...state.paidInvoice, providerBill: knownBill }
   await page.getByRole('button', { name: 'Tentar novamente' }).click()
-  await expect(page.getByRole('heading', { name: 'Fatura do banco' })).toBeVisible()
-  await expect(page.getByText('Divergente')).toBeVisible()
-  await expect(page.getByText('Soma das compras difere do banco')).toBeVisible()
+  await expect(page.getByText('Fatura do banco indisponível')).toBeHidden()
+  await expect(page.getByText('Paga', { exact: true }).first()).toBeVisible()
 })
 
 test('preserva a fatura do banco anterior quando a consulta oficial seguinte falha', async ({
@@ -980,16 +969,13 @@ test('preserva a fatura do banco anterior quando a consulta oficial seguinte fal
   await page.waitForLoadState('networkidle')
   await expect(page.getByText('Última consulta oficial falhou')).toBeVisible()
   await expect(page.getByText(/fatura do banco importada em/)).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Fatura do banco' })).toBeVisible()
   await expect(page.getByText('Paga', { exact: true }).first()).toBeVisible()
-  await expect(page.getByText('Soma das compras difere do banco')).toBeVisible()
   await expect(page.getByText(/Restante/).first()).toBeVisible()
 
   connectionStatus = 'SYNCED'
   cardBillImportStatus = 'IMPORTED'
   await page.getByRole('button', { name: 'Tentar novamente' }).click()
   await expect(page.getByText('Última consulta oficial falhou')).toBeHidden()
-  await expect(page.getByRole('heading', { name: 'Fatura do banco' })).toBeVisible()
   await expect(page.getByText('Paga', { exact: true }).first()).toBeVisible()
 })
 
@@ -1034,7 +1020,7 @@ test('distingue a primeira leitura oficial falha da Bill ausente com conexão sa
   cardBillImportStatus = 'IMPORTED'
   await page.getByRole('button', { name: 'Tentar novamente' }).click()
   await expect(page.getByText('Última consulta oficial falhou')).toBeHidden()
-  await expect(page.getByText(/Fatura do banco ainda não informada/)).toBeVisible()
+  await expect(page.getByText(/Fatura do banco ainda não informada/)).toHaveCount(0)
 })
 
 test('trata Bill ausente com conexão saudável como ausência legítima', async ({ page }) => {
@@ -1065,7 +1051,8 @@ test('trata Bill ausente com conexão saudável como ausência legítima', async
 
   await page.goto('/invoices/invoice-paid')
   await page.waitForLoadState('networkidle')
-  await expect(page.getByText(/Fatura do banco ainda não informada/)).toBeVisible()
+  // Sem Bill e com conexão saudável não há aviso: ausência legítima não pede nada do titular.
+  await expect(page.getByText(/Fatura do banco ainda não informada/)).toHaveCount(0)
   await expect(page.getByText('Fatura do banco indisponível')).toHaveCount(0)
 })
 

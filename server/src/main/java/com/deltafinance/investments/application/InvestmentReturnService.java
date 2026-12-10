@@ -6,7 +6,6 @@ import com.deltafinance.shared.errors.ValidationException;
 import com.deltafinance.shared.money.Money;
 import com.deltafinance.shared.time.Clock;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
@@ -57,7 +56,6 @@ public class InvestmentReturnService {
   private final InvestmentFlowService flowService;
   private final InvestmentIncomeAggregationService incomeAggregation;
   private final InvestmentQueryService queryService;
-  private final InvestmentPreferenceService preferenceService;
   private final Clock clock;
 
   public InvestmentReturnService(
@@ -65,13 +63,11 @@ public class InvestmentReturnService {
       InvestmentFlowService flowService,
       InvestmentIncomeAggregationService incomeAggregation,
       InvestmentQueryService queryService,
-      InvestmentPreferenceService preferenceService,
       Clock clock) {
     this.snapshotReader = snapshotReader;
     this.flowService = flowService;
     this.incomeAggregation = incomeAggregation;
     this.queryService = queryService;
-    this.preferenceService = preferenceService;
     this.clock = clock;
   }
 
@@ -126,12 +122,6 @@ public class InvestmentReturnService {
     }
     InvestmentFlowService.FlowSet flowSet = flowService.assetFlows(userId, searchStart, searchEnd);
     ResolvedIncomeLedger ledger = incomeAggregation.ledger(userId);
-    InvestmentPreferenceService.InvestmentPreferenceView preference =
-        preferenceService.find(userId).orElse(null);
-    BigDecimal reference =
-        preference == null || preference.referenceMonthlyRate() == null
-            ? null
-            : new BigDecimal(preference.referenceMonthlyRate());
 
     YearMonth effectiveFrom =
         requestedFrom == null
@@ -148,7 +138,7 @@ public class InvestmentReturnService {
     }
     InvestmentReturnCalculator.Accumulated accumulated =
         InvestmentReturnCalculator.accumulated(results, effectiveFrom, requestedTo);
-    return view(effectiveFrom, requestedTo, filter, preference, results, accumulated);
+    return view(effectiveFrom, requestedTo, filter, results, accumulated);
   }
 
   private InvestmentReturnCalculator.MonthResult month(
@@ -504,22 +494,12 @@ public class InvestmentReturnService {
       YearMonth effectiveFrom,
       YearMonth to,
       String filter,
-      InvestmentPreferenceService.InvestmentPreferenceView preference,
       List<InvestmentReturnCalculator.MonthResult> results,
       InvestmentReturnCalculator.Accumulated accumulated) {
-    InvestmentReturnView.Preference preferenceView =
-        preference == null
-            ? null
-            : new InvestmentReturnView.Preference(
-                preference.referenceLabel(), preference.referenceMonthlyRate());
-    BigDecimal reference =
-        preference == null ? null : new BigDecimal(preference.referenceMonthlyRate());
     List<InvestmentReturnView.Month> months =
         results.stream()
             .map(
                 result -> {
-                  BigDecimal difference =
-                      InvestmentReturnCalculator.difference(result.rate(), reference);
                   return new InvestmentReturnView.Month(
                       result.month().toString(),
                       result.startDate(),
@@ -532,10 +512,6 @@ public class InvestmentReturnService {
                       result.appreciation() == null ? null : Money.plain(result.appreciation()),
                       result.gain() == null ? null : Money.plain(result.gain()),
                       result.rate() == null ? null : result.rate().toPlainString(),
-                      reference == null
-                          ? null
-                          : reference.setScale(6, RoundingMode.HALF_EVEN).toPlainString(),
-                      difference == null ? null : difference.toPlainString(),
                       result.quality(),
                       List.copyOf(result.reasons()));
                 })
@@ -547,13 +523,7 @@ public class InvestmentReturnService {
             accumulated.rate() == null ? null : accumulated.rate().toPlainString(),
             accumulated.quality());
     return new InvestmentReturnView(
-        effectiveFrom.toString(),
-        to.toString(),
-        filter,
-        BRL,
-        preferenceView,
-        months,
-        accumulatedView);
+        effectiveFrom.toString(), to.toString(), filter, BRL, months, accumulatedView);
   }
 
   private static YearMonth month(String value, String field) {

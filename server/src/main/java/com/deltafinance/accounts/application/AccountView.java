@@ -1,5 +1,6 @@
 package com.deltafinance.accounts.application;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -16,7 +17,8 @@ public record AccountView(
     boolean investmentAccount,
     boolean hasReservedBalance,
     String reservedBalanceTotal,
-    String reservedBalanceTreatment,
+    /** Lido só pelo patrimônio; fora do contrato público (035). */
+    @JsonIgnore String reservedBalanceTreatment,
     String reservedBalanceTreatmentSource,
     String currency,
     String currentBalance,

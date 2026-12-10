@@ -77,7 +77,6 @@ public class IdempotencyFilter extends OncePerRequestFilter {
           new ProtectedOperation("POST", "^/api/v1/categorization-rules/[^/]+/preview$"),
           new ProtectedOperation("POST", "^/api/v1/categorization-rules/[^/]+/revert$"),
           // F07: só os comandos. A prévia é leitura e fica fora do replay.
-          new ProtectedOperation("PUT", "^/api/v1/recurring/settings$"),
           new ProtectedOperation("POST", "^/api/v1/recurring/rules$"),
           new ProtectedOperation("PATCH", "^/api/v1/recurring/rules/[^/]+$"),
           new ProtectedOperation("POST", "^/api/v1/recurring/rules/[^/]+/lifecycle$"),

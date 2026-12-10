@@ -604,7 +604,7 @@ class CategorizationBatchIT extends PostgresTestBase {
     String second = createTransaction("Fora Dois", "20.00", "2026-10-02");
     String already = createTransaction("Fora Três", "30.00", "2026-10-03");
     alice
-        .patch("/api/v1/transactions/" + already, Map.of("excludedFromAnalysis", true))
+        .put("/api/v1/transactions/" + already + "/analysis", Map.of("counts", false))
         .andExpect(status().isOk());
 
     Map<String, Object> previewRequest = new LinkedHashMap<>();
@@ -628,7 +628,7 @@ class CategorizationBatchIT extends PostgresTestBase {
 
     // Edição posterior: o undo preserva a escolha e informa o item pulado.
     alice
-        .patch("/api/v1/transactions/" + second, Map.of("excludedFromAnalysis", false))
+        .put("/api/v1/transactions/" + second + "/analysis", Map.of("counts", true))
         .andExpect(status().isOk());
     JsonNode undone = undo(preview.path("id").asString());
     assertThat(undone.path("status").asString()).isEqualTo("PARTIAL_REVERTED");

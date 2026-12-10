@@ -3,7 +3,6 @@ package com.deltafinance.investments.api;
 import com.deltafinance.investments.application.InvestmentCommandService;
 import com.deltafinance.investments.application.InvestmentIncomeEntryView;
 import com.deltafinance.investments.application.InvestmentIncomeService;
-import com.deltafinance.investments.application.InvestmentPreferenceService;
 import com.deltafinance.security.AuthenticatedUser;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -12,7 +11,6 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -25,17 +23,14 @@ public class InvestmentCommandController {
 
   private final InvestmentIncomeService incomeService;
   private final InvestmentCommandService commandService;
-  private final InvestmentPreferenceService preferenceService;
   private final AuthenticatedUser authenticatedUser;
 
   public InvestmentCommandController(
       InvestmentIncomeService incomeService,
       InvestmentCommandService commandService,
-      InvestmentPreferenceService preferenceService,
       AuthenticatedUser authenticatedUser) {
     this.incomeService = incomeService;
     this.commandService = commandService;
-    this.preferenceService = preferenceService;
     this.authenticatedUser = authenticatedUser;
   }
 
@@ -70,11 +65,5 @@ public class InvestmentCommandController {
   public void updateAssetClass(
       @PathVariable UUID id, @RequestBody InvestmentAssetClassRequest request) {
     commandService.updateAssetClass(authenticatedUser.requireId(), id, request.assetClass());
-  }
-
-  @PutMapping("/preferences")
-  public InvestmentPreferenceService.InvestmentPreferenceView updatePreference(
-      @RequestBody InvestmentPreferenceRequest request) {
-    return preferenceService.put(authenticatedUser.requireId(), request);
   }
 }

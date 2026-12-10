@@ -232,7 +232,6 @@ const RETURNS = {
   to: '2026-10',
   assetClass: null,
   currency: 'BRL',
-  preference: null,
   months: [
     {
       month: '2026-09',
@@ -246,8 +245,6 @@ const RETURNS = {
       appreciation: '0.00',
       gain: '400.00',
       rate: '0.800000',
-      reference: null,
-      differencePp: null,
       quality: 'COMPLETE',
       reasons: [],
     },
@@ -263,8 +260,6 @@ const RETURNS = {
       appreciation: '0.00',
       gain: '400.00',
       rate: '0.800000',
-      reference: null,
-      differencePp: null,
       quality: 'PARTIAL',
       reasons: ['PARTIAL_PERIOD', 'FOREIGN_CURRENCY'],
     },
@@ -389,23 +384,10 @@ async function installStub(page: Page, overrides: Overrides = {}): Promise<void>
   let manualIncomes: Array<Record<string, unknown>> = baseItems.filter(
     (item) => item.source === 'MANUAL',
   )
-  let preference: { referenceLabel: string; referenceMonthlyRate: string } | null = null
   let perimeterConfirmed = false
 
   function currentReturns() {
-    const reference = preference?.referenceMonthlyRate ?? null
-    return {
-      ...RETURNS,
-      preference,
-      months: RETURNS.months.map((month) => ({
-        ...month,
-        reference,
-        differencePp:
-          reference == null || month.rate == null
-            ? null
-            : (Number(month.rate) - Number(reference)).toFixed(6),
-      })),
-    }
+    return RETURNS
   }
 
   function currentIncome() {
@@ -482,18 +464,6 @@ async function installStub(page: Page, overrides: Overrides = {}): Promise<void>
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(currentReturns()),
-      })
-    }
-    if (path === '/investments/preferences' && method === 'PUT') {
-      const body = request.postDataJSON() as Record<string, string>
-      const label = String(body.referenceLabel ?? '').trim()
-      const rate = Number(String(body.referenceMonthlyRate ?? '').replace(',', '.'))
-      if (!label || Number.isNaN(rate)) return route.fulfill({ status: 422, body: '{}' })
-      preference = { referenceLabel: label, referenceMonthlyRate: rate.toFixed(6) }
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(preference),
       })
     }
     if (path === '/investments/perimeter-suggestions') {

@@ -3,18 +3,14 @@ package com.deltafinance.investments.application;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Série mensal de rendimento da carteira com referência pessoal opcional. */
+/** Série mensal de rendimento da carteira. */
 public record InvestmentReturnView(
     String from,
     String to,
     String assetClass,
     String currency,
-    Preference preference,
     List<Month> months,
     Accumulated accumulated) {
-
-  /** Referência vigente aplicada a todos os meses apresentados. */
-  public record Preference(String referenceLabel, String referenceMonthlyRate) {}
 
   /** Linha mensal; campos nulos são valores indisponíveis, nunca zero presumido. */
   public record Month(
@@ -29,8 +25,6 @@ public record InvestmentReturnView(
       String appreciation,
       String gain,
       String rate,
-      String reference,
-      String differencePp,
       String quality,
       List<String> reasons) {}
 

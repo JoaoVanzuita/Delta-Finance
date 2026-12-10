@@ -10,7 +10,6 @@ import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -43,13 +42,6 @@ public class InternalMatchController {
         page.items().stream().toList(), page.nextCursor(), page.hasMore());
   }
 
-  @PostMapping
-  public InternalMatchDecisionService.ManualDecisionOutcome decideManually(
-      @RequestBody ManualMatchRequest request) {
-    return decisionService.decideManually(
-        authenticatedUser.requireId(), request.transactionId(), request.counterpartTransactionId());
-  }
-
   @PostMapping("/{id}/confirm")
   public InternalMatchView confirm(@PathVariable UUID id) {
     return decisionService.confirm(authenticatedUser.requireId(), id);
@@ -64,8 +56,6 @@ public class InternalMatchController {
   public InternalMatchView undo(@PathVariable UUID id) {
     return decisionService.undo(authenticatedUser.requireId(), id);
   }
-
-  public record ManualMatchRequest(UUID transactionId, UUID counterpartTransactionId) {}
 
   public record InternalMatchPageResponse(
       List<InternalMatchView> items, String nextCursor, boolean hasMore) {}

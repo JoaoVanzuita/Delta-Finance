@@ -55,27 +55,30 @@ class ContractSurfaceIT extends PostgresTestBase {
         .noneMatch(name -> name.toLowerCase(java.util.Locale.ROOT).contains("refresh"));
   }
 
-  /**
-   * As quatro operações que perderam o último consumidor na F21 continuam no contrato e
-   * respondendo, apenas marcadas como obsoletas até a limpeza técnica.
-   */
+  /** A limpeza (035) remove as operações obsoletas: nenhuma fica marcada nem exposta. */
   @Test
-  void operacoesObsoletasContinuamNoContratoMarcadasComoObsoletas() throws Exception {
+  void contratoNaoTemOperacaoObsoleta() throws Exception {
     Map<String, Object> paths = contractPaths();
-    assertObsolete(paths, "post", "/invoices/{id}/reconcile-provider");
-    assertObsolete(paths, "put", "/accounts/{id}/reserved-balance-treatment");
-    assertObsolete(paths, "get", "/budgets/months/{month}/entries");
-    assertObsolete(paths, "get", "/investments/contributions");
-  }
-
-  private static void assertObsolete(Map<String, Object> paths, String method, String path) {
-    Map<String, Object> item = map(paths.get(path));
-    assertThat(item)
-        .as("operação ausente do contrato: " + method.toUpperCase() + " " + path)
-        .containsKey(method);
-    assertThat(map(item.get(method)).get("deprecated"))
-        .as("operação sem deprecated: " + method.toUpperCase() + " " + path)
-        .isEqualTo(Boolean.TRUE);
+    for (String path :
+        List.of(
+            "/invoices/{id}/reconcile-provider",
+            "/accounts/{id}/reserved-balance-treatment",
+            "/budgets/months/{month}/entries",
+            "/investments/contributions",
+            "/investments/preferences",
+            "/recurring/settings")) {
+      assertThat(paths).as("rota obsoleta ainda no contrato: " + path).doesNotContainKey(path);
+    }
+    assertThat(map(paths.get("/internal-matches"))).doesNotContainKey("post");
+    for (Map.Entry<String, Object> entry : paths.entrySet()) {
+      for (Object operation : map(entry.getValue()).values()) {
+        if (operation instanceof Map<?, ?> details) {
+          assertThat(details.get("deprecated"))
+              .as("operação deprecated em " + entry.getKey())
+              .isNotEqualTo(Boolean.TRUE);
+        }
+      }
+    }
   }
 
   private static Map<String, Object> contractPaths() throws IOException {

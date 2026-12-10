@@ -10,7 +10,6 @@ export type ReservedBalanceAmount = components['schemas']['ReservedBalanceAmount
 export type ReservedBalanceList = components['schemas']['ReservedBalanceList']
 export type ReservedBalanceHistory = components['schemas']['ReservedBalanceHistory']
 export type ReservedBalanceHistoryPoint = ReservedBalanceHistory['items'][number]
-export type ReservedBalanceTreatment = NonNullable<Account['reservedBalanceTreatment']>
 export type ManualAccountInput = components['schemas']['ManualAccountRequest']
 export type AccountUpdateInput = components['schemas']['AccountUpdateRequest']
 

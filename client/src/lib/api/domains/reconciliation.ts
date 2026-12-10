@@ -44,9 +44,4 @@ export const reconciliationApi = {
   confirmMatch: (id: string) => api.post<InternalMatch>(`/internal-matches/${id}/confirm`),
   rejectMatch: (id: string) => api.post<InternalMatch>(`/internal-matches/${id}/reject`),
   undoMatch: (id: string) => api.post<InternalMatch>(`/internal-matches/${id}/undo`),
-  decideManually: (transactionId: string, counterpartTransactionId?: string) =>
-    api.post<components['schemas']['ManualMatchOutcome']>('/internal-matches', {
-      transactionId,
-      ...(counterpartTransactionId ? { counterpartTransactionId } : {}),
-    }),
 }

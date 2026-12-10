@@ -39,7 +39,6 @@ export function createRecurringMock(today = () => new Date().toISOString().slice
   const matches = new Map<string, string>()
   const ignored = new Set<string>()
   const history: Entry[] = []
-  let horizon = { horizonDays: 90, version: 0 }
   let rule = {
     version: 1,
     state: 'ACTIVE' as 'ACTIVE' | 'PAUSED' | 'ENDED',
@@ -186,7 +185,6 @@ export function createRecurringMock(today = () => new Date().toISOString().slice
     const path = url.pathname.replace('/api/v1', '')
     if (!path.startsWith('/recurring')) return null
     const input = (body ?? {}) as {
-      readonly horizonDays: number
       readonly name: string
       readonly amount: string | null
       readonly action: string
@@ -194,12 +192,6 @@ export function createRecurringMock(today = () => new Date().toISOString().slice
       readonly transactionId: string
     }
 
-    if (path === '/recurring/settings') {
-      if (method === 'PUT') {
-        horizon = { horizonDays: input.horizonDays, version: horizon.version + 1 }
-      }
-      return ok({ ...horizon, today: today(), endsOn: today() })
-    }
     if (path === '/recurring/rules') {
       if (method === 'POST') {
         created = true
@@ -240,7 +232,7 @@ export function createRecurringMock(today = () => new Date().toISOString().slice
     if (path === '/recurring/occurrences') {
       const occurrence = forMonth((url.searchParams.get('from') as string).slice(0, 7))
       const end = new Date(`${today()}T00:00:00Z`)
-      end.setUTCDate(end.getUTCDate() + horizon.horizonDays - 1)
+      end.setUTCDate(end.getUTCDate() + 90 - 1)
       const visible = occurrence && occurrence.expectedOn <= end.toISOString().slice(0, 10)
       return ok({
         items: visible ? [view(occurrence)] : [],

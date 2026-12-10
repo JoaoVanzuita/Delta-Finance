@@ -225,85 +225,6 @@ function budgetMonth(month = '2026-10') {
   }
 }
 
-function budgetEntries(url: URL) {
-  if (url.searchParams.get('view') === 'EXCLUSIONS') {
-    return {
-      items: [
-        {
-          lineId: 'budget-excl-pending',
-          sourceType: 'TRANSACTION',
-          sourceId: 'tx-budget-pending',
-          transactionId: 'tx-budget-pending',
-          occurredOn: '2026-10-20',
-          description: 'Compra pendente',
-          origin: 'MANUAL',
-          originalAmount: '-15.00',
-          originalCurrency: 'BRL',
-          reasonCode: 'PENDING_PURCHASE',
-        },
-        {
-          lineId: 'budget-excl-usd',
-          sourceType: 'TRANSACTION',
-          sourceId: 'tx-budget-usd',
-          transactionId: 'tx-budget-usd',
-          occurredOn: '2026-10-21',
-          description: 'Compra em dólar',
-          origin: 'IMPORTED',
-          originalAmount: '-10.00',
-          originalCurrency: 'USD',
-          reasonCode: 'FOREIGN_CURRENCY',
-        },
-      ],
-      hasMore: false,
-    }
-  }
-  return {
-    items: [
-      {
-        lineId: 'budget-line-1',
-        sourceType: 'TRANSACTION',
-        sourceId: 'tx-aluguel',
-        transactionId: 'tx-aluguel',
-        occurredOn: '2026-10-06',
-        description: 'Aluguel',
-        origin: 'IMPORTED',
-        originalAmount: '-2500.00',
-        originalCurrency: 'BRL',
-        contribution: '2500.00',
-      },
-      {
-        lineId: 'budget-line-2',
-        sourceType: 'TRANSACTION',
-        sourceId: 'tx-food',
-        transactionId: 'tx-food',
-        occurredOn: '2026-10-12',
-        description: 'Jantar fora',
-        origin: 'MANUAL',
-        originalAmount: '-880.50',
-        originalCurrency: 'BRL',
-        contribution: '880.50',
-      },
-      {
-        lineId: 'budget-line-3',
-        sourceType: 'TRANSACTION',
-        sourceId: 'tx-refund',
-        transactionId: 'tx-refund',
-        occurredOn: '2026-10-18',
-        description: 'Estorno restaurante',
-        origin: 'MANUAL',
-        originalAmount: '80.00',
-        originalCurrency: 'BRL',
-        contribution: '-80.00',
-        purchaseId: 'tx-food',
-        received: '80.00',
-        appliedToMonth: '80.00',
-        unappliedAmount: '0.00',
-      },
-    ],
-    hasMore: false,
-  }
-}
-
 /** Resumo do dashboard coerente com as contas/cartões do banco de teste. */
 function dashboardSummary(db: Db) {
   const empty = db.accounts.length === 0
@@ -355,7 +276,7 @@ function dashboardSummary(db: Db) {
     pendingExpenses,
     pendingInternalMatches: db.internalMatches.length,
     lastSuccessfulSyncAt: empty ? null : '2026-10-27T09:30:00Z',
-    cardOutstandingBalance: cardOverview(db).totalOutstanding,
+    cardOutstandingBalance: cardOutstanding(db),
     investmentContributions: emptyPeriod ? '0.00' : '3000.00',
     investmentWithdrawals: emptyPeriod ? '0.00' : '500.00',
     netInvestmentContributions: emptyPeriod ? '0.00' : '2500.00',
@@ -396,17 +317,24 @@ function dashboardSummary(db: Db) {
   }
 }
 
+function cardOutstanding(db: Db): string {
+  return db.cardOverviewItems.reduce((sum, item) => sum + Number(item.outstanding), 0).toFixed(2)
+}
+
 function cardOverview(db: Db) {
   const items = db.cardOverviewItems
   return {
-    totalOutstanding: items.reduce((sum, item) => sum + Number(item.outstanding), 0).toFixed(2),
     totalLimit: items.reduce((sum, item) => sum + Number(item.creditLimit ?? 0), 0).toFixed(2),
-    totalUsed: items.reduce((sum, item) => sum + Number(item.usedAmount), 0).toFixed(2),
     nextDueDate: items.find((item) => item.nextDueDate)?.nextDueDate ?? null,
-    items: items.map((item) => ({
+    items: items.map(({ outstanding, usedAmount: _usedAmount, ...item }) => ({
       ...item,
       usedAmountEstimated: item.availableCreditLimit == null,
       lastSyncAt: '2026-10-27T09:30:00Z',
+      invoiceSummary: item.nextDueDate
+        ? { amount: outstanding, dueDate: item.nextDueDate, status: 'OPEN' }
+        : null,
+      availableLimit: item.availableCreditLimit ?? null,
+      overdueAmount: null,
     })),
   }
 }
@@ -428,8 +356,6 @@ function investmentReturns() {
     appreciation: '0.00',
     gain: '400.00',
     rate: '0.800000',
-    reference: null,
-    differencePp: null,
     quality: 'COMPLETE',
     reasons: [],
   }))
@@ -438,7 +364,6 @@ function investmentReturns() {
     to: '2026-12',
     assetClass: null,
     currency: 'BRL',
-    preference: null,
     months,
     accumulated: { from: '2026-11', to: '2026-12', rate: '1.600000', quality: 'COMPLETE' },
   }
@@ -579,123 +504,6 @@ function wealthOverview(db: Db) {
     completeness: 'PARTIAL',
     hasData: true,
     items,
-  }
-}
-
-function investmentContribution() {
-  return {
-    from: '2026-09-01',
-    to: '2026-11-01',
-    currency: 'BRL',
-    contributions: '3000.00',
-    withdrawals: '500.00',
-    netContributions: '2500.00',
-    applied: '2800.00',
-    redeemed: '0.00',
-    income: '12.50',
-    fees: '15.00',
-    idleCash: '185.00',
-    portfolioValue: '1500.00',
-    cashBalance: '5432.10',
-    settlementDebits: '2815.00',
-    result: '600.00',
-    resultPercentage: '6.67',
-    cumulativeContributions: '9000.00',
-    cumulativeWithdrawals: '1000.00',
-    feeSource: 'DERIVED',
-    reconciliationDifference: '0.00',
-    contributionCount: 3,
-    withdrawalCount: 1,
-    applicationCount: 2,
-    positionCount: 2,
-    months: [
-      {
-        month: '2026-11',
-        contributions: '1000.00',
-        withdrawals: '0.00',
-        netContributions: '1000.00',
-        applied: '1000.00',
-        redeemed: '0.00',
-        income: '0.00',
-        fees: '5.00',
-        idleCash: '0.00',
-      },
-      {
-        month: '2026-10',
-        contributions: '1000.00',
-        withdrawals: '500.00',
-        netContributions: '500.00',
-        applied: '1000.00',
-        redeemed: '0.00',
-        income: '12.50',
-        fees: '5.00',
-        idleCash: '185.00',
-      },
-      {
-        month: '2026-09',
-        contributions: '1000.00',
-        withdrawals: '0.00',
-        netContributions: '1000.00',
-        applied: '800.00',
-        redeemed: '0.00',
-        income: '0.00',
-        fees: '5.00',
-        idleCash: '0.00',
-      },
-    ],
-    flows: [
-      {
-        date: '2026-10-05',
-        kind: 'CONTRIBUTION',
-        amount: '1000.00',
-        description: 'Transferência para corretora',
-        accountId: 'acc-bank',
-        connectionId: 'connection-1',
-        transactionId: 'tx-transfer-out',
-        investmentId: null,
-        investmentName: null,
-        investmentCode: null,
-        source: 'BANK',
-        status: 'CONFIRMED',
-      },
-      {
-        date: '2026-10-08',
-        kind: 'APPLICATION',
-        amount: '-1000.00',
-        description: 'Compra de FII Alfa',
-        accountId: null,
-        connectionId: 'connection-1',
-        transactionId: null,
-        investmentId: 'holding-1',
-        investmentName: 'FII Alfa',
-        investmentCode: 'AAAA11',
-        source: 'PROVIDER',
-        status: 'PROVIDER',
-      },
-      {
-        date: '2026-10-20',
-        kind: 'WITHDRAWAL',
-        amount: '-500.00',
-        description: 'Resgate para conta corrente',
-        accountId: 'acc-bank',
-        connectionId: 'connection-1',
-        transactionId: 'tx-transfer-in',
-        investmentId: null,
-        investmentName: null,
-        investmentCode: null,
-        source: 'BANK',
-        status: 'CONFIRMED',
-      },
-    ],
-    sources: [
-      {
-        connectionId: 'connection-1',
-        name: 'Banco Alfa',
-        accountCount: 2,
-        positionCount: 2,
-        perimeterSource: 'ACCOUNT_FLAG',
-      },
-    ],
   }
 }
 
@@ -844,21 +652,6 @@ export async function installMockApi(
       const accountId = path.split('/')[2]
       const items = db.reservedBalances.filter((item) => item.accountId === accountId)
       return json(route, 200, { items })
-    }
-    if (
-      path.startsWith('/accounts/') &&
-      path.endsWith('/reserved-balance-treatment') &&
-      method === 'PUT'
-    ) {
-      const accountId = path.split('/')[2]
-      const account = db.accounts.find((item) => item.id === accountId)
-      return account
-        ? json(route, 200, {
-            ...account,
-            reservedBalanceTreatment: 'SEPARATE_ASSET',
-            reservedBalanceTreatmentSource: 'ACCOUNT',
-          })
-        : notFound(route)
     }
     if (path.startsWith('/accounts/') && path.endsWith('/investment') && method === 'PUT') {
       const accountId = path.split('/')[2]
@@ -1277,13 +1070,6 @@ export async function installMockApi(
         outstanding: same ? '200.00' : '100.00',
       })
     }
-    if (
-      path.startsWith('/invoices/') &&
-      path.endsWith('/reconcile-provider') &&
-      method === 'POST'
-    ) {
-      return json(route, 200, db.invoices[0])
-    }
 
     // Integração e conexões.
     if (path === '/integrations/pluggy' && method === 'GET') {
@@ -1398,9 +1184,6 @@ export async function installMockApi(
     // Investimentos.
     if (path === '/investments/history') {
       return json(route, 200, investmentHistory(db))
-    }
-    if (path === '/investments/contributions') {
-      return json(route, 200, investmentContribution())
     }
     if (path === '/investments/returns' && method === 'GET') {
       return json(route, 200, investmentReturns())
@@ -1535,9 +1318,6 @@ export async function installMockApi(
         currency: data.currency,
         items: [data.general, ...data.categories.filter((item) => item.limit)],
       })
-    }
-    if (/^\/budgets\/months\/\d{4}-\d{2}\/entries$/.test(path)) {
-      return json(route, 200, budgetEntries(url))
     }
 
     // Dashboard e relatórios.
