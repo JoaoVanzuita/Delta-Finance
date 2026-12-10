@@ -1781,7 +1781,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Define ou edita o limite do mês inteiro */
+        /**
+         * Define ou edita o limite do mês inteiro
+         * @description Responde 409 BUDGET_GENERAL_DERIVED quando há limite por categoria: o geral é a soma das categorias (R16).
+         */
         put: operations["putGeneralBudgetLimit"];
         post?: never;
         /** Remove o limite do mês inteiro */
@@ -1840,10 +1843,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Horizonte de previsão do titular */
+        /**
+         * Janela da agenda (fixa até o fim do próximo mês)
+         * @deprecated
+         */
         get: operations["getRecurringSettings"];
         /**
-         * Altera os dias de previsão
+         * Altera os dias de previsão (obsoleto; ignorado, o horizonte é fixo)
+         * @deprecated
          * @description Repetição com a mesma Idempotency-Key devolve o aceite original; após descarte do extrato responde 409 RECURRING_RECEIPT_REVOKED sem corpo financeiro.
          */
         put: operations["putRecurringSettings"];
@@ -2207,8 +2214,19 @@ export interface components {
             /** Format: uuid */
             ruleId: string;
             name: string;
-            /** @enum {string} */
+            /**
+             * @deprecated
+             * @description Use status e skipped; sai na 035.
+             * @enum {string}
+             */
             state: "UPCOMING" | "DUE" | "OVERDUE" | "MATCHED" | "SKIPPED";
+            /**
+             * @description Paga, a vencer ou atrasada; nulo quando a conta foi marcada como "não pagar este mês".
+             * @enum {string|null}
+             */
+            status: "PAID" | "DUE" | "OVERDUE" | null;
+            /** @description Conta marcada como "não pagar este mês" (antigo SKIPPED). */
+            skipped: boolean;
             /** Format: date */
             expectedOn: string;
             /** @enum {string} */
@@ -4598,7 +4616,15 @@ export interface components {
             /** @description Quantia informada; aplica-se apenas a fonte MANUAL. */
             manualAmount?: string | null;
             /** @enum {string} */
-            status: "ACTIVE" | "ACHIEVED" | "PAUSED" | "ARCHIVED" | "OVERDUE" | "CHANGED";
+            status: "ACTIVE" | "DONE" | "ARCHIVED";
+            /** @description Prazo vencido sem a meta concluída; calculado, não é estado. */
+            behindSchedule: boolean;
+            /**
+             * @deprecated
+             * @description Estado de seis valores; sai na 035. O aviso de "valor antigo" é changedAt não nulo.
+             * @enum {string}
+             */
+            legacyStatus: "ACTIVE" | "ACHIEVED" | "PAUSED" | "ARCHIVED" | "OVERDUE" | "CHANGED";
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -4655,7 +4681,10 @@ export interface components {
             manualAmount?: string | null;
         };
         GoalStatusRequest: {
-            /** @enum {string} */
+            /**
+             * @description PAUSED é obsoleto e equivale a ARCHIVED (valor congelado).
+             * @enum {string}
+             */
             status: "ACTIVE" | "PAUSED" | "ARCHIVED";
         };
         GoalList: {
@@ -4690,6 +4719,10 @@ export interface components {
             /** @enum {string|null} */
             band?: "NORMAL" | "NEAR" | "REACHED" | "EXCEEDED" | null;
             excludedCount?: number | null;
+            /** @description Mês em que a vigência do limite começou; anterior ao mês consultado significa herdado. */
+            limitEffectiveFrom?: string | null;
+            /** @description Limite geral calculado pela soma das categorias (sem token de escrita). */
+            limitDerived?: boolean;
         };
         BudgetQuality: {
             /** @enum {string} */
@@ -4725,7 +4758,12 @@ export interface components {
             limit: string;
             /** Format: int64 */
             version: number;
-            writeToken: string;
+            /** @description Nulo no limite geral calculado pela soma das categorias. */
+            writeToken: string | null;
+            /** @description Mês em que a vigência do limite começou; anterior a month significa herdado. */
+            effectiveFrom: string;
+            /** @description Limite geral calculado pela soma das categorias. */
+            derived: boolean;
         };
         BudgetLimitList: {
             month: string;
@@ -8552,7 +8590,10 @@ export interface operations {
     };
     putGeneralBudgetLimit: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description FROM_HERE (padrão) vale deste mês em diante, até o próximo registro; ONLY_THIS_MONTH restaura o valor anterior no mês seguinte (ADR-0028). */
+                apply?: "FROM_HERE" | "ONLY_THIS_MONTH";
+            };
             header: {
                 /** @description `create/<uuid>` na criação ou o token opaco da configuração observada na edição/remoção. Formato inválido retorna 422; token de outra configuração retorna 409 BUDGET_VERSION_CONFLICT. */
                 "Budget-Precondition": components["parameters"]["BudgetPrecondition"];
@@ -8584,7 +8625,10 @@ export interface operations {
     };
     deleteGeneralBudgetLimit: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description FROM_HERE (padrão) vale deste mês em diante, até o próximo registro; ONLY_THIS_MONTH restaura o valor anterior no mês seguinte (ADR-0028). */
+                apply?: "FROM_HERE" | "ONLY_THIS_MONTH";
+            };
             header: {
                 /** @description `create/<uuid>` na criação ou o token opaco da configuração observada na edição/remoção. Formato inválido retorna 422; token de outra configuração retorna 409 BUDGET_VERSION_CONFLICT. */
                 "Budget-Precondition": components["parameters"]["BudgetPrecondition"];
@@ -8610,7 +8654,10 @@ export interface operations {
     };
     putCategoryBudgetLimit: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description FROM_HERE (padrão) vale deste mês em diante, até o próximo registro; ONLY_THIS_MONTH restaura o valor anterior no mês seguinte (ADR-0028). */
+                apply?: "FROM_HERE" | "ONLY_THIS_MONTH";
+            };
             header: {
                 /** @description `create/<uuid>` na criação ou o token opaco da configuração observada na edição/remoção. Formato inválido retorna 422; token de outra configuração retorna 409 BUDGET_VERSION_CONFLICT. */
                 "Budget-Precondition": components["parameters"]["BudgetPrecondition"];
@@ -8644,7 +8691,10 @@ export interface operations {
     };
     deleteCategoryBudgetLimit: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description FROM_HERE (padrão) vale deste mês em diante, até o próximo registro; ONLY_THIS_MONTH restaura o valor anterior no mês seguinte (ADR-0028). */
+                apply?: "FROM_HERE" | "ONLY_THIS_MONTH";
+            };
             header: {
                 /** @description `create/<uuid>` na criação ou o token opaco da configuração observada na edição/remoção. Formato inválido retorna 422; token de outra configuração retorna 409 BUDGET_VERSION_CONFLICT. */
                 "Budget-Precondition": components["parameters"]["BudgetPrecondition"];

@@ -947,6 +947,48 @@ class MigrationIT extends PostgresTestBase {
   }
 
   @Test
+  void v041DaVigenciaAosLimitesExistentesSemCopiarParaTras() {
+    cleanDatabase();
+    migrateTo("040");
+
+    UUID userId = UUID.randomUUID();
+    insertUser(userId, "migration.vigencia");
+    UUID categoryId = UUID.randomUUID();
+    insertCategory(categoryId, userId, null, Timestamp.from(Instant.now()));
+    for (String month : List.of("2026-10-01", "2026-11-01")) {
+      jdbcTemplate.update(
+          "insert into monthly_budget_limit (id, user_id, month_start, category_id, currency,"
+              + " limit_amount_enc, version, created_at, updated_at)"
+              + " values (?, ?, ?, ?, 'BRL', ?, 0, now(), now())",
+          UUID.randomUUID(),
+          userId,
+          java.sql.Date.valueOf(month),
+          categoryId,
+          new byte[] {1});
+    }
+
+    migrate();
+
+    // Cada limite vira vigência no seu mês; nada é criado nem copiado.
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from monthly_budget_limit where effective_from = month_start",
+                Integer.class))
+        .isEqualTo(2);
+    assertThat(
+            jdbcTemplate.queryForObject("select count(*) from monthly_budget_limit", Integer.class))
+        .isEqualTo(2);
+    // O registro sem valor (remoção) passa a ser aceito.
+    jdbcTemplate.update(
+        "insert into monthly_budget_limit (id, user_id, month_start, effective_from, category_id,"
+            + " currency, limit_amount_enc, version, created_at, updated_at)"
+            + " values (?, ?, '2026-12-01', '2026-12-01', ?, 'BRL', null, 0, now(), now())",
+        UUID.randomUUID(),
+        userId,
+        categoryId);
+  }
+
+  @Test
   void v039AceitaBaseVaziaDepoisDeMigrarTudo() {
     cleanDatabase();
     migrate();
@@ -1230,11 +1272,12 @@ class MigrationIT extends PostgresTestBase {
   private void insertBudget(
       UUID id, UUID userId, String monthStart, UUID categoryId, String currency) {
     jdbcTemplate.update(
-        "insert into monthly_budget_limit (id, user_id, month_start, category_id, currency,"
-            + " limit_amount_enc, version, created_at, updated_at)"
-            + " values (?, ?, ?, ?, ?, ?, 0, now(), now())",
+        "insert into monthly_budget_limit (id, user_id, month_start, effective_from, category_id,"
+            + " currency, limit_amount_enc, version, created_at, updated_at)"
+            + " values (?, ?, ?, ?, ?, ?, ?, 0, now(), now())",
         id,
         userId,
+        java.sql.Date.valueOf(monthStart),
         java.sql.Date.valueOf(monthStart),
         categoryId,
         currency,

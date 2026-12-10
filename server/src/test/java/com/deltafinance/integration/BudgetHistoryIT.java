@@ -16,7 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Histórico do orçamento: competências, limite geral independente e preservação. */
+/** Limite com vigência (ADR-0028, R15/R16): daqui em diante, geral calculado e escopo de edição. */
 @AutoConfigureMockMvc
 class BudgetHistoryIT extends PostgresTestBase {
 
@@ -31,7 +31,7 @@ class BudgetHistoryIT extends PostgresTestBase {
   private AuthTestClient bob;
   private String accountId;
   private String foodCategory;
-  private String generalToken;
+  private String foodToken;
 
   @BeforeEach
   void setUp() throws Exception {
@@ -45,92 +45,137 @@ class BudgetHistoryIT extends PostgresTestBase {
     createTransaction(alice, accountId, "100.00", "Compra 100", "2026-11-02", foodCategory, null);
     createTransaction(alice, accountId, "40.00", "Compra 40", "2026-11-03", foodCategory, null);
 
-    JsonNode general =
-        json(
-            alice
+    foodToken =
+        json(alice
                 .putWithHeader(
-                    "/api/v1/budgets/months/2026-11/limits/general",
-                    Map.of("limit", "250.00", "currency", "BRL"),
+                    "/api/v1/budgets/months/2026-11/limits/categories/" + foodCategory,
+                    Map.of("limit", "200.00", "currency", "BRL"),
                     "Budget-Precondition",
                     "create/" + UUID.randomUUID())
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
-                .getContentAsString());
-    generalToken = general.path("writeToken").asString();
+                .getContentAsString())
+            .path("writeToken")
+            .asString();
+  }
+
+  @Test
+  void limiteVaiDoMesDefinidoEmDianteENadaECopiadoParaTras() throws Exception {
+    JsonNode november = month(alice, "2026-11");
+    assertThat(november.path("periodStart").asString()).isEqualTo("2026-11-01");
+    assertThat(november.path("general").path("spent").asString()).isEqualTo("140.00");
+    // R16: com limite por categoria, o geral é a soma das categorias.
+    assertThat(november.path("general").path("limit").asString()).isEqualTo("200.00");
+    assertThat(november.path("general").path("limitDerived").asBoolean()).isTrue();
+    assertThat(november.path("general").path("remaining").asString()).isEqualTo("60.00");
+    assertThat(november.path("general").path("percentage").asString()).isEqualTo("70");
+
+    assertThat(month(alice, "2026-10").path("general").path("limit").isNull()).isTrue();
+    JsonNode december = month(alice, "2026-12");
+    assertThat(category(december, foodCategory).path("limit").asString()).isEqualTo("200.00");
+    assertThat(category(december, foodCategory).path("limitEffectiveFrom").asString())
+        .isEqualTo("2026-11");
+    assertThat(month(alice, "2027-03").path("general").path("limit").asString())
+        .isEqualTo("200.00");
+
+    // A leitura não grava e nenhum outro mês recebeu registro.
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from monthly_budget_limit where effective_from <> '2026-11-01'",
+                Integer.class))
+        .isZero();
+  }
+
+  @Test
+  void geralAvulsoSoSemLimitesPorCategoria() throws Exception {
     alice
         .putWithHeader(
-            "/api/v1/budgets/months/2026-11/limits/categories/" + foodCategory,
-            Map.of("limit", "200.00", "currency", "BRL"),
+            "/api/v1/budgets/months/2026-11/limits/general",
+            Map.of("limit", "250.00", "currency", "BRL"),
+            "Budget-Precondition",
+            "create/" + UUID.randomUUID())
+        .andExpect(status().isConflict());
+    // Em outro mês anterior ao primeiro limite por categoria, o geral próprio é aceito.
+    alice
+        .putWithHeader(
+            "/api/v1/budgets/months/2026-10/limits/general",
+            Map.of("limit", "250.00", "currency", "BRL"),
             "Budget-Precondition",
             "create/" + UUID.randomUUID())
         .andExpect(status().isOk());
+    assertThat(month(alice, "2026-10").path("general").path("limit").asString())
+        .isEqualTo("250.00");
+    assertThat(month(alice, "2026-10").path("general").path("limitDerived").asBoolean()).isFalse();
   }
 
   @Test
-  void competenciasNaoCopiamConfiguracaoELeituraNaoGrava() throws Exception {
-    JsonNode november = month(alice, "2026-11");
-    assertThat(november.path("periodStart").asString()).isEqualTo("2026-11-01");
-    assertThat(november.path("periodEnd").asString()).isEqualTo("2026-11-30");
-    assertThat(november.path("general").path("spent").asString()).isEqualTo("140.00");
-    assertThat(november.path("general").path("limit").asString()).isEqualTo("250.00");
-    assertThat(november.path("general").path("remaining").asString()).isEqualTo("110.00");
-    assertThat(november.path("general").path("percentage").asString()).isEqualTo("56");
+  void removerEmMesPosteriorGravaRegistroNuloEPreservaMesesAnteriores() throws Exception {
+    String token =
+        category(month(alice, "2026-12"), foodCategory).path("limitWriteToken").asString();
+    alice
+        .deleteWithHeader(
+            "/api/v1/budgets/months/2026-12/limits/categories/" + foodCategory,
+            "Budget-Precondition",
+            token)
+        .andExpect(status().isNoContent());
+    // Repetir com o mesmo token é idempotente.
+    alice
+        .deleteWithHeader(
+            "/api/v1/budgets/months/2026-12/limits/categories/" + foodCategory,
+            "Budget-Precondition",
+            token)
+        .andExpect(status().isNoContent());
 
-    JsonNode october = month(alice, "2026-10");
-    assertThat(october.path("general").path("limit").isNull()).isTrue();
-    JsonNode december = month(alice, "2026-12");
-    assertThat(december.path("general").path("limit").isNull()).isTrue();
-    JsonNode january = month(alice, "2027-01");
-    assertThat(january.path("periodStart").asString()).isEqualTo("2027-01-01");
-    assertThat(january.path("periodEnd").asString()).isEqualTo("2027-01-31");
-    assertThat(january.path("general").path("limit").isNull()).isTrue();
-
-    Integer count =
-        jdbcTemplate.queryForObject(
-            "select count(*) from monthly_budget_limit where month_start in ('2026-10-01','2026-12-01','2027-01-01')",
-            Integer.class);
-    assertThat(count).isZero();
-
-    assertThat(category(november, foodCategory).path("limit").asString()).isEqualTo("200.00");
-    assertThat(category(november, foodCategory).path("spent").asString()).isEqualTo("140.00");
+    assertThat(category(month(alice, "2026-11"), foodCategory).path("limit").asString())
+        .isEqualTo("200.00");
+    assertThat(month(alice, "2026-12").path("general").path("limit").isNull()).isTrue();
+    assertThat(month(alice, "2027-02").path("general").path("limit").isNull()).isTrue();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from monthly_budget_limit"
+                    + " where effective_from = '2026-12-01' and limit_amount_enc is null",
+                Integer.class))
+        .isEqualTo(1);
   }
 
   @Test
-  void removerGeralPreservaIndividuaisOutrosMesesGastoEComposicao() throws Exception {
-    String revision =
-        alice
-            .get("/api/v1/budgets/months/2026-11")
-            .andReturn()
-            .getResponse()
-            .getHeader("Spending-Revision");
+  void editarSoEsteMesRestauraOValorAnteriorNoSeguinteEDaquiEmDianteMantem() throws Exception {
+    String path = "/api/v1/budgets/months/2026-12/limits/categories/" + foodCategory;
+    String token =
+        category(month(alice, "2026-12"), foodCategory).path("limitWriteToken").asString();
     alice
-        .deleteWithHeader(
-            "/api/v1/budgets/months/2026-11/limits/general", "Budget-Precondition", generalToken)
-        .andExpect(status().isNoContent());
+        .putWithHeader(
+            path + "?apply=ONLY_THIS_MONTH",
+            Map.of("limit", "300.00", "currency", "BRL"),
+            "Budget-Precondition",
+            token)
+        .andExpect(status().isOk());
+    assertThat(category(month(alice, "2026-12"), foodCategory).path("limit").asString())
+        .isEqualTo("300.00");
+    assertThat(category(month(alice, "2027-01"), foodCategory).path("limit").asString())
+        .isEqualTo("200.00");
+
+    String decemberToken =
+        category(month(alice, "2026-12"), foodCategory).path("limitWriteToken").asString();
     alice
-        .deleteWithHeader(
-            "/api/v1/budgets/months/2026-11/limits/general", "Budget-Precondition", generalToken)
-        .andExpect(status().isNoContent());
+        .putWithHeader(
+            path,
+            Map.of("limit", "350.00", "currency", "BRL"),
+            "Budget-Precondition",
+            decemberToken)
+        .andExpect(status().isOk());
+    assertThat(category(month(alice, "2026-12"), foodCategory).path("limit").asString())
+        .isEqualTo("350.00");
+    // Janeiro já tem registro próprio (restaurado) e não muda.
+    assertThat(category(month(alice, "2027-01"), foodCategory).path("limit").asString())
+        .isEqualTo("200.00");
+    assertThat(category(month(alice, "2026-11"), foodCategory).path("limit").asString())
+        .isEqualTo("200.00");
+  }
 
-    JsonNode november = month(alice, "2026-11");
-    assertThat(november.path("general").path("limit").isNull()).isTrue();
-    assertThat(november.path("general").path("spent").asString()).isEqualTo("140.00");
-    assertThat(category(november, foodCategory).path("limit").asString()).isEqualTo("200.00");
-    assertThat(category(november, foodCategory).path("spent").asString()).isEqualTo("140.00");
-
-    JsonNode entries =
-        json(
-            alice
-                .get(
-                    "/api/v1/budgets/months/2026-11/entries?scope=GENERAL&expectedRevision="
-                        + revision)
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
-    assertThat(entries.path("items").size()).isEqualTo(2);
-
+  @Test
+  void limitesDeOutroTitularNaoVazam() throws Exception {
     createTransaction(
         bob, createAccount(bob, "Conta B"), "80.00", "Compra B", "2026-11-02", null, null);
     bob.putWithHeader(
@@ -141,6 +186,7 @@ class BudgetHistoryIT extends PostgresTestBase {
         .andExpect(status().isOk());
     assertThat(month(bob, "2026-11").path("general").path("limit").asString()).isEqualTo("120.00");
     assertThat(month(bob, "2026-11").path("general").path("spent").asString()).isEqualTo("80.00");
+    assertThat(month(bob, "2026-12").path("general").path("limit").asString()).isEqualTo("120.00");
   }
 
   private JsonNode month(AuthTestClient client, String month) throws Exception {

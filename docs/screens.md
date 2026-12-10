@@ -699,30 +699,24 @@ subrotas. A navegação global não inclui Configurações.
 
 ## Orçamento
 
-### Orçamento (`/budgets`)
+### Planejar (`/budgets`)
 
-- **Arquivo:** `features/budgets/pages/BudgetsPage.tsx` · protegida.
-- **Propósito:** acompanhar o gasto do mês e definir/editar o limite do mês
-  inteiro ou de uma categoria. A composição do recorte é a lista de Transações,
-  aberta por link — o Orçamento não mantém drawer próprio.
-- **Hierarquia:** seletor de mês; resumo “Mês inteiro” com gasto, limite,
-  restante e percentual; lista de categorias com limite, gasto ou exclusões.
-  O limite geral é independente da soma dos individuais.
-- **Período:** o seletor compartilha o mês com as outras telas. Ao trocar, fecha
-  o editor; os links de composição e de exclusões levam o mês escolhido.
-- **Estados:** carregando (“Carregando orçamento…”); erro com retry; vazio com
-  uma CTA; COMPLETE com zero conhecido; PARTIAL com “Dados parciais” uma vez e
-  “Detalhes”; UNKNOWN preserva o limite e omite métricas de gasto.
-- **Editor:** “Definir limite”/“Editar limite”, alvo e mês no contexto, campo
-  “Valor em reais”, `Budget-Precondition` de criação ou token observado,
-  mensagens de validação, conflito e falha, foco e Escape.
-- **Composição:** `Ver lançamentos` abre a lista de Transações com o mês e a
-  categoria; `N lançamentos fora do gasto` abre a mesma lista com
-  `excludedFromAnalysis=true`. Sinais +/−, “Valor recebido”, “Aplicado ao gasto”
-  e “Excedente” continuam no lançamento.
+- **Arquivo:** `features/budgets/pages/BudgetsPage.tsx` · protegida. `/goals` redireciona
+  para `/budgets#metas`; `/recurring` segue como detalhe de regras, com "Voltar para Planejar".
+- **Propósito:** uma página com três seções (Orçamento, Contas fixas, Metas), sem abas.
+- **Hierarquia:** cabeçalho do mês; herói "Ainda pode gastar" (ou "Acima do limite" /
+  "Gasto no mês" sem limite) com `MeterBar` e "gasto de limite · faltam N dias"; lista de
+  categorias com `MeterBar`; seção Contas fixas ("2 de 4 pagas", Paga / A vencer / Atrasada);
+  seção Metas com anel de progresso.
+- **Limite:** tocar no valor abre o campo no lugar (Enter salva, Esc cancela); em mês
+  passado aparece "Só este mês / Daqui em diante"; "Limite para outra categoria" abre a
+  folha de criação. O geral calculado pela soma das categorias não é editável.
+- **Composição:** tocar na categoria abre o Extrato com o mês e a categoria; não há
+  "Ver composição".
+- **Estados:** carregando; erro com retry; UNKNOWN com orientação; PARTIAL com "Dados parciais".
 - **API:** `GET /api/v1/budgets/months/{month}`, `.../limits`,
-  `PUT/DELETE .../limits/general`, `PUT/DELETE .../limits/categories/{id}`.
-  Cabeçalho `Budget-Precondition` na escrita.
+  `PUT/DELETE .../limits/general|categories/{id}?apply=`, `GET /recurring/occurrences`,
+  `GET /goals`. Cabeçalho `Budget-Precondition` na escrita.
 - **Funcionalidade:** [Orçamento mensal por categoria](features.md#17-orçamento-mensal-por-categoria).
 
 ---

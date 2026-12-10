@@ -251,9 +251,9 @@ class KeyRotationIT extends PostgresTestBase {
     jdbcTemplate.update(
         """
         insert into monthly_budget_limit
-          (id, user_id, month_start, category_id, currency, limit_amount_enc, version,
+          (id, user_id, month_start, effective_from, category_id, currency, limit_amount_enc, version,
            created_at, updated_at)
-        values (?, ?, '2026-10-01', ?, 'BRL', ?, 0, ?, ?)
+        values (?, ?, '2026-10-01', '2026-10-01', ?, 'BRL', ?, 0, ?, ?)
         """,
         budgetLimitId,
         user.id(),
@@ -643,9 +643,9 @@ class KeyRotationIT extends PostgresTestBase {
     jdbcTemplate.update(
         """
         insert into monthly_budget_limit
-          (id, user_id, month_start, category_id, currency, limit_amount_enc, version,
+          (id, user_id, month_start, effective_from, category_id, currency, limit_amount_enc, version,
            created_at, updated_at)
-        values (?, ?, '2026-11-01', null, 'BRL', ?, 0, ?, ?)
+        values (?, ?, '2026-11-01', '2026-11-01', null, 'BRL', ?, 0, ?, ?)
         """,
         invalidId,
         user.id(),

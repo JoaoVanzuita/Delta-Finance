@@ -195,7 +195,7 @@ class BudgetRecalculationIT extends PostgresTestBase {
                 .andReturn()
                 .getResponse()
                 .getContentAsString());
-    assertThat(limits.path("items").get(0).path("categoryId").asString()).isEqualTo(foodCategory);
+    assertThat(limits.path("items").get(1).path("categoryId").asString()).isEqualTo(foodCategory);
   }
 
   @Test

@@ -130,37 +130,26 @@ class RecurringAgendaContractIT extends RecurringTestBase {
     JsonNode created = createRule(alice, body);
     assertThat(created.path("version").asLong()).isEqualTo(1);
     assertThat(created.path("nextExpectedOn").asString()).isEqualTo("2027-05-05");
-    assertThat(created.path("generatedThrough").asString()).isEqualTo("2027-08-01");
+    assertThat(created.path("generatedThrough").asString()).isEqualTo("2027-06-30");
     assertThat(createRule(alice, body).path("id")).isEqualTo(created.path("id"));
     Map<String, Object> different = new LinkedHashMap<>(body);
     different.put("amount", "999.00");
     json(alice.post(BASE + "/rules", different), 409);
     assertThat(count("select count(*) from recurring_rule")).isEqualTo(1);
-    assertThat(count("select count(*) from recurring_occurrence")).isEqualTo(3);
+    assertThat(count("select count(*) from recurring_occurrence")).isEqualTo(2);
     assertThat(count("select count(*) from transaction")).isZero();
   }
 
   @Test
-  void horizonteAceitaDeUmANoventaEPreservaAPreferenciaNosInvalidos() throws Exception {
+  void horizonteFixoAteOFimDoProximoMesEPutObsoletoIgnorado() throws Exception {
     JsonNode initial = ok(alice.get(BASE + "/settings"));
-    assertThat(initial.path("horizonDays").asInt()).isEqualTo(90);
     assertThat(initial.path("today").asString()).isEqualTo("2027-05-04");
-    assertThat(initial.path("endsOn").asString()).isEqualTo("2027-08-01");
+    assertThat(initial.path("endsOn").asString()).isEqualTo("2027-06-30");
+    assertThat(initial.path("horizonDays").asInt()).isEqualTo(58);
     long version = initial.path("version").asLong();
-    for (int invalid : new int[] {0, 91}) {
-      json(
-          alice.put(BASE + "/settings", Map.of("horizonDays", invalid, "expectedVersion", version)),
-          422);
-    }
-    assertThat(ok(alice.get(BASE + "/settings")).path("horizonDays").asInt()).isEqualTo(90);
-    JsonNode one =
+    JsonNode ignored =
         ok(alice.put(BASE + "/settings", Map.of("horizonDays", 1, "expectedVersion", version)));
-    assertThat(one.path("endsOn").asString()).isEqualTo("2027-05-04");
-    json(alice.put(BASE + "/settings", Map.of("horizonDays", 30, "expectedVersion", version)), 409);
-    ok(
-        alice.put(
-            BASE + "/settings",
-            Map.of("horizonDays", 90, "expectedVersion", one.path("version").asLong())));
+    assertThat(ignored.path("endsOn").asString()).isEqualTo("2027-06-30");
   }
 
   @Test

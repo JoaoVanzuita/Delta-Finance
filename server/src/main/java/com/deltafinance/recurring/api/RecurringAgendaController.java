@@ -12,7 +12,6 @@ import com.deltafinance.recurring.application.RecurringViews.RuleView;
 import com.deltafinance.recurring.application.RecurringViews.Settings;
 import com.deltafinance.recurring.application.RecurringViews.Summary;
 import com.deltafinance.security.AuthenticatedUser;
-import com.deltafinance.shared.errors.ValidationException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -69,17 +68,11 @@ public class RecurringAgendaController {
     return generationService.settings(authenticatedUser.requireId());
   }
 
+  /** Obsoleto (R17): o horizonte é fixo; a chamada é aceita e ignorada até a limpeza da 035. */
   @PutMapping("/settings")
+  @Deprecated
   public Settings updateSettings(@RequestBody JsonNode request) {
-    RecurringBody body = RecurringBody.of(request, List.of("horizonDays", "expectedVersion"));
-    Long days = body.number("horizonDays");
-    if (days != null && (days < Integer.MIN_VALUE || days > Integer.MAX_VALUE)) {
-      throw new ValidationException("horizonDays", "Escolha de 1 a 90 dias.");
-    }
-    return generationService.updateSettings(
-        authenticatedUser.requireId(),
-        days == null ? null : days.intValue(),
-        body.number("expectedVersion"));
+    return generationService.settings(authenticatedUser.requireId());
   }
 
   @GetMapping("/rules")

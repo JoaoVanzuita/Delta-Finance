@@ -76,17 +76,9 @@ public class BudgetMonthService {
   }
 
   private MonthResult build(UUID userId, YearMonth month, SpendingProjection projection) {
-    List<MonthlyBudgetLimit> limits =
-        limitRepository.findByUserIdAndMonthStart(userId, month.atDay(1));
-    Map<UUID, MonthlyBudgetLimit> limitsByCategory = new HashMap<>();
-    MonthlyBudgetLimit generalLimit = null;
-    for (MonthlyBudgetLimit limit : limits) {
-      if (limit.getCategoryId() == null) {
-        generalLimit = limit;
-      } else {
-        limitsByCategory.put(limit.getCategoryId(), limit);
-      }
-    }
+    BudgetLimitTimeline timeline = BudgetLimitTimeline.resolve(limitRepository, userId, month);
+    Map<UUID, MonthlyBudgetLimit> limitsByCategory = timeline.categories();
+    MonthlyBudgetLimit generalLimit = timeline.ownGeneral();
     Map<UUID, CategoryView> categories = new HashMap<>();
     for (CategoryView category : categoryService.listExisting(userId)) {
       categories.put(category.id(), category);
@@ -101,6 +93,7 @@ public class BudgetMonthService {
             "Mês inteiro",
             true,
             generalLimit,
+            timeline.generalIsDerived() ? timeline : null,
             month,
             generalSpent,
             projection,
@@ -151,6 +144,7 @@ public class BudgetMonthService {
               name,
               eligible,
               limitsByCategory.get(id),
+              null,
               month,
               spent,
               projection,
@@ -172,6 +166,7 @@ public class BudgetMonthService {
               null,
               SpendingCategories.UNCATEGORIZED_NAME,
               false,
+              null,
               null,
               month,
               spent,
@@ -198,6 +193,7 @@ public class BudgetMonthService {
       String name,
       boolean canSetLimit,
       MonthlyBudgetLimit limit,
+      BudgetLimitTimeline derivedTimeline,
       YearMonth month,
       BigDecimal spent,
       SpendingProjection projection,
@@ -206,7 +202,22 @@ public class BudgetMonthService {
     BigDecimal limitAmount = null;
     Long version = null;
     String writeToken = null;
-    if (limit != null) {
+    String effectiveFrom = null;
+    if (derivedTimeline != null) {
+      BigDecimal sum = BigDecimal.ZERO;
+      for (MonthlyBudgetLimit part : derivedTimeline.categories().values()) {
+        sum =
+            sum.add(
+                encryptedValueReader.readMoney(
+                    part.getUserId(), TABLE, COLUMN, part.getId(), part.getLimitAmountEnc()));
+        String partFrom = YearMonth.from(part.getEffectiveFrom()).toString();
+        if (effectiveFrom == null || partFrom.compareTo(effectiveFrom) > 0) {
+          effectiveFrom = partFrom;
+        }
+      }
+      limitAmount = sum;
+    } else if (limit != null) {
+      effectiveFrom = YearMonth.from(limit.getEffectiveFrom()).toString();
       limitAmount =
           encryptedValueReader.readMoney(
               limit.getUserId(), TABLE, COLUMN, limit.getId(), limit.getLimitAmountEnc());
@@ -238,7 +249,9 @@ public class BudgetMonthService {
             ? null
             : progress.percentage().stripTrailingZeros().toPlainString(),
         progress == null || progress.band() == null ? null : progress.band().name(),
-        exclusions);
+        exclusions,
+        effectiveFrom,
+        derivedTimeline != null);
   }
 
   private int countExclusions(SpendingProjection projection, UUID categoryId) {

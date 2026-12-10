@@ -200,7 +200,8 @@ public class GoalService {
                 : null;
         goal.freeze(frozen, clock.today());
       }
-      goal.changeStatus(requested);
+      // PAUSED é obsoleto: pausar equivale a arquivar com o valor congelado (R18).
+      goal.changeStatus(requested == GoalStatus.PAUSED ? GoalStatus.ARCHIVED : requested);
     }
     goalRepository.saveAndFlush(goal);
 
@@ -302,7 +303,7 @@ public class GoalService {
         goal.getSourceId(),
         progressService.sourceLabel(goal, context),
         manualAmount,
-        status.name(),
+        simpleStatus(status),
         goal.getCreatedAt(),
         goal.getChangedAt(),
         GoalProgressService.format(evaluation.currentValue()),
@@ -314,7 +315,18 @@ public class GoalService {
         evaluation.negativeBalance(),
         goal.hasPendingMigrationNotice()
             ? new GoalView.MigrationNotice(goal.getMigrationNoticeReason().name())
-            : null);
+            : null,
+        status == GoalStatus.OVERDUE,
+        status.name());
+  }
+
+  /** Estado visível (R18): em andamento, concluída ou arquivada; atraso e aviso são derivados. */
+  static String simpleStatus(GoalStatus effective) {
+    return switch (effective) {
+      case ACHIEVED -> "DONE";
+      case PAUSED, ARCHIVED -> "ARCHIVED";
+      case ACTIVE, OVERDUE, CHANGED -> "ACTIVE";
+    };
   }
 
   private ParsedGoal parse(GoalRequest request) {

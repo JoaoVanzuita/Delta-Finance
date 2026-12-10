@@ -107,12 +107,33 @@ class GoalsIT extends PostgresTestBase {
   }
 
   @Test
+  void statusSimplesEAtrasoCalculado() throws Exception {
+    JsonNode done = createGoal(alice, body("Feita", "100.00", "MANUAL", null, "150.00", null));
+    assertThat(done.path("status").asString()).isEqualTo("DONE");
+    assertThat(done.path("behindSchedule").asBoolean()).isFalse();
+    java.time.LocalDate yesterday = clock.today().minusDays(1);
+    JsonNode late =
+        createGoal(
+            alice, body("Atrasada", "100.00", "MANUAL", null, "10.00", yesterday.toString()));
+    assertThat(late.path("status").asString()).isEqualTo("ACTIVE");
+    assertThat(late.path("behindSchedule").asBoolean()).isTrue();
+    JsonNode changed =
+        patchGoal(
+            alice,
+            late.path("id").asString(),
+            body("Atrasada", "200.00", "MANUAL", null, "10.00", yesterday.toString()));
+    // CHANGED virou aviso de uma vez: o estado segue ACTIVE e changedAt carrega o aviso.
+    assertThat(changed.path("status").asString()).isEqualTo("ACTIVE");
+    assertThat(changed.path("changedAt").isNull()).isFalse();
+  }
+
+  @Test
   void exibeExcessoComPercentualLimitado() throws Exception {
     JsonNode goal = createGoal(alice, body("Viagem", "3000.00", "MANUAL", null, "3200.00", null));
     assertThat(goal.path("currentValue").asString()).isEqualTo("3200.00");
     assertThat(goal.path("percentage").asString()).isEqualTo("100.00");
     assertThat(goal.path("remainingAmount").asString()).isEqualTo("0.00");
-    assertThat(goal.path("status").asString()).isEqualTo("ACHIEVED");
+    assertThat(goal.path("legacyStatus").asString()).isEqualTo("ACHIEVED");
   }
 
   @Test
@@ -124,7 +145,9 @@ class GoalsIT extends PostgresTestBase {
             .asString();
 
     JsonNode paused = setStatus(alice, goalId, "PAUSED");
-    assertThat(paused.path("status").asString()).isEqualTo("PAUSED");
+    // R18: pausar equivale a arquivar, com o valor congelado.
+    assertThat(paused.path("legacyStatus").asString()).isEqualTo("ARCHIVED");
+    assertThat(paused.path("status").asString()).isEqualTo("ARCHIVED");
     assertThat(paused.path("quality").asString()).isEqualTo("FROZEN");
     assertThat(paused.path("currentValue").asString()).isEqualTo("1200.00");
 
@@ -134,7 +157,7 @@ class GoalsIT extends PostgresTestBase {
     assertThat(getGoal(alice, goalId).path("currentValue").asString()).isEqualTo("1200.00");
 
     JsonNode reactivated = setStatus(alice, goalId, "ACTIVE");
-    assertThat(reactivated.path("status").asString()).isEqualTo("ACTIVE");
+    assertThat(reactivated.path("legacyStatus").asString()).isEqualTo("ACTIVE");
     assertThat(reactivated.path("quality").asString()).isEqualTo("AVAILABLE");
     assertThat(reactivated.path("currentValue").asString()).isEqualTo("1500.00");
 
@@ -328,7 +351,7 @@ class GoalsIT extends PostgresTestBase {
         createGoal(
             alice, body("Ontem", "1000.00", "MANUAL", null, "0.00", today.minusDays(1).toString()));
     assertThat(expired.path("monthlyAmount").isNull()).isTrue();
-    assertThat(expired.path("status").asString()).isEqualTo("OVERDUE");
+    assertThat(expired.path("legacyStatus").asString()).isEqualTo("OVERDUE");
 
     JsonNode achieved =
         createGoal(
@@ -449,7 +472,7 @@ class GoalsIT extends PostgresTestBase {
     JsonNode afterAck = getGoal(alice, goalId.toString());
     assertThat(afterAck.path("migrationNotice").isNull()).isTrue();
     // A confirmação do aviso não reconhece CHANGED nem altera o estado.
-    assertThat(afterAck.path("status").asString()).isEqualTo("CHANGED");
+    assertThat(afterAck.path("legacyStatus").asString()).isEqualTo("CHANGED");
     assertThat(afterAck.path("changedAt").isNull()).isFalse();
   }
 
@@ -461,9 +484,10 @@ class GoalsIT extends PostgresTestBase {
             alice,
             goal.path("id").asString(),
             body("Reserva", "2000.00", "MANUAL", null, "100.00", null));
-    assertThat(changed.path("status").asString()).isEqualTo("CHANGED");
+    assertThat(changed.path("legacyStatus").asString()).isEqualTo("CHANGED");
     assertThat(changed.path("changedAt").isNull()).isFalse();
-    assertThat(setStatus(alice, goal.path("id").asString(), "ACTIVE").path("status").asString())
+    assertThat(
+            setStatus(alice, goal.path("id").asString(), "ACTIVE").path("legacyStatus").asString())
         .isEqualTo("ACTIVE");
   }
 

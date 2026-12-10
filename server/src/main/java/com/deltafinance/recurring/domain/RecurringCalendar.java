@@ -20,6 +20,11 @@ public final class RecurringCalendar {
 
   private RecurringCalendar() {}
 
+  /** Janela fixa da agenda (R17): hoje até o último dia do mês seguinte. */
+  public static LocalDate fixedWindowEnd(LocalDate today) {
+    return YearMonth.from(today).plusMonths(1).atEndOfMonth();
+  }
+
   /** Último dia incluído de uma janela de {@code horizonDays} contando hoje. */
   public static LocalDate windowEnd(LocalDate today, int horizonDays) {
     if (horizonDays < MIN_HORIZON_DAYS || horizonDays > MAX_HORIZON_DAYS) {

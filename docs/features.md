@@ -804,10 +804,13 @@ dinheiro, não cria lançamentos e não altera saldos, investimentos ou patrimô
 
 **Módulos backend:** `budgets`, `reporting`, `categories` · **Tela:** `/budgets`
 
-O titular define um limite em reais para o mês inteiro ou para uma categoria de
-despesa ativa e acompanha gasto, restante, percentual e faixa. A configuração é
-por competência; nenhum limite é copiado para outro mês e o limite geral não é a
-soma dos individuais. O gasto vem da mesma projeção do Dashboard: abatimentos são
+O titular define um limite em reais para uma categoria de despesa ativa (ou para o
+mês inteiro, enquanto não houver limite por categoria) e acompanha gasto, restante,
+percentual e faixa. O limite vale do mês em que foi definido em diante, até ser
+alterado ou removido ([ADR-0028](adr/0028-limite-de-orcamento-com-vigencia.md)):
+nada é copiado, a leitura resolve o registro mais recente até o mês. Editar um mês
+passado pergunta "só este mês / daqui em diante" (`?apply=`). Havendo limite por
+categoria, o geral é a soma delas e `PUT .../limits/general` responde 409. O gasto vem da mesma projeção do Dashboard: abatimentos são
 aplicados à compra e redistribuídos para as categorias com maior saldo líquido,
 sem categoria negativa. Pagamentos de fatura, transferências próprias,
 investimentos, pendências, moeda estrangeira e receitas aparecem como exclusões
@@ -822,6 +825,14 @@ entra na rotação de chaves, na exportação pessoal e na exclusão da conta. C
 inativa ou de outra natureza é rejeitada no PUT; a remoção aceita categoria própria
 inativa ou com natureza alterada. O isolamento entre titulares usa
 `OwnershipGuard` e 404 indistinguível.
+
+**Planejar (F32).** `/budgets` reúne Orçamento, Contas fixas e Metas numa página.
+Contas fixas: horizonte fixo até o fim do próximo mês (sem preferência; o PUT de
+`/recurring/settings` é obsoleto), `status` PAID/DUE/OVERDUE e "não pagar este mês"
+(antigo SKIPPED); regras pausadas/encerradas saem da UI (só "Excluir"). Metas:
+`status` ACTIVE/DONE/ARCHIVED e `behindSchedule`; PAUSED migra para ARCHIVED com o
+valor congelado e CHANGED vira aviso (`changedAt`). `legacyStatus` e os campos
+antigos ficam `deprecated` até a F35.
 
 ---
 

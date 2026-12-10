@@ -8,7 +8,6 @@ import com.deltafinance.recurring.domain.RecurringRule;
 import com.deltafinance.recurring.domain.RuleState;
 import com.deltafinance.recurring.infrastructure.persistence.RecurringStore;
 import com.deltafinance.recurring.infrastructure.persistence.RecurringStore.Preference;
-import com.deltafinance.shared.errors.ValidationException;
 import com.deltafinance.shared.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -71,48 +70,23 @@ public class OccurrenceGenerationService {
         });
   }
 
+  /**
+   * Janela fixa (R17): a preferência de horizonte foi removida; os campos seguem por
+   * compatibilidade.
+   */
   public Settings settings(UUID userId) {
     ensureWindow(userId);
     Preference preference = store.findPreference(userId).orElse(null);
-    int days =
-        preference == null ? RecurringCalendar.DEFAULT_HORIZON_DAYS : preference.horizonDays();
     long version = preference == null ? 0 : preference.version();
     LocalDate today = clock.today();
-    return new Settings(days, version, today, RecurringCalendar.windowEnd(today, days));
+    LocalDate end = RecurringCalendar.fixedWindowEnd(today);
+    int days = (int) (end.toEpochDay() - today.toEpochDay() + 1);
+    return new Settings(days, version, today, end);
   }
 
-  public Settings updateSettings(UUID userId, Integer horizonDays, Long expectedVersion) {
-    if (horizonDays == null
-        || horizonDays < RecurringCalendar.MIN_HORIZON_DAYS
-        || horizonDays > RecurringCalendar.MAX_HORIZON_DAYS) {
-      throw new ValidationException("horizonDays", "Escolha de 1 a 90 dias.");
-    }
-    if (expectedVersion == null) {
-      throw new ValidationException("expectedVersion", "Informe a versão atual.");
-    }
-    transactions.write(
-        () -> {
-          Preference preference = lock(userId);
-          if (preference.version() != expectedVersion) {
-            throw RecurringErrors.versionConflict();
-          }
-          if (preference.horizonDays() != horizonDays) {
-            store.updateHorizon(userId, horizonDays);
-          }
-          generateLocked(userId);
-          return null;
-        });
-    return settings(userId);
-  }
-
-  /** Último dia da janela vigente do titular. */
+  /** Último dia da janela fixa do titular: o fim do próximo mês. */
   LocalDate windowEnd(UUID userId, LocalDate today) {
-    return RecurringCalendar.windowEnd(
-        today,
-        store
-            .findPreference(userId)
-            .map(Preference::horizonDays)
-            .orElse(RecurringCalendar.DEFAULT_HORIZON_DAYS));
+    return RecurringCalendar.fixedWindowEnd(today);
   }
 
   /** Cria a preferência se faltar e serializa os comandos do titular; exige transação aberta. */
@@ -126,7 +100,7 @@ public class OccurrenceGenerationService {
   void generateLocked(UUID userId) {
     Preference preference = store.findPreference(userId).orElseThrow();
     LocalDate today = clock.today();
-    LocalDate end = RecurringCalendar.windowEnd(today, preference.horizonDays());
+    LocalDate end = RecurringCalendar.fixedWindowEnd(today);
 
     LocalDate gapFrom = preference.gapFrom();
     LocalDate gapTo = preference.gapTo();

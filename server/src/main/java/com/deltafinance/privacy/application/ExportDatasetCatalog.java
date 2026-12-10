@@ -595,12 +595,14 @@ class ExportDatasetCatalog {
               row.put("currency", rs.getString("currency"));
               row.put(
                   "limit",
-                  decrypt(
-                      userId,
-                      "monthly_budget_limit",
-                      "limit_amount",
-                      id,
-                      rs.getBytes("limit_amount_enc")));
+                  rs.getBytes("limit_amount_enc") == null
+                      ? null
+                      : decrypt(
+                          userId,
+                          "monthly_budget_limit",
+                          "limit_amount",
+                          id,
+                          rs.getBytes("limit_amount_enc")));
               row.put("version", rs.getLong("version") + 1);
               row.put("createdAt", instant(rs, "created_at"));
               row.put("updatedAt", instant(rs, "updated_at"));

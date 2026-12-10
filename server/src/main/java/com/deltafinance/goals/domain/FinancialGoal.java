@@ -145,10 +145,8 @@ public class FinancialGoal extends BaseEntity {
   }
 
   public void markChanged(Instant changedAt) {
+    // CHANGED virou aviso de uma vez (R18): só changed_at, sem estado persistido.
     this.changedAt = Objects.requireNonNull(changedAt, "changedAt");
-    if (this.status != GoalStatus.PAUSED && this.status != GoalStatus.ARCHIVED) {
-      this.status = GoalStatus.CHANGED;
-    }
   }
 
   public void acknowledgeChange() {

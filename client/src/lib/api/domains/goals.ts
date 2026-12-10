@@ -13,7 +13,7 @@ export const goalsApi = {
   goal: (id: string) => api.get<Goal>(`/goals/${id}`),
   createGoal: (input: GoalInput) => api.post<Goal>('/goals', input),
   updateGoal: (id: string, input: GoalInput) => api.patch<Goal>(`/goals/${id}`, input),
-  updateGoalStatus: (id: string, status: 'ACTIVE' | 'PAUSED' | 'ARCHIVED') =>
+  updateGoalStatus: (id: string, status: 'ACTIVE' | 'ARCHIVED') =>
     api.post<Goal>(`/goals/${id}/status`, { status }),
   acknowledgeGoalMigrationNotice: (id: string) =>
     api.put<void>(`/goals/${id}/migration-notice/acknowledgement`),

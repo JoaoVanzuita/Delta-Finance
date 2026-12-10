@@ -66,6 +66,7 @@ public class BudgetController {
   public BudgetLimitView putGeneral(
       @PathVariable String month,
       @RequestBody BudgetLimitRequest request,
+      @RequestParam(defaultValue = "FROM_HERE") String apply,
       @RequestHeader(value = "Budget-Precondition", required = false) String precondition) {
     return limitService.put(
         authenticatedUser.requireId(),
@@ -73,7 +74,8 @@ public class BudgetController {
         BudgetTarget.general(),
         request.limit(),
         request.currency(),
-        precondition);
+        precondition,
+        parseScope(apply));
   }
 
   @PutMapping("/months/{month}/limits/categories/{categoryId}")
@@ -81,6 +83,7 @@ public class BudgetController {
       @PathVariable String month,
       @PathVariable UUID categoryId,
       @RequestBody BudgetLimitRequest request,
+      @RequestParam(defaultValue = "FROM_HERE") String apply,
       @RequestHeader(value = "Budget-Precondition", required = false) String precondition) {
     return limitService.put(
         authenticatedUser.requireId(),
@@ -88,16 +91,22 @@ public class BudgetController {
         BudgetTarget.category(categoryId),
         request.limit(),
         request.currency(),
-        precondition);
+        precondition,
+        parseScope(apply));
   }
 
   @DeleteMapping("/months/{month}/limits/general")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void deleteGeneral(
       @PathVariable String month,
+      @RequestParam(defaultValue = "FROM_HERE") String apply,
       @RequestHeader(value = "Budget-Precondition", required = false) String precondition) {
     limitService.delete(
-        authenticatedUser.requireId(), parseMonth(month), BudgetTarget.general(), precondition);
+        authenticatedUser.requireId(),
+        parseMonth(month),
+        BudgetTarget.general(),
+        precondition,
+        parseScope(apply));
   }
 
   @DeleteMapping("/months/{month}/limits/categories/{categoryId}")
@@ -105,12 +114,14 @@ public class BudgetController {
   public void deleteCategory(
       @PathVariable String month,
       @PathVariable UUID categoryId,
+      @RequestParam(defaultValue = "FROM_HERE") String apply,
       @RequestHeader(value = "Budget-Precondition", required = false) String precondition) {
     limitService.delete(
         authenticatedUser.requireId(),
         parseMonth(month),
         BudgetTarget.category(categoryId),
-        precondition);
+        precondition,
+        parseScope(apply));
   }
 
   @GetMapping("/months/{month}/entries")
@@ -131,6 +142,14 @@ public class BudgetController {
         expectedRevision,
         cursor,
         pageSize);
+  }
+
+  private static BudgetLimitService.Scope parseScope(String value) {
+    try {
+      return BudgetLimitService.Scope.valueOf(value);
+    } catch (IllegalArgumentException exception) {
+      throw new ValidationException("apply", "Use FROM_HERE ou ONLY_THIS_MONTH.");
+    }
   }
 
   private static YearMonth parseMonth(String value) {

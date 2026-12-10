@@ -11,8 +11,9 @@ import java.util.UUID;
 /**
  * Limite mensal escolhido pelo titular.
  *
- * <p>{@code categoryId} nulo representa o limite geral do mês. O valor é cifrado pela aplicação com
- * o UUID estável no AAD; a entidade nunca guarda valor em claro.
+ * <p>Vale a partir de {@code effectiveFrom} até o próximo registro do mesmo alvo (ADR-0028). {@code
+ * categoryId} nulo representa o limite geral do mês. O valor é cifrado pela aplicação com o UUID
+ * estável no AAD; a entidade nunca guarda valor em claro.
  */
 @Entity
 @Table(name = "monthly_budget_limit")
@@ -24,13 +25,16 @@ public class MonthlyBudgetLimit extends BaseEntity {
   @Column(name = "month_start", nullable = false, updatable = false)
   private LocalDate monthStart;
 
+  @Column(name = "effective_from", nullable = false, updatable = false)
+  private LocalDate effectiveFrom;
+
   @Column(name = "category_id", updatable = false)
   private UUID categoryId;
 
   @Column(name = "currency", nullable = false, length = 3, updatable = false)
   private String currency;
 
-  @Column(name = "limit_amount_enc", nullable = false, columnDefinition = "bytea")
+  @Column(name = "limit_amount_enc", columnDefinition = "bytea")
   private byte[] limitAmountEnc;
 
   protected MonthlyBudgetLimit() {
@@ -50,9 +54,10 @@ public class MonthlyBudgetLimit extends BaseEntity {
     if (monthStart.getDayOfMonth() != 1) {
       throw new IllegalArgumentException("month_start deve ser o primeiro dia do mês");
     }
+    this.effectiveFrom = monthStart;
     this.categoryId = categoryId;
     this.currency = Objects.requireNonNull(currency, "currency");
-    this.limitAmountEnc = Objects.requireNonNull(limitAmountEnc, "limitAmountEnc");
+    this.limitAmountEnc = limitAmountEnc;
   }
 
   public UUID getUserId() {
@@ -61,6 +66,16 @@ public class MonthlyBudgetLimit extends BaseEntity {
 
   public LocalDate getMonthStart() {
     return monthStart;
+  }
+
+  /** Primeiro mês em que o limite vale (vigência). */
+  public LocalDate getEffectiveFrom() {
+    return effectiveFrom;
+  }
+
+  /** Registro sem valor: remove o limite a partir de {@link #getEffectiveFrom()}. */
+  public boolean isRemoval() {
+    return limitAmountEnc == null;
   }
 
   public UUID getCategoryId() {
@@ -77,6 +92,11 @@ public class MonthlyBudgetLimit extends BaseEntity {
 
   public void updateEncryptedAmount(byte[] limitAmountEnc) {
     this.limitAmountEnc = Objects.requireNonNull(limitAmountEnc, "limitAmountEnc");
+  }
+
+  /** Transforma o registro em remoção a partir da vigência. */
+  public void markRemoval() {
+    this.limitAmountEnc = null;
   }
 
   /** Versão lógica exposta na API: a criação nasce na versão 1. */

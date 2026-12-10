@@ -15,4 +15,6 @@ public record BudgetGroupView(
     String remaining,
     String percentage,
     String band,
-    Integer excludedCount) {}
+    Integer excludedCount,
+    String limitEffectiveFrom,
+    boolean limitDerived) {}

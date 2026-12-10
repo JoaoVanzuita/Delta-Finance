@@ -18,6 +18,7 @@ import com.deltafinance.shared.money.Money;
 import com.deltafinance.shared.time.Clock;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -27,6 +28,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -80,29 +82,27 @@ public class BudgetLimitService {
   }
 
   public BudgetLimitListView limits(UUID userId, YearMonth month) {
-    List<MonthlyBudgetLimit> rows = repository.findByUserIdAndMonthStart(userId, month.atDay(1));
+    BudgetLimitTimeline timeline = BudgetLimitTimeline.resolve(repository, userId, month);
     Map<UUID, String> names = categoryNames(userId);
-    List<BudgetLimitView> items =
-        rows.stream()
-            .sorted(
-                Comparator.comparing((MonthlyBudgetLimit limit) -> limit.getCategoryId() != null)
-                    .thenComparing(
-                        limit ->
-                            limit.getCategoryId() == null
-                                ? ""
-                                : names.getOrDefault(limit.getCategoryId(), "")))
-            .map(limit -> toView(userId, month, limit))
-            .toList();
+    List<BudgetLimitView> items = new ArrayList<>();
+    if (timeline.generalIsDerived()) {
+      BigDecimal sum = BigDecimal.ZERO;
+      LocalDate from = null;
+      for (MonthlyBudgetLimit limit : timeline.categories().values()) {
+        sum = sum.add(decrypt(userId, limit));
+        from =
+            from == null || limit.getEffectiveFrom().isAfter(from)
+                ? limit.getEffectiveFrom()
+                : from;
+      }
+      items.add(derivedGeneral(month, sum, from));
+    } else if (timeline.ownGeneral() != null) {
+      items.add(toView(userId, month, timeline.ownGeneral()));
+    }
+    timeline.categories().values().stream()
+        .sorted(Comparator.comparing(limit -> names.getOrDefault(limit.getCategoryId(), "")))
+        .forEach(limit -> items.add(toView(userId, month, limit)));
     return new BudgetLimitListView(month.toString(), BRL, items);
-  }
-
-  public BudgetLimitView get(UUID userId, YearMonth month, BudgetTarget target) {
-    return repository
-        .findByUserMonthGeneral(userId, month.atDay(1))
-        .filter(limit -> target.scope() == BudgetTarget.Scope.GENERAL)
-        .or(() -> findTarget(userId, month, target))
-        .map(limit -> toView(userId, month, limit))
-        .orElse(null);
   }
 
   @Transactional
@@ -112,7 +112,8 @@ public class BudgetLimitService {
       BudgetTarget target,
       String limitValue,
       String currency,
-      String preconditionHeader) {
+      String preconditionHeader,
+      Scope scope) {
     BigDecimal amount = parseAmount(limitValue);
     if (currency == null || !BRL.equals(currency.trim().toUpperCase(java.util.Locale.ROOT))) {
       throw new ValidationException("currency", "A moeda do orçamento deve ser BRL.");
@@ -122,100 +123,92 @@ public class BudgetLimitService {
     if (target.scope() == BudgetTarget.Scope.CATEGORY) {
       categoryService.requireExpenseCategoryForBudget(userId, target.categoryId());
     }
-    if (precondition.isCreate()) {
-      return createOrReplay(userId, month, target, amount, precondition.createIntent());
+    BudgetLimitTimeline timeline = BudgetLimitTimeline.resolve(repository, userId, month);
+    if (target.scope() == BudgetTarget.Scope.GENERAL && timeline.generalIsDerived()) {
+      throw new ConflictException(
+          "BUDGET_GENERAL_DERIVED",
+          "O limite geral é a soma dos limites por categoria. Altere as categorias.");
     }
-    return edit(userId, month, target, amount, precondition.token());
+    if (precondition.isCreate()) {
+      return createOrReplay(
+          userId, month, target, amount, precondition.createIntent(), scope, timeline);
+    }
+    return edit(userId, month, target, amount, precondition.token(), scope, timeline);
   }
 
   @Transactional
-  public void delete(UUID userId, YearMonth month, BudgetTarget target, String preconditionHeader) {
+  public void delete(
+      UUID userId, YearMonth month, BudgetTarget target, String preconditionHeader, Scope scope) {
     BudgetPrecondition precondition =
         BudgetPrecondition.parse(preconditionHeader, tokenService, userId, false);
     if (target.scope() == BudgetTarget.Scope.CATEGORY) {
       categoryService.requireOwnedCategoryForBudget(userId, target.categoryId());
     }
     BudgetTokenService.TokenClaims claims = precondition.token();
-    Optional<MonthlyBudgetLimit> current = findTarget(userId, month, target);
-    if (current.isEmpty()) {
+    BudgetLimitTimeline timeline = BudgetLimitTimeline.resolve(repository, userId, month);
+    MonthlyBudgetLimit current = timeline.of(target);
+    if (current == null) {
       tokenService.requireTarget(userId, claims, month, target);
       return;
     }
-    MonthlyBudgetLimit limit = current.get();
-    requireClaims(claims, month, target, limit);
+    requireClaims(claims, month, target, current);
     try {
-      repository.delete(limit);
-      repository.flush();
+      write(userId, month, target, null, scope, current);
     } catch (OptimisticLockingFailureException exception) {
       throw conflict();
     }
     auditService.record(
-        userId, AuditEventType.BUDGET_LIMIT_DELETED, TABLE, limit.getId(), metadata(target, month));
+        userId,
+        AuditEventType.BUDGET_LIMIT_DELETED,
+        TABLE,
+        current.getId(),
+        metadata(target, month));
   }
 
   private BudgetLimitView createOrReplay(
-      UUID userId, YearMonth month, BudgetTarget target, BigDecimal amount, UUID intentId) {
+      UUID userId,
+      YearMonth month,
+      BudgetTarget target,
+      BigDecimal amount,
+      UUID intentId,
+      Scope scope,
+      BudgetLimitTimeline timeline) {
     Optional<UUID> bound = intentStore.findLimitId(userId, intentId);
-    Optional<MonthlyBudgetLimit> current = findTarget(userId, month, target);
+    MonthlyBudgetLimit current = timeline.of(target);
     if (bound.isPresent()) {
-      UUID boundLimitId = bound.get();
-      if (current.isEmpty() || !current.get().getId().equals(boundLimitId)) {
+      if (current == null || !current.getId().equals(bound.get())) {
         throw conflict();
       }
-      MonthlyBudgetLimit limit = current.get();
-      if (decrypt(userId, limit).compareTo(amount) != 0) {
+      if (decrypt(userId, current).compareTo(amount) != 0) {
         throw conflict();
       }
-      return toView(userId, month, limit);
+      return toView(userId, month, current);
     }
-
-    if (current.isPresent()) {
-      MonthlyBudgetLimit limit = current.get();
-      if (decrypt(userId, limit).compareTo(amount) != 0) {
+    if (current != null) {
+      if (decrypt(userId, current).compareTo(amount) != 0) {
         throw conflict();
       }
-      intentStore.bind(userId, intentId, limit.getId());
-      requireIntentBoundTo(userId, intentId, limit.getId());
-      return toView(userId, month, limit);
+      intentStore.bind(userId, intentId, current.getId());
+      requireIntentBoundTo(userId, intentId, current.getId());
+      return toView(userId, month, current);
     }
-
-    UUID limitId = UUID.randomUUID();
-    byte[] encrypted = encrypt(userId, limitId, amount);
-    int inserted =
-        jdbcTemplate.update(
-            """
-            insert into monthly_budget_limit
-              (id, user_id, month_start, category_id, currency, limit_amount_enc,
-               version, created_at, updated_at)
-            values (?, ?, ?, ?, ?, ?, 0, ?, ?)
-            on conflict do nothing
-            """,
-            limitId,
-            userId,
-            month.atDay(1),
-            target.categoryId(),
-            BRL,
-            encrypted,
-            Timestamp.from(clock.now()),
-            Timestamp.from(clock.now()));
-    if (inserted == 1) {
-      intentStore.bind(userId, intentId, limitId);
-      requireIntentBoundTo(userId, intentId, limitId);
-      auditService.record(
-          userId, AuditEventType.BUDGET_LIMIT_CREATED, TABLE, limitId, metadata(target, month));
-      MonthlyBudgetLimit created =
-          repository.findByIdAndUserId(limitId, userId).orElseThrow(NotFoundException::new);
-      return toView(userId, month, created);
+    UUID limitId;
+    try {
+      limitId = write(userId, month, target, amount, scope, null);
+    } catch (DataIntegrityViolationException raced) {
+      MonthlyBudgetLimit winner = BudgetLimitTimeline.resolve(repository, userId, month).of(target);
+      if (winner == null || decrypt(userId, winner).compareTo(amount) != 0) {
+        throw conflict();
+      }
+      limitId = winner.getId();
     }
-
-    MonthlyBudgetLimit raced =
-        findTarget(userId, month, target).orElseThrow(BudgetLimitService::conflict);
-    if (decrypt(userId, raced).compareTo(amount) != 0) {
-      throw conflict();
-    }
-    intentStore.bind(userId, intentId, raced.getId());
-    requireIntentBoundTo(userId, intentId, raced.getId());
-    return toView(userId, month, raced);
+    intentStore.bind(userId, intentId, limitId);
+    requireIntentBoundTo(userId, intentId, limitId);
+    auditService.record(
+        userId, AuditEventType.BUDGET_LIMIT_CREATED, TABLE, limitId, metadata(target, month));
+    MonthlyBudgetLimit created =
+        repository.findByIdAndUserId(limitId, userId).orElseThrow(NotFoundException::new);
+    return toView(userId, month, created);
   }
 
   private BudgetLimitView edit(
@@ -223,24 +216,120 @@ public class BudgetLimitService {
       YearMonth month,
       BudgetTarget target,
       BigDecimal amount,
-      BudgetTokenService.TokenClaims claims) {
-    MonthlyBudgetLimit limit =
-        repository
-            .findByIdAndUserId(claims.limitId(), userId)
-            .orElseThrow(BudgetLimitService::conflict);
-    requireClaims(claims, month, target, limit);
-    if (decrypt(userId, limit).compareTo(amount) == 0) {
-      return toView(userId, month, limit);
+      BudgetTokenService.TokenClaims claims,
+      Scope scope,
+      BudgetLimitTimeline timeline) {
+    MonthlyBudgetLimit current = timeline.of(target);
+    if (current == null) {
+      throw conflict();
     }
+    requireClaims(claims, month, target, current);
+    if (decrypt(userId, current).compareTo(amount) == 0) {
+      return toView(userId, month, current);
+    }
+    UUID id;
     try {
-      limit.updateEncryptedAmount(encrypt(userId, limit.getId(), amount));
-      repository.saveAndFlush(limit);
+      id = write(userId, month, target, amount, scope, current);
     } catch (OptimisticLockingFailureException exception) {
       throw conflict();
     }
     auditService.record(
-        userId, AuditEventType.BUDGET_LIMIT_UPDATED, TABLE, limit.getId(), metadata(target, month));
-    return toView(userId, month, limit);
+        userId,
+        AuditEventType.BUDGET_LIMIT_UPDATED,
+        TABLE,
+        current.getId(),
+        metadata(target, month));
+    return toView(
+        userId,
+        month,
+        repository.findByIdAndUserId(id, userId).orElseThrow(NotFoundException::new));
+  }
+
+  /**
+   * Grava o valor (ou a remoção, quando {@code amount} é nulo) a partir do mês. Com {@link
+   * Scope#ONLY_THIS_MONTH}, o valor anterior volta no mês seguinte, salvo se ele já tiver registro
+   * próprio. Devolve o id do registro do mês, ou nulo quando a remoção não deixa registro.
+   */
+  private UUID write(
+      UUID userId,
+      YearMonth month,
+      BudgetTarget target,
+      BigDecimal amount,
+      Scope scope,
+      MonthlyBudgetLimit previous) {
+    BigDecimal previousAmount = previous == null ? null : decrypt(userId, previous);
+    LocalDate start = month.atDay(1);
+    List<MonthlyBudgetLimit> rows =
+        target.scope() == BudgetTarget.Scope.GENERAL
+            ? repository.findGeneralRows(userId)
+            : repository.findCategoryRows(userId, target.categoryId());
+    MonthlyBudgetLimit exact =
+        rows.stream().filter(row -> row.getEffectiveFrom().equals(start)).findFirst().orElse(null);
+    boolean hasEarlierValue =
+        rows.stream()
+            .filter(row -> row.getEffectiveFrom().isBefore(start))
+            .reduce((first, second) -> second)
+            .map(row -> !row.isRemoval())
+            .orElse(false);
+    UUID resultId = null;
+    if (exact != null && amount != null && !exact.isRemoval()) {
+      exact.updateEncryptedAmount(encrypt(userId, exact.getId(), amount));
+      repository.saveAndFlush(exact);
+      resultId = exact.getId();
+    } else {
+      if (exact != null) {
+        repository.delete(exact);
+        repository.flush();
+      }
+      if (amount != null) {
+        resultId = insert(userId, start, target, amount);
+      } else if (hasEarlierValue) {
+        insertRemoval(userId, start, target);
+      }
+    }
+    if (scope == Scope.ONLY_THIS_MONTH) {
+      LocalDate next = month.plusMonths(1).atDay(1);
+      boolean nextHasRecord = rows.stream().anyMatch(row -> row.getEffectiveFrom().equals(next));
+      if (!nextHasRecord) {
+        if (previousAmount != null) {
+          insert(userId, next, target, previousAmount);
+        } else {
+          insertRemoval(userId, next, target);
+        }
+      }
+    }
+    return resultId;
+  }
+
+  private UUID insert(UUID userId, LocalDate start, BudgetTarget target, BigDecimal amount) {
+    UUID id = UUID.randomUUID();
+    insertRow(userId, id, start, target, encrypt(userId, id, amount));
+    return id;
+  }
+
+  private void insertRemoval(UUID userId, LocalDate start, BudgetTarget target) {
+    insertRow(userId, UUID.randomUUID(), start, target, null);
+  }
+
+  private void insertRow(
+      UUID userId, UUID id, LocalDate start, BudgetTarget target, byte[] encrypted) {
+    Timestamp now = Timestamp.from(clock.now());
+    jdbcTemplate.update(
+        """
+        insert into monthly_budget_limit
+          (id, user_id, month_start, effective_from, category_id, currency, limit_amount_enc,
+           version, created_at, updated_at)
+        values (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+        """,
+        id,
+        userId,
+        start,
+        start,
+        target.categoryId(),
+        BRL,
+        encrypted,
+        now,
+        now);
   }
 
   private void requireClaims(
@@ -264,14 +353,6 @@ public class BudgetLimitService {
     }
   }
 
-  private Optional<MonthlyBudgetLimit> findTarget(
-      UUID userId, YearMonth month, BudgetTarget target) {
-    if (target.scope() == BudgetTarget.Scope.GENERAL) {
-      return repository.findByUserMonthGeneral(userId, month.atDay(1));
-    }
-    return repository.findByUserMonthAndCategory(userId, month.atDay(1), target.categoryId());
-  }
-
   private BudgetLimitView toView(UUID userId, YearMonth month, MonthlyBudgetLimit limit) {
     BudgetTarget target =
         limit.getCategoryId() == null
@@ -284,7 +365,22 @@ public class BudgetLimitService {
         limit.getCurrency(),
         Money.plain(decrypt(userId, limit)),
         limit.logicalVersion(),
-        tokenService.issue(userId, month, target, limit.getId(), limit.logicalVersion()));
+        tokenService.issue(userId, month, target, limit.getId(), limit.logicalVersion()),
+        YearMonth.from(limit.getEffectiveFrom()).toString(),
+        false);
+  }
+
+  private static BudgetLimitView derivedGeneral(YearMonth month, BigDecimal sum, LocalDate from) {
+    return new BudgetLimitView(
+        BudgetTarget.Scope.GENERAL.name(),
+        null,
+        month.toString(),
+        BRL,
+        Money.plain(sum),
+        1,
+        null,
+        YearMonth.from(from).toString(),
+        true);
   }
 
   private BigDecimal decrypt(UUID userId, MonthlyBudgetLimit limit) {
@@ -333,6 +429,12 @@ public class BudgetLimitService {
           "limit", "Informe um valor maior que zero, com até duas casas decimais.");
     }
     return Money.scaled(amount);
+  }
+
+  /** Alcance da edição de um limite: daqui em diante (padrão) ou só o mês pedido. */
+  public enum Scope {
+    FROM_HERE,
+    ONLY_THIS_MONTH
   }
 
   private static ConflictException conflict() {

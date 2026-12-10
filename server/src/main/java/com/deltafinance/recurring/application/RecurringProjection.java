@@ -131,7 +131,20 @@ class RecurringProjection {
                 occurrence.activeMatch().id(),
                 occurrence.activeMatch().version(),
                 occurrence.activeMatch().transactionId()),
-        occurrence.activeMatch() == null ? null : occurrence.activeMatch().origin().name());
+        occurrence.activeMatch() == null ? null : occurrence.activeMatch().origin().name(),
+        status(occurrence.state(clock.today())),
+        occurrence.state(clock.today())
+            == com.deltafinance.recurring.domain.OccurrenceState.SKIPPED);
+  }
+
+  /** Estado visível ao titular (R17): paga, a vencer ou atrasada; "não pagar" não tem status. */
+  static String status(com.deltafinance.recurring.domain.OccurrenceState state) {
+    return switch (state) {
+      case MATCHED -> "PAID";
+      case OVERDUE -> "OVERDUE";
+      case UPCOMING, DUE -> "DUE";
+      case SKIPPED -> null;
+    };
   }
 
   private static List<BigDecimal> with(

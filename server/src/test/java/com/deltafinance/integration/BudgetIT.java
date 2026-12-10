@@ -147,7 +147,7 @@ class BudgetIT extends PostgresTestBase {
                 .getContentAsString());
     assertThat(category(refreshed, foodCategory).path("remaining").asString()).isEqualTo("260.00");
     assertThat(category(refreshed, foodCategory).path("percentage").asString()).isEqualTo("35");
-    assertThat(refreshed.path("general").path("remaining").asString()).isEqualTo("110.00");
+    assertThat(refreshed.path("general").path("remaining").asString()).isEqualTo("260.00");
 
     JsonNode entries =
         json(
@@ -438,7 +438,8 @@ class BudgetIT extends PostgresTestBase {
                 .getResponse()
                 .getContentAsString());
     assertThat(december.path("categories").isArray()).isTrue();
-    assertThat(december.path("general").path("limit").isNull()).isTrue();
+    // Vigência: o limite criado em novembro continua valendo em dezembro (ADR-0028).
+    assertThat(december.path("general").path("limit").isNull()).isFalse();
 
     putWithHeader(
             alice,
