@@ -117,8 +117,8 @@ test('registra o worker, mantém lista fechada e não cacheia API nem consultas'
   await page.getByRole('button', { name: 'Novo', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Novo lançamento' })
   await dialog.getByLabel('Conta', { exact: true }).selectOption('acc-cash')
-  await dialog.getByLabel('Valor (R$)').fill('12,50')
-  await dialog.getByLabel('Descrição').fill('Café')
+  for (const key of ['1', '2', '5', '0'])
+    await dialog.getByRole('button', { name: key, exact: true }).click()
   await dialog.getByRole('button', { name: 'Registrar', exact: true }).click()
   await expect(page.getByText('Lançamento registrado.')).toBeVisible()
 
