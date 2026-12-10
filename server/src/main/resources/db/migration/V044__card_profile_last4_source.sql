@@ -1,0 +1,1 @@
+ALTER TABLE card_profile ADD COLUMN last4_source text NOT NULL DEFAULT 'PROVIDER';

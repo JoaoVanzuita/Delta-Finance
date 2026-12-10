@@ -77,6 +77,11 @@ public class CardProfileService {
               new CryptoContext(userId, TABLE, LIMIT_COLUMN, profile.getId())),
           CardProfileSource.USER);
     }
+    if (request.last4() != null) {
+      profile.updateLast4(
+          cryptoService.encrypt(
+              request.last4(), new CryptoContext(userId, TABLE, "last4", profile.getId())));
+    }
     if (profile.getCreditBalanceEnc() == null) {
       profile.updateCreditBalance(
           cryptoService.encrypt(

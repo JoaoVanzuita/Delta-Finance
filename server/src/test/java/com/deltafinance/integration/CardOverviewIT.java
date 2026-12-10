@@ -407,6 +407,28 @@ class CardOverviewIT extends PostgresTestBase {
     assertThat(card.path("currentInvoice").path("total").asString()).isEqualTo("700.00");
   }
 
+  @Test
+  void finalEditadoPeloUsuarioSobreviveAoSync() throws Exception {
+    alice
+        .put(
+            "/api/v1/cards/" + cardWithCycleId + "/profile",
+            Map.of("closingDay", 5, "dueDay", 15, "last4", "5614"))
+        .andExpect(status().isOk());
+    PLUGGY.setAccountNumber("acc-card", "000000003940");
+
+    sync("last4-user");
+
+    JsonNode card =
+        json(
+            alice
+                .get("/api/v1/accounts/" + cardWithCycleId)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(card.path("cardProfile").path("last4").asString()).isEqualTo("5614");
+  }
+
   private void sync(String correlationId) throws Exception {
     alice
         .post("/api/v1/connections/" + connectionId + "/sync", null)

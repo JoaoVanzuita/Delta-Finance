@@ -26,6 +26,10 @@ public class CardProfile extends BaseEntity {
   @Column(name = "due_day")
   private Integer dueDay;
 
+  @Enumerated(EnumType.STRING)
+  @Column(name = "last4_source", nullable = false, length = 16)
+  private CardProfileSource last4Source = CardProfileSource.PROVIDER;
+
   @Column(name = "closing_shifts_to_business_day", nullable = false)
   private boolean closingShiftsToBusinessDay;
 
@@ -152,6 +156,12 @@ public class CardProfile extends BaseEntity {
     this.creditBalanceEnc = creditBalanceEnc;
   }
 
+  /** Final informado pelo titular; a importação não o sobrescreve. */
+  public void updateLast4(byte[] last4Enc) {
+    this.last4Enc = last4Enc;
+    this.last4Source = CardProfileSource.USER;
+  }
+
   /** Atualiza apenas os metadados informados; valores nulos preservam o dado anterior. */
   public void updateProviderMetadata(
       String brand, String level, byte[] last4Enc, byte[] availableCreditLimitEnc) {
@@ -161,7 +171,7 @@ public class CardProfile extends BaseEntity {
     if (level != null) {
       this.level = level;
     }
-    if (last4Enc != null) {
+    if (last4Enc != null && last4Source != CardProfileSource.USER) {
       this.last4Enc = last4Enc;
     }
     if (availableCreditLimitEnc != null) {
