@@ -6437,6 +6437,10 @@ components:
           maximum: 31
         creditLimit:
           type: string
+        last4:
+          type: string
+          pattern: "^[0-9]{4}$"
+          description: Final do cartão informado pelo titular; a importação não o sobrescreve.
     Tag:
       type: object
       required:

@@ -81,6 +81,46 @@ describe('configuração do ciclo do cartão', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('editaFinalDoCartao', async () => {
+    const fetchMock = vi.fn((_url: string, _init: RequestInit) =>
+      jsonResponse({
+        accountId: 'acc-1',
+        closingDay: 10,
+        dueDay: 20,
+        creditBalance: '0.00',
+        last4: '5614',
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    renderWithProviders(
+      <CardCycleSettings
+        accountId="acc-1"
+        profile={{
+          accountId: 'acc-1',
+          closingDay: 10,
+          dueDay: 20,
+          creditBalance: '0.00',
+          last4: '3940',
+        }}
+      />,
+    )
+    const field = screen.getByLabelText('Final do cartão')
+
+    await user.clear(field)
+    await user.type(field, '56a4')
+    await user.click(screen.getByRole('button', { name: 'Salvar ciclo' }))
+    expect(await screen.findByText('Informe os 4 últimos dígitos.')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await user.clear(field)
+    await user.type(field, '5614')
+    await user.click(screen.getByRole('button', { name: 'Salvar ciclo' }))
+    expect(await screen.findByText('Ciclo do cartão atualizado.')).toBeInTheDocument()
+    const putCall = fetchMock.mock.calls.find(([, init]) => init.method === 'PUT')
+    expect(JSON.parse(String(putCall?.[1].body))).toMatchObject({ last4: '5614' })
+  })
+
   it('pré-carrega o perfil existente', () => {
     renderWithProviders(
       <CardCycleSettings

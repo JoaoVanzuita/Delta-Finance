@@ -2775,6 +2775,8 @@ export interface components {
             closingDay: number;
             dueDay: number;
             creditLimit?: string;
+            /** @description Final do cartão informado pelo titular; a importação não o sobrescreve. */
+            last4?: string;
         };
         Tag: {
             /** Format: uuid */

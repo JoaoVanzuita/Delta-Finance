@@ -27,6 +27,7 @@ export function CardCycleSettings({
   const [closingDay, setClosingDay] = useState(String(profile?.closingDay ?? 1))
   const [dueDay, setDueDay] = useState(String(profile?.dueDay ?? 1))
   const [creditLimit, setCreditLimit] = useState(profile?.creditLimit ?? '')
+  const [last4, setLast4] = useState(profile?.last4 ?? '')
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const hydratedProfile = useRef<string | null>(null)
@@ -43,7 +44,13 @@ export function CardCycleSettings({
     if (!profile) {
       return
     }
-    const key = [accountId, profile.closingDay, profile.dueDay, profile.creditLimit].join('|')
+    const key = [
+      accountId,
+      profile.closingDay,
+      profile.dueDay,
+      profile.creditLimit,
+      profile.last4,
+    ].join('|')
     if (hydratedProfile.current === key) {
       return
     }
@@ -51,6 +58,7 @@ export function CardCycleSettings({
     setClosingDay(String(profile.closingDay))
     setDueDay(String(profile.dueDay))
     setCreditLimit(profile.creditLimit ?? '')
+    setLast4(profile.last4 ?? '')
   }, [accountId, profile])
 
   const save = useMutation({
@@ -59,6 +67,8 @@ export function CardCycleSettings({
         closingDay: Number(closingDay),
         dueDay: Number(dueDay),
         creditLimit: creditLimit.trim() ? normalizeMoneyInput(creditLimit) : undefined,
+        // Só envia quando mudou: salvar o ciclo não deve congelar o final vindo da instituição.
+        last4: last4 && last4 !== (profile?.last4 ?? '') ? last4 : undefined,
       }),
     onSuccess: async () => {
       setError(null)
@@ -94,6 +104,10 @@ export function CardCycleSettings({
         setError('O limite deve ser maior ou igual a zero.')
         return
       }
+    }
+    if (last4 && !/^\d{4}$/.test(last4)) {
+      setError('Informe os 4 últimos dígitos.')
+      return
     }
     save.mutate()
   }
@@ -177,6 +191,17 @@ export function CardCycleSettings({
               inputMode="decimal"
               value={creditLimit}
               onChange={(event) => setCreditLimit(event.target.value)}
+              placeholder="Opcional"
+            />
+          </Field>
+          <Field id="card-last4" label="Final do cartão">
+            <Input
+              id="card-last4"
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              value={last4}
+              onChange={(event) => setLast4(event.target.value)}
               placeholder="Opcional"
             />
           </Field>
