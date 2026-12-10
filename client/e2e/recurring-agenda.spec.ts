@@ -25,7 +25,9 @@ test('cadastra a primeira regra e acompanha a agenda do mês', async ({ page }) 
   await expect(page.getByRole('article', { name: 'Aluguel, 05/06/2027' })).toBeVisible()
 })
 
-test('o estado acompanha a data e pular pode ser revertido no dia seguinte', async ({ page }) => {
+test('o estado acompanha a data e "não pagar este mês" pode ser revertido no dia seguinte', async ({
+  page,
+}) => {
   const app = await openRecurring(page)
   const row = page.getByRole('article', { name: 'Aluguel, 05/05/2027' })
   await expect(row.getByText('Prevista', { exact: true })).toBeVisible()
@@ -38,33 +40,19 @@ test('o estado acompanha a data e pular pode ser revertido no dia seguinte', asy
 
   await row.getByRole('button', { name: /Detalhes/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Aluguel' })
-  await dialog.getByRole('button', { name: 'Pular ocorrência' }).click()
+  await dialog.getByRole('button', { name: 'Não pagar este mês' }).click()
   await expect(
-    dialog.getByText('Esta data sairá das previsões em aberto. Você pode desfazer depois.'),
+    dialog.getByText('Esta conta não entra nas previsões deste mês. Você pode desfazer depois.'),
   ).toBeVisible()
-  await dialog.getByRole('button', { name: 'Pular ocorrência' }).click()
-  await expect(dialog.getByText('Pulada', { exact: true })).toHaveCount(1)
-  await expect(dialog.getByRole('button', { name: 'Reabrir ocorrência' })).toBeFocused()
+  await dialog.getByRole('button', { name: 'Não pagar este mês' }).click()
+  await expect(dialog.getByText('Não pagar este mês', { exact: true })).toHaveCount(1)
+  await expect(dialog.getByRole('button', { name: 'Voltar a prever' })).toBeFocused()
 
   await app.moveTo('2027-05-07')
-  await expect(row.getByText('Pulada', { exact: true })).toBeVisible()
+  await expect(row.getByText('Não pagar este mês', { exact: true })).toBeVisible()
   await row.getByRole('button', { name: /Detalhes/ }).click()
-  await dialog.getByRole('button', { name: 'Reabrir ocorrência' }).click()
+  await dialog.getByRole('button', { name: 'Voltar a prever' }).click()
   await expect(dialog.getByText('Sem correspondência')).toHaveCount(1)
-})
-
-test('os dias de previsão são validados na agenda', async ({ page }) => {
-  await openRecurring(page)
-  const field = page.getByRole('spinbutton', { name: 'Dias de previsão' })
-  await field.fill('91')
-  await page.getByRole('button', { name: 'Salvar dias de previsão' }).click()
-  await expect(page.getByText('Escolha de 1 a 90 dias.')).toBeVisible()
-  await field.fill('1')
-  await page.getByRole('button', { name: 'Salvar dias de previsão' }).click()
-  await expect(page.getByText('Escolha de 1 a 90 dias.')).toHaveCount(0)
-  await expect(field).toHaveValue('1')
-  // Com um dia de previsão, 05/05 sai da janela que começa em 04/05.
-  await expect(page.getByRole('article', { name: 'Aluguel, 05/05/2027' })).toHaveCount(0)
 })
 
 test('agenda e resumo usam o mês da URL após troca e recarga', async ({ page }) => {

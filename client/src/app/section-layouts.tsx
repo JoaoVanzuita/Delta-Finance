@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useLocation } from 'react-router'
+import { Link, Navigate, Outlet, useLocation } from 'react-router'
 
 import { TabLink, TabNav } from '@/components/ui/tabs'
 import { isCivilMonth } from '@/lib/month/useMonthParam'
@@ -9,20 +9,22 @@ function withMonth(to: string, search: string): string {
 }
 
 /**
- * Casca de Planejamento.
- *
- * Orçamento, Contas fixas e Metas continuam em URLs próprias; as abas são links
- * reais e preservam o mês de referência ao alternar.
+ * Casca de Planejar (feature 032): a página `/budgets` reúne Orçamento, Contas fixas e Metas.
+ * `/recurring` continua como detalhe das regras, com o caminho de volta.
  */
 export function PlanningLayout() {
   const location = useLocation()
+  const detail = location.pathname !== '/budgets'
   return (
-    <div className="space-y-6">
-      <TabNav label="Seções de planejamento">
-        <TabLink to={withMonth('/budgets', location.search)}>Orçamento</TabLink>
-        <TabLink to={withMonth('/recurring', location.search)}>Contas fixas</TabLink>
-        <TabLink to={withMonth('/goals', location.search)}>Metas</TabLink>
-      </TabNav>
+    <div className="space-y-4">
+      {detail ? (
+        <Link
+          to={withMonth('/budgets', location.search)}
+          className="inline-flex min-h-11 items-center text-body-sm text-primary hover:underline"
+        >
+          Voltar para Planejar
+        </Link>
+      ) : null}
       <Outlet />
     </div>
   )

@@ -23,7 +23,7 @@ export interface OccurrenceActionsProps {
 type Decision = 'SKIP' | 'REOPEN' | 'UNDO'
 
 const CONSEQUENCES = {
-  SKIP: 'Esta data sairá das previsões em aberto. Você pode desfazer depois.',
+  SKIP: 'Esta conta não entra nas previsões deste mês. Você pode desfazer depois.',
   UNDO_BACK: 'A previsão volta à agenda agora. Você poderá associá-la novamente.',
   UNDO_KEPT: 'O vínculo termina agora e a previsão fica no histórico.',
 }
@@ -108,7 +108,7 @@ export function OccurrenceActions({
           <p className="text-body-sm text-ink">{consequence}</p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={pending} onClick={() => mutation.mutate(confirming)}>
-              {confirming === 'SKIP' ? 'Pular ocorrência' : 'Desfazer associação'}
+              {confirming === 'SKIP' ? 'Não pagar este mês' : 'Desfazer associação'}
             </Button>
             <Button type="button" variant="secondary" onClick={() => setConfirming(null)}>
               Cancelar
@@ -124,7 +124,7 @@ export function OccurrenceActions({
           ) : null}
           {open ? (
             <Button type="button" variant="secondary" onClick={() => setConfirming('SKIP')}>
-              Pular ocorrência
+              Não pagar este mês
             </Button>
           ) : null}
           {occurrence.state === 'SKIPPED' ? (
@@ -134,7 +134,7 @@ export function OccurrenceActions({
               disabled={pending}
               onClick={() => mutation.mutate('REOPEN')}
             >
-              Reabrir ocorrência
+              Voltar a prever
             </Button>
           ) : null}
           {occurrence.state === 'MATCHED' && match ? (

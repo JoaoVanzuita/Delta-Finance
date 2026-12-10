@@ -12,7 +12,7 @@ export const OCCURRENCE_STATES: Record<RecurringOccurrence['state'], string> = {
   DUE: 'Prevista para hoje',
   OVERDUE: 'Sem correspondência',
   MATCHED: 'Associada',
-  SKIPPED: 'Pulada',
+  SKIPPED: 'Não pagar este mês',
 }
 
 export const OPEN_STATES: ReadonlySet<RecurringOccurrence['state']> = new Set([
@@ -20,6 +20,13 @@ export const OPEN_STATES: ReadonlySet<RecurringOccurrence['state']> = new Set([
   'DUE',
   'OVERDUE',
 ])
+
+/** Estados visíveis (R17): paga, a vencer ou atrasada. */
+export const OCCURRENCE_STATUS_LABELS = {
+  PAID: 'Paga',
+  DUE: 'A vencer',
+  OVERDUE: 'Atrasada',
+} as const
 
 export const RULE_STATES: Record<RecurringRule['state'], string> = {
   ACTIVE: 'Ativa',
@@ -39,7 +46,7 @@ export const HISTORY_ACTIONS: Record<RecurringHistoryEntry['action'], string> = 
   PAUSED: 'Regra pausada',
   RESUMED: 'Regra retomada',
   ENDED: 'Regra encerrada',
-  SKIPPED: 'Ocorrência pulada',
+  SKIPPED: 'Marcada como não pagar este mês',
   REOPENED: 'Ocorrência reaberta',
   SUGGESTION_IGNORED: 'Sugestão ignorada',
   MATCH_CONFIRMED: 'Associação confirmada',

@@ -17,8 +17,8 @@ const CONFIRMATIONS = {
     text: 'As previsões abertas de hoje em diante saem da agenda. Você pode retomar a regra depois.',
   },
   END: {
-    label: 'Encerrar regra',
-    text: 'As previsões abertas de hoje em diante saem da agenda e o histórico continua disponível. O encerramento é imediato e definitivo.',
+    label: 'Excluir conta fixa',
+    text: 'As previsões abertas de hoje em diante saem da agenda e o histórico continua disponível. A exclusão é imediata e definitiva.',
   },
 }
 
@@ -62,11 +62,6 @@ export function RuleLifecycle({ rule }: { readonly rule: RecurringRule }) {
       <p role="status" className="sr-only">
         {mutation.isSuccess ? 'Alteração salva.' : ''}
       </p>
-      {rule.actions.includes('PAUSE') ? (
-        <Button type="button" variant="secondary" onClick={() => setConfirming('PAUSE')}>
-          Pausar regra
-        </Button>
-      ) : null}
       {rule.actions.includes('RESUME') ? (
         <Button
           type="button"
@@ -79,7 +74,7 @@ export function RuleLifecycle({ rule }: { readonly rule: RecurringRule }) {
       ) : null}
       {rule.actions.includes('END') ? (
         <Button type="button" variant="secondary" onClick={() => setConfirming('END')}>
-          Encerrar regra
+          Excluir conta fixa
         </Button>
       ) : null}
       {confirming ? (

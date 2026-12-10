@@ -26,8 +26,10 @@ describe('RuleList', () => {
         onHistory={vi.fn()}
       />,
     )
-    const [active, paused, ended] = screen.getAllByRole('article') as HTMLElement[]
-    expect(within(active as HTMLElement).getByText('Ativa')).toBeVisible()
+    const [active, paused] = screen.getAllByRole('article') as HTMLElement[]
+    // Encerrada sai da UI (R17); a ativa não mostra selo de estado.
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+    expect(within(active as HTMLElement).queryByText('Ativa')).not.toBeInTheDocument()
     expect(active).toHaveTextContent('Próxima data: 05/05/2027')
     expect(within(paused as HTMLElement).getByText('Pausada')).toBeVisible()
     expect(paused).toHaveTextContent(
@@ -36,12 +38,6 @@ describe('RuleList', () => {
     expect(
       within(paused as HTMLElement).getByRole('button', { name: 'Retomar regra' }),
     ).toBeEnabled()
-    expect(within(ended as HTMLElement).getByText('Encerrada')).toBeVisible()
-    expect(
-      within(ended as HTMLElement)
-        .getAllByRole('button')
-        .map((button) => button.textContent),
-    ).toEqual(['Histórico'])
     expectCleanCopy()
   })
 })

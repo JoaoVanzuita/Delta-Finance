@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { GoalsPage } from '@/features/goals/pages/GoalsPage'
+import { GoalsSection } from '@/features/goals/components/GoalsSection'
 import { expectNoA11yViolations } from '@/test/axe'
 import { renderWithProviders } from '@/test/render'
 
@@ -22,7 +22,9 @@ interface GoalFixture {
   sourceId?: string | null
   sourceLabel: string
   manualAmount?: string | null
-  status: 'ACTIVE' | 'ACHIEVED' | 'PAUSED' | 'ARCHIVED' | 'OVERDUE' | 'CHANGED'
+  status: 'ACTIVE' | 'DONE' | 'ARCHIVED'
+  behindSchedule: boolean
+  legacyStatus: string
   createdAt: string
   changedAt?: string | null
   currentValue?: string | null
@@ -46,6 +48,8 @@ function goal(overrides: Partial<GoalFixture> = {}): GoalFixture {
     sourceLabel: 'Conta Alfa',
     manualAmount: null,
     status: 'ACTIVE',
+    behindSchedule: false,
+    legacyStatus: 'ACTIVE',
     createdAt: '2026-10-20T12:00:00Z',
     currentValue: '1200.00',
     percentage: '40.00',
@@ -166,7 +170,7 @@ function stubApi(
         targetAmount: String(body.targetAmount),
         manualAmount: body.manualAmount ?? null,
         currentValue: body.manualAmount ?? updated.currentValue,
-        status: 'CHANGED' as const,
+        changedAt: '2026-12-08T12:00:00Z',
       }
       goals = goals.map((item) => (item.id === id ? next : item))
       return jsonResponse(next)
@@ -234,11 +238,11 @@ function stubApi(
 async function renderPage() {
   const view = renderWithProviders(
     <Routes>
-      <Route path="/goals" element={<GoalsPage />} />
+      <Route path="/goals" element={<GoalsSection />} />
     </Routes>,
     { route: '/goals' },
   )
-  await screen.findByRole('heading', { level: 1, name: 'Metas' })
+  await screen.findByRole('heading', { level: 2, name: 'Metas' })
   // O provedor de ocultação deriva o namespace da sessão e remonta uma vez ao carregar /auth/me.
   await new Promise((resolve) => setTimeout(resolve, 25))
   return view
@@ -260,13 +264,16 @@ describe('metas financeiras', () => {
     stubApi([goal({ monthlyAmount: '600.00', targetDate: '2027-03-10' })])
     await renderPage()
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Metas' })).toBeInTheDocument()
-    const card = await screen.findByRole('article', { name: 'Reserva de emergência' })
-    expect(within(card).getByText(/Conta Alfa/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Metas' })).toBeInTheDocument()
+    const card = await screen.findByRole('button', {
+      name: 'Reserva de emergência, abrir detalhes',
+    })
     expect(within(card).getByText(/40%/)).toBeInTheDocument()
-    expect(within(card).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40')
+    expect(
+      within(card).getByRole('img', { name: /Reserva de emergência: 40%/ }),
+    ).toBeInTheDocument()
 
-    await user.click(within(card).getByRole('button', { name: 'Ver detalhes' }))
+    await user.click(card)
     const drawer = await screen.findByRole('dialog', { name: 'Reserva de emergência' })
     expect(within(drawer).getByText(/Conta Alfa/)).toBeInTheDocument()
     expect(within(drawer).getAllByText('R$ 1.200,00').length).toBeGreaterThan(0)
@@ -284,7 +291,7 @@ describe('metas financeiras', () => {
     const user = userEvent.setup()
     await renderPage()
 
-    await screen.findByRole('heading', { level: 1, name: 'Metas' })
+    await screen.findByRole('heading', { level: 2, name: 'Metas' })
     await user.click(screen.getByRole('button', { name: 'Nova meta' }))
     await screen.findByRole('dialog', { name: 'Nova meta' })
     await user.type(screen.getByLabelText('Nome da meta'), 'Viagem')
@@ -309,7 +316,9 @@ describe('metas financeiras', () => {
         manualAmount: '350.00',
       })
     })
-    expect(await screen.findByRole('article', { name: 'Viagem' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'Viagem, abrir detalhes' }),
+    ).toBeInTheDocument()
   })
 
   it('seleciona apenas conta BRL ativa e posição elegível', async () => {
@@ -317,7 +326,7 @@ describe('metas financeiras', () => {
     const user = userEvent.setup()
     await renderPage()
 
-    await screen.findByRole('heading', { level: 1, name: 'Metas' })
+    await screen.findByRole('heading', { level: 2, name: 'Metas' })
     await user.click(screen.getByRole('button', { name: 'Nova meta' }))
     const form = await screen.findByRole('dialog', { name: 'Nova meta' })
     const source = await within(form).findByLabelText('Fonte')
@@ -340,8 +349,10 @@ describe('metas financeiras', () => {
     const user = userEvent.setup()
     await renderPage()
 
-    const card = await screen.findByRole('article', { name: 'Reserva de emergência' })
-    await user.click(within(card).getByRole('button', { name: 'Ver detalhes' }))
+    const card = await screen.findByRole('button', {
+      name: 'Reserva de emergência, abrir detalhes',
+    })
+    await user.click(card)
     const drawer = await screen.findByRole('dialog', { name: 'Reserva de emergência' })
     await user.click(within(drawer).getByRole('button', { name: 'Editar meta' }))
     await screen.findByRole('dialog', { name: 'Editar meta' })
@@ -359,27 +370,29 @@ describe('metas financeiras', () => {
     })
   })
 
-  it('pausa e reativa a meta', async () => {
+  it('arquiva e reativa a meta', async () => {
     const { mock } = stubApi([goal()])
     const user = userEvent.setup()
     await renderPage()
 
-    const card = await screen.findByRole('article', { name: 'Reserva de emergência' })
-    await user.click(within(card).getByRole('button', { name: 'Ver detalhes' }))
+    const card = await screen.findByRole('button', {
+      name: 'Reserva de emergência, abrir detalhes',
+    })
+    await user.click(card)
     const drawer = await screen.findByRole('dialog', { name: 'Reserva de emergência' })
-    await user.click(within(drawer).getByRole('button', { name: 'Pausar' }))
-    expect(await within(drawer).findByText('Pausada')).toBeInTheDocument()
+    await user.click(within(drawer).getByRole('button', { name: 'Arquivar' }))
+    expect(await within(drawer).findByText('Arquivada')).toBeInTheDocument()
     expect(
       mock.mock.calls.some(
         ([url, init]) =>
           String(url).endsWith('/goals/goal-1/status') &&
           init?.method === 'POST' &&
-          JSON.parse(String(init?.body)).status === 'PAUSED',
+          JSON.parse(String(init?.body)).status === 'ARCHIVED',
       ),
     ).toBe(true)
 
     await user.click(within(drawer).getByRole('button', { name: 'Reativar' }))
-    expect(await within(drawer).findByText('Ativa')).toBeInTheDocument()
+    expect(await within(drawer).findByText('Em andamento')).toBeInTheDocument()
   })
 
   it('explica a conversão para manual e confirma com Entendi', async () => {
@@ -397,8 +410,10 @@ describe('metas financeiras', () => {
     const user = userEvent.setup()
     await renderPage()
 
-    const card = await screen.findByRole('article', { name: 'Reserva de emergência' })
-    await user.click(within(card).getByRole('button', { name: 'Ver detalhes' }))
+    const card = await screen.findByRole('button', {
+      name: 'Reserva de emergência, abrir detalhes',
+    })
+    await user.click(card)
     const drawer = await screen.findByRole('dialog', { name: 'Reserva de emergência' })
     expect(within(drawer).getByText(/acompanhava o patrimônio líquido/)).toBeInTheDocument()
     await user.click(within(drawer).getByRole('button', { name: 'Entendi' }))
@@ -432,8 +447,10 @@ describe('metas financeiras', () => {
     const user = userEvent.setup()
     await renderPage()
 
-    const card = await screen.findByRole('article', { name: 'Reserva de emergência' })
-    await user.click(within(card).getByRole('button', { name: 'Ver detalhes' }))
+    const card = await screen.findByRole('button', {
+      name: 'Reserva de emergência, abrir detalhes',
+    })
+    await user.click(card)
     const drawer = await screen.findByRole('dialog', { name: 'Reserva de emergência' })
     await user.click(within(drawer).getByRole('button', { name: /^Entendi$/ }))
     expect(await within(drawer).findByRole('alert')).toHaveTextContent(
@@ -462,10 +479,9 @@ describe('metas financeiras', () => {
     ])
     await renderPage()
 
-    const unavailable = await screen.findByRole('article', { name: 'Indisponível' })
-    expect(within(unavailable).getByText('Valor indisponível')).toBeInTheDocument()
-    const negative = screen.getByRole('article', { name: 'Negativa' })
-    expect(within(negative).getByText(/saldo negativo/i)).toBeInTheDocument()
+    const unavailable = await screen.findByRole('button', { name: 'Indisponível, abrir detalhes' })
+    expect(within(unavailable).getByText('—')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Negativa, abrir detalhes' })).toBeInTheDocument()
   })
 
   it('mantém valores ocultos também no detalhe e na tabela para leitor de tela', async () => {
@@ -473,10 +489,12 @@ describe('metas financeiras', () => {
     stubApi([goal()])
     await renderPage()
 
-    const card = await screen.findByRole('article', { name: 'Reserva de emergência' })
+    const card = await screen.findByRole('button', {
+      name: 'Reserva de emergência, abrir detalhes',
+    })
     expect(within(card).getAllByText('R$ ••••').length).toBeGreaterThan(0)
     const user = userEvent.setup()
-    await user.click(within(card).getByRole('button', { name: 'Ver detalhes' }))
+    await user.click(card)
     const drawer = await screen.findByRole('dialog', { name: 'Reserva de emergência' })
     expect(within(drawer).getAllByText('R$ ••••').length).toBeGreaterThan(0)
     expect(within(drawer).getAllByLabelText('Valor oculto').length).toBeGreaterThan(0)
@@ -489,7 +507,7 @@ describe('metas financeiras', () => {
     const user = userEvent.setup()
     await renderPage()
 
-    await screen.findByRole('heading', { level: 1, name: 'Metas' })
+    await screen.findByRole('heading', { level: 2, name: 'Metas' })
     await user.click(screen.getByRole('button', { name: 'Nova meta' }))
     await screen.findByRole('dialog', { name: 'Nova meta' })
     await user.type(screen.getByLabelText('Nome da meta'), 'Duplicada')
@@ -510,7 +528,7 @@ describe('metas financeiras', () => {
     stubApi([goal()])
     await renderPage()
 
-    await screen.findByRole('article', { name: 'Reserva de emergência' })
+    await screen.findByRole('button', { name: 'Reserva de emergência, abrir detalhes' })
     const forbidden = /transferir|pagar|comprar|vender|investir|aplicar|ordem/i
     expect(screen.queryByRole('button', { name: forbidden })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: forbidden })).not.toBeInTheDocument()
@@ -522,9 +540,11 @@ describe('metas financeiras', () => {
     const user = userEvent.setup()
     await renderPage()
 
-    const card = await screen.findByRole('article', { name: 'Reserva de emergência' })
+    const card = await screen.findByRole('button', {
+      name: 'Reserva de emergência, abrir detalhes',
+    })
     await expectNoA11yViolations()
-    await user.click(within(card).getByRole('button', { name: 'Ver detalhes' }))
+    await user.click(card)
     await screen.findByRole('dialog', { name: 'Reserva de emergência' })
     await expectNoA11yViolations()
     await user.keyboard('{Escape}')

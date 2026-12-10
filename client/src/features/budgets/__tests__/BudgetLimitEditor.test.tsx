@@ -37,6 +37,8 @@ describe('BudgetLimitEditor', () => {
       limit: '400.00',
       version: 1,
       writeToken: 'token',
+      effectiveFrom: '2026-11',
+      derived: false,
     })
     const saved = vi.fn()
     renderWithProviders(
@@ -83,6 +85,8 @@ describe('BudgetLimitEditor', () => {
         limit: '500.00',
         version: 3,
         writeToken: 'newer-token',
+        effectiveFrom: '2026-11',
+        derived: false,
       })
     const onReloadTarget = vi.fn().mockResolvedValue(current)
     const saved = vi.fn()
@@ -130,6 +134,8 @@ describe('BudgetLimitEditor', () => {
         limit: '400.00',
         version: 1,
         writeToken: 'token',
+        effectiveFrom: '2026-11',
+        derived: false,
       })
     const saved = vi.fn()
     renderWithProviders(
@@ -172,6 +178,8 @@ describe('BudgetLimitEditor', () => {
         limit: '450.00',
         version: 1,
         writeToken: 'token',
+        effectiveFrom: '2026-11',
+        derived: false,
       })
     renderWithProviders(
       <BudgetLimitEditor
@@ -226,6 +234,8 @@ describe('BudgetLimitEditor', () => {
         limit: '450.00',
         version: 1,
         writeToken: 'new-token',
+        effectiveFrom: '2026-11',
+        derived: false,
       })
     const onReloadTarget = vi.fn().mockResolvedValue(null)
     const saved = vi.fn()

@@ -31,6 +31,8 @@ interface Goal {
   sourceLabel: string
   manualAmount?: string | null
   status: string
+  behindSchedule: boolean
+  legacyStatus: string
   createdAt: string
   changedAt?: string | null
   currentValue?: string | null
@@ -58,6 +60,8 @@ function goal(overrides: Partial<Goal> = {}): Goal {
     sourceId: 'acc-bank',
     sourceLabel: 'Conta Corrente',
     status: 'ACTIVE',
+    behindSchedule: false,
+    legacyStatus: 'ACTIVE',
     createdAt: '2026-05-01T12:00:00Z',
     currentValue: '1200.00',
     percentage: '40.00',
@@ -101,7 +105,7 @@ async function installStub(page: Page): Promise<State> {
       goal({
         id: 'goal-changed',
         name: 'Meta alterada',
-        status: 'CHANGED',
+        legacyStatus: 'CHANGED',
         changedAt: '2026-10-20T12:00:00Z',
       }),
       goal({
@@ -230,7 +234,7 @@ async function installStub(page: Page): Promise<State> {
         targetAmount: String(body.targetAmount),
         manualAmount: (body.manualAmount as string | null) ?? null,
         currentValue: (body.manualAmount as string | null) ?? updated.currentValue,
-        status: 'CHANGED',
+        legacyStatus: 'CHANGED',
       }
       state.goals = state.goals.map((item) => (item.id === id ? next : item))
       return respond(next)
@@ -252,11 +256,10 @@ test('cria metas manual e de conta, mostra evolução e estados sem mover dinhei
   const state = await installStub(page)
   await page.goto('/goals')
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Metas' })).toBeVisible()
-  const card = page.getByRole('article', { name: 'Reserva de emergência' })
-  await expect(card.getByText(/Conta Corrente/)).toBeVisible()
-  await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40')
-  await card.getByRole('button', { name: 'Ver detalhes' }).click()
+  await expect(page.getByRole('heading', { level: 2, name: 'Metas' })).toBeVisible()
+  const card = page.getByRole('button', { name: 'Reserva de emergência, abrir detalhes' })
+  await expect(card.getByRole('img', { name: /40%/ })).toBeVisible()
+  await card.click()
   let detail = page.getByRole('dialog', { name: 'Reserva de emergência' })
   await expect(detail.getByText('R$ 1.200,00').first()).toBeVisible()
   await expect(detail.getByText('R$ 3.000,00').first()).toBeVisible()
@@ -273,9 +276,8 @@ test('cria metas manual e de conta, mostra evolução e estados sem mover dinhei
   await form.getByLabel('Valor-alvo').fill('2000.00')
   await form.getByLabel(/Quantia manual/).fill('350.00')
   await form.getByRole('button', { name: 'Criar meta' }).click()
-  const manualCard = page.getByRole('article', { name: 'Viagem' })
+  const manualCard = page.getByRole('button', { name: 'Viagem, abrir detalhes' })
   await expect(manualCard).toBeVisible()
-  await expect(manualCard.getByText(/Valor manual/)).toBeVisible()
 
   await page.getByRole('button', { name: 'Nova meta' }).click()
   form = page.getByRole('dialog', { name: 'Nova meta' })
@@ -283,31 +285,29 @@ test('cria metas manual e de conta, mostra evolução e estados sem mover dinhei
   await form.getByLabel('Valor-alvo').fill('2000.00')
   await form.getByLabel('Fonte').selectOption('ACCOUNT:acc-bank')
   await form.getByRole('button', { name: 'Criar meta' }).click()
-  await expect(page.getByRole('article', { name: 'Conta nova' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Conta nova, abrir detalhes' })).toBeVisible()
 
-  const changed = page.getByRole('article', { name: 'Meta alterada' })
-  await expect(changed.getByText('Alterada', { exact: true })).toBeVisible()
-  await changed.getByRole('button', { name: 'Ver detalhes' }).click()
+  const changed = page.getByRole('button', { name: 'Meta alterada, abrir detalhes' })
+  await changed.click()
   detail = page.getByRole('dialog', { name: 'Meta alterada' })
   await detail.getByRole('button', { name: 'Entendi a alteração' }).click()
-  await expect(detail.getByText('Ativa')).toBeVisible()
+  await expect(detail.getByText('Em andamento')).toBeVisible()
   await page.keyboard.press('Escape')
 
-  const converted = page.getByRole('article', { name: 'Meta convertida' })
-  await expect(converted.getByText(/conversão para revisar/)).toBeVisible()
-  await converted.getByRole('button', { name: 'Ver detalhes' }).click()
+  const converted = page.getByRole('button', { name: 'Meta convertida, abrir detalhes' })
+  await converted.click()
   detail = page.getByRole('dialog', { name: 'Meta convertida' })
   await expect(detail.getByText(/acompanhava o patrimônio líquido/)).toBeVisible()
   await detail.getByRole('button', { name: 'Entendi', exact: true }).click()
   await expect(detail.getByText(/acompanhava o patrimônio líquido/)).toHaveCount(0)
   await page.keyboard.press('Escape')
 
-  await card.getByRole('button', { name: 'Ver detalhes' }).click()
+  await card.click()
   detail = page.getByRole('dialog', { name: 'Reserva de emergência' })
-  await detail.getByRole('button', { name: 'Pausar' }).click()
-  await expect(detail.getByText('Pausada')).toBeVisible()
+  await detail.getByRole('button', { name: 'Arquivar' }).click()
+  await expect(detail.getByText('Arquivada')).toBeVisible()
   await detail.getByRole('button', { name: 'Reativar' }).click()
-  await expect(detail.getByText('Ativa')).toBeVisible()
+  await expect(detail.getByText('Em andamento')).toBeVisible()
 
   expect(state.goals.length).toBeGreaterThanOrEqual(5)
   await expect(
@@ -325,8 +325,10 @@ test('metas permanecem legíveis nas quatro larguras, dois temas e valores ocult
       await page.emulateMedia({ colorScheme: scheme })
       await page.goto('/goals')
       await page.waitForLoadState('networkidle')
-      await expect(page.getByRole('heading', { level: 1, name: 'Metas' })).toBeVisible()
-      await expect(page.getByRole('article', { name: 'Reserva de emergência' })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 2, name: 'Metas' })).toBeVisible()
+      await expect(
+        page.getByRole('button', { name: 'Reserva de emergência, abrir detalhes' }),
+      ).toBeVisible()
     }
   }
 
@@ -339,9 +341,9 @@ test('metas permanecem legíveis nas quatro larguras, dois temas e valores ocult
   )
   await page.goto('/goals')
   await page.waitForLoadState('networkidle')
-  const card = page.getByRole('article', { name: 'Reserva de emergência' })
+  const card = page.getByRole('button', { name: 'Reserva de emergência, abrir detalhes' })
   await expect(card.getByText('R$ ••••').first()).toBeVisible()
-  await card.getByRole('button', { name: 'Ver detalhes' }).click()
+  await card.click()
   const detail = page.getByRole('dialog', { name: 'Reserva de emergência' })
   await expect(detail.getByLabel('Valor oculto').first()).toBeVisible()
   await expect(detail.getByText('R$ 1.200,00')).toHaveCount(0)

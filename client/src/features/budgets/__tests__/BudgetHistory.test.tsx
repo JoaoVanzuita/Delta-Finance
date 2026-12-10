@@ -2,7 +2,13 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { budgetsApi, categoriesApi, type BudgetMonth } from '@/lib/api/finance'
+import {
+  budgetsApi,
+  categoriesApi,
+  goalsApi,
+  recurringApi,
+  type BudgetMonth,
+} from '@/lib/api/finance'
 import { renderWithProviders } from '@/test/render'
 
 import { BudgetsPage } from '../pages/BudgetsPage'
@@ -60,6 +66,16 @@ describe('BudgetHistory', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     vi.spyOn(categoriesApi, 'categories').mockResolvedValue({ items: [] })
+    vi.spyOn(recurringApi, 'rules').mockResolvedValue({ items: [], nextCursor: null })
+    vi.spyOn(recurringApi, 'agenda').mockResolvedValue({
+      items: [],
+      nextCursor: null,
+      today: '2026-11-10',
+      zone: 'America/Sao_Paulo',
+      generatedThrough: '2026-12-31',
+      coverage: { complete: true, gapFrom: null, gapTo: null },
+    })
+    vi.spyOn(goalsApi, 'goals').mockResolvedValue({ items: [] })
     vi.spyOn(budgetsApi, 'month').mockImplementation((value) =>
       Promise.resolve({
         month:
@@ -77,17 +93,16 @@ describe('BudgetHistory', () => {
     const user = userEvent.setup()
     renderWithProviders(<BudgetsPage />, { route: '/budgets?month=2026-11' })
 
-    expect(await screen.findByText('Gasto')).toBeInTheDocument()
-    expect(screen.getByText(/R\$\s*140,00/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Mês inteiro' })).toBeInTheDocument()
+    expect(await screen.findByText('Ainda pode gastar')).toBeInTheDocument()
+    expect(screen.getAllByText(/R\$\s*110,00/).length).toBeGreaterThan(0)
     expect(screen.getByText('Sem categoria')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Próximo mês/ }))
 
     await waitFor(() => expect(budgetsApi.month).toHaveBeenCalledWith('2026-12'))
-    expect(await screen.findByText(/R\$\s*40,00/)).toBeInTheDocument()
-    expect(screen.queryByText(/R\$\s*140,00/)).not.toBeInTheDocument()
-    expect(screen.queryByText('0% utilizado')).not.toBeInTheDocument()
+    expect(await screen.findByText('Gasto no mês')).toBeInTheDocument()
+    expect(screen.queryByText('Ainda pode gastar')).not.toBeInTheDocument()
+    expect(screen.queryByText(/R\$\s*110,00/)).not.toBeInTheDocument()
   })
 
   it('ignora resposta atrasada de competência anterior', async () => {
@@ -113,12 +128,12 @@ describe('BudgetHistory', () => {
     await user.type(screen.getByLabelText('Ano'), '2027')
     await user.click(screen.getByRole('button', { name: 'Confirmar' }))
 
-    expect(await screen.findByText(/R\$\s*90,00/)).toBeInTheDocument()
+    expect(await screen.findByText('Gasto no mês')).toBeInTheDocument()
     resolveNovember?.({
       month: month('2026-11', '140.00', '250.00'),
       revision: 'rev-2026-11',
     })
-    await waitFor(() => expect(screen.queryByText(/R\$\s*140,00/)).not.toBeInTheDocument())
-    expect(screen.getByText(/R\$\s*90,00/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Ainda pode gastar')).not.toBeInTheDocument())
+    expect(screen.getByText('Gasto no mês')).toBeInTheDocument()
   })
 })

@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Calculator } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import {
   budgetsApi,
@@ -11,55 +10,40 @@ import {
   type BudgetMonth,
 } from '@/lib/api/finance'
 import { ApiError } from '@/lib/api/problem'
-import { formatCivilMonth, formatDateTime, formatMoney, formatPercent } from '@/lib/format'
+import { currentCivilMonth, formatCivilMonth, formatDateTime, formatMoney } from '@/lib/format'
 import { invalidateBudgetViews } from '@/lib/invalidation'
 import { useMonthParam } from '@/lib/month/useMonthParam'
-import { transactionsPath } from '@/lib/transaction-links'
-import { MonthStepper } from '@/components/ui/month-stepper'
 import { queryKeys } from '@/lib/query-keys'
+import { FixedBillsSection } from '@/features/recurring/components/FixedBillsSection'
+import { GoalsSection } from '@/features/goals/components/GoalsSection'
+import { ValueVisibilityProvider } from '@/features/dashboard/visibility'
 
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { buttonVariants } from '@/components/ui/button-variants'
-import { EmptyState } from '@/components/ui/empty-state'
-import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
+import { HeroFigure, MeterBar, MonthHeader } from '@/components/ui/v2'
 
-import { BudgetCategoryRow } from '../components/BudgetCategoryRow'
-import { BudgetLimitEditor, type BudgetEditorTarget } from '../components/BudgetLimitEditor'
+import { BudgetLimitEditor } from '../components/BudgetLimitEditor'
+import { BudgetRow } from '../components/BudgetRow'
+import { InlineLimitEditor } from '../components/InlineLimitEditor'
 
-function summaryLine(group: BudgetGroup | undefined) {
-  if (!group) {
-    return { spent: null, limit: null, remaining: null, percentage: null, exceeded: false }
-  }
-  const exceeded = group.remaining != null && group.remaining.startsWith('-')
-  return {
-    spent: group.spent == null ? null : formatMoney(group.spent),
-    limit: group.limit == null ? null : formatMoney(group.limit),
-    remaining:
-      group.remaining == null
-        ? null
-        : formatMoney(exceeded ? group.remaining.slice(1) : group.remaining),
-    percentage: group.percentage == null ? null : formatPercent(group.percentage),
-    exceeded,
-  }
+function daysLeft(month: string): number | null {
+  if (month !== currentCivilMonth()) return null
+  const today = new Date()
+  const last = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()
+  return last - today.getDate()
 }
 
 /** Configuração recuperável mesmo quando a leitura do consumo falha. */
-function groupFromLimit(
-  limit: BudgetLimit,
-  categoryNames: ReadonlyMap<string, string>,
-): BudgetGroup {
-  const categoryName =
-    limit.scope === 'GENERAL'
-      ? 'Mês inteiro'
-      : (categoryNames.get(limit.categoryId ?? '') ?? 'Categoria')
+function groupFromLimit(limit: BudgetLimit, names: ReadonlyMap<string, string>): BudgetGroup {
   return {
     scope: limit.scope,
     categoryId: limit.categoryId,
-    categoryName,
-    canSetLimit: true,
+    categoryName:
+      limit.scope === 'GENERAL'
+        ? 'Mês inteiro'
+        : (names.get(limit.categoryId ?? '') ?? 'Categoria'),
+    canSetLimit: !limit.derived,
     limitVersion: limit.version,
     limitWriteToken: limit.writeToken,
     spent: null,
@@ -68,21 +52,34 @@ function groupFromLimit(
     percentage: null,
     band: null,
     excludedCount: null,
+    limitEffectiveFrom: limit.effectiveFrom,
+    limitDerived: limit.derived,
   }
 }
 
-/** Orçamento mensal por categoria com limite geral independente. */
+/**
+ * Planejar (feature 032): Orçamento, Contas fixas e Metas em uma página.
+ * `/recurring` fica como detalhe de regras e `/goals` ancora em Metas.
+ */
 export function BudgetsPage() {
-  const queryClient = useQueryClient()
-  const { month, setMonth } = useMonthParam()
-  const [message, setMessage] = useState<string | null>(null)
-  const [editor, setEditor] = useState<BudgetEditorTarget | null>(null)
+  return (
+    <ValueVisibilityProvider>
+      <PlanningContent />
+    </ValueVisibilityProvider>
+  )
+}
 
+function PlanningContent() {
+  const queryClient = useQueryClient()
+  const location = useLocation()
+  const { month, setMonth } = useMonthParam()
+  const [editing, setEditing] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
   const [editorMonth, setEditorMonth] = useState(month)
   if (editorMonth !== month) {
     setEditorMonth(month)
-    setEditor(null)
-    setMessage(null)
+    setEditing(null)
+    setAdding(false)
   }
 
   const monthQuery = useQuery({
@@ -102,10 +99,7 @@ export function BudgetsPage() {
   useEffect(() => {
     function refreshOnReturn() {
       if (document.visibilityState !== 'visible') return
-      void queryClient.refetchQueries({
-        queryKey: queryKeys.budgetMonth(month),
-        type: 'active',
-      })
+      void queryClient.refetchQueries({ queryKey: queryKeys.budgetMonth(month), type: 'active' })
     }
     window.addEventListener('focus', refreshOnReturn)
     document.addEventListener('visibilitychange', refreshOnReturn)
@@ -115,17 +109,15 @@ export function BudgetsPage() {
     }
   }, [month, queryClient])
 
+  // `/goals` e `/recurring` ancoram na seção correspondente.
+  useEffect(() => {
+    if (!location.hash) return
+    document.getElementById(location.hash.slice(1))?.scrollIntoView?.({ block: 'start' })
+  }, [location.hash])
+
   const data: BudgetMonth | undefined = monthQuery.data?.month
   const general = data?.general
   const groups = data?.categories ?? []
-  const summary = summaryLine(general)
-  const hasAnyLimit = general?.limit != null || groups.some((group) => group.limit != null)
-  const hasAnySpending =
-    (general?.spent != null && Number(general.spent) !== 0) ||
-    groups.some((group) => group.spent != null && Number(group.spent) !== 0)
-  const initialEmpty =
-    data != null && data.quality.coverage !== 'UNKNOWN' && !hasAnyLimit && !hasAnySpending
-  const noAccounts = data?.quality.coverage === 'UNKNOWN' && data.quality.reason === 'NO_ACCOUNTS'
   const categoryNames = new Map<string, string>()
   for (const group of data ? [data.general, ...data.categories] : []) {
     if (group.categoryId) categoryNames.set(group.categoryId, group.categoryName)
@@ -133,49 +125,23 @@ export function BudgetsPage() {
   for (const category of categoriesQuery.data?.items ?? []) {
     categoryNames.set(category.id, category.name)
   }
-  const recoveredGroups = (limitsQuery.data?.items ?? []).map((limit) =>
+  const recovered = (limitsQuery.data?.items ?? []).map((limit) =>
     groupFromLimit(limit, categoryNames),
   )
-  const editorGroups = data ? [data.general, ...data.categories] : recoveredGroups
+  const rows = data ? groups : recovered.filter((group) => group.scope === 'CATEGORY')
+  const generalDerived = general?.limitDerived === true
+  const noAccounts = data?.quality.coverage === 'UNKNOWN' && data.quality.reason === 'NO_ACCOUNTS'
 
-  function changeMonth(next: string) {
-    setMonth(next)
-  }
+  const spent = general?.spent == null ? null : Number(general.spent)
+  const limit = general?.limit == null ? null : Number(general.limit)
+  const remaining = spent != null && limit != null ? limit - spent : null
+  const over = remaining != null && remaining < 0
+  const left = daysLeft(month)
 
-  function openEditor(target: BudgetGroup | null) {
-    setMessage(null)
-    setEditor(
-      target == null || target.scope === 'GENERAL'
-        ? { scope: 'GENERAL' }
-        : { scope: 'CATEGORY', categoryId: target.categoryId ?? undefined },
-    )
-  }
-
-  async function saved(successMessage: string) {
-    setMessage(successMessage)
-    setEditor(null)
+  async function refreshed() {
+    setEditing(null)
+    setAdding(false)
     await invalidateBudgetViews(queryClient)
-  }
-
-  async function reloadTarget(target: BudgetEditorTarget): Promise<BudgetGroup | null> {
-    const refreshed = await monthQuery.refetch()
-    const refreshedMonth = refreshed.data?.month
-    if (refreshedMonth) {
-      const all = [refreshedMonth.general, ...refreshedMonth.categories]
-      const group = all.find((candidate) =>
-        target.scope === 'GENERAL'
-          ? candidate.scope === 'GENERAL'
-          : candidate.scope === 'CATEGORY' && candidate.categoryId === target.categoryId,
-      )
-      if (group) return group
-    }
-    const limits = await limitsQuery.refetch()
-    const limit = limits.data?.items.find((candidate) =>
-      target.scope === 'GENERAL'
-        ? candidate.scope === 'GENERAL'
-        : candidate.scope === 'CATEGORY' && candidate.categoryId === target.categoryId,
-    )
-    return limit ? groupFromLimit(limit, categoryNames) : null
   }
 
   const errorMessage =
@@ -184,286 +150,179 @@ export function BudgetsPage() {
       : 'Não foi possível carregar os gastos. Tente novamente.'
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Orçamento"
-        description="Escolha quanto pretende gastar no mês e acompanhe o que já usou."
-        meta={<MonthStepper month={month} onChange={changeMonth} />}
-      />
-
-      {message ? (
-        <Alert variant="success" role="status">
-          {message}
-        </Alert>
-      ) : null}
+    <div className="space-y-2">
+      <MonthHeader month={month} onChange={setMonth} as="h1" />
 
       {monthQuery.isLoading ? (
         <div role="status" aria-live="polite" aria-busy="true" className="space-y-3">
           <span className="sr-only">Carregando orçamento…</span>
           <Skeleton className="h-32 rounded-card" />
           <Skeleton className="h-24 rounded-card" />
-          <Skeleton className="h-24 rounded-card" />
         </div>
       ) : null}
 
       {monthQuery.isError ? (
-        <>
-          <Alert variant="danger" title="Não foi possível carregar os gastos">
-            <p>{errorMessage}</p>
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className="mt-2 px-0"
-              onClick={() => void monthQuery.refetch()}
-            >
-              Tentar novamente
-            </Button>
-          </Alert>
-
-          {!data && limitsQuery.isLoading ? (
-            <p role="status" className="sr-only">
-              Carregando limites…
-            </p>
-          ) : null}
-
-          {!data && limitsQuery.isError ? (
-            <Alert variant="danger" title="Não foi possível carregar os limites">
-              <Button
-                type="button"
-                variant="link"
-                size="sm"
-                className="mt-2 px-0"
-                aria-label="Tentar carregar os limites novamente"
-                onClick={() => void limitsQuery.refetch()}
-              >
-                Tentar novamente
-              </Button>
-            </Alert>
-          ) : null}
-
-          {!data && !limitsQuery.isLoading && !limitsQuery.isError && recoveredGroups.length > 0 ? (
-            <section
-              aria-labelledby="budget-saved-limits-heading"
-              className="rounded-card border border-line bg-surface p-4"
-            >
-              <h2
-                id="budget-saved-limits-heading"
-                className="text-section-title font-semibold text-ink"
-              >
-                Limites salvos
-              </h2>
-              <ul className="mt-2 divide-y divide-line">
-                {recoveredGroups.map((group) => (
-                  <li
-                    key={`${group.scope}-${group.categoryId ?? 'general'}`}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                  >
-                    <div>
-                      <p className="text-body-sm font-semibold text-ink">{group.categoryName}</p>
-                      <p className="numeric text-body-sm text-ink-muted">
-                        {group.limit ? formatMoney(group.limit) : ''}
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      aria-label={`Editar limite ${
-                        group.scope === 'GENERAL' ? 'do mês inteiro' : `de ${group.categoryName}`
-                      }`}
-                      onClick={() => openEditor(group)}
-                    >
-                      Editar limite
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </>
+        <Alert variant="danger" title="Não foi possível carregar os gastos">
+          <p>{errorMessage}</p>
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="mt-2 px-0"
+            onClick={() => void monthQuery.refetch()}
+          >
+            Tentar novamente
+          </Button>
+        </Alert>
       ) : null}
 
-      {data ? (
-        <>
-          {data.quality.coverage === 'UNKNOWN' ? (
-            <Alert variant="warning">
-              {noAccounts ? (
-                <>
-                  <p>Cadastre uma conta para acompanhar os gastos deste mês.</p>
-                  <Link
-                    to="/accounts/new"
-                    className="mt-2 inline-block text-action underline underline-offset-4"
-                  >
-                    Cadastrar conta
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <p>Como os dados deste mês estão indisponíveis, verifique as conexões.</p>
-                  <Link
-                    to="/settings/integration"
-                    className="mt-2 inline-block text-action underline underline-offset-4"
-                  >
-                    Abrir conexões
-                  </Link>
-                </>
-              )}
-            </Alert>
-          ) : null}
-
-          {data.quality.coverage === 'PARTIAL' ? (
-            <Alert variant="info">
-              <p className="font-semibold text-ink">Dados parciais</p>
-              <details className="mt-1">
-                <summary className="cursor-pointer text-action">Detalhes</summary>
-                <ul className="mt-1 space-y-1">
-                  {data.quality.sources.map((source, index) => (
-                    <li key={`${source.label}-${index}`}>
-                      {source.label}
-                      {source.periodStart && source.periodEnd
-                        ? ` · janela de ${formatDateTime(source.periodStart)} a ${formatDateTime(source.periodEnd)}`
-                        : ''}
-                      {source.lastImportCompletedAt
-                        ? ` · última importação ${formatDateTime(source.lastImportCompletedAt)}`
-                        : ''}
-                      {source.lastAttemptAt
-                        ? ` · última tentativa ${formatDateTime(source.lastAttemptAt)}`
-                        : ''}
-                      {source.providerUpdatedAt
-                        ? ` · atualização do provedor ${formatDateTime(source.providerUpdatedAt)}`
-                        : ''}
-                      {source.coverage ? ` · ${source.coverage}` : ''}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            </Alert>
-          ) : null}
-
-          {initialEmpty ? (
-            <EmptyState
-              icon={<Calculator className="size-5" />}
-              title="Como este mês ainda está sem orçamento, escolha quanto pretende gastar."
-              description={
-                data.quality.coverage === 'COMPLETE'
-                  ? `${formatMoney(general?.spent ?? '0.00')} de gasto conhecido neste mês.`
-                  : undefined
-              }
-              action={
-                <Button type="button" onClick={() => openEditor(null)}>
-                  Definir limite
-                </Button>
-              }
-            />
+      {data?.quality.coverage === 'UNKNOWN' ? (
+        <Alert variant="warning">
+          {noAccounts ? (
+            <>
+              <p>Cadastre uma conta para acompanhar os gastos deste mês.</p>
+              <Link to="/accounts/new" className="mt-2 inline-block text-action underline">
+                Cadastrar conta
+              </Link>
+            </>
           ) : (
             <>
-              <section aria-labelledby="budget-general-heading" className="space-y-3">
-                <h2
-                  id="budget-general-heading"
-                  className="text-section-title font-semibold text-ink"
-                >
-                  Mês inteiro
-                </h2>
-                <div className="rounded-card border border-line bg-surface p-4">
-                  <dl className="grid gap-3 sm:grid-cols-3">
-                    <div>
-                      <dt className="text-caption text-ink-muted">Gasto</dt>
-                      <dd className="numeric text-body font-semibold text-ink">
-                        {summary.spent ?? 'Gasto indisponível'}
-                      </dd>
-                    </div>
-                    {summary.limit ? (
-                      <div>
-                        <dt className="text-caption text-ink-muted">Limite</dt>
-                        <dd className="numeric text-body font-semibold text-ink">
-                          {summary.limit}
-                        </dd>
-                      </div>
-                    ) : null}
-                    {summary.percentage ? (
-                      <div>
-                        <dt className="text-caption text-ink-muted">Uso do limite</dt>
-                        <dd className="numeric text-body font-semibold text-ink">
-                          {summary.percentage} do limite
-                        </dd>
-                      </div>
-                    ) : null}
-                  </dl>
-                  {general?.band === 'NEAR' || general?.band === 'REACHED' ? (
-                    <div className="mt-3">
-                      <Badge variant={general.band === 'NEAR' ? 'warning' : 'expense'}>
-                        {general.band === 'NEAR' ? 'Perto do limite' : 'Limite atingido'}
-                      </Badge>
-                    </div>
-                  ) : null}
-                  {general?.remaining != null ? (
-                    <p className="mt-3 text-body-sm text-ink">
-                      {summary.exceeded ? (
-                        <span className="font-semibold text-expense">
-                          Acima do limite {summary.remaining}
-                        </span>
-                      ) : (
-                        <>
-                          Restante{' '}
-                          <span className="numeric font-semibold">{summary.remaining}</span>
-                        </>
-                      )}
-                    </p>
-                  ) : null}
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {general?.spent != null ? (
-                      <Link
-                        to={transactionsPath({ month })}
-                        className={buttonVariants({ size: 'sm', variant: 'ghost' })}
-                        aria-label="Ver lançamentos do mês inteiro"
-                      >
-                        Ver lançamentos
-                      </Link>
-                    ) : null}
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={general?.limit ? 'secondary' : 'primary'}
-                      onClick={() => openEditor(general ?? null)}
-                    >
-                      {general?.limit ? 'Editar limite' : 'Definir limite'}
-                    </Button>
-                  </div>
-                </div>
-              </section>
-
-              {groups.length > 0 ? (
-                <section aria-label="Categorias do orçamento" className="space-y-3">
-                  <h2 className="text-section-title font-semibold text-ink">Categorias</h2>
-                  <ul className="grid gap-3 lg:grid-cols-2">
-                    {groups.map((group) => (
-                      <li key={`${group.scope}-${group.categoryId ?? 'none'}`}>
-                        <BudgetCategoryRow group={group} month={month} onEdit={openEditor} />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
+              <p>Como os dados deste mês estão indisponíveis, verifique as conexões.</p>
+              <Link to="/settings/integration" className="mt-2 inline-block text-action underline">
+                Abrir conexões
+              </Link>
             </>
           )}
-        </>
+        </Alert>
       ) : null}
 
+      {data?.quality.coverage === 'PARTIAL' ? (
+        <Alert variant="info">
+          <p className="font-semibold text-ink">Dados parciais</p>
+          <details className="mt-1">
+            <summary className="cursor-pointer text-action">Detalhes</summary>
+            <ul className="mt-1 space-y-1">
+              {data.quality.sources.map((source, index) => (
+                <li key={`${source.label}-${index}`}>
+                  {source.label}
+                  {source.lastImportCompletedAt
+                    ? ` · última importação ${formatDateTime(source.lastImportCompletedAt)}`
+                    : ''}
+                  {source.coverage ? ` · ${source.coverage}` : ''}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </Alert>
+      ) : null}
+
+      {data && general ? (
+        <section aria-label="Orçamento do mês">
+          <HeroFigure
+            caption={
+              limit == null ? 'Gasto no mês' : over ? 'Acima do limite' : 'Ainda pode gastar'
+            }
+            value={limit == null ? general.spent : String(Math.abs(remaining ?? 0).toFixed(2))}
+            tone={over ? 'danger' : 'ink'}
+          >
+            {limit != null && spent != null ? (
+              <div className="flex flex-col gap-2">
+                <MeterBar
+                  value={spent}
+                  max={limit}
+                  label={`Uso do limite de ${formatCivilMonth(month)}`}
+                />
+                {editing === 'GENERAL' && !generalDerived ? null : (
+                  <p className="numeric text-secondary text-ink-muted">
+                    {formatMoney(general.spent)} de{' '}
+                    {generalDerived ? (
+                      formatMoney(general.limit)
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setEditing('GENERAL')}
+                        aria-label="Editar limite do mês"
+                        className="min-h-11 underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                      >
+                        {formatMoney(general.limit)}
+                      </button>
+                    )}
+                    {left == null ? '' : ` · faltam ${left} ${left === 1 ? 'dia' : 'dias'}`}
+                  </p>
+                )}
+              </div>
+            ) : null}
+            {limit == null && rows.every((group) => group.limit == null) ? (
+              <Button type="button" variant="secondary" onClick={() => setEditing('GENERAL')}>
+                Definir limite do mês
+              </Button>
+            ) : null}
+          </HeroFigure>
+          {editing === 'GENERAL' && !generalDerived ? (
+            <InlineLimitEditor
+              month={month}
+              group={general}
+              label="mês inteiro"
+              onDone={refreshed}
+              onCancel={() => setEditing(null)}
+              onConflict={() => void monthQuery.refetch()}
+            />
+          ) : null}
+        </section>
+      ) : null}
+
+      {data || rows.length > 0 ? (
+        <section aria-label="Limites por categoria" className="pt-5">
+          <ul className="divide-y divide-divider overflow-hidden rounded-card bg-surface py-1.5">
+            {rows.map((group) => {
+              const key = `${group.scope}-${group.categoryId ?? 'none'}`
+              return (
+                <li key={key} className="list-none">
+                  <ul>
+                    <BudgetRow group={group} month={month} onEditLimit={() => setEditing(key)} />
+                  </ul>
+                  {editing === key ? (
+                    <InlineLimitEditor
+                      month={month}
+                      group={group}
+                      label={group.categoryName}
+                      onDone={refreshed}
+                      onCancel={() => setEditing(null)}
+                      onConflict={() => void monthQuery.refetch()}
+                    />
+                  ) : null}
+                </li>
+              )
+            })}
+            <li className="px-4 py-0.5">
+              <button
+                type="button"
+                onClick={() => setAdding(true)}
+                className="flex min-h-11 items-center gap-2 text-copy text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                Limite para outra categoria
+              </button>
+            </li>
+          </ul>
+        </section>
+      ) : null}
+
+      <FixedBillsSection month={month} />
+      <GoalsSection />
+
       <BudgetLimitEditor
-        key={`${editor?.scope ?? 'none'}-${editor?.categoryId ?? ''}-${month}-${editor ? 'open' : 'closed'}`}
-        open={editor != null}
+        key={`${adding ? 'open' : 'closed'}-${month}`}
+        open={adding}
         month={month}
-        groups={editorGroups}
+        groups={data ? [data.general, ...data.categories] : recovered}
         categories={categoriesQuery.data?.items ?? []}
-        initialTarget={editor ?? undefined}
-        onClose={() => setEditor(null)}
-        onSaved={saved}
-        onReloadTarget={reloadTarget}
+        generalDerived={generalDerived || rows.some((group) => group.limit != null)}
+        onClose={() => setAdding(false)}
+        onSaved={refreshed}
       />
 
       <span className="sr-only" aria-live="polite">
-        {monthQuery.isSuccess ? `Orçamento de ${formatCivilMonth(month)} carregado.` : ''}
+        {monthQuery.isSuccess ? `Planejamento de ${formatCivilMonth(month)} carregado.` : ''}
       </span>
     </div>
   )

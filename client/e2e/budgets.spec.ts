@@ -335,13 +335,11 @@ for (const viewport of [
     const state = await installStub(page)
     await page.goto('/budgets?month=2026-11')
 
-    await expect(page.getByRole('heading', { name: 'Orçamento' })).toBeVisible()
     await expect(page.getByRole('button', { name: /Escolher mês, novembro de 2026/ })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Mês inteiro' })).toBeVisible()
-    await expect(page.getByText('Gasto', { exact: true })).toBeVisible()
+    await expect(page.getByText('Ainda pode gastar')).toBeVisible()
     await expect(page.getByText(/R\$\s*320,00/).first()).toBeVisible()
-    await expect(page.getByText('Perto do limite').first()).toBeVisible()
-    await expect(page.getByText(/Restante/).first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Contas fixas' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Metas' })).toBeVisible()
 
     const accessibility = await new AxeBuilder({ page: page as never })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -350,28 +348,18 @@ for (const viewport of [
 
     // A composição é a própria lista de Transações do recorte: um link, sem drawer.
     await expect(
-      page.getByRole('link', { name: 'Ver lançamentos do mês inteiro' }),
-    ).toHaveAttribute('href', '/transactions?month=2026-11')
-    await expect(
       page.getByRole('link', { name: 'Ver lançamentos de Alimentação' }),
     ).toHaveAttribute('href', '/transactions?month=2026-11&categoryId=cat-food')
-    await expect(
-      page.getByRole('link', { name: '2 lançamentos fora do gasto de Alimentação' }),
-    ).toHaveAttribute(
-      'href',
-      '/transactions?month=2026-11&categoryId=cat-food&excludedFromAnalysis=true',
-    )
-
     await page.getByRole('button', { name: /Editar limite de Alimentação/ }).click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog).toBeVisible()
+    const editor = page.getByLabel(/Limite de Alimentação/)
+    await expect(editor).toBeVisible()
     const editorA11y = await new AxeBuilder({ page: page as never })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze()
     expect(editorA11y.violations).toEqual([])
-    await dialog.getByLabel('Valor em reais').fill('500,00')
-    await dialog.getByRole('button', { name: 'Salvar' }).click()
-    await expect(page.getByText('Limite salvo.')).toBeVisible()
+    await editor.fill('500,00')
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click()
+    await expect(page.getByText(/R\$\s*500,00/).first()).toBeVisible()
     expect(state.writes).toHaveLength(1)
     expect(state.writes[0]?.precondition).toBe('token-cat-food')
     await expect(page.getByText(/R\$\s*500,00/).first()).toBeVisible()
@@ -452,5 +440,5 @@ test('trocar a competência não carrega filtro de categoria nem drawer', async 
 
   await page.goBack()
   await expect(page).toHaveURL(/month=2026-11/)
-  await expect(page.getByRole('link', { name: 'Ver lançamentos do mês inteiro' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ver lançamentos de Alimentação' })).toBeVisible()
 })

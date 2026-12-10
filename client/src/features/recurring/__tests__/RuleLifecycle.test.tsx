@@ -13,14 +13,9 @@ describe('RuleLifecycle', () => {
 
   it.each([
     [
-      'Pausar regra',
-      'PAUSE',
-      'As previsões abertas de hoje em diante saem da agenda. Você pode retomar a regra depois.',
-    ],
-    [
-      'Encerrar regra',
+      'Excluir conta fixa',
       'END',
-      'As previsões abertas de hoje em diante saem da agenda e o histórico continua disponível. O encerramento é imediato e definitivo.',
+      'As previsões abertas de hoje em diante saem da agenda e o histórico continua disponível. A exclusão é imediata e definitiva.',
     ],
   ])('%s explica o alcance e devolve o foco ao cancelar', async (label, action, text) => {
     const lifecycle = vi.spyOn(recurringApi, 'lifecycle').mockResolvedValue(rule)

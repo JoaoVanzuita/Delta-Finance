@@ -9,7 +9,7 @@ import { renderWithProviders } from '@/test/render'
 import { OccurrenceActions } from '../components/OccurrenceActions'
 import { expectCleanCopy, occurrence, preview } from './fixtures'
 
-const CONSEQUENCE = 'Esta data sairá das previsões em aberto. Você pode desfazer depois.'
+const CONSEQUENCE = 'Esta conta não entra nas previsões deste mês. Você pode desfazer depois.'
 
 describe('OccurrenceActions', () => {
   beforeEach(() => vi.restoreAllMocks())
@@ -24,10 +24,10 @@ describe('OccurrenceActions', () => {
     renderWithProviders(<OccurrenceActions occurrence={occurrence} onDone={done} />)
     expect(screen.queryByText(CONSEQUENCE)).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Pular ocorrência' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Não pagar este mês' }))
     expect(screen.getAllByText(CONSEQUENCE)).toHaveLength(1)
     expect(decide).not.toHaveBeenCalled()
-    await userEvent.click(screen.getByRole('button', { name: 'Pular ocorrência' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Não pagar este mês' }))
 
     await waitFor(() => expect(done).toHaveBeenCalledWith(preview.impact))
     expect(decide).toHaveBeenCalledWith('occ-1', 'SKIP', 1, expect.any(String))
@@ -36,8 +36,8 @@ describe('OccurrenceActions', () => {
 
   it('oferece apenas reabrir para a pulada', () => {
     renderWithProviders(<OccurrenceActions occurrence={{ ...occurrence, state: 'SKIPPED' }} />)
-    expect(screen.getByRole('button', { name: 'Reabrir ocorrência' })).toBeEnabled()
-    expect(screen.queryByRole('button', { name: 'Pular ocorrência' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Voltar a prever' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Não pagar este mês' })).not.toBeInTheDocument()
   })
 
   it.each([
@@ -69,9 +69,9 @@ describe('OccurrenceActions', () => {
     const decide = vi.spyOn(recurringApi, 'decide').mockRejectedValue(ApiError.network(null))
     renderWithProviders(<OccurrenceActions occurrence={{ ...occurrence, state: 'SKIPPED' }} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Reabrir ocorrência' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar a prever' }))
     await screen.findByRole('alert')
-    await userEvent.click(screen.getByRole('button', { name: 'Reabrir ocorrência' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar a prever' }))
 
     await waitFor(() => expect(decide).toHaveBeenCalledTimes(2))
     expect(decide.mock.calls[0]?.[3]).toBe(decide.mock.calls[1]?.[3])

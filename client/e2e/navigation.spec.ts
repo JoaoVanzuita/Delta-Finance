@@ -196,7 +196,9 @@ test('fatura e cartão ficam sob Patrimônio, com as seções à mostra', async 
   )
 })
 
-test('Patrimônio e Planejar dão acesso às páginas atuais por seções', async ({ page }) => {
+test('Patrimônio dá acesso por seções e Planejar reúne Orçamento, Contas fixas e Metas', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await installMockApi(page)
   await page.goto('/wealth')
@@ -209,9 +211,10 @@ test('Patrimônio e Planejar dão acesso às páginas atuais por seções', asyn
   await expect(page).toHaveURL(/\/investments/)
 
   await page.goto('/budgets')
-  const planning = page.getByRole('navigation', { name: 'Seções de planejamento' })
-  await planning.getByRole('link', { name: 'Metas' }).click()
-  await expect(page).toHaveURL(/\/goals/)
+  await expect(page.getByRole('heading', { level: 2, name: 'Contas fixas' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Metas' })).toBeVisible()
+  await page.goto('/goals')
+  await expect(page).toHaveURL(/\/budgets#metas/)
   await expect(
     page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', {
       name: 'Planejar',

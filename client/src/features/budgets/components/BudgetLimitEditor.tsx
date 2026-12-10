@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
-import { budgetsApi, type BudgetGroup, type Category } from '@/lib/api/finance'
+import { budgetsApi, type BudgetApply, type BudgetGroup, type Category } from '@/lib/api/finance'
 import { ApiError } from '@/lib/api/problem'
 import { normalizeMoneyInput } from '@/lib/format'
 
@@ -8,6 +8,9 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Drawer } from '@/components/ui/drawer'
 import { Input } from '@/components/ui/input'
+
+import { isPastMonth } from './limit-scope'
+import { LimitScopeChoice } from './LimitScopeChoice'
 
 export interface BudgetEditorTarget {
   readonly scope: 'GENERAL' | 'CATEGORY'
@@ -20,6 +23,8 @@ export interface BudgetLimitEditorProps {
   readonly groups: readonly BudgetGroup[]
   readonly categories: readonly Category[]
   readonly initialTarget?: BudgetEditorTarget
+  /** Limite geral calculado pela soma das categorias: não é editável. */
+  readonly generalDerived?: boolean
   readonly onClose: () => void
   readonly onSaved: (message: string) => void
   /** Relê o alvo depois de um conflito e devolve a configuração vigente. */
@@ -46,6 +51,9 @@ function errorFor(caught: unknown): {
         conflict: true,
       }
     }
+    if (caught.code === 'BUDGET_GENERAL_DERIVED') {
+      return { message: 'O limite do mês é a soma das categorias.' }
+    }
     if (caught.fieldErrors && caught.fieldErrors.length > 0) {
       return {
         message: 'Informe um valor maior que zero, com até duas casas decimais.',
@@ -63,6 +71,7 @@ export function BudgetLimitEditor({
   groups,
   categories,
   initialTarget,
+  generalDerived = false,
   onClose,
   onSaved,
   onReloadTarget,
@@ -74,7 +83,11 @@ export function BudgetLimitEditor({
   const [reloaded, setReloaded] = useState(false)
   const [reloadedGroup, setReloadedGroup] = useState<BudgetGroup | null>(null)
   const [selectedKey, setSelectedKey] = useState<string>(() =>
-    initialTarget ? targetKey(initialTarget.scope, initialTarget.categoryId) : targetKey('GENERAL'),
+    initialTarget
+      ? targetKey(initialTarget.scope, initialTarget.categoryId)
+      : generalDerived
+        ? 'CATEGORY:'
+        : targetKey('GENERAL'),
   )
   const [value, setValue] = useState('')
   const [error, setError] = useState<{
@@ -84,6 +97,7 @@ export function BudgetLimitEditor({
     retry?: boolean
   } | null>(null)
   const [pending, setPending] = useState(false)
+  const [apply, setApply] = useState<BudgetApply>('FROM_HERE')
 
   const general = groups.find((group) => group.scope === 'GENERAL')
   const categoryGroups = groups.filter((group) => group.scope === 'CATEGORY' && group.canSetLimit)
@@ -155,7 +169,12 @@ export function BudgetLimitEditor({
     setPending(true)
     try {
       if (selectedKey === 'GENERAL') {
-        await budgetsApi.putGeneral(month, { limit: bodyLimit, currency: 'BRL' }, precondition)
+        await budgetsApi.putGeneral(
+          month,
+          { limit: bodyLimit, currency: 'BRL' },
+          precondition,
+          apply,
+        )
       } else {
         const categoryId = selectedCategoryId
         if (!categoryId) {
@@ -167,6 +186,7 @@ export function BudgetLimitEditor({
           categoryId,
           { limit: bodyLimit, currency: 'BRL' },
           precondition,
+          apply,
         )
       }
       intentRef.current = null
@@ -269,7 +289,7 @@ export function BudgetLimitEditor({
             value={selectedKey}
             onChange={(event) => changeTarget(event.target.value)}
           >
-            <option value="GENERAL">Mês inteiro</option>
+            {generalDerived ? null : <option value="GENERAL">Mês inteiro</option>}
             {categoryGroups.map((group) => (
               <option key={group.categoryId} value={targetKey('CATEGORY', group.categoryId)}>
                 {group.categoryName}
@@ -299,6 +319,8 @@ export function BudgetLimitEditor({
             placeholder="0,00"
           />
         </div>
+
+        {isPastMonth(month) ? <LimitScopeChoice value={apply} onChange={setApply} /> : null}
 
         <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button type="button" variant="secondary" onClick={onClose} disabled={pending}>

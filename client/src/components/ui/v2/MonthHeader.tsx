@@ -84,7 +84,7 @@ export function MonthHeader({
             aria-haspopup="dialog"
             aria-label={`Escolher mês, ${label}`}
             onClick={() => setOpen(true)}
-            className="w-full rounded-control px-1 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="min-h-11 w-full rounded-control px-1 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             {titleFor(month)}
           </button>

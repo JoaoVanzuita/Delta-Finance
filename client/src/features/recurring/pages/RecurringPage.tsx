@@ -24,7 +24,6 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Select } from '@/components/ui/select'
 
 import { AgendaFeedback } from '../components/AgendaFeedback'
-import { HorizonField } from '../components/HorizonField'
 import { IdentificationQueue } from '../components/IdentificationQueue'
 import { MatchReview } from '../components/MatchReview'
 import { OccurrenceDetailDialog } from '../components/OccurrenceDetailDialog'
@@ -74,10 +73,6 @@ function Agenda() {
     accountId: accountId || undefined,
     categoryId: categoryId || undefined,
   }
-  const settings = useQuery({
-    queryKey: queryKeys.recurringSettings,
-    queryFn: () => recurringApi.settings(),
-  })
   const rules = useQuery({
     queryKey: queryKeys.recurringRules,
     queryFn: () => recurringApi.rules(),
@@ -219,9 +214,6 @@ function Agenda() {
                       ))}
                   </Select>
                 </Field>
-                {settings.data ? (
-                  <HorizonField key={settings.data.version} settings={settings.data} />
-                ) : null}
               </div>
 
               {coverage && !coverage.complete && coverage.gapFrom && coverage.gapTo ? (

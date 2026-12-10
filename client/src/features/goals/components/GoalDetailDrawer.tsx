@@ -45,7 +45,7 @@ export function GoalDetailDrawer({
   })
 
   const statusMutation = useMutation({
-    mutationFn: (status: 'ACTIVE' | 'PAUSED' | 'ARCHIVED') =>
+    mutationFn: (status: 'ACTIVE' | 'ARCHIVED') =>
       goalsApi.updateGoalStatus(current?.id ?? '', status),
     onSuccess: async (updated) => {
       setCurrent(updated)
@@ -100,7 +100,7 @@ export function GoalDetailDrawer({
   const percentage =
     current.percentage == null ? null : Math.min(100, Math.max(0, Number(current.percentage)))
   const available = current.quality !== 'UNAVAILABLE'
-  const frozen = current.status === 'PAUSED' || current.status === 'ARCHIVED'
+  const frozen = current.status === 'ARCHIVED'
   const busy = statusMutation.isPending || deleteMutation.isPending || acknowledgeMutation.isPending
   const series = progressQuery.data
 
@@ -124,14 +124,6 @@ export function GoalDetailDrawer({
               </Button>
             ) : (
               <>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => statusMutation.mutate('PAUSED')}
-                  disabled={busy}
-                >
-                  Pausar
-                </Button>
                 <Button
                   type="button"
                   variant="secondary"
@@ -173,7 +165,7 @@ export function GoalDetailDrawer({
         </Alert>
       ) : null}
 
-      {current.status === 'CHANGED' ? (
+      {current.changedAt && !frozen ? (
         <Alert variant="warning" title="Meta alterada">
           <p>Confirme a leitura para voltar a acompanhar esta meta normalmente.</p>
           <Button type="button" className="mt-3" onClick={() => statusMutation.mutate('ACTIVE')}>
@@ -195,14 +187,12 @@ export function GoalDetailDrawer({
         </div>
         <Badge
           variant={
-            current.status === 'ACTIVE'
-              ? 'income'
-              : current.status === 'OVERDUE' || current.status === 'CHANGED'
-                ? 'warning'
-                : 'neutral'
+            current.behindSchedule ? 'warning' : current.status === 'DONE' ? 'income' : 'neutral'
           }
         >
-          {STATUS_LABELS[current.status] ?? current.status}
+          {current.behindSchedule
+            ? 'Prazo vencido'
+            : (STATUS_LABELS[current.status] ?? current.status)}
         </Badge>
       </div>
 

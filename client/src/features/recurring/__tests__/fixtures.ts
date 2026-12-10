@@ -23,6 +23,8 @@ export const occurrence: RecurringOccurrence = {
   category: null,
   version: 1,
   inAgenda: true,
+  status: 'OVERDUE',
+  skipped: false,
 }
 
 export const transaction: RecurringTransaction = {
@@ -90,9 +92,12 @@ export function detail(
   }
 }
 
-/** Corpus de FR-011: nada disso pode aparecer no texto escrito pelo produto. */
+/**
+ * Corpus de FR-011: nada disso pode aparecer no texto escrito pelo produto. "Conta fixa" e
+ * "Não pagar este mês" são o vocabulário da feature 032 e saíram da lista.
+ */
 const FORBIDDEN =
-  /inventad|não inventa|não é tratada como zero|não são tratadas|nada é alterado|obrigação local|autoritativo|domínio|frescor|evidência|consentimento|snapshot|perímetro|índice|atribuição|quitação|recorte|fallback|backfill|taxonomia|posiç(ão|ões)|\bcontas?\b(?! (bancária|principal))|\bite(m|ns)\b|transaç(ão|ões)|Não informado|Vencida|Em atraso|Inadimplente|Saldo|Nada por aqui|Pagar|Dar baixa|Excluir tudo|Melhor escolha|automaticamente/i
+  /inventad|não inventa|não é tratada como zero|não são tratadas|nada é alterado|obrigação local|autoritativo|domínio|frescor|evidência|consentimento|snapshot|perímetro|índice|atribuição|quitação|recorte|fallback|backfill|taxonomia|posiç(ão|ões)|\bite(m|ns)\b|transaç(ão|ões)|Não informado|Vencida|Em atraso|Inadimplente|Saldo|Nada por aqui|Dar baixa|Excluir tudo|Melhor escolha|automaticamente/i
 
 export function expectCleanCopy(element: HTMLElement = document.body) {
   expect(element.textContent ?? '').not.toMatch(FORBIDDEN)

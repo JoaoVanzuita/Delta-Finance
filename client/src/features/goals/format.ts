@@ -16,12 +16,9 @@ export function formatMonth(value: string): string {
 }
 
 export const STATUS_LABELS: Record<string, string> = {
-  ACTIVE: 'Ativa',
-  ACHIEVED: 'Concluída',
-  PAUSED: 'Pausada',
+  ACTIVE: 'Em andamento',
+  DONE: 'Concluída',
   ARCHIVED: 'Arquivada',
-  OVERDUE: 'Prazo vencido',
-  CHANGED: 'Alterada',
 }
 
 export const SOURCE_LABELS: Record<string, string> = {

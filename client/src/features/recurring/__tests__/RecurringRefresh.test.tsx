@@ -75,7 +75,7 @@ describe('atualização das previsões', () => {
 
     renderWithProviders(<RecurringPage />)
     await userEvent.click(await screen.findByRole('button', { name: /Detalhes: Aluguel/ }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Reabrir ocorrência' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Voltar a prever' }))
 
     expect(
       await screen.findByText(
