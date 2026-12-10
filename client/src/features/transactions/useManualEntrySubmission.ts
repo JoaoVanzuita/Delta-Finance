@@ -60,8 +60,11 @@ export function useManualEntrySubmission(options: SubmissionOptions = {}) {
     }
   }
 
-  async function submit(draft: ManualEntryDraft): Promise<Transaction | null> {
-    const body = buildManualEntryInput(draft)
+  async function submit(
+    draft: ManualEntryDraft,
+    build: (draft: ManualEntryDraft) => ManualTransactionInput = buildManualEntryInput,
+  ): Promise<Transaction | null> {
+    const body = build(draft)
     const reuse = intent !== null && uncertain && sameManualEntryBody(intent.body, body)
     const next = reuse && intent ? intent : { key: newIdempotencyKey(), body }
     setIntent(next)

@@ -43,6 +43,7 @@ const IDEMPOTENT_OPERATIONS: ReadonlyArray<{
   { method: 'POST', path: /^\/transactions$/ },
   { method: 'PATCH', path: /^\/transactions\/[^/]+$/ },
   { method: 'DELETE', path: /^\/transactions\/[^/]+$/ },
+  { method: 'PUT', path: /^\/transactions\/[^/]+\/analysis$/ },
   { method: 'POST', path: /^\/invoices\/[^/]+\/items$/ },
   { method: 'PATCH', path: /^\/invoice-items\/[^/]+$/ },
   { method: 'DELETE', path: /^\/invoice-items\/[^/]+$/ },

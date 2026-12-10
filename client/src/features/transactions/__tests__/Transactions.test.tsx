@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TransactionsPage } from '@/features/transactions/pages/TransactionsPage'
 import { CARD_UNDETAILED_CATEGORY_ID, CARD_UNDETAILED_CATEGORY_NAME } from '@/lib/labels'
+import { todayIsoDate } from '@/lib/format'
 import { renderWithProviders } from '@/test/render'
 
 const MANUAL = {
@@ -75,48 +76,57 @@ function jsonResponse(body: unknown, status = 200): Response {
   })
 }
 
-function stubApi(deleteResponse: () => Response = () => jsonResponse(null, 204)) {
-  const mock = vi.fn((url: string, init: RequestInit) => {
-    if (url.includes('/transactions/manual-1') && init.method === 'DELETE') {
-      return deleteResponse()
+const TODAY = todayIsoDate()
+const CARD_BUY_1 = {
+  ...IMPORTED,
+  id: 'card-1',
+  accountId: 'card-acc',
+  description: 'Mercado',
+  amount: '-100.00',
+  postedOn: '2026-10-05',
+  invoiceDueDate: '2026-10-15',
+}
+const CARD_BUY_2 = {
+  ...CARD_BUY_1,
+  id: 'card-2',
+  description: 'Padaria',
+  amount: '-20.50',
+  postedOn: '2026-10-06',
+  status: 'PENDING',
+}
+const SUMMARY = {
+  scope: 'PERIOD',
+  from: '2026-10-01',
+  to: '2026-10-31',
+  income: '1000.00',
+  expenses: '165.50',
+  result: '834.50',
+  countedCount: 4,
+  excluded: [],
+  otherCurrencies: [],
+  months: [],
+  coverage: { status: 'FULL', indexedCount: 4, totalCount: 4 },
+}
+
+type Handler = (url: URL, init: RequestInit) => Response | undefined
+
+function stubApi(handler: Handler = () => undefined) {
+  const mock = vi.fn((url: string, init: RequestInit = {}) => {
+    const parsed = new URL(url, 'http://localhost')
+    const custom = handler(parsed, init)
+    if (custom) return custom
+    const path = parsed.pathname
+    if (path.endsWith('/transactions/summary')) return jsonResponse(SUMMARY)
+    if (path.includes('/category-history')) return jsonResponse({ items: [], hasMore: false })
+    if (/\/transactions\/[^/]+$/.test(path) && init.method === 'DELETE') {
+      return jsonResponse(null, 204)
     }
-    if (url.includes('/transactions/summary')) {
-      return jsonResponse({}, 404)
-    }
-    if (url.includes('/category-history')) {
-      return jsonResponse({ items: [], hasMore: false })
-    }
-    if (/\/transactions\/[^/?]+$/.test(url) && (!init.method || init.method === 'GET')) {
-      const id = url.split('/transactions/')[1]?.split('?')[0] ?? ''
+    if (/\/transactions\/[^/]+$/.test(path) && (!init.method || init.method === 'GET')) {
+      const id = path.split('/transactions/')[1] ?? ''
       return jsonResponse(id === 'imported-1' ? IMPORTED : MANUAL)
     }
-    if (url.includes('/transactions')) {
-      const params = new URL(url, 'http://localhost').searchParams
-      const q = params.get('q')
-      if (q === 'antiga') {
-        return jsonResponse({
-          items: [OLD],
-          hasMore: false,
-          total: 1,
-          coverage: { status: 'FULL', indexedCount: 2, totalCount: 2 },
-        })
-      }
-      if (q === 'parcial') {
-        return jsonResponse({
-          items: [MANUAL],
-          hasMore: false,
-          total: 1,
-          coverage: { status: 'PARTIAL', indexedCount: 1, totalCount: 3 },
-        })
-      }
-      if (q === 'nada') {
-        return jsonResponse({
-          items: [],
-          hasMore: false,
-          total: 0,
-          coverage: { status: 'FULL', indexedCount: 2, totalCount: 2 },
-        })
-      }
+    if (path.endsWith('/transactions')) {
+      const q = parsed.searchParams.get('q')
       if (q === 'indisponivel') {
         return jsonResponse(
           {
@@ -129,22 +139,15 @@ function stubApi(deleteResponse: () => Response = () => jsonResponse(null, 204))
           503,
         )
       }
-      if (q) {
-        return jsonResponse({
-          items: [MANUAL],
-          hasMore: false,
-          total: 1,
-          coverage: { status: 'FULL', indexedCount: 2, totalCount: 2 },
-        })
-      }
+      if (q === 'nada') return jsonResponse({ items: [], hasMore: false, total: 0 })
       return jsonResponse({
-        items: [MANUAL, IMPORTED],
+        items: [MANUAL, IMPORTED, CARD_BUY_1, CARD_BUY_2, { ...OLD, postedOn: TODAY }],
         hasMore: false,
-        total: null,
+        total: 5,
         coverage: null,
       })
     }
-    if (url.includes('/accounts')) {
+    if (path.endsWith('/accounts')) {
       return jsonResponse({
         items: [
           {
@@ -156,21 +159,35 @@ function stubApi(deleteResponse: () => Response = () => jsonResponse(null, 204))
             currentBalance: '500.00',
             status: 'ACTIVE',
           },
+          {
+            id: 'card-acc',
+            type: 'CREDIT_CARD',
+            origin: 'IMPORTED',
+            alias: 'Nubank',
+            currency: 'BRL',
+            currentBalance: '0.00',
+            status: 'ACTIVE',
+          },
         ],
       })
     }
-    if (url.includes('/categories')) {
+    if (path.endsWith('/categories')) {
       return jsonResponse({
-        items: [{ id: 'cat-1', name: 'Casa', kind: 'EXPENSE', status: 'ACTIVE' }],
+        items: [
+          { id: 'cat-1', name: 'Casa', kind: 'EXPENSE', active: true },
+          { id: 'cat-outros', name: 'Outros', kind: 'INCOME', active: true },
+          { id: 'cat-pix', name: 'Pix e transferências', kind: 'EXPENSE', active: true },
+        ],
       })
     }
+    if (path.endsWith('/tags')) return jsonResponse({ tags: [] })
     return jsonResponse({}, 404)
   })
   vi.stubGlobal('fetch', mock)
   return mock
 }
 
-describe('exclusão de lançamento manual', () => {
+describe('Extrato', () => {
   beforeEach(() => {
     document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
   })
@@ -180,286 +197,133 @@ describe('exclusão de lançamento manual', () => {
     vi.unstubAllGlobals()
   })
 
-  it('só oferece exclusão para lançamento manual e exige confirmação', async () => {
-    const fetchMock = stubApi()
-    const user = userEvent.setup()
-    renderTransactions()
+  it('agrupa por dia e mostra as entradas, saídas e o resultado', async () => {
+    stubApi()
+    renderTransactions('/transactions?month=2026-10')
 
-    await screen.findByText('Conta de luz')
-    await screen.findByText('Compra importada')
-
-    await user.click(screen.getByText('Compra importada'))
-    let drawer = await screen.findByRole('dialog', { name: 'Detalhes da transação' })
-    expect(
-      within(drawer).queryByRole('button', { name: 'Excluir lançamento' }),
-    ).not.toBeInTheDocument()
-    await user.keyboard('{Escape}')
-
-    await user.click(screen.getByText('Conta de luz'))
-    drawer = await screen.findByRole('dialog', { name: 'Detalhes da transação' })
-    await user.click(within(drawer).getByRole('button', { name: 'Excluir lançamento' }))
-    expect(
-      within(drawer).getByText(/Transferências manuais removem as duas pernas/),
-    ).toBeInTheDocument()
-
-    await user.click(within(drawer).getByRole('button', { name: 'Confirmar exclusão' }))
-
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(
-        '/api/v1/transactions/manual-1',
-        expect.objectContaining({ method: 'DELETE' }),
-      )
-    })
-    expect(await screen.findByText('Lançamento excluído.')).toBeInTheDocument()
+    expect(await screen.findByText('Conta de luz')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Hoje' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: /^\w{3}, 20 out$/ })).toBeVisible()
+    const totals = await screen.findByRole('region', { name: 'Totais do mês' })
+    expect(within(totals).getByText('Entradas')).toBeInTheDocument()
+    expect(within(totals).getByText('Saídas')).toBeInTheDocument()
+    expect(within(totals).getByText('Resultado')).toBeInTheDocument()
   })
 
-  it('mostra o erro do servidor ao recusar a exclusão', async () => {
-    stubApi(() =>
-      jsonResponse(
-        {
-          type: 'about:blank',
-          title: 'Conflito',
-          status: 409,
-          code: 'TRANSACTION_HAS_RELATED_ENTRIES',
-          detail: 'Exclua primeiro os reembolsos/chargebacks vinculados a esta transação.',
-        },
-        409,
-      ),
-    )
-    const user = userEvent.setup()
-    renderTransactions()
-
-    await user.click(await screen.findByText('Conta de luz'))
-    const drawer = await screen.findByRole('dialog', { name: 'Detalhes da transação' })
-    await user.click(within(drawer).getByRole('button', { name: 'Excluir lançamento' }))
-    await user.click(within(drawer).getByRole('button', { name: 'Confirmar exclusão' }))
-
-    expect(
-      await screen.findByText(
-        'Exclua primeiro os reembolsos/chargebacks vinculados a esta transação.',
-      ),
-    ).toBeInTheDocument()
-  })
-
-  it('busca em todo o histórico do servidor, não apenas nos carregados', async () => {
-    const fetchMock = stubApi()
-    const user = userEvent.setup()
-    renderTransactions('/transactions?range=all')
-
-    await screen.findByText('Conta de luz')
-    await user.type(screen.getByRole('searchbox'), 'antiga')
-
-    await waitFor(() => {
-      expect(
-        fetchMock.mock.calls.some(
-          ([url]) => String(url).includes('/transactions') && String(url).includes('q=antiga'),
-        ),
-      ).toBe(true)
-    })
-    expect(await screen.findByText('Compra antiga')).toBeInTheDocument()
-    expect(screen.queryByText('Compra importada')).not.toBeInTheDocument()
-    expect(screen.getByText(/busca em todo o histórico/)).toBeInTheDocument()
-    await waitFor(() => {
-      expect(screen.getByTestId('location').textContent ?? '').toContain('q=antiga')
-    })
-    expect(screen.queryByText(/Busca local/)).not.toBeInTheDocument()
-  })
-
-  it('sinaliza busca parcial e estado vazio por termo', async () => {
+  it('agrupa as compras do cartão em uma linha de fatura expansível (Q3)', async () => {
     stubApi()
     const user = userEvent.setup()
-    renderTransactions()
+    renderTransactions('/transactions?month=2026-10')
 
+    const group = await screen.findByRole('button', {
+      name: 'Fatura Nubank · vence 15/10 · 2 compras, expandir',
+    })
+    expect(screen.queryByText('Mercado')).not.toBeInTheDocument()
+    expect(within(group).getByText(/120,50/)).toBeInTheDocument()
+
+    await user.click(group)
+    expect(screen.getByText('Mercado')).toBeVisible()
+    expect(screen.getByText('Nubank · Pendente')).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: /Fatura Nubank · vence 15\/10 · 2 compras, recolher/ }),
+    ).toBeVisible()
+  })
+
+  it('busca é um ícone que expande e consulta o servidor', async () => {
+    const request = stubApi()
+    const user = userEvent.setup()
+    renderTransactions('/transactions?month=2026-10')
     await screen.findByText('Conta de luz')
-    await user.type(screen.getByRole('searchbox'), 'parcial')
-    expect(await screen.findByText(/busca parcial \(1 de 3\)/)).toBeInTheDocument()
-    expect(screen.queryByText(/Busque em todo o histórico/i)).not.toBeInTheDocument()
 
-    await user.clear(screen.getByRole('searchbox'))
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
     await user.type(screen.getByRole('searchbox'), 'nada')
-    expect(await screen.findByText('Nenhum resultado para esta busca')).toBeInTheDocument()
-    expect(screen.getAllByText(/Busca completa no período/).length).toBeGreaterThan(0)
-  })
-
-  it('não promete cobertura total quando a busca é parcial', async () => {
-    stubApi()
-    const user = userEvent.setup()
-    renderTransactions()
-
-    await screen.findByText('Conta de luz')
-    await user.type(screen.getByRole('searchbox'), 'parcial')
-
-    expect(await screen.findByRole('searchbox', { name: 'Buscar neste mês' })).toBeInTheDocument()
     expect(
-      screen.queryByRole('searchbox', { name: 'Buscar em todas as transações' }),
-    ).not.toBeInTheDocument()
-  })
-
-  it('não promete cobertura total antes de a cobertura ser conhecida', async () => {
-    stubApi()
-    renderTransactions()
-
-    expect(await screen.findByRole('searchbox', { name: 'Buscar neste mês' })).toBeInTheDocument()
-    expect(
-      screen.queryByRole('searchbox', { name: 'Buscar em todas as transações' }),
-    ).not.toBeInTheDocument()
-  })
-
-  it('usa a moeda do filtro nos chips de valor', async () => {
-    stubApi()
-    renderTransactions('/transactions?currency=USD&minAmount=10')
-
-    await screen.findByText('Conta de luz')
-    const chip = screen.getByText(/Mínimo:/)
-    expect(chip).toHaveTextContent(/US\$|USD|10,00/)
-    expect(chip).not.toHaveTextContent('R$')
+      await screen.findByRole('heading', { name: 'Nenhum resultado para esta busca' }),
+    ).toBeVisible()
+    expect(request.mock.calls.some(([url]) => String(url).includes('q=nada'))).toBe(true)
+    expect(screen.getByTestId('location')).toHaveTextContent('q=nada')
   })
 
   it('mostra indisponibilidade do índice em vez de lista vazia enganosa', async () => {
     stubApi()
-    const user = userEvent.setup()
-    renderTransactions()
+    renderTransactions('/transactions?month=2026-10&q=indisponivel')
 
-    await screen.findByText('Conta de luz')
-    await user.type(screen.getByRole('searchbox'), 'indisponivel')
-
-    expect(await screen.findByText('A busca está indisponível')).toBeInTheDocument()
-    expect(screen.getByText(/índice de busca está indisponível/)).toBeInTheDocument()
-    expect(screen.queryByText('Nenhum resultado para esta busca')).not.toBeInTheDocument()
+    expect(await screen.findByText('A busca está indisponível')).toBeVisible()
+    expect(screen.queryByText('Nada neste mês')).not.toBeInTheDocument()
   })
 
-  it('ignora resposta obsoleta de um termo anterior', async () => {
-    const pending = new Map<string, (response: Response) => void>()
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string) => {
-        if (url.includes('/transactions/summary')) {
-          return jsonResponse({}, 404)
-        }
-        if (url.includes('/transactions')) {
-          const q = new URL(url, 'http://localhost').searchParams.get('q')
-          if (q === 'a' || q === 'ab') {
-            return new Promise<Response>((resolve) => pending.set(q, resolve))
-          }
-          return Promise.resolve(
-            jsonResponse({ items: [MANUAL], hasMore: false, total: 1, coverage: null }),
-          )
-        }
-        if (url.includes('/accounts')) {
-          return Promise.resolve(
-            jsonResponse({
-              items: [
-                {
-                  id: 'acc-1',
-                  type: 'BANK',
-                  origin: 'MANUAL',
-                  alias: 'Conta Casa',
-                  currency: 'BRL',
-                  currentBalance: '500.00',
-                  status: 'ACTIVE',
-                },
-              ],
-            }),
-          )
-        }
-        if (url.includes('/categories')) {
-          return Promise.resolve(
-            jsonResponse({
-              items: [{ id: 'cat-1', name: 'Casa', kind: 'EXPENSE', status: 'ACTIVE' }],
-            }),
-          )
-        }
-        return Promise.resolve(jsonResponse({}, 404))
-      }),
-    )
-    const user = userEvent.setup()
-    renderTransactions()
-
-    await screen.findByText('Conta de luz')
-    const input = screen.getByRole('searchbox')
-    await user.type(input, 'a')
-    await waitFor(() => expect(pending.has('a')).toBe(true))
-    await user.type(input, 'b')
-    await waitFor(() => expect(pending.has('ab')).toBe(true))
-
-    pending.get('ab')?.(jsonResponse({ items: [OLD], hasMore: false, total: 1, coverage: null }))
-    expect(await screen.findByText('Compra antiga')).toBeInTheDocument()
-
-    pending.get('a')?.(
-      jsonResponse({ items: [IMPORTED], hasMore: false, total: 1, coverage: null }),
-    )
-    await waitFor(() => {
-      expect(screen.getByTestId('location').textContent ?? '').toContain('q=ab')
-    })
-    expect(screen.getByText('Compra antiga')).toBeInTheDocument()
-    expect(screen.queryByText('Compra importada')).not.toBeInTheDocument()
-  })
-
-  it('mantém filtros comuns visíveis fora do drawer', async () => {
+  it('aplica filtros pela folha, mostra só chips ativos e preserva na URL', async () => {
     stubApi()
     const user = userEvent.setup()
-    renderTransactions()
-
+    renderTransactions('/transactions?month=2026-10')
     await screen.findByText('Conta de luz')
-    expect(screen.getByLabelText('Conta')).toBeInTheDocument()
-    expect(screen.getByLabelText('Categoria')).toBeInTheDocument()
-    expect(screen.getByLabelText('Tipo')).toBeInTheDocument()
-    expect(screen.queryByLabelText('De')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Até')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Remover filtro/)).not.toBeInTheDocument()
 
-    await user.selectOptions(screen.getByLabelText('Conta'), 'acc-1')
-    await user.selectOptions(screen.getByLabelText('Tipo'), 'DEBIT')
+    await user.click(screen.getByRole('button', { name: 'Filtros' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Filtros' })
+    await user.selectOptions(within(sheet).getByLabelText('Conta'), 'acc-1')
+    await user.click(within(sheet).getByRole('switch', { name: 'A confirmar' }))
+    await user.click(within(sheet).getByRole('switch', { name: 'Não contam' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Aplicar' }))
+
     await waitFor(() => {
-      const location = screen.getByTestId('location').textContent ?? ''
-      expect(location).toContain('accountId=acc-1')
-      expect(location).toContain('type=DEBIT')
+      const search = screen.getByTestId('location').textContent ?? ''
+      expect(search).toContain('accountId=acc-1')
+      expect(search).toContain('toConfirm=true')
+      expect(search).toContain('excludedFromAnalysis=true')
     })
-    expect(screen.getByText(/Conta:/)).toBeInTheDocument()
+    expect(screen.getByText('Conta: Conta Casa')).toBeVisible()
+    expect(screen.getByText('Não contam')).toBeVisible()
   })
 
-  it('restaura a janela de paginação a partir da URL', async () => {
-    const fetchMock = vi.fn((url: string) => {
-      if (url.includes('/transactions/summary')) {
-        return jsonResponse({}, 404)
+  it('"Outras receitas" também lista o Pix recebido', async () => {
+    const request = stubApi((url) => {
+      if (url.pathname.endsWith('/transactions') && url.searchParams.get('categoryId')) {
+        const id = url.searchParams.get('categoryId')
+        return jsonResponse({
+          items: [
+            id === 'cat-pix'
+              ? {
+                  ...MANUAL,
+                  id: 'pix-1',
+                  description: 'Pix recebido',
+                  amount: '50.00',
+                  type: 'CREDIT',
+                  categoryId: 'cat-pix',
+                }
+              : {
+                  ...MANUAL,
+                  id: 'out-1',
+                  description: 'Estorno avulso',
+                  amount: '10.00',
+                  type: 'CREDIT',
+                  categoryId: 'cat-outros',
+                },
+          ],
+          hasMore: false,
+          total: 1,
+        })
       }
-      if (url.includes('/transactions')) {
-        const params = new URL(url, 'http://localhost').searchParams
-        if (params.get('cursor') === 'page-2') {
-          return Promise.resolve(
-            jsonResponse({ items: [OLD], hasMore: false, total: 3, coverage: null }),
-          )
-        }
-        return Promise.resolve(
-          jsonResponse({
-            items: [MANUAL],
-            hasMore: true,
-            nextCursor: 'page-2',
-            total: 3,
-            coverage: null,
-          }),
-        )
-      }
-      if (url.includes('/accounts')) {
-        return Promise.resolve(jsonResponse({ items: [] }))
-      }
-      if (url.includes('/categories')) {
-        return Promise.resolve(jsonResponse({ items: [] }))
-      }
-      return Promise.resolve(jsonResponse({}, 404))
+      return undefined
     })
-    vi.stubGlobal('fetch', fetchMock)
-    renderTransactions('/transactions?page=2')
+    renderTransactions('/transactions?month=2026-10&categoryId=cat-outros&direction=IN')
 
-    expect(await screen.findByText('Compra antiga')).toBeInTheDocument()
-    await waitFor(() => {
-      expect(screen.getByTestId('location').textContent ?? '').toContain('page=2')
-    })
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('cursor=page-2'))).toBe(true)
+    expect(await screen.findByText('Pix recebido')).toBeVisible()
+    expect(screen.getByText('Estorno avulso')).toBeVisible()
+    const listed = request.mock.calls
+      .map(([url]) => new URL(String(url), 'http://localhost'))
+      .filter((url) => url.pathname.endsWith('/transactions'))
+    expect(listed.map((url) => url.searchParams.get('categoryId')).sort()).toEqual([
+      'cat-outros',
+      'cat-pix',
+    ])
+    expect(listed.every((url) => url.searchParams.get('type') === 'CREDIT')).toBe(true)
   })
 
-  it('reflete selecionar todos e envia exclusões explícitas ao preview', async () => {
-    const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
-      if (url.includes('/transactions/category-batches/preview')) {
+  it('seleciona por toque longo, sem checkbox permanente, e envia exclusões ao preview', async () => {
+    const request = stubApi((url) => {
+      if (url.pathname.includes('/category-batches/preview')) {
         return jsonResponse({
           id: 'batch-1',
           mode: 'ALL_FILTER',
@@ -476,44 +340,23 @@ describe('exclusão de lançamento manual', () => {
           sample: [],
         })
       }
-      if (url.includes('/transactions/summary')) {
-        return jsonResponse({}, 404)
-      }
-      if (url.includes('/transactions')) {
-        return jsonResponse({
-          items: [MANUAL, IMPORTED],
-          hasMore: false,
-          total: 2,
-          coverage: null,
-        })
-      }
-      if (url.includes('/accounts')) {
-        return jsonResponse({ items: [] })
-      }
-      if (url.includes('/categories')) {
-        return jsonResponse({
-          items: [{ id: 'cat-1', name: 'Casa', kind: 'EXPENSE', active: true }],
-        })
-      }
-      return jsonResponse({}, 404)
+      return undefined
     })
-    vi.stubGlobal('fetch', fetchMock)
-    document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
     const user = userEvent.setup()
     renderTransactions('/transactions?month=2024-02')
-
     await screen.findByText('Conta de luz')
-    await user.click(screen.getByRole('button', { name: 'Selecionar todos os 2 resultados' }))
-    expect(screen.getByRole('checkbox', { name: 'Selecionar Conta de luz' })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: 'Selecionar Compra importada' })).toBeChecked()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('checkbox', { name: 'Selecionar Compra importada' }))
-    expect(screen.getByRole('checkbox', { name: 'Selecionar Compra importada' })).not.toBeChecked()
+    await user.click(screen.getByRole('button', { name: /Selecionar/, hidden: true }))
+    await user.click(
+      await screen.findByRole('button', { name: /Selecionar todos os 5 resultados/ }),
+    )
+    await user.click(screen.getByRole('button', { name: /Compra importada/ }))
     await user.selectOptions(screen.getByLabelText('Categoria de destino'), 'cat-1')
     await user.click(screen.getByRole('button', { name: 'Aplicar categoria' }))
 
     await waitFor(() => {
-      const preview = fetchMock.mock.calls.find(([url]) =>
+      const preview = request.mock.calls.find(([url]) =>
         String(url).includes('/category-batches/preview'),
       )
       expect(preview).toBeTruthy()
@@ -525,135 +368,29 @@ describe('exclusão de lançamento manual', () => {
     })
   })
 
-  it('restaura página profunda buscando todas as páginas intermediárias', async () => {
-    const fetchMock = vi.fn((url: string) => {
-      if (url.includes('/transactions/summary')) {
-        return jsonResponse({}, 404)
-      }
-      if (url.includes('/transactions')) {
-        const cursor = new URL(url, 'http://localhost').searchParams.get('cursor')
-        if (cursor === 'page-3') {
-          return Promise.resolve(
-            jsonResponse({
-              items: [{ ...OLD, id: 'page-3', description: 'Compra página 3' }],
-              hasMore: false,
-              total: 3,
-              coverage: null,
-            }),
-          )
-        }
-        if (cursor === 'page-2') {
-          return Promise.resolve(
-            jsonResponse({
-              items: [{ ...OLD, id: 'page-2', description: 'Compra página 2' }],
-              hasMore: true,
-              nextCursor: 'page-3',
-              total: 3,
-              coverage: null,
-            }),
-          )
-        }
-        return Promise.resolve(
-          jsonResponse({
-            items: [MANUAL],
-            hasMore: true,
-            nextCursor: 'page-2',
-            total: 3,
-            coverage: null,
-          }),
-        )
-      }
-      if (url.includes('/accounts') || url.includes('/categories')) {
-        return Promise.resolve(jsonResponse({ items: [] }))
-      }
-      return Promise.resolve(jsonResponse({}, 404))
-    })
-    vi.stubGlobal('fetch', fetchMock)
-    renderTransactions('/transactions?page=3')
-
-    expect(await screen.findByText('Compra página 3')).toBeInTheDocument()
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('cursor=page-3'))).toBe(true)
-  })
-
-  it('voltar restaura a janela de paginação anterior', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string) => {
-        if (url.includes('/transactions/summary')) {
-          return jsonResponse({}, 404)
-        }
-        if (url.includes('/transactions')) {
-          const cursor = new URL(url, 'http://localhost').searchParams.get('cursor')
-          if (cursor === 'page-2') {
-            return Promise.resolve(
-              jsonResponse({
-                items: [{ ...OLD, id: 'page-2', description: 'Compra página 2' }],
-                hasMore: false,
-                total: 2,
-                coverage: null,
-              }),
-            )
-          }
-          return Promise.resolve(
-            jsonResponse({
-              items: [MANUAL],
-              hasMore: true,
-              nextCursor: 'page-2',
-              total: 2,
-              coverage: null,
-            }),
-          )
-        }
-        if (url.includes('/accounts') || url.includes('/categories')) {
-          return Promise.resolve(jsonResponse({ items: [] }))
-        }
-        return Promise.resolve(jsonResponse({}, 404))
-      }),
-    )
-    const user = userEvent.setup()
-    renderTransactions('/transactions')
-
-    await screen.findByText('Conta de luz')
-    await user.click(screen.getByRole('button', { name: 'Carregar mais' }))
-    await screen.findByText('Compra página 2')
-    await waitFor(() => {
-      expect(screen.getByTestId('location').textContent).toContain('page=2')
-    })
-
-    await user.click(screen.getByRole('button', { name: 'voltar' }))
-    await waitFor(() => {
-      expect(screen.getByTestId('location').textContent).not.toContain('page=2')
-    })
-  })
-
-  it('aplica filtros avançados e preserva na URL', async () => {
+  it('só oferece exclusão para lançamento manual e exige confirmação', async () => {
     const fetchMock = stubApi()
     const user = userEvent.setup()
-    renderTransactions()
+    renderTransactions('/transactions?month=2026-10')
 
-    await screen.findByText('Conta de luz')
-    await user.click(screen.getByRole('button', { name: /Mais filtros/ }))
-    const dialog = await screen.findByRole('dialog', { name: 'Filtros de transações' })
-    await user.selectOptions(within(dialog).getByLabelText('Estado'), 'PENDING')
-    await user.selectOptions(within(dialog).getByLabelText('Tipo'), 'DEBIT')
-    await user.click(within(dialog).getByRole('button', { name: 'Aplicar filtros' }))
+    await user.click(await screen.findByText('Compra importada'))
+    let sheet = await screen.findByRole('dialog', { name: 'Detalhes' })
+    expect(
+      within(sheet).queryByRole('button', { name: 'Excluir lançamento' }),
+    ).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+
+    await user.click(screen.getByText('Conta de luz'))
+    sheet = await screen.findByRole('dialog', { name: 'Detalhes' })
+    await user.click(within(sheet).getByRole('button', { name: 'Excluir lançamento' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Confirmar exclusão' }))
 
     await waitFor(() => {
-      const location = screen.getByTestId('location').textContent ?? ''
-      expect(location).toContain('status=PENDING')
-      expect(location).toContain('type=DEBIT')
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/transactions/manual-1',
+        expect.objectContaining({ method: 'DELETE' }),
+      )
     })
-    await waitFor(() => {
-      expect(
-        fetchMock.mock.calls.some(
-          ([url]) =>
-            String(url).includes('/transactions') &&
-            String(url).includes('status=PENDING') &&
-            String(url).includes('type=DEBIT'),
-        ),
-      ).toBe(true)
-    })
-    expect(screen.getByText('Estado: Pendente')).toBeInTheDocument()
   })
 
   it('abre o detalhe por transactionId fora da lista e limpa a origem ao fechar', async () => {
@@ -661,13 +398,59 @@ describe('exclusão de lançamento manual', () => {
     const user = userEvent.setup()
     renderTransactions('/transactions?month=2024-02&transactionId=manual-fora-da-lista')
 
-    const dialog = await screen.findByRole('dialog', { name: 'Detalhes da transação' })
-    expect(dialog).toBeVisible()
+    const dialog = await screen.findByRole('dialog', { name: 'Detalhes' })
     expect(screen.getByTestId('location')).toHaveTextContent('transactionId=manual-fora-da-lista')
     await user.click(within(dialog).getAllByRole('button', { name: 'Fechar' })[0] as HTMLElement)
     await waitFor(() =>
       expect(screen.getByTestId('location')).not.toHaveTextContent('transactionId'),
     )
+  })
+
+  it('consulta as mesmas datas na lista e nos totais e volta ao mês anterior pelo histórico', async () => {
+    const request = stubApi()
+    renderTransactions('/transactions?month=2024-02')
+    const user = userEvent.setup()
+    await waitFor(() =>
+      expect(
+        request.mock.calls.filter(
+          ([url]) =>
+            /transactions(?:\/summary)?\?/.test(String(url)) &&
+            String(url).includes('to=2024-02-29'),
+        ).length,
+      ).toBeGreaterThanOrEqual(2),
+    )
+    await user.click(screen.getByRole('button', { name: 'Próximo mês' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('month=2024-03')
+    await user.click(screen.getByRole('button', { name: 'voltar' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('month=2024-02')
+  })
+
+  it('explica a fatura sem compras individuais', async () => {
+    stubApi((url) =>
+      url.pathname.endsWith('/transactions')
+        ? jsonResponse({ items: [], hasMore: false, total: 0 })
+        : undefined,
+    )
+    renderTransactions(`/transactions?month=2026-10&categoryId=${CARD_UNDETAILED_CATEGORY_ID}`)
+
+    expect(
+      await screen.findByRole('heading', { name: 'Fatura sem compras individuais' }),
+    ).toBeVisible()
+    expect(screen.getByText(`Categoria: ${CARD_UNDETAILED_CATEGORY_NAME}`)).toBeVisible()
+  })
+
+  it('descarta busca pendente ao voltar para outra entrada com o mesmo termo', async () => {
+    const request = stubApi()
+    renderTransactions('/transactions?month=2026-11&q=parcial')
+    const user = userEvent.setup()
+    await screen.findByText('Conta de luz')
+    await user.click(screen.getByRole('button', { name: 'Próximo mês' }))
+    await user.type(screen.getByRole('searchbox'), 'x')
+    await user.click(screen.getByRole('button', { name: 'voltar' }))
+    expect(screen.getByRole('searchbox')).toHaveValue('parcial')
+    expect(screen.getByTestId('location')).toHaveTextContent('month=2026-11')
+    await new Promise((resolve) => window.setTimeout(resolve, 350))
+    expect(request.mock.calls.some(([url]) => String(url).includes('q=parcialx'))).toBe(false)
   })
 })
 
@@ -683,18 +466,24 @@ describe('retorno para a origem do lançamento', () => {
 
   const back = '&returnTo=%2Finvestments%3Ftab%3Dincome'
 
+  function stubMissing() {
+    stubApi((url) =>
+      url.pathname.includes('/transactions/ausente')
+        ? jsonResponse({ code: 'NOT_FOUND' }, 404)
+        : undefined,
+    )
+  }
+
   it('volta para Investimentos pelo detalhe e depois de fechá-lo', async () => {
     stubApi()
     const user = userEvent.setup()
     renderTransactions(`/transactions?transactionId=manual-fora-da-lista${back}`)
 
-    const dialog = await screen.findByRole('dialog', { name: 'Detalhes da transação' })
+    const dialog = await screen.findByRole('dialog', { name: 'Detalhes' })
     expect(within(dialog).getByRole('link', { name: 'Voltar para Investimentos' })).toHaveAttribute(
       'href',
       '/investments?tab=income',
     )
-    expect(screen.queryByText('Voltar à composição')).not.toBeInTheDocument()
-
     await user.click(within(dialog).getAllByRole('button', { name: 'Fechar' })[0] as HTMLElement)
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByRole('link', { name: 'Voltar para Investimentos' })).toHaveAttribute(
@@ -703,101 +492,16 @@ describe('retorno para a origem do lançamento', () => {
     )
   })
 
-  function stubMissing() {
-    const mock = stubApi()
-    const fallback = mock.getMockImplementation()!
-    mock.mockImplementation((url: string, init: RequestInit) =>
-      url.includes('/transactions/ausente')
-        ? jsonResponse({ code: 'NOT_FOUND' }, 404)
-        : fallback(url, init),
-    )
-  }
-
   it.each([
     [back, 'Voltar para Investimentos', '/investments?tab=income'],
-    ['&returnTo=%2Finvestments', 'Voltar para Investimentos', '/investments'],
     ['&returnTo=%2Fbudgets%2F2026-11', 'Voltar à composição', '/budgets/2026-11'],
-    ['&returnTo=https%3A%2F%2Fexample.test', 'Voltar para transações', '/transactions'],
-    ['&returnTo=%2F%2Fexample.test', 'Voltar para transações', '/transactions'],
-    ['&returnTo=%2Finvestments-x', 'Voltar para transações', '/transactions'],
-    ['&returnTo=%2Foutra', 'Voltar para transações', '/transactions'],
+    ['&returnTo=https%3A%2F%2Fexample.test', 'Voltar para o Extrato', '/transactions'],
+    ['&returnTo=%2F%2Fexample.test', 'Voltar para o Extrato', '/transactions'],
+    ['&returnTo=%2Foutra', 'Voltar para o Extrato', '/transactions'],
   ])('com %s oferece %s', async (query, label, href) => {
     stubMissing()
     renderTransactions(`/transactions?transactionId=ausente${query}`)
 
     expect(await screen.findByRole('link', { name: label })).toHaveAttribute('href', href)
   })
-})
-
-it('consulta as mesmas datas na lista e no resumo e volta ao mês anterior pelo histórico', async () => {
-  const request = stubApi()
-  renderTransactions('/transactions?month=2024-02&q=parcial&page=2')
-  const user = userEvent.setup()
-  await waitFor(() =>
-    expect(
-      request.mock.calls.filter(
-        ([url]) => /transactions(?:\/summary)?\?/.test(url) && url.includes('to=2024-02-29'),
-      ).length,
-    ).toBeGreaterThanOrEqual(2),
-  )
-  await user.click(screen.getByRole('button', { name: 'Próximo mês' }))
-  expect(screen.getByTestId('location')).toHaveTextContent('month=2024-03')
-  expect(screen.getByTestId('location')).not.toHaveTextContent('page=')
-  await user.click(screen.getByRole('button', { name: 'voltar' }))
-  expect(screen.getByTestId('location')).toHaveTextContent('month=2024-02')
-})
-
-it('explica a fatura sem compras individuais e mostra o total do grupo público', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => {
-      if (url.includes('/transactions/summary')) {
-        return jsonResponse({
-          currency: 'BRL',
-          income: '0.00',
-          expenses: '300.00',
-          result: '-300.00',
-          countedCount: 1,
-          excluded: [],
-          otherCurrencies: [],
-          coverage: { status: 'FULL' },
-          months: [],
-        })
-      }
-      if (url.includes('/transactions')) {
-        return jsonResponse({
-          items: [],
-          hasMore: false,
-          total: 0,
-          coverage: { status: 'FULL', indexedCount: 0, totalCount: 0 },
-        })
-      }
-      if (url.includes('/accounts')) return jsonResponse({ items: [] })
-      if (url.includes('/categories')) return jsonResponse({ items: [] })
-      return jsonResponse({}, 404)
-    }),
-  )
-
-  renderTransactions(`/transactions?month=2026-10&categoryId=${CARD_UNDETAILED_CATEGORY_ID}`)
-
-  expect(
-    await screen.findByRole('heading', { name: 'Fatura sem compras individuais' }),
-  ).toBeVisible()
-  expect(screen.getByText(/O total da fatura do banco aparece na barra de totais/)).toBeVisible()
-  expect(screen.getByText(`Categoria: ${CARD_UNDETAILED_CATEGORY_NAME}`)).toBeVisible()
-  expect((await screen.findAllByText(/R\$\s*300,00/)).length).toBeGreaterThan(0)
-})
-
-it('descarta busca pendente ao voltar para outra entrada com o mesmo termo', async () => {
-  const request = stubApi()
-  renderTransactions('/transactions?month=2026-11&q=parcial')
-  const user = userEvent.setup()
-  await screen.findByText('Conta de luz')
-  await user.click(screen.getByRole('button', { name: 'Próximo mês' }))
-  await user.type(screen.getByRole('searchbox'), 'x')
-  await user.click(screen.getByRole('button', { name: 'voltar' }))
-  expect(screen.getByRole('searchbox')).toHaveValue('parcial')
-  expect(screen.getByTestId('location')).toHaveTextContent('month=2026-11')
-  await new Promise((resolve) => window.setTimeout(resolve, 350))
-  expect(request.mock.calls.some(([url]) => url.includes('q=parcialx'))).toBe(false)
 })

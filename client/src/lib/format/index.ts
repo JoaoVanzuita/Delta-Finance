@@ -491,6 +491,24 @@ export function formatDayMonth(
   }).format(date)
 }
 
+/** Dia com dia da semana abreviado, como em "seg, 14 out". */
+export function formatWeekdayDay(value: string | null | undefined): string {
+  const date = parseDateInput(value)
+  if (!date) return value ? String(value) : 'Data não informada'
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat(LOCALE, {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      timeZone: TIME_ZONE,
+    })
+      .formatToParts(date)
+      .map((part) => [part.type, part.value]),
+  )
+  const clean = (text?: string) => (text ?? '').replace('.', '')
+  return `${clean(parts.weekday)}, ${parts.day} ${clean(parts.month)}`
+}
+
 /** Mês civil atual (AAAA-MM) no fuso padrão do produto. */
 export function currentCivilMonth(timeZone = TIME_ZONE): string {
   const parts = new Intl.DateTimeFormat('en-CA', {

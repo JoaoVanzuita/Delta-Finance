@@ -19,7 +19,7 @@ import {
 } from '@/features/transactions/quick-entry-preferences'
 import type { ManualTransactionInput, Transaction } from '@/lib/api/finance'
 
-import { QuickEntryDrawer } from './QuickEntryDrawer'
+import { QuickEntrySheet } from './QuickEntrySheet'
 
 interface QuickEntryContextValue {
   readonly open: () => void
@@ -114,8 +114,7 @@ export function QuickEntryProvider({ children }: { readonly children: ReactNode 
     <QuickEntryContext.Provider value={value}>
       {children}
       {isOpen ? (
-        <QuickEntryDrawer
-          open
+        <QuickEntrySheet
           userId={user?.id}
           onClose={close}
           onCreated={(_transaction: Transaction, _body: ManualTransactionInput) => {

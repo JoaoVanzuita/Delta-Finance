@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ValueVisibilityProvider } from '@/features/dashboard/visibility'
-import { TransactionDetailDrawer } from '@/features/transactions/components/TransactionDetailDrawer'
+import { TransactionDetailSheet } from '@/features/transactions/components/TransactionDetailSheet'
 import type { Transaction } from '@/lib/api/finance'
 import { renderWithProviders } from '@/test/render'
 
@@ -99,21 +99,21 @@ describe('detalhe da transação', () => {
   it('mostra categoria, conta, data, valor e notas na primeira camada', async () => {
     stub()
     renderWithProviders(
-      <TransactionDetailDrawer
+      <TransactionDetailSheet
         open
         transaction={TRANSACTION}
         onClose={vi.fn()}
         onCorrect={vi.fn()}
         accountName="Conta Casa"
-        categoryName="Casa"
       />,
     )
 
     expect(await screen.findByText('Padaria')).toBeInTheDocument()
     expect(screen.getByText('Conta Casa')).toBeInTheDocument()
-    expect(screen.getByText('20/10/2026')).toBeInTheDocument()
+    expect(screen.getAllByText(/20\/10\/2026/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/R\$ 45,00/).length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Observações').length).toBeGreaterThan(0)
+    expect(screen.getByText('Notas')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Conta nos gastos' })).toBeChecked()
     expect(screen.getAllByText('Categoria').length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: /detalhes técnicos/i })).toHaveAttribute(
       'aria-expanded',
@@ -128,13 +128,12 @@ describe('detalhe da transação', () => {
     stub()
     const user = userEvent.setup()
     renderWithProviders(
-      <TransactionDetailDrawer
+      <TransactionDetailSheet
         open
         transaction={TRANSACTION}
         onClose={vi.fn()}
         onCorrect={vi.fn()}
         accountName="Conta Casa"
-        categoryName="Casa"
       />,
     )
 
@@ -188,13 +187,12 @@ describe('detalhe da transação', () => {
     vi.stubGlobal('fetch', mock)
     const user = userEvent.setup()
     renderWithProviders(
-      <TransactionDetailDrawer
+      <TransactionDetailSheet
         open
         transaction={manual}
         onClose={vi.fn()}
         onCorrect={vi.fn()}
         accountName="Conta Casa"
-        categoryName="Casa"
       />,
     )
 
@@ -210,13 +208,12 @@ describe('detalhe da transação', () => {
     const user = userEvent.setup()
     renderWithProviders(
       <ValueVisibilityProvider namespace="teste">
-        <TransactionDetailDrawer
+        <TransactionDetailSheet
           open
           transaction={TRANSACTION}
           onClose={vi.fn()}
           onCorrect={vi.fn()}
           accountName="Conta Casa"
-          categoryName="Casa"
         />
       </ValueVisibilityProvider>,
     )
@@ -234,13 +231,12 @@ describe('detalhe da transação', () => {
     const fetchMock = stub()
     const user = userEvent.setup()
     renderWithProviders(
-      <TransactionDetailDrawer
+      <TransactionDetailSheet
         open
         transaction={TRANSACTION}
         onClose={vi.fn()}
         onCorrect={vi.fn()}
         accountName="Conta Casa"
-        categoryName="Casa"
       />,
     )
 
@@ -257,11 +253,13 @@ describe('detalhe da transação', () => {
     })
   })
 
-  it('inclui novamente pela ação inversa e reaproveita a invalidação', async () => {
+  it('liga e desliga "Conta nos gastos" pelo PUT /analysis', async () => {
     document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
     const excluded = { ...TRANSACTION, excludedFromAnalysis: true } as Transaction
     const mock = vi.fn((url: string) => {
       if (url.includes('/category-history')) return jsonResponse(HISTORY)
+      if (url.endsWith('/analysis'))
+        return jsonResponse({ ...TRANSACTION, excludedFromAnalysis: false })
       if (url.endsWith('/transactions/tx-1')) return jsonResponse(excluded)
       if (url.includes('/categories')) {
         return jsonResponse({
@@ -273,24 +271,57 @@ describe('detalhe da transação', () => {
     vi.stubGlobal('fetch', mock)
     const user = userEvent.setup()
     renderWithProviders(
-      <TransactionDetailDrawer
+      <TransactionDetailSheet
         open
         transaction={excluded}
         onClose={vi.fn()}
         onCorrect={vi.fn()}
         accountName="Conta Casa"
-        categoryName="Casa"
       />,
     )
 
-    expect(await screen.findByText('Ignorada nas análises')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Incluir nas análises' }))
+    const toggle = await screen.findByRole('switch', { name: 'Conta nos gastos' })
+    expect(toggle).not.toBeChecked()
+    await user.click(toggle)
     await waitFor(() => {
       expect(mock).toHaveBeenCalledWith(
-        '/api/v1/transactions/tx-1',
+        '/api/v1/transactions/tx-1/analysis',
         expect.objectContaining({
-          method: 'PATCH',
-          body: JSON.stringify({ excludedFromAnalysis: false }),
+          method: 'PUT',
+          body: JSON.stringify({ counts: true }),
+        }),
+      )
+    })
+  })
+
+  it('oferece "É entre minhas contas" em transferência, com a contraparte', async () => {
+    document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
+    const transfer = {
+      ...TRANSACTION,
+      type: 'TRANSFER',
+      counterpartTransactionId: 'tx-9',
+    } as Transaction
+    const mock = vi.fn((url: string) => {
+      if (url.includes('/category-history')) return jsonResponse(HISTORY)
+      if (url.endsWith('/analysis'))
+        return jsonResponse({ ...transfer, excludedFromAnalysis: true })
+      if (url.endsWith('/transactions/tx-1')) return jsonResponse(transfer)
+      if (url.includes('/categories')) return jsonResponse({ items: [] })
+      return jsonResponse({}, 404)
+    })
+    vi.stubGlobal('fetch', mock)
+    const user = userEvent.setup()
+    renderWithProviders(
+      <TransactionDetailSheet open transaction={transfer} onClose={vi.fn()} onCorrect={vi.fn()} />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'É entre minhas contas' }))
+    await waitFor(() => {
+      expect(mock).toHaveBeenCalledWith(
+        '/api/v1/transactions/tx-1/analysis',
+        expect.objectContaining({
+          method: 'PUT',
+          body: JSON.stringify({ counts: false, ownTransfer: { counterpartId: 'tx-9' } }),
         }),
       )
     })
@@ -317,13 +348,12 @@ describe('detalhe da transação', () => {
     vi.stubGlobal('fetch', mock)
     const user = userEvent.setup()
     renderWithProviders(
-      <TransactionDetailDrawer
+      <TransactionDetailSheet
         open
         transaction={TRANSACTION}
         onClose={vi.fn()}
         onCorrect={vi.fn()}
         accountName="Conta Casa"
-        categoryName="Casa"
       />,
     )
 
@@ -364,13 +394,12 @@ describe('detalhe da transação', () => {
     vi.stubGlobal('fetch', mock)
     const user = userEvent.setup()
     renderWithProviders(
-      <TransactionDetailDrawer
+      <TransactionDetailSheet
         open
         transaction={matched}
         onClose={vi.fn()}
         onCorrect={vi.fn()}
         accountName="Conta Casa"
-        categoryName="Casa"
       />,
     )
 
@@ -383,31 +412,5 @@ describe('detalhe da transação', () => {
         expect.objectContaining({ method: 'POST' }),
       )
     })
-  })
-
-  it('oferece aplicar a semelhantes e criar regra a partir da correção', async () => {
-    stub()
-    const onApplySimilar = vi.fn()
-    const onCreateRule = vi.fn()
-    const user = userEvent.setup()
-    renderWithProviders(
-      <TransactionDetailDrawer
-        open
-        transaction={TRANSACTION}
-        onClose={vi.fn()}
-        onCorrect={vi.fn()}
-        onApplySimilar={onApplySimilar}
-        onCreateRule={onCreateRule}
-        accountName="Conta Casa"
-        categoryName="Casa"
-      />,
-    )
-
-    await user.click(
-      await screen.findByRole('button', { name: 'Aplicar a transações semelhantes' }),
-    )
-    await user.click(screen.getByRole('button', { name: 'Criar regra' }))
-    expect(onApplySimilar).toHaveBeenCalledWith(expect.objectContaining({ id: 'tx-1' }))
-    expect(onCreateRule).toHaveBeenCalledWith(expect.objectContaining({ id: 'tx-1' }))
   })
 })

@@ -287,6 +287,12 @@ Consulte a [ADR 0018](adr/0018-mes-como-unidade.md).
 
 Movimentos financeiros de contas e cartões, importados ou manuais.
 
+**F31 (Extrato v2):** agrupamento por fatura no cliente sobre `invoiceDueDate` (sem `groupBy` no
+servidor; página de 100, rótulo "N+ compras" enquanto há mais páginas); estado da chave "Conta nos
+gastos" derivado de `excludedFromAnalysis` e "É entre minhas contas" de `type`/contraparte/`matching`;
+lançamento rápido envia `direction`; "Outras receitas" (categoria Outros + entradas, ou `direction=IN`)
+soma também o Pix recebido. Contrato inalterado.
+
 - **Listagem** (`GET /api/v1/transactions`): filtros por conta, categoria,
   status, tipo, origem, período e faixa de valor; página/cursor preservados na URL
   para restaurar a janela; paginação por cursor (`posted_on desc, id desc`). A

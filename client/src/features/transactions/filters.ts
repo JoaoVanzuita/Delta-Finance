@@ -25,6 +25,10 @@ export interface TransactionFilterState {
 export function filtersFromSearchParams(params: URLSearchParams): TransactionFilterState {
   const categoryId = params.get('categoryId') || undefined
   const uncategorized = params.get('uncategorized') === 'true' ? 'true' : undefined
+  // `direction` (IN/OUT) é o apelido que as visões de receitas e gastos usam para o tipo.
+  const direction = params.get('direction')
+  const typeFromDirection =
+    direction === 'IN' ? 'CREDIT' : direction === 'OUT' ? 'DEBIT' : undefined
   return {
     month: params.get('month') || undefined,
     range: params.get('range') === 'all' ? 'all' : undefined,
@@ -36,7 +40,7 @@ export function filtersFromSearchParams(params: URLSearchParams): TransactionFil
     uncategorized,
     currency: params.get('currency') || undefined,
     status: params.get('status') || undefined,
-    type: params.get('type') || undefined,
+    type: params.get('type') || typeFromDirection,
     origin: params.get('origin') || undefined,
     from: params.get('from') ?? undefined,
     to: params.get('to') ?? undefined,

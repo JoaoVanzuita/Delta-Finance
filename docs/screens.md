@@ -271,6 +271,14 @@
 
 ### Transações (`/transactions`)
 
+> **F31 (Extrato v2):** `MonthHeader` + barra fixa ↓ entradas · ↑ saídas · = resultado; lista por dia
+> (`ListSection`/`ListRow`, total do dia); compras de cartão agrupadas no cliente por fatura
+> ("Fatura X · vence dd/mm · N compras", expansível); busca em ícone; filtros em `Sheet` (conta,
+> categoria, tag, "A confirmar", "Não contam") com chips só dos ativos; seleção por toque longo ou
+> "Selecionar" (desktop); detalhe em `Sheet` com chave "Conta nos gastos" (`PUT /analysis`); "+"
+> (`QuickEntrySheet`) com teclado numérico e `direction`. A série de 12 meses saiu do Extrato.
+> Detalhes abaixo valem onde não contradizem esta nota.
+
 - **Arquivo:** `features/transactions/pages/TransactionsPage.tsx` · protegida.
 - **Propósito:** lista agrupada por data com busca no servidor, seleção múltipla,
   prévia de lote, detalhe e correção.

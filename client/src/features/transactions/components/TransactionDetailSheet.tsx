@@ -5,14 +5,13 @@ import { FileText, History, ReceiptText, RotateCcw } from 'lucide-react'
 import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Disclosure } from '@/components/ui/disclosure'
-import { Drawer } from '@/components/ui/drawer'
+import { Money, Sheet } from '@/components/ui/v2'
+import { SpendingSwitch } from '@/features/transactions/components/SpendingSwitch'
 import { Alert } from '@/components/ui/alert'
 import { MoneyText } from '@/features/dashboard/visibility'
 import { CategoryQuickEdit } from '@/features/transactions/components/CategoryQuickEdit'
-import { TransactionAnalysisAction } from '@/features/transactions/components/TransactionAnalysisAction'
 import { TransactionMatchingPanel } from '@/features/transactions/components/TransactionMatchingPanel'
 import { TransactionTagsEditor } from '@/features/transactions/components/TransactionTagsEditor'
 import { transactionsApi, type Transaction } from '@/lib/api/finance'
@@ -26,10 +25,8 @@ import {
   CATEGORY_SOURCE_LABELS,
   TECHNICAL_DETAILS_LABEL,
   TRANSACTION_STATUS_LABELS,
-  TRANSACTION_TYPE_LABELS,
 } from '@/lib/labels'
 import { queryKeys } from '@/lib/query-keys'
-import { cn } from '@/lib/cn'
 
 import { DeleteManualTransaction } from './DeleteManualTransaction'
 
@@ -76,25 +73,19 @@ function hasTechnicalDetails(display: Transaction, historyCount: number): boolea
   )
 }
 
-export function TransactionDetailDrawer({
+export function TransactionDetailSheet({
   transaction,
   open,
   onClose,
   accountName,
-  categoryName,
   onCorrect,
-  onApplySimilar,
-  onCreateRule,
   returnLink,
 }: {
   readonly transaction: Transaction | null
   readonly open: boolean
   readonly onClose: () => void
   readonly accountName?: string
-  readonly categoryName?: string
   readonly onCorrect: (transaction: Transaction) => void
-  readonly onApplySimilar?: (transaction: Transaction) => void
-  readonly onCreateRule?: (transaction: Transaction) => void
   readonly returnLink?: ReactNode
 }) {
   const queryClient = useQueryClient()
@@ -132,34 +123,32 @@ export function TransactionDetailDrawer({
     },
   })
 
+  const counts = display ? !display.excludedFromAnalysis : true
+
   return (
-    <Drawer
+    <Sheet
       open={open}
       onClose={onClose}
-      title="Detalhes da transação"
-      width="md"
+      title="Detalhes"
       footer={
-        <div className="flex flex-wrap justify-between gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Fechar
-          </Button>
-          {display ? (
-            <div className="flex flex-wrap gap-2">
-              {display.invoiceId ? (
-                <Link
-                  to={`/invoices/${display.invoiceId}`}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-body-sm font-semibold text-ink hover:bg-surface-muted"
-                >
-                  <ReceiptText aria-hidden="true" className="size-4" />
-                  Abrir fatura
-                </Link>
-              ) : null}
-              <Button type="button" onClick={() => onCorrect(display)}>
-                Corrigir transação
-              </Button>
-            </div>
-          ) : null}
-        </div>
+        display ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {display.invoiceId ? (
+              <Link
+                to={`/invoices/${display.invoiceId}`}
+                className="inline-flex min-h-11 items-center gap-2 text-copy font-medium text-primary"
+              >
+                <ReceiptText aria-hidden="true" className="size-4" />
+                Abrir fatura
+              </Link>
+            ) : (
+              <span />
+            )}
+            <Button type="button" variant="secondary" onClick={() => onCorrect(display)}>
+              Corrigir
+            </Button>
+          </div>
+        ) : undefined
       }
     >
       {returnLink}
@@ -183,81 +172,34 @@ export function TransactionDetailDrawer({
       ) : null}
       {display ? (
         <div className="space-y-5">
-          <section>
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h3 className="text-section-title font-semibold text-ink">
-                  {display.description || 'Sem descrição'}
-                </h3>
-                <p className="mt-1 text-caption text-ink-muted">
-                  {formatDate(display.postedOn)} ·{' '}
-                  {TRANSACTION_TYPE_LABELS[display.type] ?? display.type}
-                </p>
-              </div>
-              <MoneyText
-                value={display.amount}
-                currency={display.currency}
-                className={cn(
-                  'numeric text-metric-sm font-semibold',
-                  Number(display.amount) < 0 ? 'text-expense' : 'text-income',
-                )}
-              />
-            </div>
-            <div className="mt-3 flex flex-wrap gap-1">
-              <Badge variant={display.status === 'PENDING' ? 'warning' : 'neutral'}>
-                {TRANSACTION_STATUS_LABELS[display.status] ?? display.status}
-              </Badge>
-              <Badge variant="neutral">
-                {display.source === 'IMPORTED' ? 'Importada' : 'Manual'}
-              </Badge>
-              {display.currency !== 'BRL' ? (
-                <Badge variant="warning">Moeda {display.currency}</Badge>
-              ) : null}
-              {display.excludedFromAnalysis ? (
-                <Badge variant="neutral">Ignorada nas análises</Badge>
-              ) : null}
-            </div>
+          <section className="text-center">
+            <p className="text-copy text-ink-muted">{display.description || 'Sem descrição'}</p>
+            <Money
+              value={display.amount}
+              currency={display.currency}
+              size="hero"
+              signDisplay="auto"
+              tone={Number(display.amount) < 0 ? 'ink' : 'income'}
+              className="mt-1 text-[2.5rem]"
+            />
+            <p className="mt-1 text-secondary text-ink-muted">
+              {formatDate(display.postedOn)}
+              {display.status === 'PENDING' ? ' · Pendente' : ''}
+              {display.currency !== 'BRL' ? ` · ${display.currency}` : ''}
+            </p>
           </section>
 
-          <section className="rounded-card border border-line bg-surface-muted p-4">
-            <h4 className="text-body-sm font-semibold text-ink">Participação nas análises</h4>
-            <p className="mt-1 text-body-sm text-ink-muted">
-              {display.excludedFromAnalysis
-                ? 'Esta transação está fora do resultado pessoal. O extrato, o saldo e a fatura continuam iguais.'
-                : 'Esta transação participa das análises conforme as regras financeiras vigentes.'}
-            </p>
-            <TransactionAnalysisAction
+          <section aria-label="Conta nos gastos">
+            <SpendingSwitch
               transaction={display}
-              className="mt-3"
+              counts={counts}
               onDone={() => void detailQuery.refetch()}
             />
           </section>
 
-          <section className="rounded-card border border-line bg-surface-muted p-4">
-            <h4 className="mb-2 text-body-sm font-semibold text-ink">Categoria</h4>
+          <section>
+            <h4 className="mb-2 text-copy font-semibold text-ink">Categoria</h4>
             <CategoryQuickEdit transaction={display} key={display.categoryId ?? 'sem-categoria'} />
-            <div className="mt-3 flex flex-wrap gap-2">
-              {display.categoryId && onApplySimilar ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="min-h-11"
-                  onClick={() => onApplySimilar(display)}
-                >
-                  Aplicar a transações semelhantes
-                </Button>
-              ) : null}
-              {onCreateRule ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="min-h-11"
-                  onClick={() => onCreateRule(display)}
-                >
-                  Criar regra
-                </Button>
-              ) : null}
-            </div>
           </section>
 
           <TransactionTagsEditor
@@ -271,15 +213,13 @@ export function TransactionDetailDrawer({
             onChanged={() => void detailQuery.refetch()}
           />
 
-          <dl className="grid gap-x-4 gap-y-2 rounded-card border border-line bg-surface-muted p-4 text-body-sm sm:grid-cols-[160px_1fr]">
+          <dl className="grid grid-cols-[6rem_1fr] gap-y-2 text-copy">
             <dt className="text-ink-muted">Conta</dt>
             <dd className="text-ink">{accountName ?? 'Conta não identificada'}</dd>
-            <dt className="text-ink-muted">Categoria</dt>
-            <dd className="text-ink">{display.categoryName ?? categoryName ?? 'Sem categoria'}</dd>
             <dt className="text-ink-muted">Data</dt>
             <dd className="text-ink">{formatDate(display.postedOn)}</dd>
-            <dt className="text-ink-muted">Observações</dt>
-            <dd className="text-ink">{display.notes ?? 'Nenhuma observação registrada.'}</dd>
+            <dt className="text-ink-muted">Notas</dt>
+            <dd className="text-ink">{display.notes ?? 'Nenhuma nota.'}</dd>
           </dl>
 
           <Disclosure
@@ -473,6 +413,6 @@ export function TransactionDetailDrawer({
           <DeleteManualTransaction transaction={display} />
         </div>
       ) : null}
-    </Drawer>
+    </Sheet>
   )
 }

@@ -195,3 +195,12 @@ export function isUncertainFailure(error: unknown): boolean {
   }
   return true
 }
+
+const DIRECTION_BY_TYPE = { DEBIT: 'OUT', CREDIT: 'IN', TRANSFER: 'TRANSFER' } as const
+
+/** Corpo do lançamento rápido: envia `direction` (R9) em vez do tipo legado. */
+export function buildQuickEntryInput(draft: ManualEntryDraft): ManualTransactionInput {
+  const { type: _legacyType, ...body } = buildManualEntryInput(draft)
+  const direction = DIRECTION_BY_TYPE[draft.type as keyof typeof DIRECTION_BY_TYPE] ?? 'OUT'
+  return { ...body, direction }
+}

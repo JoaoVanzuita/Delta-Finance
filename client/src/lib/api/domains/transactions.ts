@@ -9,6 +9,7 @@ export type CategoryHistory = components['schemas']['CategoryHistory']
 export type CategoryHistoryPage = components['schemas']['CategoryHistoryPage']
 export type ManualTransactionInput = components['schemas']['ManualTransactionRequest']
 export type TransactionCorrectionInput = components['schemas']['TransactionCorrectionRequest']
+export type TransactionAnalysisInput = components['schemas']['TransactionAnalysisRequest']
 export type TransactionTagUpdateInput = components['schemas']['TransactionTagUpdateRequest']
 
 export interface TransactionFilters {
@@ -75,6 +76,8 @@ export const transactionsApi = {
     api.post<Transaction>('/transactions', input, idempotencyKey),
   correctTransaction: (id: string, input: TransactionCorrectionInput) =>
     api.patch<Transaction>(`/transactions/${id}`, input),
+  setAnalysis: (id: string, input: TransactionAnalysisInput) =>
+    api.put<Transaction>(`/transactions/${id}/analysis`, input),
   deleteTransaction: (id: string) => api.delete<void>(`/transactions/${id}`),
   replaceTags: (id: string, tagIds: string[]) =>
     api.put<Transaction>(`/transactions/${id}/tags`, { tagIds }),

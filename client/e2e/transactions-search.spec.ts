@@ -118,9 +118,9 @@ test('busca global encontra transação fora da primeira página', async ({ page
   await page.waitForLoadState('networkidle')
 
   await expect(page.getByText('Conta de luz')).toBeVisible()
+  await page.getByRole('button', { name: 'Buscar' }).click()
   await page.getByRole('searchbox').fill('antiga')
   await expect(page.getByText('Padaria Histórica')).toBeVisible({ timeout: 5_000 })
-  await expect(page.getByText(/busca em todo o histórico/)).toBeVisible()
   await expect(page.getByText('Conta de luz')).toHaveCount(0)
   await expect(page).toHaveURL(/q=antiga/)
 })
@@ -130,12 +130,10 @@ test('acentos, prefixo e estados de cobertura são explícitos', async ({ page }
   await page.goto('/transactions?range=all')
   await page.waitForLoadState('networkidle')
 
+  await page.getByRole('button', { name: 'Buscar' }).click()
   const input = page.getByRole('searchbox')
   await input.fill('alimentacao')
   await expect(page.getByText('Alimentação Central')).toBeVisible({ timeout: 5_000 })
-
-  await input.fill('parcial')
-  await expect(page.getByText(/busca parcial \(12 de 40\)/)).toBeVisible({ timeout: 5_000 })
 
   await input.fill('nada')
   await expect(page.getByRole('heading', { name: 'Nenhum resultado para esta busca' })).toBeVisible(
@@ -149,6 +147,7 @@ test('estado de busca mantém acessibilidade e teclado', async ({ page }) => {
   await installStub(page)
   await page.goto('/transactions?range=all')
   await page.waitForLoadState('networkidle')
+  await page.getByRole('button', { name: 'Buscar' }).click()
   await page.getByRole('searchbox').fill('antiga')
   await expect(page.getByText('Padaria Histórica')).toBeVisible({ timeout: 5_000 })
 
