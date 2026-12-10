@@ -211,6 +211,8 @@ class AccountLifecycleIT extends PostgresTestBase {
 
     assertThat(count("financial_account")).isZero();
     assertThat(count("transaction")).isZero();
+    assertThat(count("invoice")).isZero();
+    assertThat(count("invoice_payment")).isZero();
     assertThat(count("category")).isZero();
     assertThat(count("pluggy_integration")).isZero();
     assertThat(count("pluggy_connection")).isZero();
@@ -292,6 +294,44 @@ class AccountLifecycleIT extends PostgresTestBase {
           new byte[] {1},
           new byte[] {2});
     }
+
+    // Fatura de um cartão paga por outra conta: o pagamento aponta para a conta pagadora sem
+    // cascade, então a exclusão não pode depender só da cascata conta -> fatura -> pagamento.
+    createManualAccount(alice, "Cartão Alice");
+    List<UUID> aliceAccounts =
+        jdbcTemplate.queryForList(
+            "select id from financial_account where user_id = ? order by created_at",
+            UUID.class,
+            aliceId);
+    UUID payingAccount = aliceAccounts.getFirst();
+    UUID cardAccount = aliceAccounts.getLast();
+    UUID invoiceId = UUID.randomUUID();
+    jdbcTemplate.update(
+        """
+        insert into invoice (id, user_id, card_account_id, cycle_start, cycle_end, closing_date,
+          due_date, status, total_enc, payments_total_enc, outstanding_enc, applied_credit_enc,
+          source, created_at, updated_at)
+        values (?, ?, ?, date '2026-09-01', date '2026-09-30', date '2026-09-30',
+          date '2026-10-10', 'PAID', ?, ?, ?, ?, 'LOCAL', now(), now())
+        """,
+        invoiceId,
+        aliceId,
+        cardAccount,
+        new byte[] {1},
+        new byte[] {1},
+        new byte[] {1},
+        new byte[] {1});
+    jdbcTemplate.update(
+        """
+        insert into invoice_payment (id, user_id, invoice_id, payment_account_id, amount_enc,
+          paid_on, status, source, created_at, updated_at)
+        values (?, ?, ?, ?, ?, date '2026-10-05', 'CONFIRMED', 'MANUAL', now(), now())
+        """,
+        UUID.randomUUID(),
+        aliceId,
+        invoiceId,
+        payingAccount,
+        new byte[] {1});
 
     assertThat(count("manual_asset_liability")).isEqualTo(1);
     assertThat(count("financial_goal")).isEqualTo(1);

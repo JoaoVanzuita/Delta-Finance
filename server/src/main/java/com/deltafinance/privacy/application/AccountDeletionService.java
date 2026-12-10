@@ -109,14 +109,27 @@ public class AccountDeletionService {
         jdbcTemplate.update("delete from provider_investment_sync where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from wealth_snapshot where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from manual_asset_liability where user_id = ?", userId);
-    // A remoção das contas dispara o cascade de transações, faturas, itens, pagamentos,
-    // correções, cartões, histórico de identidade externa e movimentos internos.
+    // Pagamentos de fatura apontam também para a conta pagadora (chave sem cascade) e itens de
+    // fatura para a transação. O PostgreSQL confere essas chaves antes de a cascata em dois níveis
+    // (conta -> fatura -> pagamento) chegar até eles, então saem antes das contas.
+    deleted +=
+        jdbcTemplate.update("delete from invoice_payment_pair_decision where user_id = ?", userId);
+    deleted += jdbcTemplate.update("delete from invoice_payment where user_id = ?", userId);
+    deleted += jdbcTemplate.update("delete from invoice_item where user_id = ?", userId);
+    // A remoção das contas dispara o cascade de transações, faturas, correções, cartões,
+    // histórico de identidade externa e movimentos internos.
     deleted += jdbcTemplate.update("delete from financial_account where user_id = ?", userId);
     deleted +=
         jdbcTemplate.update("delete from monthly_budget_creation_intent where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from monthly_budget_limit where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from transaction_tag where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from tag where user_id = ?", userId);
+    // Regras e lotes de categorização usam RESTRICT para a categoria.
+    deleted +=
+        jdbcTemplate.update("delete from categorization_batch_item where user_id = ?", userId);
+    deleted += jdbcTemplate.update("delete from categorization_batch where user_id = ?", userId);
+    deleted += jdbcTemplate.update("delete from categorization_rule where user_id = ?", userId);
+    deleted += jdbcTemplate.update("delete from category_history where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from category where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from sync_job where user_id = ?", userId);
     deleted += jdbcTemplate.update("delete from sync_run where user_id = ?", userId);
