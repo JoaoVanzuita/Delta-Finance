@@ -103,48 +103,6 @@ const SNAPSHOTS = [
   },
 ]
 
-const SNAPSHOT_DETAIL = {
-  ...SNAPSHOTS[0],
-  items: [
-    {
-      sourceType: 'ACCOUNT',
-      sourceId: 'acc-bank',
-      description: 'Conta Alfa',
-      value: '1000.00',
-      currency: 'BRL',
-      assetClass: null,
-      included: true,
-      exclusionReason: null,
-      referenceDate: '2026-10-31',
-      stale: false,
-    },
-    {
-      sourceType: 'CARD',
-      sourceId: 'card-1',
-      description: 'Cartão Alfa',
-      value: '100.00',
-      currency: 'BRL',
-      assetClass: null,
-      included: true,
-      exclusionReason: null,
-      referenceDate: '2026-10-31',
-      stale: false,
-    },
-    {
-      sourceType: 'ACCOUNT',
-      sourceId: 'acc-gap',
-      description: 'Conta sem saldo',
-      value: '0.00',
-      currency: 'BRL',
-      assetClass: null,
-      included: false,
-      exclusionReason: 'Saldo não informado.',
-      referenceDate: null,
-      stale: false,
-    },
-  ],
-}
-
 const MANUAL_ITEMS = [
   {
     id: 'item-1',
@@ -175,6 +133,38 @@ interface StubState {
   manualItems: Array<Record<string, unknown>>
 }
 
+const CARDS = {
+  totalOutstanding: '100.00',
+  totalLimit: '5000.00',
+  totalUsed: '100.00',
+  nextDueDate: '2026-11-10',
+  items: [
+    {
+      accountId: 'card-1',
+      alias: 'Cartão Alfa',
+      institutionName: 'Banco Alfa',
+      status: 'ACTIVE',
+      currency: 'BRL',
+      invoiceSummary: { amount: '100.00', dueDate: '2026-11-10', status: 'OPEN' },
+      availableLimit: '4900.00',
+      overdueAmount: null,
+    },
+  ],
+}
+
+const ACCOUNT = {
+  id: 'acc-bank',
+  type: 'BANK',
+  origin: 'IMPORTED',
+  institutionName: 'Banco Alfa',
+  alias: 'Conta Alfa',
+  currency: 'BRL',
+  currentBalance: '1000.00',
+  hasReservedBalance: true,
+  reservedBalanceTotal: '300.00',
+  status: 'ACTIVE',
+}
+
 function stubApi({
   snapshots = SNAPSHOTS,
 }: { readonly snapshots?: readonly Record<string, unknown>[] } = {}): {
@@ -186,14 +176,31 @@ function stubApi({
     const method = init.method ?? 'GET'
     if (url.includes('/auth/me')) return jsonResponse(USER)
     if (url.includes('/wealth/overview')) return jsonResponse(OVERVIEW)
-    if (url.includes('/wealth/history/snap-')) {
-      return jsonResponse(SNAPSHOT_DETAIL)
-    }
     if (url.includes('/wealth/history') && method === 'GET') {
       return jsonResponse(snapshots)
     }
-    if (url.includes('/wealth/history') && method === 'POST') {
-      return jsonResponse(SNAPSHOT_DETAIL, 201)
+    if (url.endsWith('/cards/overview')) return jsonResponse(CARDS)
+    if (url.includes('/accounts/acc-bank')) return jsonResponse(ACCOUNT)
+    if (url.includes('/transactions')) {
+      return jsonResponse({
+        items: [
+          {
+            id: 'tx-1',
+            accountId: 'acc-bank',
+            type: 'DEBIT',
+            description: 'Mercado',
+            postedOn: '2026-10-20',
+            amount: '-80.00',
+            currency: 'BRL',
+          },
+        ],
+        hasMore: false,
+      })
+    }
+    if (url.includes('/investments/returns')) {
+      return jsonResponse({
+        months: [{ month: '2026-10', gain: '120.00', rate: '0.800000', quality: 'COMPLETE' }],
+      })
     }
     if (url.endsWith('/wealth/manual-items') && method === 'GET') {
       return jsonResponse({ items: state.manualItems })
@@ -232,7 +239,7 @@ function renderPage() {
   )
 }
 
-describe('visão patrimonial', () => {
+describe('Patrimônio v2', () => {
   beforeEach(() => {
     document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
   })
@@ -242,55 +249,46 @@ describe('visão patrimonial', () => {
     document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
   })
 
-  it('mostra patrimônio bruto, passivos, líquido, composição e lacunas', async () => {
+  it('mostra o patrimônio líquido, as seções e o rendimento do mês', async () => {
     stubApi()
     renderPage()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Patrimônio' })).toBeInTheDocument()
-    const summary = await screen.findByRole('region', { name: 'Resumo patrimonial' })
-    expect(within(summary).getByText(/R\$\s*1\.500,00/)).toBeInTheDocument()
-    expect(within(summary).getByText(/R\$\s*300,00/)).toBeInTheDocument()
-    expect(within(summary).getByText(/R\$\s*1\.200,00/)).toBeInTheDocument()
-    expect(within(summary).getByText('Parcial')).toBeInTheDocument()
+    const hero = await screen.findByRole('region', { name: 'Patrimônio líquido' })
+    expect(within(hero).getByText(/R\$\s*1\.200,00/)).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Últimos 12 meses' })).toBeInTheDocument()
 
-    const composition = screen.getByRole('region', { name: 'Composição' })
-    expect(within(composition).getAllByText('Conta Alfa').length).toBeGreaterThan(0)
-    expect(within(composition).getAllByText('Cartão Alfa').length).toBeGreaterThan(0)
-    expect(within(composition).getAllByText('Tesouro reserva').length).toBeGreaterThan(0)
-    expect(within(composition).getAllByText('Empréstimo').length).toBeGreaterThan(0)
-    expect(within(composition).getByText(/Saldo não informado/)).toBeInTheDocument()
-    expect(within(composition).getByText('Conta sem saldo')).toBeInTheDocument()
+    const accounts = screen.getByRole('region', { name: 'Contas' })
+    expect(within(accounts).getByText('Conta Alfa')).toBeInTheDocument()
+    // Conta fora do cálculo não aparece na lista.
+    expect(within(accounts).queryByText('Conta sem saldo')).toBeNull()
+
+    const investments = screen.getByRole('region', { name: 'Investimentos' })
+    expect(await within(investments).findByText(/0,80%/)).toBeInTheDocument()
+
+    const cards = await screen.findByRole('region', { name: 'Cartões' })
+    expect(within(cards).getByText('Cartão Alfa')).toBeInTheDocument()
+
+    const assets = screen.getByRole('region', { name: 'Outros bens' })
+    expect(within(assets).getByText('Tesouro reserva')).toBeInTheDocument()
+    expect(within(assets).getByText('Empréstimo')).toBeInTheDocument()
+    // Sem abas: contas, cartões e investimentos moram na mesma página.
+    expect(screen.queryByRole('tablist')).toBeNull()
   })
 
-  it('mostra a série automática sem captura nem detalhe de registro', async () => {
+  it('abre a conta em folha com reserva e últimos lançamentos', async () => {
     stubApi()
+    const user = userEvent.setup()
     renderPage()
 
-    await screen.findByRole('heading', { level: 1, name: 'Patrimônio' })
-    const history = await screen.findByRole('region', { name: 'Evolução patrimonial' })
-    expect(
-      await within(history).findByRole('img', { name: /Evolução patrimonial/i }),
-    ).toBeInTheDocument()
-    expect(within(history).getAllByText(/R\$\s*1\.200,00/).length).toBeGreaterThan(0)
-    // A série vem dos registros que o produto já produz.
-    expect(within(history).getByText(/Registrada automaticamente/)).toBeInTheDocument()
-    expect(within(history).queryByRole('button', { name: /Registrar posição/ })).toBeNull()
-    expect(within(history).queryByRole('button', { name: 'Detalhe' })).toBeNull()
-  })
-
-  it('apresenta mês sem registro como ausência com a data do último conhecido', async () => {
-    stubApi({ snapshots: [SNAPSHOTS[1]!] })
-    renderPage()
-
-    await screen.findByRole('heading', { level: 1, name: 'Patrimônio' })
-    const history = await screen.findByRole('region', { name: 'Evolução patrimonial' })
-    expect(
-      await within(history).findByText(
-        /Sem registro neste mês\. Último registro conhecido: 30\/09\/2026\./,
-      ),
-    ).toBeInTheDocument()
-    // Ausência de dado não vira zero: o último valor conhecido continua identificado.
-    expect(within(history).getAllByText(/R\$\s*1\.150,00/).length).toBeGreaterThan(0)
+    await user.click(await screen.findByRole('button', { name: /Conta Alfa/ }))
+    const sheet = await screen.findByRole('dialog', { name: 'Conta Alfa' })
+    expect(await within(sheet).findByText(/soma no patrimônio/)).toBeInTheDocument()
+    expect(await within(sheet).findByText('Mercado')).toBeInTheDocument()
+    expect(within(sheet).getByRole('link', { name: 'Ver no Extrato' })).toHaveAttribute(
+      'href',
+      '/transactions?accountId=acc-bank',
+    )
   })
 
   it('cria item manual como ativo com valor e data de referência', async () => {
@@ -299,17 +297,16 @@ describe('visão patrimonial', () => {
     renderPage()
 
     await screen.findByRole('heading', { level: 1, name: 'Patrimônio' })
-    await user.click(screen.getByRole('button', { name: 'Adicionar item manual' }))
-    const drawer = await screen.findByRole('dialog', { name: 'Novo item manual' })
-    expect(within(drawer).getByText(/não uma cotação/i)).toBeInTheDocument()
-    await user.selectOptions(within(drawer).getByLabelText('Natureza'), 'ASSET')
-    await user.type(within(drawer).getByLabelText('Tipo do item'), 'IMOVEL')
-    await user.type(within(drawer).getByLabelText('Descrição'), 'Apartamento')
-    await user.type(within(drawer).getByLabelText('Valor de referência'), '250000.00')
-    fireEvent.change(within(drawer).getByLabelText('Data de referência'), {
+    await user.click(await screen.findByRole('button', { name: 'Adicionar' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Novo bem' })
+    await user.selectOptions(within(sheet).getByLabelText('Natureza'), 'ASSET')
+    await user.type(within(sheet).getByLabelText('Tipo do item'), 'IMOVEL')
+    await user.type(within(sheet).getByLabelText('Descrição'), 'Apartamento')
+    await user.type(within(sheet).getByLabelText('Valor de referência'), '250000.00')
+    fireEvent.change(within(sheet).getByLabelText('Data de referência'), {
       target: { value: '2026-10-22' },
     })
-    await user.click(within(drawer).getByRole('button', { name: 'Adicionar item manual' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Salvar' }))
 
     await waitFor(() => {
       const post = mock.mock.calls.find(
@@ -331,7 +328,7 @@ describe('visão patrimonial', () => {
     stubApi()
     renderPage()
 
-    await screen.findByRole('heading', { level: 1, name: 'Patrimônio' })
+    await screen.findByRole('region', { name: 'Patrimônio líquido' })
     await expectNoA11yViolations()
   })
 
@@ -351,13 +348,13 @@ describe('visão patrimonial', () => {
           })
         }
         if (url.endsWith('/wealth/manual-items')) return jsonResponse({ items: [] })
+        if (url.includes('/wealth/history')) return jsonResponse([])
         return jsonResponse({}, 404)
       }),
     )
     renderPage()
 
-    const summary = await screen.findByRole('region', { name: 'Resumo patrimonial' })
-    expect(within(summary).getByText('Sem dados suficientes')).toBeInTheDocument()
-    expect(within(summary).getAllByText('Não consolidado')).toHaveLength(2)
+    const hero = await screen.findByRole('region', { name: 'Patrimônio líquido' })
+    expect(within(hero).queryByText(/R\$\s*0,00/)).toBeNull()
   })
 })

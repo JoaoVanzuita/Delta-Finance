@@ -62,14 +62,17 @@ export function ListSection({
         {total ? <span className="text-secondary text-ink-muted">{total}</span> : null}
         {action ? (
           action.href ? (
-            <Link to={action.href} className="py-2.5 text-primary text-[0.875rem] hover:underline">
+            <Link
+              to={action.href}
+              className="-mr-2 inline-flex min-h-11 min-w-11 items-center justify-end px-2 text-primary text-[0.875rem] hover:underline"
+            >
               {action.label}
             </Link>
           ) : (
             <button
               type="button"
               onClick={action.onClick}
-              className="py-2.5 text-primary text-[0.875rem] hover:underline"
+              className="-mr-2 inline-flex min-h-11 min-w-11 items-center justify-end px-2 text-primary text-[0.875rem] hover:underline"
             >
               {action.label}
             </button>

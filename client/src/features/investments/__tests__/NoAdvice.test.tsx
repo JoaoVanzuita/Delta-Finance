@@ -28,13 +28,12 @@ describe('investimentos sem aconselhamento', () => {
     document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
   })
 
-  it('explica a importação automática sem prometer cotação', async () => {
+  it('não mostra cobertura técnica nem promete cotação', async () => {
     renderPage()
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Investimentos' }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/posições importadas do Meu Pluggy/i)).toBeInTheDocument()
     expect(
       screen.queryByRole('heading', { name: 'Cobertura das conexões' }),
     ).not.toBeInTheDocument()
@@ -58,8 +57,8 @@ describe('investimentos sem aconselhamento', () => {
     const user = userEvent.setup()
     renderPage()
     await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
-    await user.click(await screen.findByRole('tab', { name: 'Proventos' }))
-    const panel = await screen.findByRole('tabpanel')
+    await user.click(await screen.findByRole('button', { name: /Últimos 12 meses/ }))
+    const panel = await screen.findByRole('dialog', { name: 'Proventos' })
     const table = await within(panel).findByRole('table', {
       name: 'Proventos de investimento por lançamento',
     })

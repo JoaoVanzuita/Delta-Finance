@@ -22,11 +22,6 @@ export const RecurringPage = lazy(() =>
     default: module.RecurringPage,
   })),
 )
-export const AccountsPage = lazy(() =>
-  import('@/features/accounts/pages/AccountsPage').then((module) => ({
-    default: module.AccountsPage,
-  })),
-)
 export const AccountDetailPage = lazy(() =>
   import('@/features/accounts/pages/AccountDetailPage').then((module) => ({
     default: module.AccountDetailPage,

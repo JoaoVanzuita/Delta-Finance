@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useMutation } from '@tanstack/react-query'
 
@@ -14,10 +14,10 @@ interface InvestmentPerimeterSuggestionsProps {
 }
 
 /**
- * Pergunta contextual para confirmar a conta bancária do perímetro de investimento.
+ * Conta de investimento do perímetro (R20).
  *
- * <p>Nada é marcado automaticamente: a pessoa escolhe a conta e confirma. Quando a conexão tem
- * mais de uma candidata, todas aparecem. Uma falha preserva as opções para nova tentativa.
+ * <p>Conexão com exatamente uma candidata é confirmada sozinha, sem pergunta. Só quando há mais de
+ * uma candidata (ou a confirmação automática falha) aparece uma pergunta em linha para escolher.
  */
 export function InvestmentPerimeterSuggestions({
   suggestions,
@@ -26,12 +26,32 @@ export function InvestmentPerimeterSuggestions({
 }: InvestmentPerimeterSuggestionsProps) {
   const [selected, setSelected] = useState<Record<string, string>>({})
   const [attempted, setAttempted] = useState<string | null>(null)
+  const [failedAuto, setFailedAuto] = useState<ReadonlySet<string>>(new Set())
+  const autoTried = useRef(new Set<string>())
   const confirm = useMutation({
     mutationFn: (accountId: string) => accountsApi.updateAccountInvestment(accountId, true),
     onSuccess: () => onConfirmed(),
   })
 
-  if (suggestions.items.length === 0) return null
+  const single = suggestions.items.filter((connection) => connection.accounts.length === 1)
+  useEffect(() => {
+    for (const connection of single) {
+      const accountId = connection.accounts[0]?.accountId
+      if (!accountId || autoTried.current.has(accountId)) continue
+      autoTried.current.add(accountId)
+      accountsApi
+        .updateAccountInvestment(accountId, true)
+        .then(() => onConfirmed())
+        .catch(() => setFailedAuto((previous) => new Set(previous).add(connection.connectionId)))
+    }
+    // `single` muda a cada resposta; a ref garante uma tentativa por conta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suggestions])
+
+  const asking = suggestions.items.filter(
+    (connection) => connection.accounts.length > 1 || failedAuto.has(connection.connectionId),
+  )
+  if (asking.length === 0) return null
 
   const error =
     confirm.error instanceof ApiError
@@ -41,19 +61,10 @@ export function InvestmentPerimeterSuggestions({
         : null
 
   return (
-    <section
-      aria-labelledby="investment-perimeter-heading"
-      className="space-y-3 rounded-panel border border-primary/25 bg-primary-soft p-4"
-    >
-      <div>
-        <h2 id="investment-perimeter-heading" className="text-section-title font-semibold text-ink">
-          Qual conta é a sua conta de investimento?
-        </h2>
-        <p className="mt-1 text-body-sm text-ink-muted">
-          Confirme a conta que recebe os créditos da corretora. Isso ajuda a reconhecer os proventos
-          sem sair desta tela. Você pode desfazer depois em Contas.
-        </p>
-      </div>
+    <section aria-labelledby="investment-perimeter-heading" className="mx-4 space-y-3">
+      <h2 id="investment-perimeter-heading" className="text-copy font-semibold text-ink">
+        Qual é a sua conta de investimento?
+      </h2>
 
       {error ? (
         <Alert variant="danger" title="Conta não confirmada">
@@ -73,23 +84,18 @@ export function InvestmentPerimeterSuggestions({
       ) : null}
 
       <ul className="space-y-3">
-        {suggestions.items.map((connection, index) => {
+        {asking.map((connection, index) => {
           const name = connectionNames?.get(connection.connectionId)
           const current = selected[connection.connectionId] ?? ''
           return (
-            <li
-              key={connection.connectionId}
-              className="rounded-card border border-line bg-surface p-4"
-            >
-              <p className="text-body-sm font-semibold text-ink">
-                {name ?? `Conexão ${index + 1}`}
-              </p>
-              <fieldset className="mt-2 space-y-2">
+            <li key={connection.connectionId} className="rounded-card bg-surface p-4">
+              <p className="text-copy font-medium text-ink">{name ?? `Conexão ${index + 1}`}</p>
+              <fieldset className="mt-1">
                 <legend className="sr-only">Contas candidatas da conexão</legend>
                 {connection.accounts.map((account) => (
                   <label
                     key={account.accountId}
-                    className="flex min-h-11 cursor-pointer items-center gap-2 text-body-sm text-ink"
+                    className="flex min-h-11 cursor-pointer items-center gap-2 text-copy text-ink"
                   >
                     <input
                       type="radio"
@@ -109,14 +115,14 @@ export function InvestmentPerimeterSuggestions({
               </fieldset>
               <Button
                 type="button"
-                className="mt-3"
+                className="mt-2"
                 disabled={!current || confirm.isPending}
                 onClick={() => {
                   setAttempted(current)
                   confirm.mutate(current)
                 }}
               >
-                Confirmar conta
+                Confirmar
               </Button>
             </li>
           )

@@ -20,7 +20,7 @@ function renderPage() {
 
 async function openIncomeTab(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
   await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
-  await user.click(await screen.findByRole('tab', { name: 'Proventos' }))
+  await user.click(await screen.findByRole('button', { name: /Últimos 12 meses/ }))
   const region = await screen.findByRole('region', { name: 'Proventos' })
   await within(region).findByRole('button', { name: 'Registrar provento' })
   return region
@@ -56,8 +56,7 @@ describe('proventos manuais e custo informado', () => {
     renderPage()
 
     await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
-    await screen.findByRole('tab', { name: 'Proventos' })
-    await user.click(screen.getByRole('tab', { name: 'Proventos' }))
+    await user.click(await screen.findByRole('button', { name: /Últimos 12 meses/ }))
     await user.click(await screen.findByRole('button', { name: 'Registrar provento' }))
     const createDialog = await screen.findByRole('dialog', { name: 'Registrar provento manual' })
     await user.selectOptions(within(createDialog).getByLabelText('Posição'), 'holding-1')
@@ -129,12 +128,7 @@ describe('proventos manuais e custo informado', () => {
     renderPage()
 
     await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
-    await screen.findByRole('tab', { name: 'Posições' })
-    await user.click(screen.getByRole('tab', { name: 'Posições' }))
-    const card = (await screen.findByRole('heading', { level: 3, name: 'FII Alfa' })).closest(
-      'li',
-    ) as HTMLElement
-    await user.click(within(card).getByRole('button', { name: 'Ver detalhes' }))
+    await user.click(await screen.findByRole('button', { name: /FII Alfa/ }))
     const drawer = await screen.findByRole('dialog', { name: 'FII Alfa' })
     await user.type(within(drawer).getByLabelText('Custo informado (BRL)'), '900.00')
     await user.click(within(drawer).getByRole('button', { name: 'Salvar custo' }))

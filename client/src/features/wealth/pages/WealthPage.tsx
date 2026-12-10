@@ -1,72 +1,129 @@
 import {
+  cardsApi,
+  investmentsApi,
   wealthApi,
+  type CardOverviewItem,
+  type WealthItem,
   type WealthManualItem,
   type WealthManualItemInput,
-  type WealthOverview,
 } from '@/lib/api/finance'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Banknote, CreditCard, Landmark, TrendingUp } from 'lucide-react'
+import { useLocation } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
-import { Drawer } from '@/components/ui/drawer'
-import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
+import { HeroFigure, ListRow, ListSection, Money, Sheet, Sparkbars } from '@/components/ui/v2'
+import type { SparkbarItem } from '@/components/ui/v2'
+import { ValueVisibilityProvider } from '@/features/dashboard/visibility'
 import { ApiError } from '@/lib/api/problem'
+import { currentCivilMonth, formatCivilMonth, formatDate, formatMonthShort } from '@/lib/format'
 import { invalidateWealthViews } from '@/lib/invalidation'
+import { lastCivilMonths } from '@/lib/month/useMonthParam'
 import { queryKeys } from '@/lib/query-keys'
-import { cn } from '@/lib/cn'
 
+import { formatReturnRate } from '@/features/investments/format'
+
+import { AccountSheet } from '../components/AccountSheet'
+import { CardSheet } from '../components/CardSheet'
 import { ManualItemForm } from '../components/ManualItemForm'
-import { WealthHistorySection } from '../components/WealthHistorySection'
-import { WealthComposition } from '../components/WealthComposition'
-import { COMPLETENESS_LABELS, formatDate, formatMoney } from '../format'
+
+const HISTORY_MONTHS = 12
 
 function messageFrom(caught: unknown, fallback: string): string {
   return caught instanceof ApiError ? caught.message : fallback
 }
 
-/**
- * Patrimônio consolidado em ativos, passivos e patrimônio líquido.
- * Itens manuais são cadastrados/editados em drawer e nunca viram cotação.
- */
-const MANUAL_TYPE_LABELS: Record<string, string> = {
-  INVESTMENT: 'Investimento',
-  PROPERTY: 'Imóvel',
-  VEHICLE: 'Veículo',
-  LOAN: 'Empréstimo',
-  FINANCING: 'Financiamento',
-  OTHER: 'Outro',
+function sum(items: readonly WealthItem[]): string {
+  return items.reduce((total, item) => total + Number(item.value), 0).toFixed(2)
+}
+
+function historyStart(month: string): string {
+  const first = lastCivilMonths(month, HISTORY_MONTHS)[0] ?? month
+  return `${first}-01`
 }
 
 export function WealthPage() {
+  return (
+    <ValueVisibilityProvider>
+      <WealthContent />
+    </ValueVisibilityProvider>
+  )
+}
+
+/**
+ * Patrimônio v2 (F33): o destino único de "quanto eu tenho". Herói com o patrimônio líquido e a
+ * evolução de 12 meses; abaixo, Contas, Investimentos, Cartões (passivo) e Outros bens. Contas e
+ * cartões abrem em folha; os totais vêm do servidor e aqui só se organiza.
+ */
+function WealthContent() {
   const queryClient = useQueryClient()
+  const location = useLocation()
+  const month = currentCivilMonth()
+  const [accountId, setAccountId] = useState<string | null>(null)
+  const [cardId, setCardId] = useState<string | null>(null)
+  const [form, setForm] = useState<'new' | WealthManualItem | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<WealthManualItem | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
   const overviewQuery = useQuery({
     queryKey: queryKeys.wealthOverview,
     queryFn: () => wealthApi.wealthOverview(),
   })
+  const historyQuery = useQuery({
+    queryKey: queryKeys.wealthHistoryRange(HISTORY_MONTHS),
+    queryFn: () => wealthApi.wealthHistory(historyStart(month)),
+  })
+  const cardsQuery = useQuery({ queryKey: queryKeys.cardOverview, queryFn: cardsApi.cardOverview })
   const manualQuery = useQuery({
     queryKey: queryKeys.wealthManualItems,
     queryFn: () => wealthApi.wealthManualItems(),
   })
+  const returnsQuery = useQuery({
+    queryKey: queryKeys.investmentReturns(month, month),
+    queryFn: () => investmentsApi.investmentReturns(undefined, month),
+  })
 
-  const [message, setMessage] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
-  const [form, setForm] = useState<'new' | WealthManualItem | null>(null)
-  const [deleting, setDeleting] = useState<WealthManualItem | null>(null)
-
+  const overview = overviewQuery.data
   const manualItems = useMemo(() => manualQuery.data?.items ?? [], [manualQuery.data])
-  const assets = useMemo(() => manualItems.filter((item) => item.kind === 'ASSET'), [manualItems])
-  const liabilities = useMemo(
-    () => manualItems.filter((item) => item.kind === 'LIABILITY'),
-    [manualItems],
+  const included = useMemo(
+    () => (overview?.items ?? []).filter((item) => item.included),
+    [overview],
   )
+  const accountItems = included.filter((item) => item.sourceType === 'ACCOUNT')
+  const investmentItems = included.filter((item) => item.sourceType === 'INVESTMENT')
+  const cards = (cardsQuery.data?.items ?? []).filter(
+    (card) => card.status === 'ACTIVE' && card.currency === 'BRL',
+  )
+  const selectedCard = cards.find((card) => card.accountId === cardId) ?? null
+  const yieldMonth = returnsQuery.data?.months?.at(-1) ?? null
+
+  const bars: SparkbarItem[] = useMemo(() => {
+    const snapshots = historyQuery.data ?? []
+    return lastCivilMonths(month, HISTORY_MONTHS).map((key) => {
+      const snapshot = snapshots
+        .filter((entry) => entry.referenceDate.startsWith(key))
+        .sort((a, b) => b.referenceDate.localeCompare(a.referenceDate))[0]
+      const value =
+        key === month && overview?.hasData ? overview.netWorth : (snapshot?.netWorth ?? '0')
+      return { key, shortLabel: formatMonthShort(key), name: formatCivilMonth(key), value }
+    })
+  }, [historyQuery.data, month, overview])
+
+  // Endereços antigos (/accounts, /cards, /investments) chegam com âncora para a seção.
+  useEffect(() => {
+    const id = location.hash.replace('#', '')
+    if (!id || !overview) return
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView?.({ block: 'start' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [location.hash, overview])
 
   const save = useMutation({
     mutationFn: (input: WealthManualItemInput) =>
@@ -74,166 +131,207 @@ export function WealthPage() {
         ? wealthApi.updateWealthManualItem(form.id, input)
         : wealthApi.createWealthManualItem(input),
     onSuccess: async () => {
-      setError(null)
       setFormError(null)
-      setMessage(form === 'new' ? 'Item manual adicionado.' : 'Item manual atualizado.')
       setForm(null)
       await invalidateWealthViews(queryClient)
     },
-    onError: (caught) => {
-      setMessage(null)
-      setFormError(messageFrom(caught, 'Não foi possível salvar o item manual.'))
-    },
+    onError: (caught) => setFormError(messageFrom(caught, 'Não foi possível salvar o item.')),
   })
-
   const remove = useMutation({
     mutationFn: (item: WealthManualItem) => wealthApi.deleteWealthManualItem(item.id),
     onSuccess: async () => {
       setDeleting(null)
       setDeleteError(null)
-      setError(null)
-      setMessage('Item manual excluído.')
       await invalidateWealthViews(queryClient)
     },
-    onError: (caught) => {
-      setDeleteError(messageFrom(caught, 'Não foi possível excluir o item manual.'))
-    },
+    onError: (caught) => setDeleteError(messageFrom(caught, 'Não foi possível excluir o item.')),
   })
 
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Patrimônio"
-        actions={
-          <Button
-            type="button"
-            onClick={() => {
-              setFormError(null)
-              setForm('new')
-            }}
-            leadingIcon={<Plus className="size-4" />}
-          >
-            Adicionar item manual
-          </Button>
-        }
-      />
-
-      {message ? (
-        <Alert variant="success" role="status">
-          {message}
-        </Alert>
-      ) : null}
-      {error ? (
-        <Alert variant="danger" role="alert">
-          {error}
-        </Alert>
-      ) : null}
-
-      {overviewQuery.isLoading ? (
-        <div className="space-y-4" role="status" aria-live="polite">
-          <span className="sr-only">Carregando patrimônio…</span>
-          <Skeleton className="h-44 rounded-panel" />
-          <Skeleton className="h-64 rounded-card" />
-        </div>
-      ) : null}
-      {overviewQuery.isError ? (
+  if (overviewQuery.isLoading) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-4" role="status" aria-live="polite">
+        <h1 className="sr-only">Patrimônio</h1>
+        <span className="sr-only">Carregando patrimônio…</span>
+        <Skeleton className="h-40 rounded-panel" />
+        <Skeleton className="h-64 rounded-card" />
+      </div>
+    )
+  }
+  if (overviewQuery.isError || !overview) {
+    return (
+      <>
+        <h1 className="sr-only">Patrimônio</h1>
         <Alert variant="danger" title="Não foi possível carregar o patrimônio">
           {messageFrom(overviewQuery.error, 'Tente novamente em instantes.')}
         </Alert>
-      ) : null}
-      {overviewQuery.data ? <WealthOverviewSections overview={overviewQuery.data} /> : null}
+      </>
+    )
+  }
 
-      <section aria-labelledby="wealth-manual-heading" className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 id="wealth-manual-heading" className="text-section-title font-semibold text-ink">
-              Itens manuais
-            </h2>
-            <p className="text-caption text-ink-muted">
-              Valores de referência informados por você.
-            </p>
-          </div>
+  const hasReserve = (overview.items as readonly { sourceType: string }[]).some(
+    (item) => item.sourceType === 'RESERVED_BALANCE',
+  )
+
+  return (
+    <div className="mx-auto max-w-5xl pb-6">
+      <h1 className="sr-only">Patrimônio</h1>
+      <HeroFigure
+        caption="Patrimônio líquido"
+        value={overview.hasData ? overview.netWorth : null}
+        visibilityToggle
+      >
+        {overview.completeness === 'PARTIAL' ? (
+          <p className="text-secondary text-ink-muted">Total parcial.</p>
+        ) : null}
+      </HeroFigure>
+      <Sparkbars label="Últimos 12 meses" items={bars} selectedKey={month} />
+      {hasReserve ? (
+        <p className="px-6 pt-1 text-secondary text-ink-muted">Meses antigos sem reservas.</p>
+      ) : null}
+
+      <div className="px-4">
+        <div id="contas" className="scroll-mt-4">
+          <ListSection
+            title="Contas"
+            total={<Money value={sum(accountItems)} bare />}
+            action={{ label: 'Nova conta', href: '/accounts/new' }}
+          >
+            {accountItems.map((item) => (
+              <ListRow
+                key={item.sourceId}
+                icon={<Landmark />}
+                title={item.description}
+                value={<Money value={item.value} bare />}
+                chevron
+                onClick={() => setAccountId(item.sourceId)}
+              />
+            ))}
+            {accountItems.length === 0 ? (
+              <ListRow title="Conectar instituição" href="/settings/integration/connect" chevron />
+            ) : null}
+          </ListSection>
         </div>
 
-        {manualQuery.isLoading ? (
-          <p role="status" className="text-body-sm text-ink-muted">
-            Carregando itens manuais…
-          </p>
-        ) : null}
-        {manualQuery.isError ? (
-          <Alert variant="danger" title="Itens manuais indisponíveis">
-            {messageFrom(manualQuery.error, 'Não foi possível carregar os itens manuais.')}
-          </Alert>
-        ) : null}
-        {manualQuery.isSuccess && manualItems.length === 0 ? (
-          <p className="rounded-card border border-dashed border-line-strong bg-surface p-4 text-body-sm text-ink-muted">
-            Nenhum ativo ou passivo manual registrado. Use “Novo item” para complementar a visão.
-          </p>
-        ) : null}
+        <div id="investimentos" className="scroll-mt-4">
+          <ListSection
+            title="Investimentos"
+            total={<Money value={sum(investmentItems)} bare />}
+            action={{ label: 'Ver', href: '/investments' }}
+          >
+            <ListRow
+              icon={<TrendingUp />}
+              tone="green"
+              title="Rendimento do mês"
+              subtitle={
+                yieldMonth?.rate != null ? `${formatReturnRate(yieldMonth.rate)} no mês` : undefined
+              }
+              value={
+                yieldMonth?.gain != null ? (
+                  <Money value={yieldMonth.gain} bare tone="income" />
+                ) : undefined
+              }
+              href="/investments"
+              chevron
+            />
+          </ListSection>
+        </div>
 
-        {manualItems.length > 0 ? (
-          <div className="grid gap-4 lg:grid-cols-2">
-            <ManualGroup
-              title="Ativos manuais"
-              items={assets}
-              onEdit={(item) => {
-                setFormError(null)
-                setForm(item)
-              }}
-              onDelete={(item) => {
-                setDeleteError(null)
-                setDeleting(item)
-              }}
-            />
-            <ManualGroup
-              title="Passivos manuais"
-              items={liabilities}
-              onEdit={(item) => {
-                setFormError(null)
-                setForm(item)
-              }}
-              onDelete={(item) => {
-                setDeleteError(null)
-                setDeleting(item)
-              }}
-            />
+        {cards.length > 0 ? (
+          <div id="cartoes" className="scroll-mt-4">
+            <ListSection
+              title="Cartões"
+              total={
+                <Money value={sum(included.filter((item) => item.sourceType === 'CARD'))} bare />
+              }
+            >
+              {cards.map((card) => (
+                <CardRow
+                  key={card.accountId}
+                  card={card}
+                  onOpen={() => setCardId(card.accountId)}
+                />
+              ))}
+            </ListSection>
           </div>
         ) : null}
-      </section>
 
-      <Drawer
+        <div id="bens" className="scroll-mt-4">
+          <ListSection
+            title="Outros bens"
+            action={{
+              label: 'Adicionar',
+              onClick: () => {
+                setFormError(null)
+                setForm('new')
+              },
+            }}
+          >
+            {manualItems.map((item) => (
+              <ListRow
+                key={item.id}
+                icon={<Banknote />}
+                title={item.description}
+                subtitle={item.kind === 'LIABILITY' ? 'Passivo' : undefined}
+                value={
+                  <Money
+                    value={item.referenceValue}
+                    bare
+                    tone={item.kind === 'LIABILITY' ? 'danger' : 'ink'}
+                  />
+                }
+                chevron
+                onClick={() => {
+                  setFormError(null)
+                  setForm(item)
+                }}
+              />
+            ))}
+          </ListSection>
+        </div>
+      </div>
+
+      <AccountSheet accountId={accountId} onClose={() => setAccountId(null)} />
+      <CardSheet card={selectedCard} onClose={() => setCardId(null)} />
+
+      <Sheet
         open={form !== null}
         onClose={() => setForm(null)}
-        title={form === 'new' || form === null ? 'Novo item manual' : 'Editar item manual'}
+        title={form === 'new' || form === null ? 'Novo bem' : 'Editar bem'}
         description="Valor informado por você, não uma cotação."
-        width="md"
         busy={save.isPending}
       >
-        {formError ? (
-          <Alert variant="danger" className="mb-4">
-            {formError}
-          </Alert>
-        ) : null}
-        {form ? (
-          <ManualItemForm
-            key={form === 'new' ? 'new' : form.id}
-            initial={form === 'new' ? undefined : form}
-            pending={save.isPending}
-            submitLabel={form === 'new' ? 'Adicionar item manual' : 'Salvar item'}
-            onSubmit={(input) => save.mutate(input)}
-            onCancel={() => setForm(null)}
-          />
-        ) : null}
-      </Drawer>
+        <div className="space-y-3 px-5 pb-4">
+          {formError ? <Alert variant="danger">{formError}</Alert> : null}
+          {form ? (
+            <ManualItemForm
+              key={form === 'new' ? 'new' : form.id}
+              initial={form === 'new' ? undefined : form}
+              pending={save.isPending}
+              submitLabel="Salvar"
+              onSubmit={(input) => save.mutate(input)}
+              onCancel={() => setForm(null)}
+            />
+          ) : null}
+          {form && form !== 'new' ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setDeleteError(null)
+                setDeleting(form)
+                setForm(null)
+              }}
+            >
+              Excluir
+            </Button>
+          ) : null}
+        </div>
+      </Sheet>
 
       <Dialog
         open={deleting !== null}
-        onClose={() => {
-          setDeleting(null)
-          setDeleteError(null)
-        }}
+        onClose={() => setDeleting(null)}
         title={`Excluir “${deleting?.description ?? 'item'}”`}
-        description="O item deixará de compor o patrimônio."
         size="sm"
         busy={remove.isPending}
         footer={
@@ -246,200 +344,44 @@ export function WealthPage() {
               variant="danger"
               loading={remove.isPending}
               loadingLabel="Excluindo…"
-              onClick={() => {
-                if (deleting) remove.mutate(deleting)
-              }}
+              onClick={() => deleting && remove.mutate(deleting)}
             >
-              Confirmar exclusão
+              Excluir
             </Button>
           </div>
         }
       >
         {deleteError ? <Alert variant="danger">{deleteError}</Alert> : null}
-        <p className="text-body-sm text-ink-muted">
-          {deleting
-            ? `${deleting.description} · ${deleting.kind === 'ASSET' ? 'Ativo' : 'Passivo'} · ${formatMoney(deleting.referenceValue)}.`
-            : null}
-        </p>
+        <p className="text-body-sm text-ink-muted">O item deixa de compor o patrimônio.</p>
       </Dialog>
     </div>
   )
 }
 
-function WealthOverviewSections({ overview }: { readonly overview: WealthOverview }) {
-  return (
-    <div className="space-y-6">
-      <section aria-labelledby="wealth-summary-heading" className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 id="wealth-summary-heading" className="text-section-title font-semibold text-ink">
-              Resumo patrimonial
-            </h2>
-            <p className="text-caption text-ink-muted">
-              Referência: {formatDate(overview.referenceDate)}
-            </p>
-          </div>
-          <Badge
-            variant={
-              overview.completeness === 'COMPLETE'
-                ? 'income'
-                : overview.completeness === 'PARTIAL'
-                  ? 'warning'
-                  : 'info'
-            }
-          >
-            {COMPLETENESS_LABELS[overview.completeness] ?? overview.completeness}
-          </Badge>
-        </div>
-
-        <div className="rounded-panel border border-primary/25 bg-primary-soft p-5 sm:p-6">
-          <p className="overline text-ink-muted">Patrimônio líquido</p>
-          <p className="numeric mt-2 text-metric-xl font-bold tracking-tight text-ink">
-            {overview.hasData ? formatMoney(overview.netWorth) : 'Sem dados suficientes'}
-          </p>
-          <p className="mt-1 text-body-sm text-ink-muted">Ativos brutos menos passivos.</p>
-        </div>
-
-        <dl className="grid gap-3 sm:grid-cols-2">
-          <Metric
-            label="Ativos brutos"
-            value={overview.hasData ? formatMoney(overview.grossAssets) : 'Não consolidado'}
-            tone="asset"
-          />
-          <Metric
-            label="Passivos"
-            value={overview.hasData ? formatMoney(overview.liabilities) : 'Não consolidado'}
-            tone="liability"
-          />
-        </dl>
-
-        {!overview.hasData ? (
-          <Alert variant="warning" title="Visão não consolidada">
-            Cadastre um item manual ou importe contas para consolidar o patrimônio.
-          </Alert>
-        ) : null}
-        {overview.completeness === 'PARTIAL' ? (
-          <Alert variant="warning" title="Visão parcial">
-            Alguns itens não compõem os totais. Veja os motivos em “Fora do cálculo”.
-          </Alert>
-        ) : null}
-        {overview.completeness === 'ESTIMATED' ? (
-          <Alert variant="info" title="Visão estimada">
-            Há valores de referência com mais de 30 dias.
-          </Alert>
-        ) : null}
-      </section>
-
-      <WealthComposition items={overview.items} />
-      <WealthHistorySection />
-    </div>
-  )
-}
-
-function Metric({
-  label,
-  value,
-  tone,
+function CardRow({
+  card,
+  onOpen,
 }: {
-  readonly label: string
-  readonly value: string
-  readonly tone: 'asset' | 'liability'
+  readonly card: CardOverviewItem
+  readonly onOpen: () => void
 }) {
+  const invoice = card.invoiceSummary
+  const name = card.alias ?? card.institutionName ?? 'Cartão'
   return (
-    <div className="rounded-card border border-line bg-surface p-4">
-      <dt className="text-caption font-semibold tracking-[0.04em] text-ink-muted uppercase">
-        {label}
-      </dt>
-      <dd
-        className={cn(
-          'numeric mt-2 text-metric-lg font-semibold',
-          tone === 'asset' ? 'text-ink' : 'text-expense',
-        )}
-      >
-        {value}
-      </dd>
-    </div>
-  )
-}
-
-function ManualGroup({
-  title,
-  items,
-  onEdit,
-  onDelete,
-}: {
-  readonly title: string
-  readonly items: readonly WealthManualItem[]
-  readonly onEdit: (item: WealthManualItem) => void
-  readonly onDelete: (item: WealthManualItem) => void
-}) {
-  return (
-    <section className="rounded-card border border-line bg-surface p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-body-sm font-semibold text-ink">{title}</h3>
-        <Badge variant="neutral">{items.length}</Badge>
-      </div>
-      {items.length === 0 ? (
-        <p className="mt-2 text-caption text-ink-muted">Nenhum item nesta natureza.</p>
-      ) : (
-        <ul className="mt-3 divide-y divide-line">
-          {items.map((item) => (
-            <ManualItemRow key={item.id} item={item} onEdit={onEdit} onDelete={onDelete} />
-          ))}
-        </ul>
-      )}
-    </section>
-  )
-}
-
-function ManualItemRow({
-  item,
-  onEdit,
-  onDelete,
-}: {
-  readonly item: WealthManualItem
-  readonly onEdit: (item: WealthManualItem) => void
-  readonly onDelete: (item: WealthManualItem) => void
-}) {
-  return (
-    <li className="space-y-2 py-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-body-sm font-medium text-ink">{item.description}</p>
-          <p className="text-caption text-ink-muted">
-            {MANUAL_TYPE_LABELS[item.type] ?? item.type} · {formatDate(item.referenceDate)}
-          </p>
-        </div>
-        <p
-          className={cn(
-            'numeric shrink-0 text-body-sm font-semibold',
-            item.kind === 'LIABILITY' ? 'text-expense' : 'text-ink',
-          )}
-        >
-          {formatMoney(item.referenceValue)}
-        </p>
-      </div>
-      {item.notes ? <p className="text-caption text-ink-muted">{item.notes}</p> : null}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => onEdit(item)}
-          leadingIcon={<Pencil className="size-3.5" />}
-        >
-          Editar
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => onDelete(item)}
-          leadingIcon={<Trash2 className="size-3.5" />}
-        >
-          Excluir
-        </Button>
-      </div>
-    </li>
+    <ListRow
+      icon={<CreditCard />}
+      tone={card.overdueAmount ? 'rose' : 'neutral'}
+      title={name}
+      subtitle={
+        card.overdueAmount
+          ? 'em atraso'
+          : invoice
+            ? `vence ${formatDate(invoice.dueDate).slice(0, 5)}`
+            : undefined
+      }
+      value={invoice ? <Money value={invoice.amount} bare /> : undefined}
+      chevron
+      onClick={onOpen}
+    />
   )
 }

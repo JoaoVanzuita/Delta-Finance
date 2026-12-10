@@ -4,117 +4,79 @@ import {
   type InvestmentHolding,
   type InvestmentIncomeItem,
 } from '@/lib/api/finance'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { RefreshCw, Search } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { Drawer } from '@/components/ui/drawer'
-import { Input } from '@/components/ui/input'
-import { MonthStepper } from '@/components/ui/month-stepper'
-import { PageHeader } from '@/components/ui/page-header'
-import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/tabs'
+import { HeroFigure, ListRow, ListSection, MonthHeader, Money } from '@/components/ui/v2'
 import { ValueVisibilityProvider } from '@/features/dashboard/visibility'
 import { ApiError } from '@/lib/api/problem'
-import { plural } from '@/lib/format'
 import { invalidateAccountViews, invalidateInvestmentViews } from '@/lib/invalidation'
 import { useMonthParam } from '@/lib/month/useMonthParam'
 import { queryKeys } from '@/lib/query-keys'
-import { InvestmentAllocation } from '../components/InvestmentAllocation'
-import { InvestmentCoverage } from '../components/InvestmentCoverage'
+
 import { InvestmentHoldingDrawer } from '../components/InvestmentHoldingDrawer'
-import { InvestmentHistorySection } from '../components/InvestmentHistorySection'
-import { InvestmentHoldings } from '../components/InvestmentHoldings'
 import { InvestmentIncomeForm } from '../components/InvestmentIncomeForm'
 import { InvestmentIncomeSection } from '../components/InvestmentIncomeSection'
 import { InvestmentPerimeterSuggestions } from '../components/InvestmentPerimeterSuggestions'
-import { InvestmentReturnSection } from '../components/InvestmentReturnSection'
-import { InvestmentSummary } from '../components/InvestmentSummary'
-import { ASSET_CLASS_LABELS } from '../labels'
+import { formatReturnRate } from '../format'
+import { assetClassLabel } from '../labels'
 
-const STATUS_OPTIONS = [
-  { value: 'ACTIVE', label: 'Ativas' },
-  { value: 'CLOSED', label: 'Encerradas' },
-  { value: 'UNAVAILABLE', label: 'Indisponíveis' },
-  { value: 'PENDING', label: 'Pendentes' },
-  { value: 'ALL', label: 'Todas' },
-] as const
-
-type InvestmentsTab = 'returns' | 'summary' | 'positions' | 'income'
-
-const TABS: readonly InvestmentsTab[] = ['returns', 'summary', 'positions', 'income']
+export function InvestmentsPage() {
+  return (
+    <ValueVisibilityProvider>
+      <InvestmentsContent />
+    </ValueVisibilityProvider>
+  )
+}
 
 /**
- * A aba `contributions` deixou de existir na F21: o valor aplicado no mês passou a ser lido em
- * Rendimento. O link antigo abre Rendimento, sem 404 nem estado vazio.
+ * Investimentos v2 (F33): uma tela sem abas. O herói é o rendimento do mês (R$ e %), seguido das
+ * posições por classe (lista) e de uma linha de proventos do ano que abre a lista. O resultado da
+ * instituição fica só no detalhe da posição; a cobertura técnica mora em Configurações.
  */
-function parseTab(value: string | null): InvestmentsTab {
-  if (value === 'contributions') return 'returns'
-  return TABS.includes(value as InvestmentsTab) ? (value as InvestmentsTab) : 'returns'
-}
-
-function searchParamsWithTab(params: URLSearchParams, tab: InvestmentsTab): URLSearchParams {
-  const next = new URLSearchParams(params)
-  if (tab === 'returns') next.delete('tab')
-  else next.set('tab', tab)
-  return next
-}
-
-/** Investimentos importados: rendimento, resumo, posições e proventos, sem recomendação. */
-export function InvestmentsPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
+function InvestmentsContent() {
+  const [searchParams] = useSearchParams()
   const queryClient = useQueryClient()
   const { month, setMonth } = useMonthParam()
-  const tab = parseTab(searchParams.get('tab'))
-  const [status, setStatus] = useState<string>('ACTIVE')
-  const [assetClass, setAssetClass] = useState<string>('')
-  const [returnAssetClass, setReturnAssetClass] = useState<string>('')
-  const [search, setSearch] = useState('')
-  const [visibleCount, setVisibleCount] = useState(12)
   const [openHolding, setOpenHolding] = useState<InvestmentHolding | null>(null)
+  // `?tab=income` (endereço antigo da aba Proventos) abre a lista de proventos.
+  const [incomeOpen, setIncomeOpen] = useState(searchParams.get('tab') === 'income')
   const [incomeForm, setIncomeForm] = useState<'new' | InvestmentIncomeItem | null>(null)
 
   const overviewQuery = useQuery({
     queryKey: queryKeys.investmentOverview,
     queryFn: investmentsApi.investmentOverview,
   })
-  const connectionsQuery = useQuery({
-    queryKey: queryKeys.connections,
-    queryFn: connectionsApi.connections,
-    enabled: Boolean(overviewQuery.data),
-  })
   const returnsQuery = useQuery({
-    queryKey: queryKeys.investmentReturns(month, month, returnAssetClass || undefined),
-    queryFn: () =>
-      investmentsApi.investmentReturns(undefined, month, returnAssetClass || undefined),
-    enabled: tab === 'returns',
-  })
-  const suggestionsQuery = useQuery({
-    queryKey: queryKeys.investmentPerimeterSuggestions,
-    queryFn: investmentsApi.investmentPerimeterSuggestions,
-    enabled: tab === 'returns',
+    queryKey: queryKeys.investmentReturns(month, month),
+    queryFn: () => investmentsApi.investmentReturns(undefined, month),
   })
   const holdingsQuery = useQuery({
-    queryKey: queryKeys.investmentHoldingsPositions(status, assetClass || undefined),
-    queryFn: () => investmentsApi.investmentHoldings(status, assetClass || undefined),
-    enabled: tab === 'positions',
-  })
-  const activeHoldingsQuery = useQuery({
     queryKey: queryKeys.investmentHoldingsActive,
     queryFn: () => investmentsApi.investmentHoldings('ACTIVE'),
-    enabled: tab === 'summary' || tab === 'income',
   })
   const incomeQuery = useQuery({
     queryKey: queryKeys.investmentIncome,
     queryFn: () => investmentsApi.investmentIncome(),
-    enabled: tab === 'income',
   })
+  const suggestionsQuery = useQuery({
+    queryKey: queryKeys.investmentPerimeterSuggestions,
+    queryFn: investmentsApi.investmentPerimeterSuggestions,
+  })
+  const connectionsQuery = useQuery({
+    queryKey: queryKeys.connections,
+    queryFn: connectionsApi.connections,
+    enabled: Boolean(suggestionsQuery.data?.items.length),
+  })
+
   const overview = overviewQuery.data
+  const selected = returnsQuery.data?.months?.at(-1) ?? null
+  const holdings = useMemo(() => holdingsQuery.data?.items ?? [], [holdingsQuery.data])
   const connectionNames = new Map(
     (connectionsQuery.data?.items ?? []).map((connection) => [
       connection.id,
@@ -123,317 +85,154 @@ export function InvestmentsPage() {
         `Conexão ${connection.id.slice(0, 8)}`,
     ]),
   )
-  const holdings = holdingsQuery.data?.items ?? []
-  const searchTerm = search.trim().toLocaleLowerCase('pt-BR')
-  const filteredHoldings = searchTerm
-    ? holdings.filter((holding) =>
-        [holding.name, holding.code, holding.isin]
-          .filter(Boolean)
-          .some((value) => String(value).toLocaleLowerCase('pt-BR').includes(searchTerm)),
-      )
-    : holdings
-  const visibleHoldings = filteredHoldings.slice(0, visibleCount)
 
   const invalidate = () => {
     void invalidateInvestmentViews(queryClient)
   }
-
   const confirmPerimeter = () => {
-    setReturnAssetClass('')
     void Promise.all([invalidateInvestmentViews(queryClient), invalidateAccountViews(queryClient)])
   }
 
-  function selectTab(next: string) {
-    setSearchParams(searchParamsWithTab(searchParams, next as InvestmentsTab), {
-      replace: false,
-    })
-  }
-
-  // Link antigo com a aba removida: normaliza a URL para Rendimento, sem estado intermediário.
-  if (searchParams.get('tab') === 'contributions') {
-    setSearchParams(searchParamsWithTab(searchParams, 'returns'), { replace: true })
-  }
+  const gain = selected?.gain ?? null
+  const negative = gain !== null && Number(gain) < 0
 
   return (
-    <ValueVisibilityProvider>
-      <div className="space-y-6">
-        <PageHeader
-          title="Investimentos"
-          description="Posições importadas do Meu Pluggy."
-          actions={
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() =>
-                void queryClient.invalidateQueries({ queryKey: queryKeys.investments })
-              }
-              leadingIcon={<RefreshCw className="size-4" />}
-            >
-              Atualizar dados
-            </Button>
-          }
-        />
+    <div className="mx-auto max-w-3xl pb-6">
+      <h1 className="sr-only">Investimentos</h1>
+      <MonthHeader month={month} onChange={setMonth} as="h2" />
 
-        {overviewQuery.isError ? (
-          <Alert variant="danger" title="Não foi possível carregar os investimentos">
-            {overviewQuery.error instanceof ApiError
-              ? overviewQuery.error.message
-              : 'Tente novamente em instantes.'}
-          </Alert>
-        ) : null}
+      {overviewQuery.isError ? (
+        <Alert variant="danger" title="Não foi possível carregar os investimentos">
+          {overviewQuery.error instanceof ApiError
+            ? overviewQuery.error.message
+            : 'Tente novamente em instantes.'}
+        </Alert>
+      ) : null}
+      {overviewQuery.isLoading ? (
+        <div className="space-y-4 px-4" role="status" aria-live="polite">
+          <span className="sr-only">Carregando investimentos…</span>
+          <Skeleton className="h-32 rounded-panel" />
+          <Skeleton className="h-48 rounded-card" />
+        </div>
+      ) : null}
 
-        {overviewQuery.isLoading ? (
-          <div className="space-y-4" role="status" aria-live="polite">
-            <span className="sr-only">Carregando investimentos…</span>
-            <Skeleton className="h-40 rounded-panel" />
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {Array.from({ length: 4 }).map((_, index) => (
-                <Skeleton key={index} className="h-28 rounded-card" />
-              ))}
-            </div>
-          </div>
-        ) : null}
+      {overview ? (
+        <>
+          <HeroFigure
+            caption="Rendimento do mês"
+            value={gain}
+            tone={negative ? 'danger' : gain !== null ? 'income' : 'ink'}
+            visibilityToggle
+          >
+            <p className="text-copy text-ink-muted">
+              {selected?.rate != null ? `${formatReturnRate(selected.rate)} no mês · ` : null}
+              <Money value={overview.totalValue} bare /> investidos
+            </p>
+            {selected && selected.quality !== 'COMPLETE' ? (
+              <p className="mt-1 text-secondary text-ink-muted">Dados parciais neste mês.</p>
+            ) : null}
+          </HeroFigure>
 
-        {overview ? (
-          <Tabs value={tab} onValueChange={selectTab}>
-            <TabList label="Seções de investimentos">
-              <Tab value="returns">Rendimento</Tab>
-              <Tab value="summary">Resumo</Tab>
-              <Tab value="positions">Posições</Tab>
-              <Tab value="income">Proventos</Tab>
-            </TabList>
-
-            <TabPanel value="returns">
-              <div className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <MonthStepper month={month} onChange={setMonth} />
-                  <p className="text-caption text-ink-muted">
-                    Mês civil de referência do rendimento.
-                  </p>
-                </div>
-                {suggestionsQuery.data ? (
-                  <InvestmentPerimeterSuggestions
-                    suggestions={suggestionsQuery.data}
-                    connectionNames={connectionNames}
-                    onConfirmed={confirmPerimeter}
-                  />
-                ) : null}
-                {returnsQuery.isLoading ? (
-                  <p role="status" className="text-body-sm text-ink-muted">
-                    Carregando rendimento…
-                  </p>
-                ) : null}
-                {returnsQuery.isError ? (
-                  <Alert variant="danger" title="Rendimento indisponível">
-                    {returnsQuery.error instanceof ApiError
-                      ? returnsQuery.error.message
-                      : 'Não foi possível carregar o rendimento do mês.'}
-                  </Alert>
-                ) : null}
-                {returnsQuery.data ? (
-                  <InvestmentReturnSection
-                    returns={returnsQuery.data}
-                    assetClass={returnAssetClass}
-                    onAssetClassChange={setReturnAssetClass}
-                    onChanged={invalidate}
-                    classes={[
-                      ...new Set([
-                        ...(overview.allocation ?? []).map((item) => item.assetClass),
-                        ...Object.keys(ASSET_CLASS_LABELS),
-                      ]),
-                    ]}
-                    coverage={overview.coverage}
-                    connectionNames={connectionNames}
-                  />
-                ) : null}
-              </div>
-            </TabPanel>
-
-            <TabPanel value="summary">
-              <div className="space-y-6">
-                <InvestmentSummary overview={overview} />
-                <section aria-labelledby="investment-allocation-heading" className="space-y-3">
-                  <h2
-                    id="investment-allocation-heading"
-                    className="text-section-title font-semibold text-ink"
-                  >
-                    Alocação
-                  </h2>
-                  <InvestmentAllocation
-                    allocation={overview.allocation}
-                    providerValue={overview.providerValue}
-                    totalValue={overview.totalValue}
-                    holdings={activeHoldingsQuery.data?.items ?? []}
-                    holdingsLoading={activeHoldingsQuery.isLoading}
-                    holdingsError={activeHoldingsQuery.isError}
-                    onOpenHolding={setOpenHolding}
-                  />
-                </section>
-                <InvestmentHistorySection />
-                <InvestmentCoverage sources={overview.coverage} connectionNames={connectionNames} />
-              </div>
-            </TabPanel>
-
-            <TabPanel value="positions">
-              <section aria-labelledby="investment-holdings-heading" className="space-y-4">
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div>
-                    <h2
-                      id="investment-holdings-heading"
-                      className="text-section-title font-semibold text-ink"
-                    >
-                      Posições importadas
-                    </h2>
-                    <p className="text-caption text-ink-muted">
-                      {plural(overview.activeCount, 'ativa', 'ativas')},{' '}
-                      {plural(overview.closedCount, 'encerrada', 'encerradas')},{' '}
-                      {plural(overview.unavailableCount, 'indisponível', 'indisponíveis')}.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-end gap-2">
-                    <label className="flex min-w-52 flex-col gap-1 text-caption font-medium text-ink-muted">
-                      Buscar
-                      <span className="relative block">
-                        <Search
-                          aria-hidden="true"
-                          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted"
-                        />
-                        <Input
-                          type="search"
-                          value={search}
-                          onChange={(event) => {
-                            setSearch(event.target.value)
-                            setVisibleCount(12)
-                          }}
-                          placeholder="Nome, código ou ISIN"
-                          className="pl-9"
-                        />
-                      </span>
-                    </label>
-                    <label className="flex flex-col gap-1 text-caption font-medium text-ink-muted">
-                      Situação
-                      <Select
-                        value={status}
-                        onChange={(event) => {
-                          setStatus(event.target.value)
-                          setVisibleCount(12)
-                        }}
-                        className="min-w-32"
-                      >
-                        {STATUS_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </Select>
-                    </label>
-                    <label className="flex flex-col gap-1 text-caption font-medium text-ink-muted">
-                      Classe
-                      <Select
-                        value={assetClass}
-                        onChange={(event) => {
-                          setAssetClass(event.target.value)
-                          setVisibleCount(12)
-                        }}
-                        className="min-w-36"
-                      >
-                        <option value="">Todas</option>
-                        {Object.entries(ASSET_CLASS_LABELS).map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </Select>
-                    </label>
-                  </div>
-                </div>
-
-                {holdingsQuery.isLoading ? (
-                  <p role="status" className="text-body-sm text-ink-muted">
-                    Carregando posições…
-                  </p>
-                ) : null}
-                {holdingsQuery.isError ? (
-                  <Alert variant="danger" title="Posições indisponíveis">
-                    Não foi possível carregar as posições importadas.
-                  </Alert>
-                ) : null}
-                {holdingsQuery.isSuccess ? (
-                  <>
-                    <p role="status" className="text-caption text-ink-muted">
-                      {plural(filteredHoldings.length, 'posição', 'posições')} no filtro
-                      {searchTerm ? ' e na busca local' : ''}.
-                    </p>
-                    <InvestmentHoldings items={visibleHoldings} onOpen={setOpenHolding} />
-                    {visibleCount < filteredHoldings.length ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => setVisibleCount((count) => count + 12)}
-                      >
-                        Mostrar mais posições
-                      </Button>
-                    ) : null}
-                  </>
-                ) : null}
-              </section>
-            </TabPanel>
-
-            <TabPanel value="income">
-              <section aria-labelledby="investment-income-heading" className="space-y-4">
-                <h2 id="investment-income-heading" className="sr-only">
-                  Proventos
-                </h2>
-                {incomeQuery.isLoading ? (
-                  <p role="status" className="text-body-sm text-ink-muted">
-                    Carregando proventos…
-                  </p>
-                ) : null}
-                {incomeQuery.isError ? (
-                  <Alert variant="danger" title="Proventos indisponíveis">
-                    Não foi possível carregar os proventos.
-                  </Alert>
-                ) : null}
-                {incomeQuery.data ? (
-                  <InvestmentIncomeSection
-                    income={incomeQuery.data}
-                    onCreate={() => setIncomeForm('new')}
-                    onEdit={(item) => setIncomeForm(item)}
-                    onChanged={invalidate}
-                  />
-                ) : null}
-              </section>
-            </TabPanel>
-          </Tabs>
-        ) : null}
-
-        <InvestmentHoldingDrawer
-          holding={openHolding}
-          open={Boolean(openHolding)}
-          onClose={() => setOpenHolding(null)}
-          onChanged={invalidate}
-        />
-
-        <Drawer
-          open={incomeForm !== null}
-          onClose={() => setIncomeForm(null)}
-          title={incomeForm === 'new' ? 'Registrar provento manual' : 'Editar provento manual'}
-          width="md"
-        >
-          {incomeForm ? (
-            <InvestmentIncomeForm
-              holdings={activeHoldingsQuery.data?.items ?? []}
-              initial={incomeForm === 'new' ? undefined : incomeForm}
-              onSaved={() => {
-                setIncomeForm(null)
-                invalidate()
-              }}
-              onCancel={() => setIncomeForm(null)}
-              embedded
+          {suggestionsQuery.data ? (
+            <InvestmentPerimeterSuggestions
+              suggestions={suggestionsQuery.data}
+              connectionNames={connectionNames}
+              onConfirmed={confirmPerimeter}
             />
           ) : null}
-        </Drawer>
-      </div>
-    </ValueVisibilityProvider>
+
+          <div className="px-4">
+            {overview.allocation.length === 0 ? (
+              <p className="pt-7 text-copy text-ink-muted">Nenhuma posição ativa.</p>
+            ) : null}
+            {overview.allocation.map((entry) => (
+              <ListSection
+                key={entry.assetClass}
+                title={assetClassLabel(entry.assetClass)}
+                total={<Money value={entry.value} bare />}
+              >
+                {holdings
+                  .filter((holding) => holding.assetClass === entry.assetClass)
+                  .map((holding) => (
+                    <ListRow
+                      key={holding.id}
+                      title={holding.name ?? 'Posição sem nome'}
+                      subtitle={holding.code ?? undefined}
+                      value={<Money value={holding.balance} bare />}
+                      chevron
+                      onClick={() => setOpenHolding(holding)}
+                    />
+                  ))}
+              </ListSection>
+            ))}
+
+            <ListSection title="Proventos recebidos">
+              <ListRow
+                title="Últimos 12 meses"
+                value={
+                  incomeQuery.data && incomeQuery.data.source !== 'UNAVAILABLE' ? (
+                    <Money value={incomeQuery.data.total} bare tone="income" />
+                  ) : undefined
+                }
+                chevron
+                onClick={() => setIncomeOpen(true)}
+              />
+            </ListSection>
+          </div>
+        </>
+      ) : null}
+
+      <InvestmentHoldingDrawer
+        holding={openHolding}
+        open={Boolean(openHolding)}
+        onClose={() => setOpenHolding(null)}
+        onChanged={invalidate}
+      />
+
+      <Drawer
+        open={incomeOpen}
+        onClose={() => {
+          setIncomeOpen(false)
+          setIncomeForm(null)
+        }}
+        title={
+          incomeForm === null
+            ? 'Proventos'
+            : incomeForm === 'new'
+              ? 'Registrar provento manual'
+              : 'Editar provento manual'
+        }
+        width="lg"
+      >
+        {incomeForm ? (
+          <InvestmentIncomeForm
+            holdings={holdings}
+            initial={incomeForm === 'new' ? undefined : incomeForm}
+            onSaved={() => {
+              setIncomeForm(null)
+              invalidate()
+            }}
+            onCancel={() => setIncomeForm(null)}
+            embedded
+          />
+        ) : incomeQuery.data ? (
+          <section aria-labelledby="investment-income-heading">
+            <h2 id="investment-income-heading" className="sr-only">
+              Proventos
+            </h2>
+            <InvestmentIncomeSection
+              income={incomeQuery.data}
+              onCreate={() => setIncomeForm('new')}
+              onEdit={(item) => setIncomeForm(item)}
+              onChanged={invalidate}
+            />
+          </section>
+        ) : (
+          <p role="status" className="text-body-sm text-ink-muted">
+            Carregando proventos…
+          </p>
+        )}
+      </Drawer>
+    </div>
   )
 }

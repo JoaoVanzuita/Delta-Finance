@@ -10,7 +10,6 @@ import { AuthenticatedLayout, HomeRoute, NotFoundRoute } from './layouts'
 import {
   AccountDetailPage,
   AccountSettingsPage,
-  AccountsPage,
   BudgetsPage,
   RecurringPage,
   CardDetailPage,
@@ -36,20 +35,21 @@ import {
   InvoiceLegacyRedirect,
   ReconciliationRedirect,
 } from './legacy-redirects'
-import { CardsRedirect, PlanningLayout, WealthLayout } from './section-layouts'
+import { AccountsRedirect, CardsRedirect, PlanningLayout, WealthLayout } from './section-layouts'
 
 /**
  * Tabela de rotas.
  *
  * - layout público: Home, login e cadastro, sem sidebar autenticada;
  * - layout autenticado: AppShell + proteção de sessão;
- * - Planejamento e Investimentos agrupam páginas existentes em abas;
+ * - Planejar agrupa páginas em uma só tela; Patrimônio (033) é o destino único de contas,
+ *   cartões, investimentos e bens, sem abas;
  * - Configurações reúne as cinco seções administrativas;
  * - `/_ds` (galeria do design system) só existe em desenvolvimento;
  * - 404 escolhe o layout conforme o estado da sessão.
  *
- * Nenhuma URL existente foi removida. `/cards` redireciona para a âncora de
- * Contas e cartões preservando a busca; `/settings` passa a ser o índice das
+ * Nenhuma URL existente foi removida. `/accounts` e `/cards` redirecionam para a âncora da
+ * seção em `/wealth` preservando a busca; `/settings` passa a ser o índice das
  * seções em vez de redirecionar para Preferências.
  */
 export const routes: RouteObject[] = [
@@ -75,6 +75,7 @@ export const routes: RouteObject[] = [
           { path: 'accounts/new', element: <ManualAccountPage /> },
           { path: 'accounts/:id', element: <AccountDetailPage /> },
           { path: 'accounts/:id/edit', element: <ManualAccountPage /> },
+          { path: 'accounts', element: <AccountsRedirect /> },
           { path: 'cards', element: <CardsRedirect /> },
           { path: 'cards/:accountId', element: <CardDetailPage /> },
           // Endereços antigos continuam válidos como adaptadores para a página mensal.
@@ -91,7 +92,6 @@ export const routes: RouteObject[] = [
           {
             element: <WealthLayout />,
             children: [
-              { path: 'accounts', element: <AccountsPage /> },
               { path: 'investments', element: <InvestmentsPage /> },
               { path: 'wealth', element: <WealthPage /> },
             ],
