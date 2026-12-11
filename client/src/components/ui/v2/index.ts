@@ -2,6 +2,8 @@
  * Design system v2 (feature 025, ADR-0029). Telas novas (029–034) montam-se só com
  * estes componentes; a galeria `/_ds` (apenas em desenvolvimento) mostra todos.
  */
+export { AmountInput } from './AmountInput'
+export type { AmountInputProps } from './AmountInput'
 export { AttentionList, AttentionRow } from './AttentionRow'
 export type { AttentionRowProps } from './AttentionRow'
 export { BackLink } from './BackLink'

@@ -116,21 +116,41 @@ test('abre o painel em uma ação a partir dos seis destinos', async ({ page }) 
   await expect(page.getByRole('dialog', { name: 'Novo lançamento' })).toBeVisible()
 })
 
-test('registra uma saída pelo teclado numérico enviando direction', async ({ page }) => {
+test.describe('toque', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 800 } })
+
+  test('registra uma saída pelo teclado numérico enviando direction', async ({ page }) => {
+    const state = await installQuickEntryStub(page)
+    await page.goto('/transactions')
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('button', { name: 'Novo lançamento' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Novo lançamento' })
+
+    for (const key of ['4', '2', '9', '0'])
+      await dialog.getByRole('button', { name: key, exact: true }).click()
+    const account = dialog.getByLabel('Conta', { exact: true })
+    await account.selectOption({ index: 1 })
+    await dialog.getByRole('button', { name: 'Registrar' }).click()
+
+    await expect(dialog).toBeHidden()
+    expect(state.posts).toHaveLength(1)
+    expect(state.posts[0]?.body).toMatchObject({ direction: 'OUT', amount: '42.90' })
+  })
+})
+
+test('no desktop registra uma saída digitando o valor, sem teclado virtual', async ({ page }) => {
   const state = await installQuickEntryStub(page)
-  await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/transactions')
   await page.waitForLoadState('networkidle')
-  await page.getByRole('button', { name: 'Novo lançamento' }).click()
+  await page.getByRole('button', { name: 'Novo', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Novo lançamento' })
 
-  for (const key of ['4', '2', '9', '0'])
-    await dialog.getByRole('button', { name: key, exact: true }).click()
-  const account = dialog.getByLabel('Conta', { exact: true })
-  await account.selectOption({ index: 1 })
+  await expect(dialog.getByRole('group', { name: 'Teclado numérico' })).toHaveCount(0)
+  await dialog.getByLabel('Valor', { exact: true }).fill('4290')
+  await expect(dialog.getByLabel('Valor', { exact: true })).toHaveValue('42,90')
+  await dialog.getByLabel('Conta', { exact: true }).selectOption({ index: 1 })
   await dialog.getByRole('button', { name: 'Registrar' }).click()
 
   await expect(dialog).toBeHidden()
-  expect(state.posts).toHaveLength(1)
   expect(state.posts[0]?.body).toMatchObject({ direction: 'OUT', amount: '42.90' })
 })

@@ -44,8 +44,18 @@ function postedBody(mock: ReturnType<typeof stub>) {
   return call ? JSON.parse(String(call[1]?.body)) : null
 }
 
+function pointer(kind: 'coarse' | 'fine') {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes(`pointer: ${kind}`),
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
+}
+
 describe('lançamento rápido', () => {
   beforeEach(() => {
+    pointer('coarse')
     document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
   })
   afterEach(() => {
@@ -130,5 +140,26 @@ describe('lançamento rápido', () => {
     await user.click(screen.getByRole('button', { name: 'Mais opções' }))
     expect(screen.getByLabelText('Data')).toBeVisible()
     expect(screen.getByLabelText('Notas')).toBeVisible()
+  })
+
+  it('com mouse não mostra o teclado e aceita digitar o valor', async () => {
+    stub()
+    pointer('fine')
+    const user = userEvent.setup()
+    renderWithProviders(<QuickEntrySheet onClose={vi.fn()} />)
+
+    await screen.findByRole('button', { name: 'Mercado' })
+    expect(screen.queryByRole('group', { name: 'Teclado numérico' })).not.toBeInTheDocument()
+    const field = screen.getByLabelText('Valor')
+    await user.type(field, '4290')
+    expect(field).toHaveValue('42,90')
+  })
+
+  it('com toque mostra o teclado numérico', async () => {
+    stub()
+    renderWithProviders(<QuickEntrySheet onClose={vi.fn()} />)
+    await screen.findByRole('button', { name: 'Mercado' })
+    expect(screen.getByRole('group', { name: 'Teclado numérico' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Valor')).not.toBeInTheDocument()
   })
 })

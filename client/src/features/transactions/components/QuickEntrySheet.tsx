@@ -9,7 +9,15 @@ import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { digitsToDecimal, Money, NumericKeypad, SegmentedControl, Sheet } from '@/components/ui/v2'
+import {
+  AmountInput,
+  digitsToDecimal,
+  ListRow,
+  Money,
+  NumericKeypad,
+  SegmentedControl,
+  Sheet,
+} from '@/components/ui/v2'
 import { categoryVisual } from '@/features/categories/visuals'
 import {
   accountsApi,
@@ -20,6 +28,7 @@ import {
 import { ApiError } from '@/lib/api/problem'
 import { invalidateTransactionViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 
 import {
   buildQuickEntryInput,
@@ -61,6 +70,7 @@ export function QuickEntrySheet({ userId, onClose, onCreated }: QuickEntrySheetP
   const [error, setError] = useState<string | null>(null)
   const [fieldError, setFieldError] = useState<string | null>(null)
   const accountApplied = useRef(false)
+  const touch = useMediaQuery('(pointer: coarse)', false)
 
   const accountsQuery = useQuery({ queryKey: queryKeys.accounts, queryFn: accountsApi.accounts })
   const categoriesQuery = useQuery({
@@ -152,12 +162,14 @@ export function QuickEntrySheet({ userId, onClose, onCreated }: QuickEntrySheetP
   const noAccounts = accountsQuery.isSuccess && activeAccounts.length === 0
   const loadError = accountsQuery.isError || categoriesQuery.isError
   const origin = activeAccounts
+  const tone = draft.type === 'CREDIT' ? 'income' : 'ink'
 
   return (
     <Sheet
       open
       onClose={onClose}
       title="Novo lançamento"
+      size="sm"
       busy={submission.pending}
       dismissible={!submission.pending}
       footer={
@@ -188,15 +200,21 @@ export function QuickEntrySheet({ userId, onClose, onCreated }: QuickEntrySheetP
           onChange={changeType}
         />
 
-        <div className="text-center" aria-live="polite">
-          <Money
-            value={digits ? digitsToDecimal(digits) : '0'}
-            size="hero"
-            tone={draft.type === 'CREDIT' ? 'income' : 'ink'}
-            className="text-figure"
-          />
-        </div>
-        <NumericKeypad value={digits} onChange={changeDigits} className="px-0" />
+        {touch ? (
+          <>
+            <div className="text-center" aria-live="polite">
+              <Money
+                value={digits ? digitsToDecimal(digits) : '0'}
+                size="hero"
+                tone={tone}
+                className="text-figure"
+              />
+            </div>
+            <NumericKeypad value={digits} onChange={changeDigits} className="px-0" />
+          </>
+        ) : (
+          <AmountInput digits={digits} onChange={changeDigits} tone={tone} label="Valor" />
+        )}
 
         {loadError ? (
           <Alert variant="danger" title="Não foi possível carregar os dados">
@@ -286,14 +304,14 @@ export function QuickEntrySheet({ userId, onClose, onCreated }: QuickEntrySheetP
         )}
 
         <div>
-          <button
-            type="button"
-            aria-expanded={more}
-            onClick={() => setMore((open) => !open)}
-            className="min-h-11 text-copy font-medium text-primary"
-          >
-            Mais opções
-          </button>
+          <ul>
+            <ListRow
+              title="Mais opções"
+              chevron
+              onClick={() => setMore((open) => !open)}
+              ariaLabel="Mais opções"
+            />
+          </ul>
           {more ? (
             <div className="space-y-3">
               <Field id="quick-entry-date" label="Data">
