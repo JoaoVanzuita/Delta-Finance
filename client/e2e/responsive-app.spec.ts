@@ -91,6 +91,19 @@ test('US1–4 sem overflow no reflow a 320 CSS px', async ({ page }) => {
   }
 })
 
+test('Extrato a 320 px mostra os três rótulos de totais sem rolar de lado', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await installMockApi(page)
+  await page.goto('/transactions')
+  await page.waitForLoadState('networkidle')
+  const totals = page.getByRole('region', { name: 'Totais do mês' })
+  for (const label of ['Entradas', 'Saídas', 'Resultado']) {
+    await expect(totals.getByText(label, { exact: true })).toBeVisible()
+  }
+  const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth)
+  expect(scrollWidth).toBeLessThanOrEqual(320)
+})
+
 test('US1–4 sem overflow com zoom de 200%', async ({ page }) => {
   const routes = ['/accounts/acc-bank', '/cards/acc-card', '/invoices/inv-open']
   for (const route of routes) {

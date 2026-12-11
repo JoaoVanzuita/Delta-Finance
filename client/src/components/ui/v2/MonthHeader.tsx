@@ -65,7 +65,7 @@ export function MonthHeader({
 
   return (
     <header
-      className={cn('flex items-center justify-between pb-0.5 pl-2 pr-4 pt-2', className)}
+      className={cn('flex flex-wrap items-center justify-between pb-0.5 pl-2 pr-4 pt-2', className)}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
       onPointerCancel={() => {
@@ -106,7 +106,7 @@ export function MonthHeader({
           {changed ? label : ''}
         </span>
       </div>
-      {trailing ? <div className="flex items-center gap-2">{trailing}</div> : null}
+      {trailing ? <div className="ml-auto flex items-center gap-2">{trailing}</div> : null}
       {open ? (
         <MonthPickerDialog open month={month} onClose={() => setOpen(false)} onConfirm={onChange} />
       ) : null}

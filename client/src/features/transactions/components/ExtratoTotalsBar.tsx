@@ -1,10 +1,6 @@
-import type { ReactNode } from 'react'
-
 import { useQuery } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Equal } from 'lucide-react'
 
-import { Money } from '@/components/ui/v2'
-import { coverageLabel } from '@/features/transactions/coverage'
+import { Money, Stat } from '@/components/ui/v2'
 import { fetchExtratoSummary } from '@/features/transactions/extrato-query'
 import { ApiError } from '@/lib/api/problem'
 import type { TransactionFilters } from '@/lib/api/finance'
@@ -17,7 +13,7 @@ interface ExtratoTotalsBarProps {
   readonly enabled?: boolean
 }
 
-/** Barra fixa abaixo do mês: ↓ entradas · ↑ saídas · = resultado, somados pelo servidor. */
+/** Barra fixa abaixo do mês: entradas, saídas e resultado, somados pelo servidor. */
 export function ExtratoTotalsBar({
   filters,
   extraCategoryIds = [],
@@ -44,20 +40,24 @@ export function ExtratoTotalsBar({
       className="sticky top-0 z-10 -mx-4 border-b border-divider bg-canvas px-4 py-1.5"
     >
       {summary ? (
-        <dl className="flex items-baseline justify-between gap-2 text-secondary">
-          <Total icon={ArrowDown} label="Entradas">
-            <Money value={summary.income} tone="income" />
-          </Total>
-          <Total icon={ArrowUp} label="Saídas">
-            <Money value={summary.expenses} />
-          </Total>
-          <Total icon={Equal} label="Resultado">
-            <Money
-              value={summary.result}
-              tone={result < 0 ? 'danger' : result > 0 ? 'income' : 'ink'}
-              signDisplay={result > 0 ? 'always' : 'auto'}
-            />
-          </Total>
+        <dl className="grid grid-cols-3 gap-2 text-secondary font-medium">
+          <Stat
+            label="Entradas"
+            value={<Money value={summary.income} tone="income" />}
+            tone="income"
+          />
+          <Stat label="Saídas" value={<Money value={summary.expenses} />} />
+          <Stat
+            label="Resultado"
+            align="end"
+            value={
+              <Money
+                value={summary.result}
+                tone={result < 0 ? 'danger' : result > 0 ? 'income' : 'ink'}
+                signDisplay={result > 0 ? 'always' : 'auto'}
+              />
+            }
+          />
         </dl>
       ) : query.isError ? (
         <p className="text-secondary text-ink-muted">
@@ -76,27 +76,11 @@ export function ExtratoTotalsBar({
       )}
       {partial ? (
         <p className="pt-1 text-secondary text-ink-muted">
-          Total parcial · {coverageLabel(partial.status, partial.indexedCount, partial.totalCount)}
+          {partial.totalCount > 0
+            ? `Soma de ${partial.indexedCount} de ${partial.totalCount} lançamentos`
+            : 'Soma incompleta'}
         </p>
       ) : null}
     </section>
-  )
-}
-
-function Total({
-  icon: Icon,
-  label,
-  children,
-}: {
-  readonly icon: typeof ArrowDown
-  readonly label: string
-  readonly children: ReactNode
-}) {
-  return (
-    <div className="flex items-baseline gap-1 font-medium">
-      <dt className="sr-only">{label}</dt>
-      <Icon aria-hidden="true" className="size-3.5 self-center text-ink-muted" />
-      <dd>{children}</dd>
-    </div>
   )
 }

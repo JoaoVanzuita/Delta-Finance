@@ -22,6 +22,8 @@ export interface SparkbarsProps {
   /** Frase lida por barra; padrão `Nome: valor`. */
   readonly describe?: (item: SparkbarItem, formattedValue: string) => string
   readonly currency?: string
+  /** Mostra `{mês} · {valor}` do item selecionado acima das barras (valor mascarado se oculto). */
+  readonly showSelectedValue?: boolean
   readonly className?: string
 }
 
@@ -39,17 +41,25 @@ export function Sparkbars({
   onSelect,
   describe,
   currency = 'BRL',
+  showSelectedValue = false,
   className,
 }: SparkbarsProps) {
   const { hidden } = useValueVisibility()
   const numeric = items.map((item) => Math.abs(Number(item.value)) || 0)
   const peak = Math.max(1, ...numeric)
 
-  return (
+  const selectedItem = showSelectedValue
+    ? items.find((item) => item.key === selectedKey)
+    : undefined
+  const selectedText = selectedItem
+    ? `${selectedItem.name.toLowerCase()} · ${hidden ? '•••' : splitMoney(selectedItem.value, currency, 'never').text}`
+    : undefined
+
+  const group = (
     <div
       role="group"
       aria-label={label}
-      className={cn('grid items-end gap-1 px-4', className)}
+      className={cn('grid items-end gap-1 px-4', selectedText ? undefined : className)}
       style={{ gridTemplateColumns: `repeat(${Math.max(1, items.length)}, minmax(0, 1fr))` }}
     >
       {items.map((item, index) => {
@@ -108,6 +118,14 @@ export function Sparkbars({
           </div>
         )
       })}
+    </div>
+  )
+
+  if (!selectedText) return group
+  return (
+    <div className={cn('flex flex-col gap-2', className)}>
+      <p className="px-4 text-secondary text-ink-muted">{selectedText}</p>
+      {group}
     </div>
   )
 }

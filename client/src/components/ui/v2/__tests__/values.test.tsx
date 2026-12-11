@@ -63,7 +63,7 @@ describe('Money', () => {
 })
 
 describe('HeroFigure', () => {
-  it('mostra legenda, número principal e entradas/saídas só com ícone e valor', async () => {
+  it('mostra legenda, número principal e entradas/saídas com rótulo visível', async () => {
     renderV2(
       <HeroFigure
         caption="Sobrou"
@@ -77,9 +77,10 @@ describe('HeroFigure', () => {
     const region = screen.getByRole('region', { name: 'Sobrou' })
     expect(region).toBeVisible()
     expect(screen.getByText('R$ 6.627,90')).toBeInTheDocument()
-    expect(screen.getByText('Entrou')).toHaveClass('sr-only')
+    expect(screen.getByText('Entrou')).toBeVisible()
+    expect(screen.getByText('Entrou')).not.toHaveClass('sr-only')
     expect(screen.getByText('R$ 16.200,00')).toBeInTheDocument()
-    expect(screen.getByText('Saiu')).toHaveClass('sr-only')
+    expect(screen.getByText('Saiu')).not.toHaveClass('sr-only')
     expect(region.querySelector('p')).toHaveClass('text-hero')
     await expectNoA11yViolations(region)
   })
@@ -190,6 +191,34 @@ describe('Sparkbars', () => {
     renderV2(<Sparkbars label="Meses" items={items} onSelect={() => {}} />, { hidden: true })
     expect(screen.getByRole('button', { name: 'Novembro: valor oculto' })).toBeInTheDocument()
     expect(document.body.innerHTML).not.toMatch(/4\.359/)
+  })
+
+  it('showSelectedValue mostra o mês selecionado e o valor acima das barras', () => {
+    renderV2(
+      <Sparkbars
+        label="Meses"
+        items={items}
+        selectedKey="2026-12"
+        onSelect={() => {}}
+        showSelectedValue
+      />,
+    )
+    expect(screen.getByText(/^dezembro · R\$\s6\.627,90$/)).toBeVisible()
+  })
+
+  it('showSelectedValue mascara o valor quando os valores estão ocultos', () => {
+    renderV2(
+      <Sparkbars
+        label="Meses"
+        items={items}
+        selectedKey="2026-12"
+        onSelect={() => {}}
+        showSelectedValue
+      />,
+      { hidden: true },
+    )
+    expect(screen.getByText('dezembro · •••')).toBeVisible()
+    expect(document.body.innerHTML).not.toMatch(/6\.627/)
   })
 
   it('sem onSelect vira informativo (imagens, sem botões) e aceita frase própria', () => {

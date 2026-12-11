@@ -205,9 +205,9 @@ describe('Extrato', () => {
     expect(screen.getByRole('heading', { name: 'Hoje' })).toBeVisible()
     expect(screen.getByRole('heading', { name: /^\w{3}, 20 out$/ })).toBeVisible()
     const totals = await screen.findByRole('region', { name: 'Totais do mês' })
-    expect(within(totals).getByText('Entradas')).toBeInTheDocument()
-    expect(within(totals).getByText('Saídas')).toBeInTheDocument()
-    expect(within(totals).getByText('Resultado')).toBeInTheDocument()
+    expect(within(totals).getByText('Entradas')).not.toHaveClass('sr-only')
+    expect(within(totals).getByText('Saídas')).not.toHaveClass('sr-only')
+    expect(within(totals).getByText('Resultado')).not.toHaveClass('sr-only')
   })
 
   it('agrupa as compras do cartão em uma linha de fatura expansível (Q3)', async () => {
