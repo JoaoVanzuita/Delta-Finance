@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { SettingsLayout } from '@/features/settings/pages/SettingsLayout'
 import { SettingsPage } from '@/features/settings/pages/SettingsPage'
 import { expectNoA11yViolations } from '@/test/axe'
 import { createTestQueryClient } from '@/test/render'
@@ -58,6 +59,7 @@ describe('índice de Configurações', () => {
       expect(screen.getByRole('link', { name: new RegExp(name) })).toHaveAttribute('href', href)
     }
     expect(screen.queryByText('Configuração Meu Pluggy')).not.toBeInTheDocument()
+    expect(screen.queryByText('Áreas')).not.toBeInTheDocument()
   })
 
   it('pede a consulta de todas as conexões ao puxar para baixo no topo', async () => {
@@ -101,5 +103,53 @@ describe('índice de Configurações', () => {
     renderIndex()
     await screen.findByRole('heading', { level: 1, name: 'Configurações' })
     await expectNoA11yViolations()
+  })
+})
+
+function stubMobileWidth(mobile: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: mobile && query.includes('max-width: 767px'),
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
+}
+
+function renderLayout(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/settings" element={<SettingsLayout />}>
+          <Route index element={<h1>Índice</h1>} />
+          <Route path="privacy" element={<h1>Privacidade</h1>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('navegação das configurações', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('não mostra navegação no índice /settings', () => {
+    stubMobileWidth(false)
+    renderLayout('/settings')
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  })
+
+  it('mostra a navegação das áreas nas subpáginas no desktop', () => {
+    stubMobileWidth(false)
+    renderLayout('/settings/privacy')
+    expect(screen.getByRole('navigation', { name: 'Áreas das configurações' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Configurações' })).not.toBeInTheDocument()
+  })
+
+  it('troca a navegação por um link de volta para Configurações no celular', () => {
+    stubMobileWidth(true)
+    renderLayout('/settings/privacy')
+    expect(screen.getByRole('link', { name: 'Configurações' })).toHaveAttribute('href', '/settings')
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 })

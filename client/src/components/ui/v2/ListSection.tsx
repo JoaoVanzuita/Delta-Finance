@@ -13,7 +13,10 @@ export interface ListSectionAction {
 }
 
 export interface ListSectionProps {
-  readonly title: string
+  /** Sem título, a lista é anunciada por `label`. */
+  readonly title?: string
+  /** Nome acessível da lista quando não há título visível. */
+  readonly label?: string
   /** Total do grupo, à direita do cabeçalho (normalmente um `<Money />`). */
   readonly total?: ReactNode
   /** Linha de apoio sob o título (ex.: `1 de 3 pagas`). */
@@ -47,6 +50,7 @@ export interface ListSectionProps {
  */
 export function ListSection({
   title,
+  label,
   total,
   subtitle,
   action,
@@ -67,58 +71,61 @@ export function ListSection({
   return (
     <section
       id={anchor}
-      aria-labelledby={id}
+      aria-labelledby={title ? id : undefined}
       className={cn(group ? 'pb-4 pt-5' : 'pt-7', anchor && 'scroll-mt-4', className)}
     >
-      <div
-        className={cn(
-          'flex items-baseline justify-between px-2',
-          group ? 'pb-1.5' : subtitle ? 'pb-0.5' : 'pb-2.5',
-        )}
-      >
-        <Heading
-          id={id}
+      {title ? (
+        <div
           className={cn(
-            group
-              ? 'text-secondary font-semibold text-ink'
-              : 'text-section-title font-semibold text-ink',
+            'flex items-baseline justify-between px-2',
+            group ? 'pb-1.5' : subtitle ? 'pb-0.5' : 'pb-2.5',
           )}
         >
-          {title}
-        </Heading>
-        {/* Com ação, o total acompanha o título; sem ação, vai para a direita. */}
-        {total ? (
-          <span
-            className={cn('text-secondary text-ink-muted', action ? 'mr-auto ml-2' : 'ml-auto')}
+          <Heading
+            id={id}
+            className={cn(
+              group
+                ? 'text-secondary font-semibold text-ink'
+                : 'text-section-title font-semibold text-ink',
+            )}
           >
-            {total}
-          </span>
-        ) : null}
-        {action ? (
-          action.href ? (
-            <Link
-              to={action.href}
-              className="-mr-2 inline-flex min-h-11 min-w-11 items-center justify-end px-2 text-primary text-compact hover:underline"
+            {title}
+          </Heading>
+          {/* Com ação, o total acompanha o título; sem ação, vai para a direita. */}
+          {total ? (
+            <span
+              className={cn('text-secondary text-ink-muted', action ? 'mr-auto ml-2' : 'ml-auto')}
             >
-              {action.label}
-            </Link>
-          ) : (
-            <button
-              type="button"
-              onClick={action.onClick}
-              className="-mr-2 inline-flex min-h-11 min-w-11 items-center justify-end px-2 text-primary text-compact hover:underline"
-            >
-              {action.label}
-            </button>
-          )
-        ) : null}
-      </div>
+              {total}
+            </span>
+          ) : null}
+          {action ? (
+            action.href ? (
+              <Link
+                to={action.href}
+                className="-mr-2 inline-flex min-h-11 min-w-11 items-center justify-end px-2 text-primary text-compact hover:underline"
+              >
+                {action.label}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={action.onClick}
+                className="-mr-2 inline-flex min-h-11 min-w-11 items-center justify-end px-2 text-primary text-compact hover:underline"
+              >
+                {action.label}
+              </button>
+            )
+          ) : null}
+        </div>
+      ) : null}
       {subtitle ? (
         <p className="numeric px-2 pb-2.5 text-secondary text-ink-muted">{subtitle}</p>
       ) : null}
       {status ?? (
         <ul
-          aria-labelledby={id}
+          aria-label={title ? undefined : label}
+          aria-labelledby={title ? id : undefined}
           className={cn(
             'divide-y divide-divider overflow-hidden',
             flat ? '' : 'rounded-card bg-surface py-1',

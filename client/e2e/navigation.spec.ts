@@ -182,6 +182,23 @@ test('a 320 px os rótulos cabem sem truncar nem estourar a barra', async ({ pag
   }
 })
 
+test('configurações: índice sem navegação repetida, e no celular a subpágina volta para Configurações', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await installEmptyStub(page)
+  await page.goto('/settings')
+  await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Áreas das configurações' })).toHaveCount(0)
+
+  await page.goto('/settings/privacy')
+  await expect(page.getByRole('link', { name: 'Configurações', exact: true })).toHaveAttribute(
+    'href',
+    '/settings',
+  )
+  await expect(page.getByRole('navigation', { name: 'Áreas das configurações' })).toHaveCount(0)
+})
+
 test('fatura e cartão ficam sob Patrimônio, com as seções à mostra', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await installEmptyStub(page)

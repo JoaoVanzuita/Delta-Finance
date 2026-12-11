@@ -28,13 +28,9 @@ const linkClasses = (active: boolean) =>
       : 'border-transparent text-ink-muted hover:border-line-strong hover:text-ink',
   )
 
-/**
- * Navegação secundária das áreas de configuração. O índice `/settings` é a própria
- * lista de seções, então não repete a navegação.
- */
+/** Navegação secundária das áreas de configuração (desktop). */
 export function SettingsNav() {
   const location = useLocation()
-  if (location.pathname === '/settings') return null
   // Tags vive em `/categories#tags`: o NavLink só compara o caminho, então o hash desempata.
   const onTags = location.hash === '#tags'
   const matchesHash = (to: string) => to.endsWith('#tags') === onTags

@@ -120,7 +120,7 @@ export function SettingsPage() {
         </Alert>
       ) : null}
 
-      <ListSection title="Áreas">
+      <ListSection label="Seções de configurações">
         {ROWS.map((row) => (
           <ListRow
             key={row.key}
