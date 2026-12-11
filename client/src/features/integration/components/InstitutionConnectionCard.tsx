@@ -248,13 +248,6 @@ export function InstitutionConnectionCard({
               )}
             </p>
           ) : null}
-          {connection.quality.state === 'TEMPORARY_ERROR' ||
-          connection.quality.state === 'PARTIAL' ||
-          coverageState === 'ERROR' ? (
-            <p className="mt-1 text-secondary text-ink-muted">
-              Os últimos dados compartilhados conhecidos continuam disponíveis.
-            </p>
-          ) : null}
         </div>
       ) : null}
 
@@ -321,10 +314,6 @@ export function InstitutionConnectionCard({
           Remover
         </Button>
       </div>
-      <p className="mt-2 text-secondary text-ink-muted">
-        Consulta e importa o que a instituição já disponibilizou. Não solicita atualização imediata
-        à instituição.
-      </p>
 
       <div className="mt-3">
         <DisplayNameEditor
@@ -350,13 +339,8 @@ export function InstitutionConnectionCard({
             htmlFor={`new-item-${connection.id}`}
             className="block text-copy font-medium text-ink"
           >
-            Novo código da conexão
+            Código da conexão (Item ID)
           </label>
-          <p className="text-secondary text-ink-muted">
-            Use o código da nova autorização no Meu Pluggy — também chamado de Item ID. O servidor
-            valida antes de reconciliar o histórico existente; um código inválido mantém a
-            autorização anterior.
-          </p>
           <Input
             id={`new-item-${connection.id}`}
             value={newItemId}

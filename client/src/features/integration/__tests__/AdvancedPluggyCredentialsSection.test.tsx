@@ -52,6 +52,15 @@ describe('AdvancedPluggyCredentialsSection', () => {
     document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
   })
 
+  it('não repete a frase sobre a aplicação pessoal', () => {
+    renderWithProviders(
+      <AdvancedPluggyCredentialsSection integration={undefined} submitLabel="Salvar" />,
+    )
+    expect(
+      screen.queryByText(/Use a aplicação pessoal criada no Meu Pluggy/),
+    ).not.toBeInTheDocument()
+  })
+
   it('valida antes de salvar e limpa o segredo após sucesso', async () => {
     const onSaved = vi.fn()
     const fetchMock = vi.fn((url: string, init: RequestInit = {}) => {

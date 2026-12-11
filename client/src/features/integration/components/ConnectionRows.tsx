@@ -1,15 +1,22 @@
+import { useState } from 'react'
+
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Landmark } from 'lucide-react'
 
 import { Alert } from '@/components/ui/alert'
 import { ListRow, ListSection, SyncPill, type SyncStatus } from '@/components/ui/v2'
+import { Sheet } from '@/components/ui/v2/Sheet'
 import { connectionsApi, type Connection } from '@/lib/api/finance'
 import { ApiError } from '@/lib/api/problem'
-import { invalidateIntegrationViews } from '@/lib/invalidation'
+import { invalidateIntegrationViews, purgeRecurringViews } from '@/lib/invalidation'
 import { ago } from '@/lib/sync-status'
 
 import { connectionJourneyState } from '../journeyState'
 import { requiresUserAction } from '../syncLabels'
+import type { ConnectionIssueKind } from './ConnectionIssueAction'
+import { ConnectionQualityDrawer } from './ConnectionQualityDrawer'
+import { ConnectionRemovalDialog } from './ConnectionRemovalDialog'
+import { InstitutionConnectionCard } from './InstitutionConnectionCard'
 
 interface ConnectionReading {
   readonly status: SyncStatus
@@ -53,32 +60,111 @@ interface ConnectionRowsProps {
   readonly configured: boolean
 }
 
+function nameOf(connection: Connection | null | undefined): string {
+  return connection?.displayName ?? connection?.institutionName ?? 'Instituição não informada'
+}
+
 /**
- * Uma linha por instituição, com selo próprio. Tocar no selo enfileira a consulta
- * dessa conexão (`POST /connections/{id}/sync`), a mesma ação do cartão de Diagnóstico.
+ * Uma lista de conexões, com selo próprio por linha. Tocar na linha abre a folha da
+ * conexão, onde ficam consultar, atualizar autorização, renomear e remover.
  */
 export function ConnectionRows({ connections, configured }: ConnectionRowsProps) {
   const queryClient = useQueryClient()
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [removingId, setRemovingId] = useState<string | null>(null)
+  const [qualityId, setQualityId] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const opened = connections.find((connection) => connection.id === openId) ?? null
+  const removing = connections.find((connection) => connection.id === removingId) ?? null
+  const refresh = () => {
+    void invalidateIntegrationViews(queryClient)
+  }
+
   const sync = useMutation({
     mutationFn: (id: string) => connectionsApi.syncConnection(id),
-    onSettled: () => {
-      void invalidateIntegrationViews(queryClient)
+    onSuccess: () => {
+      setError(null)
+      setMessage('Consulta enfileirada. O resultado aparecerá no histórico.')
+      refresh()
+    },
+    onError: (caught) => {
+      setMessage(null)
+      setError(
+        caught instanceof ApiError ? caught.message : 'Não foi possível enfileirar a consulta.',
+      )
     },
   })
-  const failed = sync.isError
-    ? sync.error instanceof ApiError
-      ? sync.error.message
-      : 'Não foi possível enfileirar a consulta.'
-    : null
+
+  const update = useMutation({
+    mutationFn: (input: { id: string; itemId: string }) =>
+      connectionsApi.updateConnection(input.id, input.itemId),
+    onSuccess: () => {
+      setError(null)
+      setMessage('Autorização validada. O histórico foi reconciliado sem duplicar registros.')
+      refresh()
+    },
+    onError: (caught) => {
+      setMessage(null)
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : 'Não foi possível validar a nova autorização.',
+      )
+    },
+  })
+
+  const remove = useMutation({
+    mutationFn: (input: { id: string; deleteHistory: boolean }) =>
+      connectionsApi.removeConnection(input.id, input.deleteHistory),
+    onSuccess: (_result, input) => {
+      if (input.deleteHistory) purgeRecurringViews(queryClient)
+      setRemovingId(null)
+      setError(null)
+      setMessage(
+        input.deleteHistory
+          ? 'Conexão e dados importados removidos. Contas manuais, categorias e notas históricas foram preservadas.'
+          : 'Conexão desativada. O histórico importado foi preservado e saiu dos saldos correntes.',
+      )
+      refresh()
+    },
+    onError: (caught) => {
+      setMessage(null)
+      setError(caught instanceof ApiError ? caught.message : 'Não foi possível remover a conexão.')
+    },
+  })
+
+  const busy = sync.isPending || update.isPending || remove.isPending
+
+  function startSync(id: string) {
+    setError(null)
+    setMessage(null)
+    sync.mutate(id)
+  }
+
+  function handleIssueAction(connection: Connection, kind: ConnectionIssueKind) {
+    if (kind === 'check-coverage') {
+      setOpenId(null)
+      setQualityId(connection.id)
+    } else if (kind === 'check-data' || kind === 'wait') {
+      startSync(connection.id)
+    }
+  }
 
   return (
     <>
-      {failed ? (
-        <Alert variant="danger" role="alert">
-          {failed}
+      {message ? (
+        <Alert variant="success" role="status">
+          {message}
         </Alert>
       ) : null}
-      <ListSection title="Instituições" variant="section">
+      {error ? (
+        <Alert variant="danger" role="alert">
+          {error}
+        </Alert>
+      ) : null}
+      <ListSection title="Conexões" variant="section" id="conexoes">
         {connections.length === 0 ? (
           <li className="list-none px-4 py-4 text-copy text-ink-muted">
             Nenhuma instituição conectada.
@@ -92,18 +178,16 @@ export function ConnectionRows({ connections, configured }: ConnectionRowsProps)
                 key={connection.id}
                 icon={<Landmark />}
                 tone="blue"
-                title={
-                  connection.displayName ??
-                  connection.institutionName ??
-                  'Instituição não informada'
-                }
+                title={nameOf(connection)}
                 subtitle={connectionJourneyState(connection, configured).label}
+                chevron
+                ariaLabel={`Abrir ${nameOf(connection)}`}
+                onClick={() => setOpenId(connection.id)}
                 value={
                   <SyncPill
                     status={pending ? 'syncing' : reading.status}
                     label={reading.label}
                     description={reading.description}
-                    onRefresh={() => sync.mutate(connection.id)}
                   />
                 }
               />
@@ -111,6 +195,65 @@ export function ConnectionRows({ connections, configured }: ConnectionRowsProps)
           })
         )}
       </ListSection>
+
+      <Sheet
+        open={Boolean(opened)}
+        onClose={() => setOpenId(null)}
+        title={nameOf(opened)}
+        size="md"
+      >
+        {opened ? (
+          <InstitutionConnectionCard
+            connection={opened}
+            configured={configured}
+            busy={busy}
+            syncPending={sync.isPending && sync.variables === opened.id}
+            updatePending={update.isPending && update.variables?.id === opened.id}
+            onSync={() => startSync(opened.id)}
+            onOpenQuality={() => {
+              setOpenId(null)
+              setQualityId(opened.id)
+            }}
+            onUpdateAuthorization={async (itemId) => {
+              await update.mutateAsync({ id: opened.id, itemId })
+            }}
+            onRemove={() => {
+              setError(null)
+              setMessage(null)
+              setOpenId(null)
+              setRemovingId(opened.id)
+            }}
+            onRename={async (displayName) => {
+              const updated = await connectionsApi.renameConnection(opened.id, displayName)
+              refresh()
+              return updated
+            }}
+            onResetName={async () => {
+              const updated = await connectionsApi.resetConnectionName(opened.id)
+              refresh()
+              return updated
+            }}
+            onAction={(kind) => handleIssueAction(opened, kind)}
+          />
+        ) : null}
+      </Sheet>
+
+      <ConnectionQualityDrawer
+        open={Boolean(qualityId)}
+        connectionId={qualityId}
+        connectionName={nameOf(connections.find((connection) => connection.id === qualityId))}
+        onClose={() => setQualityId(null)}
+      />
+
+      <ConnectionRemovalDialog
+        open={Boolean(removing)}
+        connection={removing}
+        busy={remove.isPending}
+        onClose={() => setRemovingId(null)}
+        onConfirm={(deleteHistory) => {
+          if (removing) remove.mutate({ id: removing.id, deleteHistory })
+        }}
+      />
     </>
   )
 }

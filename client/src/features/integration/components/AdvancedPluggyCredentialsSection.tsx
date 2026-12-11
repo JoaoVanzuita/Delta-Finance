@@ -114,12 +114,7 @@ export function AdvancedPluggyCredentialsSection({
           Client ID configurado:{' '}
           <span className="font-medium text-ink">{integration.clientIdMasked}</span>
         </p>
-      ) : (
-        <p className="text-copy text-ink-muted">
-          Use a aplicação pessoal criada no Meu Pluggy. O Delta apenas lê os dados que você
-          autorizar e não executa pagamentos.
-        </p>
-      )}
+      ) : null}
 
       {message ? (
         <Alert variant="success" role="status">

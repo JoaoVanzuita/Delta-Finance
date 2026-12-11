@@ -118,6 +118,7 @@ export function ListSection({
       ) : null}
       {status ?? (
         <ul
+          aria-labelledby={id}
           className={cn(
             'divide-y divide-divider overflow-hidden',
             flat ? '' : 'rounded-card bg-surface py-1',

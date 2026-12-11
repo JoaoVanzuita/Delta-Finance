@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Connection } from '@/lib/api/finance'
-import { ConnectionsList } from '@/features/integration/components/ConnectionsList'
+import { ConnectionRows } from '@/features/integration/components/ConnectionRows'
 import { expectNoA11yViolations } from '@/test/axe'
 import { renderWithProviders } from '@/test/render'
 
@@ -102,6 +102,17 @@ function stubApi() {
   return mock
 }
 
+async function renderRows(connection: Connection = CONNECTION) {
+  const user = userEvent.setup()
+  const view = renderWithProviders(<ConnectionRows connections={[connection]} configured />)
+  await user.click(
+    screen.getByRole('button', {
+      name: `Abrir ${connection.displayName ?? connection.institutionName}`,
+    }),
+  )
+  return { user, ...view }
+}
+
 describe('remoção de conexão', () => {
   beforeEach(() => {
     document.cookie = 'XSRF-TOKEN=token-de-teste; path=/'
@@ -114,8 +125,7 @@ describe('remoção de conexão', () => {
 
   it('desativa a conexão preservando histórico e dados', async () => {
     const fetchMock = stubApi()
-    const user = userEvent.setup()
-    renderWithProviders(<ConnectionsList connections={[CONNECTION]} configured />)
+    const { user } = await renderRows()
 
     await user.click(screen.getByRole('button', { name: 'Remover' }))
     await user.click(screen.getByRole('button', { name: 'Desativar e manter dados' }))
@@ -131,8 +141,7 @@ describe('remoção de conexão', () => {
 
   it('exclui a conexão e apenas os dados importados por ela', async () => {
     const fetchMock = stubApi()
-    const user = userEvent.setup()
-    renderWithProviders(<ConnectionsList connections={[CONNECTION]} configured />)
+    const { user } = await renderRows()
 
     await user.click(screen.getByRole('button', { name: 'Remover' }))
     await user.click(
@@ -153,7 +162,7 @@ describe('remoção de conexão', () => {
 
   it('não oferece mais o seletor de saldos reservados na conexão', async () => {
     const fetchMock = stubApi()
-    renderWithProviders(<ConnectionsList connections={[CONNECTION]} configured />)
+    renderWithProviders(<ConnectionRows connections={[CONNECTION]} configured />)
 
     expect(screen.queryByLabelText('Saldos reservados')).not.toBeInTheDocument()
     expect(
@@ -163,8 +172,7 @@ describe('remoção de conexão', () => {
 
   it('renomeia e restaura o item preservando a instituição original', async () => {
     const fetchMock = stubApi()
-    const user = userEvent.setup()
-    renderWithProviders(<ConnectionsList connections={[CONNECTION]} configured />)
+    const { user } = await renderRows()
 
     expect(screen.getByText('Instituição no Pluggy: Banco Alfa')).toBeInTheDocument()
 
@@ -194,9 +202,9 @@ describe('remoção de conexão', () => {
     )
   })
 
-  it('mostra as três referências temporais e a cobertura sem prometer atualização bancária', () => {
+  it('mostra as três referências temporais e a cobertura sem prometer atualização bancária', async () => {
     stubApi()
-    renderWithProviders(<ConnectionsList connections={[CONNECTION]} configured />)
+    await renderRows()
 
     expect(screen.getByText('Instituição atualizou')).toBeInTheDocument()
     expect(screen.getByText('Delta consultou')).toBeInTheDocument()
@@ -205,17 +213,12 @@ describe('remoção de conexão', () => {
     expect(screen.getByText(/Dados compartilhados parciais/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Verificar dados disponíveis' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sincronizar agora' })).not.toBeInTheDocument()
-    expect(
-      screen.getByText(
-        /Consulta e importa o que a instituição já disponibilizou. Não solicita atualização imediata à instituição./,
-      ),
-    ).toBeInTheDocument()
+    expect(screen.queryByText(/Consulta e importa o que a instituição/)).not.toBeInTheDocument()
   })
 
   it('abre o detalhe de qualidade e cobertura por produto', async () => {
     stubApi()
-    const user = userEvent.setup()
-    renderWithProviders(<ConnectionsList connections={[CONNECTION]} configured />)
+    const { user } = await renderRows()
 
     await user.click(screen.getByRole('button', { name: 'Ver atualização e dados compartilhados' }))
 
@@ -228,7 +231,7 @@ describe('remoção de conexão', () => {
     expect(screen.getByText('Detalhes técnicos dos dados compartilhados')).toBeInTheDocument()
   })
 
-  it('não resume cobertura desconhecida como zero produto', () => {
+  it('não resume cobertura desconhecida como zero produto', async () => {
     stubApi()
     const unknown: Connection = {
       ...CONNECTION,
@@ -248,13 +251,13 @@ describe('remoção de conexão', () => {
         },
       },
     }
-    renderWithProviders(<ConnectionsList connections={[unknown]} configured />)
+    await renderRows(unknown)
 
     expect(screen.getByText(/Dados compartilhados não verificados/)).toBeInTheDocument()
     expect(screen.queryByText(/0 produto\(s\) conhecido/)).not.toBeInTheDocument()
   })
 
-  it('usa não informado quando coverageSummary está ausente', () => {
+  it('usa não informado quando coverageSummary está ausente', async () => {
     stubApi()
     const withoutSummary: Connection = {
       ...CONNECTION,
@@ -268,35 +271,23 @@ describe('remoção de conexão', () => {
         coverageSummary: undefined,
       },
     }
-    renderWithProviders(<ConnectionsList connections={[withoutSummary]} configured />)
+    await renderRows(withoutSummary)
 
     expect(screen.getByText(/Dados compartilhados não verificados/)).toBeInTheDocument()
     expect(screen.queryByText(/0 produto\(s\) conhecido/)).not.toBeInTheDocument()
   })
 
-  it('explica preservação de dados em erro ou cobertura parcial', () => {
+  it('lista as conexões em uma só lista e abre a folha ao tocar na linha', async () => {
     stubApi()
-    const partial: Connection = {
-      ...CONNECTION,
-      quality: {
-        ...CONNECTION.quality!,
-        state: 'PARTIAL',
-        reasonCode: 'COVERAGE_PARTIAL',
-        action: 'CHECK_AVAILABLE_DATA',
-        actionRequired: false,
-        coverageState: 'ERROR',
-      },
-    }
-    renderWithProviders(<ConnectionsList connections={[partial]} configured />)
+    await renderRows()
 
-    expect(
-      screen.getByText(/Os últimos dados compartilhados conhecidos continuam disponíveis/),
-    ).toBeInTheDocument()
+    expect(screen.getAllByRole('list', { name: /Conexões/ })).toHaveLength(1)
+    expect(screen.getByRole('dialog', { name: 'Banco principal' })).toBeInTheDocument()
   })
 
   it('não tem violações de acessibilidade na CTA e no resumo', async () => {
     stubApi()
-    renderWithProviders(<ConnectionsList connections={[CONNECTION]} configured />)
+    await renderRows()
     await expectNoA11yViolations()
   })
 })

@@ -65,7 +65,7 @@ describe('InstitutionConnectionCard', () => {
     renderCard({ onUpdateAuthorization })
 
     await user.click(screen.getByRole('button', { name: 'Atualizar autorização' }))
-    await user.type(screen.getByLabelText('Novo código da conexão'), 'novo-codigo')
+    await user.type(screen.getByLabelText('Código da conexão (Item ID)'), 'novo-codigo')
     await user.click(screen.getByRole('button', { name: 'Validar e reconciliar' }))
 
     expect(onUpdateAuthorization).toHaveBeenCalledWith('novo-codigo')
@@ -79,7 +79,7 @@ describe('InstitutionConnectionCard', () => {
     renderCard({ onUpdateAuthorization })
 
     await user.click(screen.getByRole('button', { name: 'Atualizar autorização' }))
-    await user.type(screen.getByLabelText('Novo código da conexão'), 'codigo-invalido')
+    await user.type(screen.getByLabelText('Código da conexão (Item ID)'), 'codigo-invalido')
     await user.click(screen.getByRole('button', { name: 'Validar e reconciliar' }))
 
     expect(await screen.findByText(/A autorização anterior foi mantida/)).toBeInTheDocument()
@@ -158,5 +158,19 @@ describe('InstitutionConnectionCard', () => {
   it('não tem violações de acessibilidade', async () => {
     const { container } = renderCard()
     await expectNoA11yViolations(container)
+  })
+
+  it('não repete frases explicativas sobre consulta, dados compartilhados e novo código', async () => {
+    const partial: Connection = {
+      ...CONNECTION,
+      quality: { ...CONNECTION.quality!, state: 'PARTIAL', coverageState: 'ERROR' },
+    }
+    const user = userEvent.setup()
+    renderCard({ connection: partial })
+    await user.click(screen.getByRole('button', { name: 'Atualizar autorização' }))
+
+    expect(screen.queryByText(/Consulta e importa o que a instituição/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/últimos dados compartilhados conhecidos/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/também chamado de Item ID/)).not.toBeInTheDocument()
   })
 })

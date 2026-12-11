@@ -110,15 +110,34 @@ describe('ConnectedInstitutionsPage', () => {
     stub([])
     renderPage()
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Instituições conectadas' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Conexões' })).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Conectar instituição' })).toHaveLength(1)
     expect(screen.getByText('Configuração Meu Pluggy')).toBeInTheDocument()
     expect(screen.getByText('Revisar credenciais')).toBeInTheDocument()
     // O formulário inline de Item ID foi absorvido pelo wizard.
     expect(screen.queryByLabelText(/itemId da conexão/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Instituições conectadas')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Adicionar conexão' })).not.toBeInTheDocument()
+  })
+
+  it('não traz as frases explicativas removidas e tem uma só lista de conexões', async () => {
+    const user = userEvent.setup()
+    stub([CONNECTION])
+    renderPage()
+
+    await user.click(await screen.findByText('Diagnóstico'))
+    const removed = [
+      /Autorize instituições no Meu Pluggy e acompanhe/,
+      /Datas, cobertura, histórico de execuções e credenciais/,
+      /Acesso avançado às credenciais da aplicação pessoal/,
+      /Consulta e importa o que a instituição já disponibilizou/,
+      /últimos dados compartilhados conhecidos continuam disponíveis/,
+      /também chamado de Item ID/,
+      /Use ‘Conectar instituição’|Use “Conectar instituição”/,
+      /Use a aplicação pessoal criada no Meu Pluggy/,
+    ]
+    for (const phrase of removed) expect(screen.queryByText(phrase)).not.toBeInTheDocument()
+    expect(screen.getAllByRole('list', { name: /Conexões/ })).toHaveLength(1)
   })
 
   it('mostra a cobertura técnica de investimentos dentro do Diagnóstico', async () => {
@@ -160,7 +179,6 @@ describe('ConnectedInstitutionsPage', () => {
     stub([CONNECTION])
     renderPage('/settings/integration')
 
-    // Linha da lista e cartão do Diagnóstico mostram o mesmo nome.
     expect((await screen.findAllByText('Banco Alfa')).length).toBeGreaterThan(0)
     expect(screen.getByText('Diagnóstico')).toBeInTheDocument()
     expect(screen.queryByText('Instituição conectada')).not.toBeInTheDocument()
@@ -169,7 +187,7 @@ describe('ConnectedInstitutionsPage', () => {
   it('não tem violações de acessibilidade', async () => {
     stub([CONNECTION])
     const { container } = renderPage('/settings/integration')
-    await screen.findByRole('heading', { level: 1, name: 'Instituições conectadas' })
+    await screen.findByRole('heading', { level: 1, name: 'Conexões' })
     await expectNoA11yViolations(container)
   })
 })

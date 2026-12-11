@@ -468,6 +468,10 @@ test.describe('jornada de instituições conectadas', () => {
     await page.goto('/settings/integration')
     await page.getByText('Diagnóstico', { exact: true }).click()
 
+    await page
+      .getByRole('button', { name: /^Abrir / })
+      .first()
+      .click()
     await page.getByRole('button', { name: 'Remover' }).first().click()
     await expect(page.getByRole('button', { name: 'Desativar e manter dados' })).toBeVisible()
     await expect(page.getByText(/metadados históricos/)).toBeVisible()
@@ -489,9 +493,7 @@ test.describe('jornada de instituições conectadas', () => {
 
     await page.goto('/settings/integration')
     await page.getByText('Diagnóstico', { exact: true }).click()
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Instituições conectadas' }),
-    ).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Conexões' })).toBeVisible()
     const central = await new AxeBuilder({ page: page as never })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze()
@@ -512,6 +514,10 @@ test.describe('jornada de instituições conectadas', () => {
       await page.goto('/settings/integration?connected=1')
       await page.getByText('Diagnóstico', { exact: true }).click()
       await expect(page.getByText(label).first()).toBeVisible()
+      await page
+        .getByRole('button', { name: /^Abrir / })
+        .first()
+        .click()
       await page.getByText('Detalhes da conexão').first().click()
       await expect(page.getByText('Instituição atualizou').first()).toBeVisible()
       await expect(page.getByText('Delta consultou').first()).toBeVisible()
@@ -524,6 +530,10 @@ test.describe('jornada de instituições conectadas', () => {
     await page.goto('/settings/integration')
     await page.getByText('Diagnóstico', { exact: true }).click()
 
+    await page
+      .getByRole('button', { name: /^Abrir / })
+      .first()
+      .click()
     await page.getByRole('button', { name: 'Renomear' }).click()
     await page.getByLabel('Nome de exibição').fill('Banco Principal')
     await page.getByRole('button', { name: 'Salvar', exact: true }).click()
@@ -531,7 +541,7 @@ test.describe('jornada de instituições conectadas', () => {
     await expect(page.getByText('Instituição no Pluggy: Banco Alfa').first()).toBeVisible()
 
     await page.getByRole('button', { name: 'Atualizar autorização' }).last().click()
-    await page.getByLabel('Novo código da conexão').fill('novo-codigo')
+    await page.getByLabel('Código da conexão (Item ID)').fill('novo-codigo')
     await page.getByRole('button', { name: 'Validar e reconciliar' }).click()
     await expect(page.getByText(/Autorização validada/)).toBeVisible()
     expect(state.connections).toHaveLength(1)
@@ -617,6 +627,10 @@ test.describe('jornada de instituições conectadas', () => {
     await page.getByText('Diagnóstico', { exact: true }).click()
 
     await expect(page.getByText('Conexão indisponível').first()).toBeVisible()
+    await page
+      .getByRole('button', { name: /^Abrir / })
+      .first()
+      .click()
     await page.getByRole('button', { name: 'Renomear' }).click()
     await page.getByLabel('Nome de exibição').fill('Banco Reativado')
     await page.getByRole('button', { name: 'Salvar', exact: true }).click()
@@ -625,7 +639,7 @@ test.describe('jornada de instituições conectadas', () => {
     await expect(page.getByText('Nome original restaurado.')).toBeVisible()
 
     await page.getByRole('button', { name: 'Atualizar autorização' }).last().click()
-    await page.getByLabel('Novo código da conexão').fill('codigo-reativacao')
+    await page.getByLabel('Código da conexão (Item ID)').fill('codigo-reativacao')
     await page.getByRole('button', { name: 'Validar e reconciliar' }).click()
     await expect(page.getByText(/Autorização validada/)).toBeVisible()
     await expect(page.getByText('Conexão pronta').first()).toBeVisible()
@@ -641,8 +655,12 @@ test.describe('jornada de instituições conectadas', () => {
 
     await page.getByRole('button', { name: 'Administrar conexões' }).click()
     await expect(page).toHaveURL(/settings\/integration/)
-    await expect(page.getByRole('heading', { name: 'Conexões' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Conexões' })).toBeVisible()
 
+    await page
+      .getByRole('button', { name: /^Abrir / })
+      .first()
+      .click()
     await page.getByRole('button', { name: 'Remover' }).first().click()
     await expect(page.getByRole('dialog', { name: 'Remover conexão' })).toBeVisible()
     const dialogA11y = await new AxeBuilder({ page: page as never })
@@ -724,7 +742,7 @@ test.describe('jornada de instituições conectadas', () => {
     )
     expect(fits).toBe(true)
     await expect(page.getByRole('link', { name: 'Conectar instituição' }).first()).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Conexões' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Remover' }).first()).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Conexões' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Abrir / }).first()).toBeVisible()
   })
 })

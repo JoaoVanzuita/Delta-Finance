@@ -421,7 +421,7 @@ test.describe('configuração da integração', () => {
     await page.goto('/settings/integration')
     await page.getByText('Diagnóstico', { exact: true }).click()
 
-    await expect(page.getByRole('heading', { name: 'Instituições conectadas' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Conexões' })).toBeVisible()
     await expect(page.getByText(/Connect Token/i)).toHaveCount(0)
 
     await saveCredentials(page)
@@ -479,11 +479,13 @@ test.describe('configuração da integração', () => {
     await connectViaWizard(page)
     await page.getByText('Diagnóstico', { exact: true }).click()
 
+    await page
+      .getByRole('button', { name: /^Abrir / })
+      .first()
+      .click()
     await page.getByRole('button', { name: 'Verificar dados disponíveis' }).first().click()
     await expect(
-      page.getByText(
-        'Consulta enfileirada. O resultado aparecerá no histórico; isso não atualiza a instituição de origem.',
-      ),
+      page.getByText('Consulta enfileirada. O resultado aparecerá no histórico.'),
     ).toBeVisible()
 
     await page.getByRole('button', { name: 'Remover', exact: true }).click()
@@ -498,6 +500,10 @@ test.describe('configuração da integração', () => {
     ).toBeVisible()
     expect(state.connections).toHaveLength(1)
 
+    await page
+      .getByRole('button', { name: /^Abrir / })
+      .first()
+      .click()
     await page.getByRole('button', { name: 'Remover', exact: true }).click()
     const secondDialog = page.getByRole('dialog', { name: 'Remover conexão' })
     await secondDialog

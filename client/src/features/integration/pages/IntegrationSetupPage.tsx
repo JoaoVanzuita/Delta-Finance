@@ -11,7 +11,7 @@ import { PageHeader, SectionHeader } from '@/components/ui/page-header'
 import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { queryKeys } from '@/lib/query-keys'
 
-import { connectionsApi, integrationsApi, investmentsApi, syncApi } from '@/lib/api/finance'
+import { connectionsApi, integrationsApi, investmentsApi } from '@/lib/api/finance'
 import { InvestmentCoverage } from '@/features/investments/components/InvestmentCoverage'
 import { AdvancedPluggyCredentialsSection } from '../components/AdvancedPluggyCredentialsSection'
 import { ConnectInstitutionLink } from '../components/ConnectInstitutionLink'
@@ -19,9 +19,7 @@ import { ConnectionCreatedBanner } from '../components/ConnectionCreatedBanner'
 import { ConnectionLimitNotice } from '../components/ConnectionLimitNotice'
 import { ConnectionResultSummary } from '../components/ConnectionResultSummary'
 import { ConnectionRows } from '../components/ConnectionRows'
-import { ConnectionsList } from '../components/ConnectionsList'
 import { SyncStatusPanel } from '../components/SyncStatusPanel'
-import { overallSyncState } from '../syncLabels'
 
 interface ConnectedLocationState {
   readonly connectionId?: string
@@ -63,11 +61,6 @@ export function IntegrationSetupPage({
         : false
     },
   })
-  const statusQuery = useQuery({
-    queryKey: queryKeys.syncStatus,
-    queryFn: syncApi.syncStatus,
-    enabled: Boolean(integrationQuery.data?.clientIdMasked),
-  })
 
   // Cobertura técnica de investimentos (saiu do Patrimônio na 033): só busca com o Diagnóstico aberto.
   const sourcesQuery = useQuery({
@@ -79,7 +72,6 @@ export function IntegrationSetupPage({
   const integration = integrationQuery.data
   const connections = connectionsQuery.data?.items ?? []
   const configured = Boolean(integration?.clientIdMasked)
-  const overall = overallSyncState(integration, connections, statusQuery.data?.overallQuality)
   const connectionLimit = integration?.connectionLimit
   const connectionCount = integration?.connectionCount ?? connections.length
   const showConnected = searchParams.get('connected') === '1' && !bannerDismissed
@@ -96,15 +88,7 @@ export function IntegrationSetupPage({
           <ConnectInstitutionLink from="settings" />
         </div>
       ) : (
-        <div className="space-y-1">
-          <PageHeader
-            title="Instituições conectadas"
-            actions={<ConnectInstitutionLink from="settings" />}
-          />
-          {overall.tone === 'attention' ? (
-            <p className="text-secondary text-ink-muted">{overall.label}</p>
-          ) : null}
-        </div>
+        <PageHeader title="Conexões" actions={<ConnectInstitutionLink from="settings" />} />
       )}
 
       {showConnected ? (
@@ -158,13 +142,9 @@ export function IntegrationSetupPage({
               variant="secondary"
               size="sm"
               onClick={() => {
-                setDiagnosticOpen(true)
-                // Espera o Diagnóstico abrir antes de rolar até a lista de conexões.
-                window.setTimeout(() => {
-                  document
-                    .getElementById('connections-heading')
-                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                }, 0)
+                document
+                  .getElementById('conexoes')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
               }}
             >
               Administrar conexões
@@ -182,12 +162,7 @@ export function IntegrationSetupPage({
           onToggle={(event) => setDiagnosticOpen(event.currentTarget.open)}
         >
           <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-4 marker:content-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">
-            <div>
-              <p className="text-section-title font-semibold text-ink">Diagnóstico</p>
-              <p className="text-secondary text-ink-muted">
-                Datas, cobertura, histórico de execuções e credenciais.
-              </p>
-            </div>
+            <p className="text-section-title font-semibold text-ink">Diagnóstico</p>
             <ChevronDown
               aria-hidden="true"
               className="size-4 text-ink-muted transition-transform group-open:rotate-180"
@@ -196,12 +171,6 @@ export function IntegrationSetupPage({
 
           <div className="space-y-6 border-t border-line p-5 pt-4">
             <SyncStatusPanel connections={connections} integrationConfigured={configured} />
-
-            <ConnectionsList
-              connections={connections}
-              configured={configured}
-              connectionLimit={connectionLimit}
-            />
 
             {sourcesQuery.data ? (
               <InvestmentCoverage
@@ -219,14 +188,9 @@ export function IntegrationSetupPage({
             ) : null}
 
             <section aria-labelledby="meu-pluggy-heading" className="space-y-4">
-              <div>
-                <h3 id="meu-pluggy-heading" className="text-section-title font-semibold text-ink">
-                  Configuração Meu Pluggy
-                </h3>
-                <p className="text-secondary text-ink-muted">
-                  Acesso avançado às credenciais da aplicação pessoal.
-                </p>
-              </div>
+              <h3 id="meu-pluggy-heading" className="text-section-title font-semibold text-ink">
+                Configuração Meu Pluggy
+              </h3>
               <dl className="grid gap-3 text-copy sm:grid-cols-2">
                 <div>
                   <dt className="text-secondary text-ink-muted">Client ID</dt>
