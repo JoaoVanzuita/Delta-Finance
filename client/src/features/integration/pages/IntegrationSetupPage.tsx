@@ -6,7 +6,6 @@ import { useLocation, useSearchParams } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { PageHeader, SectionHeader } from '@/components/ui/page-header'
 import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { queryKeys } from '@/lib/query-keys'
@@ -155,7 +154,7 @@ export function IntegrationSetupPage({
 
       <ConnectionRows connections={connections} configured={configured} />
 
-      <Card className="p-0">
+      <div className="rounded-card bg-surface">
         <details
           className="group"
           open={diagnosticOpen}
@@ -169,7 +168,7 @@ export function IntegrationSetupPage({
             />
           </summary>
 
-          <div className="space-y-6 border-t border-line p-5 pt-4">
+          <div className="space-y-6 border-t border-divider p-5 pt-4">
             <SyncStatusPanel connections={connections} integrationConfigured={configured} />
 
             {sourcesQuery.data ? (
@@ -219,7 +218,7 @@ export function IntegrationSetupPage({
             </section>
           </div>
         </details>
-      </Card>
+      </div>
     </PageFrame>
   )
 }

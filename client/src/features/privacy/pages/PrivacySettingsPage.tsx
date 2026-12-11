@@ -6,9 +6,7 @@ import { ShieldAlert, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Dialog } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -142,7 +140,7 @@ export function PrivacySettingsPage({
     <PageFrame width="narrow" className="space-y-6">
       {embedded ? null : <PageHeader title="Privacidade e dados" />}
 
-      <Card className="p-5 sm:p-6">
+      <section>
         <SectionHeader
           title="Exportar meus dados"
           description="ZIP com seus dados em JSON Lines e CSV."
@@ -178,9 +176,9 @@ export function PrivacySettingsPage({
             {exportError}
           </Alert>
         ) : null}
-      </Card>
+      </section>
 
-      <Card className="p-5 sm:p-6">
+      <section>
         <SectionHeader
           title="Desconectar integração"
           description="A desconexão remove as credenciais e interrompe novas sincronizações."
@@ -206,7 +204,9 @@ export function PrivacySettingsPage({
           <div className="mt-3 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-copy text-ink-muted">Estado atual:</span>
-              <Badge variant="neutral">{integrationLabel(integration)}</Badge>
+              <span className="text-copy font-medium text-ink">
+                {integrationLabel(integration)}
+              </span>
             </div>
 
             <label className="flex items-start gap-2 rounded-card border border-line bg-surface-muted p-3 text-copy text-ink">
@@ -245,9 +245,9 @@ export function PrivacySettingsPage({
             {disconnectError}
           </Alert>
         ) : null}
-      </Card>
+      </section>
 
-      <Card variant="danger" className="p-5 sm:p-6">
+      <section className="border-t border-divider pt-6">
         <div className="flex items-start gap-3">
           <span
             aria-hidden="true"
@@ -284,7 +284,7 @@ export function PrivacySettingsPage({
             </Button>
           </div>
         </div>
-      </Card>
+      </section>
 
       <Dialog
         open={confirmDisconnect}

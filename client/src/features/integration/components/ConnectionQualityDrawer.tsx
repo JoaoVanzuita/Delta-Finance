@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Dialog } from '@/components/ui/dialog'
 import { ApiError } from '@/lib/api/problem'
 import { plural } from '@/lib/format'
@@ -19,6 +18,7 @@ import {
   qualityActionLabels,
   qualityStateLabels,
   qualityVariant,
+  toneTextClass,
 } from '../syncLabels'
 
 interface ConnectionQualityDrawerProps {
@@ -65,14 +65,16 @@ export function ConnectionQualityDrawer({
       {detail ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={qualityVariant(detail.summary.state)}>
+            <span
+              className={`text-secondary font-semibold ${toneTextClass(qualityVariant(detail.summary.state))}`}
+            >
               {qualityStateLabels[detail.summary.state] ?? detail.summary.state}
-            </Badge>
+            </span>
             {detail.summary.coverageState ? (
-              <Badge variant="neutral">
+              <span className="text-secondary text-ink-muted">
                 {coverageStateLabels[detail.summary.coverageState ?? 'UNKNOWN'] ??
                   detail.summary.coverageState}
-              </Badge>
+              </span>
             ) : null}
             {detail.summary.action !== 'NONE' ? (
               <span className="text-copy text-ink-muted">

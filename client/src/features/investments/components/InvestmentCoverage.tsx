@@ -1,17 +1,16 @@
 import { Link } from 'react-router'
 
-import { Badge } from '@/components/ui/badge'
 import { formatDateTime } from '@/lib/format'
 
 import type { InvestmentSource } from '@/lib/api/finance'
 
 import { SCOPE_HINTS, SCOPE_LABELS } from '../labels'
 
-function scopeVariant(scope: InvestmentSource['scope']) {
-  if (scope === 'AVAILABLE') return 'income' as const
-  if (scope === 'NOT_SHARED' || scope === 'PENDING_AUTHORIZATION') return 'warning' as const
-  if (scope === 'ERROR') return 'expense' as const
-  return 'neutral' as const
+function scopeTone(scope: InvestmentSource['scope']): string {
+  if (scope === 'AVAILABLE') return 'text-income'
+  if (scope === 'NOT_SHARED' || scope === 'PENDING_AUTHORIZATION') return 'text-attention'
+  if (scope === 'ERROR') return 'text-danger'
+  return 'text-ink-muted'
 }
 
 /** Frescor da última sincronização bem-sucedida, sem prometer atualização em tempo real. */
@@ -48,7 +47,7 @@ export function InvestmentCoverage({
       </div>
 
       {sources.length === 0 ? (
-        <div className="rounded-card border border-warning/40 bg-warning-soft p-4">
+        <div className="rounded-card bg-surface p-4">
           <p className="text-copy font-semibold text-ink">
             Dados compartilhados de investimentos não informados
           </p>
@@ -63,7 +62,7 @@ export function InvestmentCoverage({
           </Link>
         </div>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className="divide-y divide-divider rounded-card bg-surface">
           {sources.map((source, index) => {
             const hint = SCOPE_HINTS[source.scope]
             const showCounts =
@@ -71,18 +70,15 @@ export function InvestmentCoverage({
             const connectionName =
               connectionNames?.get(source.connectionId) ?? `Conexão ${index + 1}`
             return (
-              <li
-                key={source.connectionId}
-                className="rounded-card border border-line bg-surface p-4"
-              >
+              <li key={source.connectionId} className="p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="text-copy font-semibold text-ink">{connectionName}</p>
                     {hint ? <p className="mt-1 text-secondary text-ink-muted">{hint}</p> : null}
                   </div>
-                  <Badge variant={scopeVariant(source.scope)}>
+                  <span className={`text-secondary font-semibold ${scopeTone(source.scope)}`}>
                     {SCOPE_LABELS[source.scope] ?? 'Dados compartilhados desconhecidos'}
-                  </Badge>
+                  </span>
                 </div>
                 {showCounts ? (
                   <dl className="mt-3 grid grid-cols-2 gap-2 text-secondary sm:grid-cols-4">

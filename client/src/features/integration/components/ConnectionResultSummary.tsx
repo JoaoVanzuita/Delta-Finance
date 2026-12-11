@@ -1,8 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
-import { Card } from '@/components/ui/card'
 import { queryKeys } from '@/lib/query-keys'
 
 import { connectionsApi, type Connection, type ConnectionProductQuality } from '@/lib/api/finance'
@@ -12,6 +10,7 @@ import {
   formatDateTime,
   importStatusLabels,
   qualityVariant,
+  toneTextClass,
 } from '../syncLabels'
 import { ConnectionIssueAction, type ConnectionIssueKind } from './ConnectionIssueAction'
 
@@ -74,7 +73,7 @@ export function ConnectionResultSummary({
   const importStatus = summary?.lastImportCompletedStatus
 
   return (
-    <Card className="p-5 sm:p-6" aria-labelledby="connection-result-heading">
+    <section aria-labelledby="connection-result-heading">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="overline text-ink-muted">Resultado da conexão</p>
@@ -91,10 +90,14 @@ export function ConnectionResultSummary({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={qualityVariant(summary?.state)}>{state.label}</Badge>
-          <Badge variant="neutral">
+          <span
+            className={`text-secondary font-semibold ${toneTextClass(qualityVariant(summary?.state))}`}
+          >
+            {state.label}
+          </span>
+          <span className="text-secondary text-ink-muted">
             {coverageStateLabels[coverageState] ?? 'Dados compartilhados não verificados'}
-          </Badge>
+          </span>
         </div>
       </div>
 
@@ -143,7 +146,7 @@ export function ConnectionResultSummary({
         </div>
       </dl>
 
-      <p className="mt-4 rounded-control border border-line bg-surface-muted p-3 text-secondary text-ink-muted">
+      <p className="mt-4 border-y border-divider py-3 text-secondary text-ink-muted">
         {coverageState === 'COMPLETE'
           ? 'Dados compartilhados completos para os produtos verificados. Dados compartilhados não são garantia de atualização bancária.'
           : 'Dados compartilhados parciais ou desconhecidos não significam ausência de dados. Consulte os dados por produto antes de concluir que um produto não existe.'}
@@ -158,6 +161,6 @@ export function ConnectionResultSummary({
           />
         </div>
       ) : null}
-    </Card>
+    </section>
   )
 }

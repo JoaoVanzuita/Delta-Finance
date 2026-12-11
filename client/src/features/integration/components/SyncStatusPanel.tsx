@@ -4,9 +4,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { CircleAlert, Clock3, History, RefreshCw, ShieldCheck } from 'lucide-react'
 
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Sheet } from '@/components/ui/v2/Sheet'
 import { SectionHeader } from '@/components/ui/page-header'
 import { ApiError } from '@/lib/api/problem'
@@ -24,6 +22,7 @@ import {
   requiresUserAction,
   syncRunStatusLabels,
   syncRunTone,
+  toneTextClass,
 } from '../syncLabels'
 
 interface SyncStatusPanelProps {
@@ -89,7 +88,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
 
   return (
     <section aria-labelledby="sync-heading" className="space-y-4">
-      <Card className="p-5 sm:p-6">
+      <section className="space-y-4">
         <SectionHeader
           title="Última importação"
           actions={
@@ -127,7 +126,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
 
         {statusQuery.isSuccess ? (
           <>
-            <div className="mt-4 flex flex-wrap items-start justify-between gap-3 rounded-card border border-line bg-surface-muted p-4">
+            <div className="mt-4 flex flex-wrap items-start justify-between gap-3 border-y border-divider py-4">
               <div className="flex items-start gap-3">
                 <span
                   aria-hidden="true"
@@ -140,15 +139,19 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
                   <p className="mt-0.5 max-w-2xl text-copy text-ink-muted">{overall.detail}</p>
                 </div>
               </div>
-              <Badge variant={toneVariant(overall.tone)}>{overall.label}</Badge>
+              <span
+                className={`text-secondary font-semibold ${toneTextClass(toneVariant(overall.tone))}`}
+              >
+                {overall.label}
+              </span>
             </div>
 
             <dl className="mt-4 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-card border border-line bg-surface p-3">
+              <div>
                 <dt className="text-secondary font-medium text-ink-muted">Conexões cadastradas</dt>
                 <dd className="numeric mt-1 text-copy text-ink">{statusConnections.length}</dd>
               </div>
-              <div className="rounded-card border border-line bg-surface p-3">
+              <div>
                 <dt className="text-secondary font-medium text-ink-muted">
                   Última atualização local
                 </dt>
@@ -158,7 +161,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
                   )}
                 </dd>
               </div>
-              <div className="rounded-card border border-line bg-surface p-3">
+              <div>
                 <dt className="text-secondary font-medium text-ink-muted">Consultas na fila</dt>
                 <dd className="numeric mt-1 text-copy text-ink">{pendingJobs}</dd>
               </div>
@@ -235,9 +238,9 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
             </details>
           </Alert>
         ) : null}
-      </Card>
+      </section>
 
-      <Card className="p-5 sm:p-6">
+      <section className="space-y-4">
         <SectionHeader
           title="Histórico de sincronizações"
           actions={
@@ -269,7 +272,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
         ) : null}
 
         {runsQuery.isSuccess && runs.length === 0 ? (
-          <div className="mt-3 flex items-start gap-3 rounded-card border border-dashed border-line-strong bg-surface-muted p-4">
+          <div className="mt-3 flex items-start gap-3 border-y border-divider py-4">
             <Clock3 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ink-muted" />
             <div>
               <p className="text-copy font-medium text-ink">Nenhuma sincronização registrada</p>
@@ -281,14 +284,16 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
         ) : null}
 
         {recentRuns.length > 0 ? (
-          <ol className="mt-3 divide-y divide-line rounded-card border border-line">
+          <ol className="mt-3 divide-y divide-divider">
             {recentRuns.map((run) => (
               <li key={run.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-start">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={toneVariant(syncRunTone(run.status))}>
+                    <span
+                      className={`text-secondary font-semibold ${toneTextClass(toneVariant(syncRunTone(run.status)))}`}
+                    >
                       {syncRunStatusLabels[run.status] ?? run.status}
-                    </Badge>
+                    </span>
                     <span className="text-copy text-ink">{formatDateTime(run.startedAt)}</span>
                   </div>
                   <p className="mt-1 text-secondary text-ink-muted">{runSummary(run)}</p>
@@ -314,7 +319,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
             ))}
           </ol>
         ) : null}
-      </Card>
+      </section>
 
       <Sheet
         open={historyOpen}
@@ -328,11 +333,13 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
         ) : (
           <ol className="space-y-3">
             {runs.map((run) => (
-              <li key={run.id} className="rounded-card border border-line bg-surface p-4">
+              <li key={run.id} className="py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Badge variant={toneVariant(syncRunTone(run.status))}>
+                  <span
+                    className={`text-secondary font-semibold ${toneTextClass(toneVariant(syncRunTone(run.status)))}`}
+                  >
                     {syncRunStatusLabels[run.status] ?? run.status}
-                  </Badge>
+                  </span>
                   <span className="text-secondary text-ink-muted">
                     {formatDateTime(run.startedAt)}
                   </span>

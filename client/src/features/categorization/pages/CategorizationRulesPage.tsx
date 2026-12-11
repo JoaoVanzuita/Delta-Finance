@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Play, Plus, Trash2 } from 'lucide-react'
 
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
 import { PageFrame } from '@/components/ui/v2/PageFrame'
@@ -127,14 +126,9 @@ export function CategorizationRulesPage({
         <ul className="divide-y divide-line rounded-card border border-line bg-surface">
           {rules.map((rule) => (
             <li key={rule.id} className="space-y-2 p-4">
-              <div className="flex items-start justify-between gap-3">
-                <p className="min-w-0 break-words font-medium text-ink">{rule.name}</p>
-                <Badge variant={rule.active ? 'income' : 'neutral'} className="shrink-0">
-                  {rule.active ? 'Ativa' : 'Inativa'}
-                </Badge>
-              </div>
+              <p className="min-w-0 break-words font-medium text-ink">{rule.name}</p>
               <p className="text-secondary text-ink-muted">
-                {rule.categoryName ?? 'Categoria'} ·{' '}
+                {rule.active ? 'Ativa' : 'Inativa'} · {rule.categoryName ?? 'Categoria'} ·{' '}
                 {criterionLabel(rule.matcherKind, rule.matcherValue)} · prioridade {rule.priority}
               </p>
               <div className="-ml-3 flex flex-wrap gap-x-1">

@@ -4,9 +4,10 @@ import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { PageHeader } from '@/components/ui/page-header'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { ApiError } from '@/lib/api/problem'
 
 import { FormErrorSummary, type FormIssue } from '../components/FormErrorSummary'
@@ -87,71 +88,67 @@ export function RegisterPage() {
   const busy = isSubmitting || registerMutation.isPending
 
   return (
-    <div className="mx-auto w-full max-w-[var(--form-max)]">
-      <header className="mb-6 space-y-2">
-        <h1 className="text-page-title font-bold tracking-tight text-ink">Criar conta</h1>
-      </header>
+    <PageFrame width="narrow">
+      <PageHeader title="Criar conta" />
 
-      <Card className="p-5 sm:p-6">
-        <form noValidate onSubmit={onSubmit} className="space-y-5">
-          <FormErrorSummary
-            id="register-errors"
-            issues={issues}
-            summaryRef={summaryRef}
-            title="Revise os dados do cadastro"
-          />
+      <form noValidate onSubmit={onSubmit} className="mt-6 space-y-5">
+        <FormErrorSummary
+          id="register-errors"
+          issues={issues}
+          summaryRef={summaryRef}
+          title="Revise os dados do cadastro"
+        />
 
-          <Field
+        <Field
+          id="register-username"
+          label="Nome de usuário"
+          hint="Entre 3 e 40 caracteres. Pode ser um apelido."
+          error={errors.username?.message}
+        >
+          <Input
             id="register-username"
-            label="Nome de usuário"
-            hint="Entre 3 e 40 caracteres. Pode ser um apelido."
-            error={errors.username?.message}
-          >
-            <Input
-              id="register-username"
-              type="text"
-              autoComplete="username"
-              aria-invalid={Boolean(errors.username)}
-              aria-describedby={
-                errors.username
-                  ? 'register-username-hint register-username-error'
-                  : 'register-username-hint'
-              }
-              {...register('username')}
-            />
-          </Field>
+            type="text"
+            autoComplete="username"
+            aria-invalid={Boolean(errors.username)}
+            aria-describedby={
+              errors.username
+                ? 'register-username-hint register-username-error'
+                : 'register-username-hint'
+            }
+            {...register('username')}
+          />
+        </Field>
 
-          <Field
+        <Field
+          id="register-password"
+          label="Senha"
+          hint="Pelo menos 12 caracteres. Frases-senha são bem-vindas."
+          error={errors.password?.message}
+        >
+          <Input
             id="register-password"
-            label="Senha"
-            hint="Pelo menos 12 caracteres. Frases-senha são bem-vindas."
-            error={errors.password?.message}
-          >
-            <Input
-              id="register-password"
-              type="password"
-              autoComplete="new-password"
-              aria-invalid={Boolean(errors.password)}
-              aria-describedby={
-                errors.password
-                  ? 'register-password-hint register-password-error'
-                  : 'register-password-hint'
-              }
-              {...register('password')}
-            />
-          </Field>
+            type="password"
+            autoComplete="new-password"
+            aria-invalid={Boolean(errors.password)}
+            aria-describedby={
+              errors.password
+                ? 'register-password-hint register-password-error'
+                : 'register-password-hint'
+            }
+            {...register('password')}
+          />
+        </Field>
 
-          <Button
-            type="submit"
-            fullWidth
-            loading={busy}
-            loadingLabel="Criando conta…"
-            disabled={busy}
-          >
-            Criar conta
-          </Button>
-        </form>
-      </Card>
+        <Button
+          type="submit"
+          fullWidth
+          loading={busy}
+          loadingLabel="Criando conta…"
+          disabled={busy}
+        >
+          Criar conta
+        </Button>
+      </form>
 
       <p className="mt-4 text-copy text-ink-muted">
         Já tem conta?{' '}
@@ -163,6 +160,6 @@ export function RegisterPage() {
           Entrar
         </Link>
       </p>
-    </div>
+    </PageFrame>
   )
 }

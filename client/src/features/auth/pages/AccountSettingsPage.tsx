@@ -6,7 +6,6 @@ import { useNavigate } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { PageHeader, SectionHeader } from '@/components/ui/page-header'
@@ -103,7 +102,7 @@ export function AccountSettingsPage({
     <PageFrame width="narrow" className="space-y-6">
       {embedded ? null : <PageHeader title="Configurações da conta" />}
 
-      <Card className="p-5 sm:p-6">
+      <section className="space-y-4">
         <SectionHeader
           title="Identidade"
           actions={
@@ -115,15 +114,15 @@ export function AccountSettingsPage({
             </span>
           }
         />
-        <dl className="mt-4 grid gap-3 text-copy sm:grid-cols-[180px_1fr]">
+        <dl className="grid gap-3 text-copy sm:grid-cols-[180px_1fr]">
           <dt className="text-ink-muted">Nome de usuário</dt>
           <dd className="font-medium text-ink">{user?.username ?? '—'}</dd>
           <dt className="text-ink-muted">Conta criada em</dt>
           <dd className="text-ink">{formatDate(user?.createdAt)}</dd>
         </dl>
-      </Card>
+      </section>
 
-      <Card className="p-5 sm:p-6">
+      <section className="space-y-4">
         <SectionHeader
           title="Alterar senha"
           description="A nova senha deve ter 12 a 128 caracteres; as outras sessões serão encerradas."
@@ -138,12 +137,12 @@ export function AccountSettingsPage({
         />
 
         {status ? (
-          <Alert variant="success" className="mt-4" role="status">
+          <Alert variant="success" role="status">
             {status}
           </Alert>
         ) : null}
 
-        <form noValidate onSubmit={onSubmit} className="mt-4 max-w-xl space-y-4">
+        <form noValidate onSubmit={onSubmit} className="max-w-xl space-y-4">
           <FormErrorSummary
             id="password-errors"
             issues={issues}
@@ -205,9 +204,9 @@ export function AccountSettingsPage({
             Salvar nova senha
           </Button>
         </form>
-      </Card>
+      </section>
 
-      <Card className="p-5 sm:p-6">
+      <section className="space-y-4">
         <SectionHeader
           title="Sessão"
           description="Encerra a sessão neste navegador."
@@ -222,7 +221,6 @@ export function AccountSettingsPage({
         />
         <Button
           variant="secondary"
-          className="mt-4"
           loading={logout.isPending}
           loadingLabel="Saindo…"
           onClick={() =>
@@ -233,7 +231,7 @@ export function AccountSettingsPage({
         >
           Sair
         </Button>
-      </Card>
+      </section>
     </PageFrame>
   )
 }

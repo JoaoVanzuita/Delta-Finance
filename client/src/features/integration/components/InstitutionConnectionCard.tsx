@@ -4,9 +4,7 @@ import { RefreshCw, Settings2, Trash2 } from 'lucide-react'
 
 import { DisplayNameEditor } from '@/components/DisplayNameEditor'
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/cn'
 
@@ -22,6 +20,7 @@ import {
   qualityActionLabels,
   qualityStateLabels,
   qualityVariant,
+  toneTextClass,
   requiresUserAction,
   syncRunStatusLabels,
 } from '../syncLabels'
@@ -94,7 +93,7 @@ export function InstitutionConnectionCard({
   }
 
   return (
-    <Card className="flex h-full flex-col p-5">
+    <article className="flex h-full flex-col rounded-card bg-surface p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-body font-semibold text-ink">
@@ -107,29 +106,31 @@ export function InstitutionConnectionCard({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-1">
-          <Badge
-            variant={
+          <span
+            className={`text-secondary font-semibold ${toneTextClass(
               state.tone === 'attention'
                 ? 'warning'
                 : state.tone === 'positive'
                   ? 'income'
-                  : 'neutral'
-            }
+                  : 'neutral',
+            )}`}
           >
             {state.label}
-          </Badge>
+          </span>
           {unavailable ? (
-            <Badge variant="warning">
+            <span className="text-secondary font-semibold text-attention">
               {connectionStatusLabels.ITEM_UNAVAILABLE ?? 'Conexão indisponível'}
-            </Badge>
+            </span>
           ) : connection.quality ? (
-            <Badge variant={qualityVariant(connection.quality.state)}>
+            <span
+              className={`text-secondary font-semibold ${toneTextClass(qualityVariant(connection.quality.state))}`}
+            >
               {qualityStateLabels[connection.quality.state] ?? connection.status}
-            </Badge>
+            </span>
           ) : (
-            <Badge variant="neutral">
+            <span className="text-secondary text-ink-muted">
               {connectionStatusLabels[connection.status] ?? connection.status}
-            </Badge>
+            </span>
           )}
         </div>
       </div>
@@ -363,6 +364,6 @@ export function InstitutionConnectionCard({
           </Button>
         </form>
       ) : null}
-    </Card>
+    </article>
   )
 }

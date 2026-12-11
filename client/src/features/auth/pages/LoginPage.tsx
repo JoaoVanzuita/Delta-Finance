@@ -5,9 +5,10 @@ import { Link, useLocation, useNavigate } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { PageHeader } from '@/components/ui/page-header'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { ApiError } from '@/lib/api/problem'
 import { plural } from '@/lib/format'
 
@@ -87,10 +88,8 @@ export function LoginPage() {
   const busy = isSubmitting || loginMutation.isPending
 
   return (
-    <div className="mx-auto w-full max-w-[var(--form-max)]">
-      <header className="mb-6 space-y-2">
-        <h1 className="text-page-title font-bold tracking-tight text-ink">Entrar</h1>
-      </header>
+    <PageFrame width="narrow">
+      <PageHeader title="Entrar" />
 
       {state?.registered ? (
         <Alert variant="success" className="mb-4">
@@ -98,42 +97,40 @@ export function LoginPage() {
         </Alert>
       ) : null}
 
-      <Card className="p-5 sm:p-6">
-        <form noValidate onSubmit={onSubmit} className="space-y-5">
-          <FormErrorSummary
-            id="login-errors"
-            issues={issues}
-            summaryRef={summaryRef}
-            title="Não foi possível entrar"
+      <form noValidate onSubmit={onSubmit} className="mt-6 space-y-5">
+        <FormErrorSummary
+          id="login-errors"
+          issues={issues}
+          summaryRef={summaryRef}
+          title="Não foi possível entrar"
+        />
+
+        <Field id="login-username" label="Nome de usuário" error={errors.username?.message}>
+          <Input
+            id="login-username"
+            type="text"
+            autoComplete="username"
+            aria-invalid={Boolean(errors.username)}
+            aria-describedby={errors.username ? 'login-username-error' : undefined}
+            {...register('username')}
           />
+        </Field>
 
-          <Field id="login-username" label="Nome de usuário" error={errors.username?.message}>
-            <Input
-              id="login-username"
-              type="text"
-              autoComplete="username"
-              aria-invalid={Boolean(errors.username)}
-              aria-describedby={errors.username ? 'login-username-error' : undefined}
-              {...register('username')}
-            />
-          </Field>
+        <Field id="login-password" label="Senha" error={errors.password?.message}>
+          <Input
+            id="login-password"
+            type="password"
+            autoComplete="current-password"
+            aria-invalid={Boolean(errors.password)}
+            aria-describedby={errors.password ? 'login-password-error' : undefined}
+            {...register('password')}
+          />
+        </Field>
 
-          <Field id="login-password" label="Senha" error={errors.password?.message}>
-            <Input
-              id="login-password"
-              type="password"
-              autoComplete="current-password"
-              aria-invalid={Boolean(errors.password)}
-              aria-describedby={errors.password ? 'login-password-error' : undefined}
-              {...register('password')}
-            />
-          </Field>
-
-          <Button type="submit" fullWidth loading={busy} loadingLabel="Entrando…" disabled={busy}>
-            Entrar
-          </Button>
-        </form>
-      </Card>
+        <Button type="submit" fullWidth loading={busy} loadingLabel="Entrando…" disabled={busy}>
+          Entrar
+        </Button>
+      </form>
 
       <p className="mt-4 text-copy text-ink-muted">
         Ainda não tem conta?{' '}
@@ -145,7 +142,7 @@ export function LoginPage() {
           Criar conta
         </Link>
       </p>
-    </div>
+    </PageFrame>
   )
 }
 

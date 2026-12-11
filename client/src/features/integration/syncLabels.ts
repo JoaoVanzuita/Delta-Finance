@@ -95,6 +95,15 @@ export function qualityVariant(state: string | null | undefined): 'income' | 'wa
   return tone === 'positive' ? 'income' : tone === 'attention' ? 'warning' : 'neutral'
 }
 
+/** Cor do texto de estado (substitui o selo): papéis `income`, `attention` e neutro. */
+export function toneTextClass(variant: 'income' | 'warning' | 'neutral'): string {
+  return variant === 'income'
+    ? 'text-income'
+    : variant === 'warning'
+      ? 'text-attention'
+      : 'text-ink-muted'
+}
+
 export const syncRunStatusLabels: Record<SyncRun['status'], string> = {
   SUCCESS: 'Concluída',
   EMPTY: 'Sem novidades',
