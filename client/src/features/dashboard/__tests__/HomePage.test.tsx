@@ -176,9 +176,16 @@ describe('Início v2', () => {
     stubApi()
     renderWithProviders(<HomePage />, { route: '/dashboard?month=2026-12' })
 
-    expect(await screen.findByRole('img', { name: /Gastos por categoria/ })).toBeInTheDocument()
+    const bar = await screen.findByRole('img', { name: /Gastos por categoria/ })
+    // 5 linhas + "Outros" (a sexta categoria); sem legenda duplicada.
+    expect(bar.querySelectorAll('[data-segment]')).toHaveLength(6)
+    expect(bar.querySelector('[data-segment="others"]')).not.toBeNull()
+    expect(bar.parentElement!.querySelector('dl')).toBeNull()
     const row = screen.getByRole('link', { name: /Moradia/ })
     expect(row).toHaveTextContent('42 % dos gastos')
+    const icon = row.querySelector('svg')!
+    expect(icon.getAttribute('style')).toContain('--df-category')
+    expect(icon.parentElement!.className).toContain('[&>svg]:size-4')
   })
 
   it('"Ainda pode gastar" só aparece com menos de 20 % do limite', async () => {

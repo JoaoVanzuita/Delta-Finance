@@ -103,6 +103,27 @@ export function HomeCategories({
   const sorted = [...categories].sort((a, b) => Number(b.amount) - Number(a.amount))
   const top = sorted.slice(0, TOP_CATEGORIES)
   const total = sorted.reduce((sum, category) => sum + Math.max(0, Number(category.amount)), 0)
+  const rest = sorted
+    .slice(TOP_CATEGORIES)
+    .reduce((sum, c) => sum + Math.max(0, Number(c.amount)), 0)
+  const compositionParts = [
+    ...top.map((category) => ({
+      key: category.categoryId,
+      label: nameOf(category),
+      value: category.amount,
+      color: categoryVisual({ id: category.categoryId, name: nameOf(category) }).colorVar,
+    })),
+    ...(rest > 0
+      ? [
+          {
+            key: 'others',
+            label: 'Outros',
+            value: rest.toFixed(2),
+            color: 'var(--df-category-neutral)',
+          },
+        ]
+      : []),
+  ]
   const percentOf = (amount: string) =>
     total > 0 ? Math.round((Math.max(0, Number(amount)) / total) * 100) : 0
   const UNCATEGORIZED = '00000000-0000-0000-0000-000000000000'
@@ -117,16 +138,7 @@ export function HomeCategories({
       ) : (
         <>
           <li className="list-none px-4 pb-1 pt-4">
-            <CompositionBar
-              label="Gastos por categoria"
-              max={TOP_CATEGORIES}
-              parts={sorted.map((category) => ({
-                key: category.categoryId,
-                label: nameOf(category),
-                value: category.amount,
-                color: categoryVisual({ id: category.categoryId, name: nameOf(category) }).colorVar,
-              }))}
-            />
+            <CompositionBar label="Gastos por categoria" legend={false} parts={compositionParts} />
           </li>
           {top.map((category) => {
             const visual = categoryVisual({ id: category.categoryId, name: nameOf(category) })
@@ -143,11 +155,7 @@ export function HomeCategories({
                       : category.categoryId,
                   uncategorized,
                 })}
-                icon={
-                  <span style={{ color: visual.colorVar }}>
-                    <Icon />
-                  </span>
-                }
+                icon={<Icon style={{ color: visual.colorVar }} />}
                 title={nameOf(category)}
                 value={<Money value={category.amount} bare />}
                 subtitle={`${percentOf(category.amount)} % dos gastos`}
