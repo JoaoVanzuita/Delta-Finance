@@ -112,9 +112,11 @@ describe('BudgetLimitEditor', () => {
     ).toBeInTheDocument()
     expect(onReloadTarget).toHaveBeenCalledWith({ scope: 'GENERAL' })
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Remover limite' })).toBeDisabled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Revisar limite' }))
     expect(input).toHaveValue('500,00')
+    expect(screen.getByRole('button', { name: 'Remover limite' })).toBeEnabled()
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
 
     await waitFor(() => expect(put).toHaveBeenCalledTimes(2))

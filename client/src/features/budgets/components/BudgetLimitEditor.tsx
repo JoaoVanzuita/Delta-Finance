@@ -364,7 +364,7 @@ export function BudgetLimitEditor({
               type="button"
               variant="link"
               className="mr-auto px-0"
-              disabled={pending}
+              disabled={pending || Boolean(error?.conflict)}
               onClick={() => void save(true)}
             >
               Remover limite
