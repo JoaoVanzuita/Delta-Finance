@@ -44,7 +44,7 @@ testes automatizados e o `verify`.
 
 - [ ] Todo número tem rótulo visível (micro-rótulo, 11 a 13 px); ícone não substitui rótulo.
 - [ ] Cada linha tem um alvo: tocar na linha faz uma coisa; a segunda ação fica dentro do que abriu.
-- [ ] Overlay é só o `Sheet` (folha no celular, painel de até `85dvh` no desktop); lista longa é seção de página.
+- [ ] Overlay é o `Sheet` (`Dialog` é só um wrapper dele; folha no celular, painel de até `85dvh` no desktop); lista longa é seção de página.
 - [ ] "Adicionar" é a linha de rodapé do `ListSection` (`+` e rótulo); "editar" é a própria linha ou o botão "Editar".
 - [ ] Texto explicativo só existe quando muda uma decisão; erro e estado vazio dizem o fato em uma linha.
 - [ ] Cor tem papel: verde é entrada, vermelho é estouro ou atraso, âmbar é "precisa de você"; a cor de categoria só identifica partes de um todo.

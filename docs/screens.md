@@ -65,7 +65,7 @@
 - **Propósito:** página de apresentação; título/tagline, links "Entrar"
   (`/login`) e "Criar conta" (`/register`), seção "Módulos disponíveis" e link
   "Abrir dashboard" (`/dashboard`). Estática, sem dados.
-- **Componentes:** `Link`, ícone `Check` (lucide-react) e `Card` (v1, ainda em uso).
+- **Componentes:** `Link`, ícone `Check` (lucide-react).
 - **Funcionalidades:** nenhuma diretamente; porta de entrada.
 
 ### Login (`/login`)
@@ -574,8 +574,8 @@ subrotas. A navegação global não inclui Configurações.
   (R$ de `/investments/returns`, % no mês e valor investido); pergunta do perímetro
   só quando há mais de uma candidata (R20); **posições por classe** em lista
   (`ListSection` por classe com as posições ativas; sem donut); linha de
-  **proventos dos últimos 12 meses** que abre a lista (Drawer) com cadastro manual.
-- **Detalhe da posição** (`InvestmentHoldingDrawer`): resultado da instituição, resultado
+  **proventos dos últimos 12 meses** que abre a lista (seção da página) com cadastro manual.
+- **Detalhe da posição** (`InvestmentHoldingDrawer`, uma `Sheet`): resultado da instituição, resultado
   estimado, custo informado e classificação. O resultado da instituição só aparece aqui.
 - **Fora da tela:** taxa de referência pessoal (Q8; `PUT /investments/preferences` e
   `reference*` ficam `deprecated` até a F35), série mensal e tabela de rendimento,

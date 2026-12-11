@@ -182,7 +182,7 @@ describe('Início v2', () => {
     expect(bar.querySelector('[data-segment="others"]')).not.toBeNull()
     expect(bar.parentElement!.querySelector('dl')).toBeNull()
     const row = screen.getByRole('link', { name: /Moradia/ })
-    expect(row).toHaveTextContent('42 % dos gastos')
+    expect(row).toHaveTextContent('42% dos gastos')
     const icon = row.querySelector('svg')!
     expect(icon.getAttribute('style')).toContain('--df-category')
     expect(icon.parentElement!.className).toContain('[&>svg]:size-4')

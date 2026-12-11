@@ -443,7 +443,7 @@ export function CardDetailPage() {
             <div className="space-y-3 rounded-card bg-surface p-4">
               <p className="text-copy text-ink-muted">
                 {nearest
-                  ? 'Há uma fatura disponível em outro mês deste cartão. A página só troca o mês quando você escolher.'
+                  ? 'Há uma fatura disponível em outro mês deste cartão.'
                   : 'Este cartão ainda não tem faturas. Você pode continuar consultando outros meses.'}
               </p>
               {nearest ? (
@@ -788,7 +788,6 @@ export function CardDetailPage() {
         open={settingsOpen}
         onClose={() => setSettings(false)}
         title="Ajustes do cartão"
-        description="Nome de exibição, limite e ciclo."
         size="md"
       >
         <div className="space-y-4">

@@ -26,7 +26,7 @@ function offenders(pattern: RegExp): string[] {
   )
 }
 
-/** Regras do guarda. A parte B acrescenta aqui a lista de classes legadas. */
+/** Regras do guarda. */
 const RULES: ReadonlyArray<{ readonly name: string; readonly pattern: RegExp }> = [
   {
     name: 'valores arbitrários (use tokens de tokens.css; `[var(...)]` é permitido)',
@@ -39,7 +39,7 @@ const RULES: ReadonlyArray<{ readonly name: string; readonly pattern: RegExp }> 
   },
 ]
 
-/** Primitivas v1 proibidas em `features`. A parte 16b esvazia esta lista. */
+/** Primitivas v1 proibidas em `features`. */
 const V1_IMPORT = /from '@\/components\/ui\/(card|table|tabs|badge)'/
 const V1_ALLOWLIST: readonly string[] = []
 

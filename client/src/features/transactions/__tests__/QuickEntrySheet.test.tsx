@@ -151,6 +151,7 @@ describe('lançamento rápido', () => {
     await screen.findByRole('button', { name: 'Mercado' })
     expect(screen.queryByRole('group', { name: 'Teclado numérico' })).not.toBeInTheDocument()
     const field = screen.getByLabelText('Valor')
+    expect(field).toHaveFocus()
     await user.type(field, '4290')
     expect(field).toHaveValue('42,90')
     await user.type(field, '{Backspace}')

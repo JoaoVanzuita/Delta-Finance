@@ -102,8 +102,8 @@ export function InvestmentIncomeSection({
     ]
       .filter(Boolean)
       .join(' · ')
+    const key = itemKey(item, index)
     const common = {
-      key: itemKey(item, index),
       title: assetName(item),
       subtitle,
       value: <Money value={item.amount} bare tone="income" />,
@@ -111,6 +111,7 @@ export function InvestmentIncomeSection({
     if (item.source === 'BANK' && item.transactionId) {
       return (
         <ListRow
+          key={key}
           {...common}
           href={incomeTransactionHref(item.transactionId)}
           chevron
@@ -119,9 +120,9 @@ export function InvestmentIncomeSection({
       )
     }
     if (item.source !== 'BANK' && item.editable && item.id) {
-      return <ListRow {...common} chevron onClick={() => setForm(item)} />
+      return <ListRow key={key} {...common} chevron onClick={() => setForm(item)} />
     }
-    return <ListRow {...common} />
+    return <ListRow key={key} {...common} />
   }
 
   return (

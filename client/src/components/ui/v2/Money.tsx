@@ -25,6 +25,8 @@ export interface MoneyProps {
   readonly bare?: boolean
   /** Esconde os centavos visualmente (resumos); o leitor de tela ainda ouve tudo. */
   readonly hideCents?: boolean
+  /** Campo em que a pessoa digita: mostra o valor mesmo com "ocultar valores". */
+  readonly reveal?: boolean
   readonly className?: string
 }
 
@@ -44,9 +46,11 @@ export function Money({
   size = 'inline',
   bare = false,
   hideCents = false,
+  reveal = false,
   className,
 }: MoneyProps) {
-  const { hidden } = useValueVisibility()
+  const { hidden: masked } = useValueVisibility()
+  const hidden = masked && !reveal
   const hero = size === 'hero'
   const parts = splitMoney(value, currency, signDisplay)
 

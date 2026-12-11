@@ -158,7 +158,7 @@ export function HomeCategories({
                 icon={<Icon style={{ color: visual.colorVar }} />}
                 title={nameOf(category)}
                 value={<Money value={category.amount} bare />}
-                subtitle={`${percentOf(category.amount)} % dos gastos`}
+                subtitle={`${percentOf(category.amount)}% dos gastos`}
               />
             )
           })}

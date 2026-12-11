@@ -208,6 +208,7 @@ export function QuickEntrySheet({ userId, onClose, onCreated }: QuickEntrySheetP
               <Money
                 value={digits ? digitsToDecimal(digits) : '0'}
                 size="hero"
+                reveal
                 tone={tone}
                 className="text-figure"
               />
