@@ -112,7 +112,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
         </div>
 
         {statusQuery.isLoading ? (
-          <p role="status" className="mt-4 text-body-sm text-ink-muted">
+          <p role="status" className="mt-4 text-copy text-ink-muted">
             Carregando estado da sincronização…
           </p>
         ) : null}
@@ -136,8 +136,8 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
                   <ShieldCheck className="size-5" />
                 </span>
                 <div>
-                  <p className="text-body-sm font-semibold text-ink">{overall.label}</p>
-                  <p className="mt-0.5 max-w-2xl text-body-sm text-ink-muted">{overall.detail}</p>
+                  <p className="text-copy font-semibold text-ink">{overall.label}</p>
+                  <p className="mt-0.5 max-w-2xl text-copy text-ink-muted">{overall.detail}</p>
                 </div>
               </div>
               <Badge variant={toneVariant(overall.tone)}>{overall.label}</Badge>
@@ -145,27 +145,27 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
 
             <dl className="mt-4 grid gap-3 sm:grid-cols-3">
               <div className="rounded-card border border-line bg-surface p-3">
-                <dt className="text-caption font-medium text-ink-muted">Conexões cadastradas</dt>
-                <dd className="numeric mt-1 text-body-sm text-ink">{statusConnections.length}</dd>
+                <dt className="text-secondary font-medium text-ink-muted">Conexões cadastradas</dt>
+                <dd className="numeric mt-1 text-copy text-ink">{statusConnections.length}</dd>
               </div>
               <div className="rounded-card border border-line bg-surface p-3">
-                <dt className="text-caption font-medium text-ink-muted">
+                <dt className="text-secondary font-medium text-ink-muted">
                   Última atualização local
                 </dt>
-                <dd className="mt-1 text-body-sm text-ink">
+                <dd className="mt-1 text-copy text-ink">
                   {formatDateTime(
                     integration?.lastSuccessfulSyncAt ?? integration?.lastSyncAttemptAt,
                   )}
                 </dd>
               </div>
               <div className="rounded-card border border-line bg-surface p-3">
-                <dt className="text-caption font-medium text-ink-muted">Consultas na fila</dt>
-                <dd className="numeric mt-1 text-body-sm text-ink">{pendingJobs}</dd>
+                <dt className="text-secondary font-medium text-ink-muted">Consultas na fila</dt>
+                <dd className="numeric mt-1 text-copy text-ink">{pendingJobs}</dd>
               </div>
             </dl>
 
             {overallQuality ? (
-              <dl className="mt-3 grid gap-2 text-body-sm sm:grid-cols-2 lg:grid-cols-4">
+              <dl className="mt-3 grid gap-2 text-copy sm:grid-cols-2 lg:grid-cols-4">
                 {[
                   ['Dados atualizados', overallQuality.updatedCount],
                   ['Possivelmente desatualizado', overallQuality.possiblyOutdatedCount],
@@ -177,8 +177,8 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
                   ['Sem dados', overallQuality.noDataCount],
                 ].map(([label, value]) => (
                   <div key={String(label)} className="flex items-baseline justify-between gap-2">
-                    <dt className="text-caption text-ink-muted">{label}</dt>
-                    <dd className="numeric text-body-sm text-ink">
+                    <dt className="text-secondary text-ink-muted">{label}</dt>
+                    <dd className="numeric text-copy text-ink">
                       {value === undefined ? 'não informado' : value}
                     </dd>
                   </div>
@@ -226,10 +226,10 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
           <Alert variant="danger" title="Última sincronização falhou" className="mt-4">
             {errorMessage(integration.lastErrorCode)}
             <details className="mt-2">
-              <summary className="cursor-pointer text-caption font-medium text-ink-muted">
+              <summary className="cursor-pointer text-secondary font-medium text-ink-muted">
                 Detalhes técnicos
               </summary>
-              <p className="mt-1 text-caption text-ink-muted">
+              <p className="mt-1 text-secondary text-ink-muted">
                 Código de diagnóstico: <code>{integration.lastErrorCode}</code>
               </p>
             </details>
@@ -255,7 +255,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
         />
 
         {runsQuery.isLoading ? (
-          <p role="status" className="mt-3 text-body-sm text-ink-muted">
+          <p role="status" className="mt-3 text-copy text-ink-muted">
             Carregando histórico…
           </p>
         ) : null}
@@ -272,8 +272,8 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
           <div className="mt-3 flex items-start gap-3 rounded-card border border-dashed border-line-strong bg-surface-muted p-4">
             <Clock3 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ink-muted" />
             <div>
-              <p className="text-body-sm font-medium text-ink">Nenhuma sincronização registrada</p>
-              <p className="mt-0.5 text-body-sm text-ink-muted">
+              <p className="text-copy font-medium text-ink">Nenhuma sincronização registrada</p>
+              <p className="mt-0.5 text-copy text-ink-muted">
                 Assim que a primeira consulta terminar, o resultado aparece aqui.
               </p>
             </div>
@@ -289,26 +289,24 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
                     <Badge variant={toneVariant(syncRunTone(run.status))}>
                       {syncRunStatusLabels[run.status] ?? run.status}
                     </Badge>
-                    <span className="text-body-sm text-ink">{formatDateTime(run.startedAt)}</span>
+                    <span className="text-copy text-ink">{formatDateTime(run.startedAt)}</span>
                   </div>
-                  <p className="mt-1 text-caption text-ink-muted">{runSummary(run)}</p>
+                  <p className="mt-1 text-secondary text-ink-muted">{runSummary(run)}</p>
                   {run.errorCode ? (
-                    <p className="mt-1 text-body-sm text-ink-muted">
-                      {errorMessage(run.errorCode)}
-                    </p>
+                    <p className="mt-1 text-copy text-ink-muted">{errorMessage(run.errorCode)}</p>
                   ) : null}
                   {run.errorCode ? (
                     <details className="mt-1">
-                      <summary className="cursor-pointer text-caption text-ink-muted">
+                      <summary className="cursor-pointer text-secondary text-ink-muted">
                         Detalhes técnicos
                       </summary>
-                      <p className="mt-1 text-caption text-ink-muted">
+                      <p className="mt-1 text-secondary text-ink-muted">
                         Código: <code>{run.errorCode}</code>
                       </p>
                     </details>
                   ) : null}
                 </div>
-                <p className="text-caption text-ink-muted">
+                <p className="text-secondary text-ink-muted">
                   {run.status === 'FAILED' ? 'Término' : 'Concluída em'}{' '}
                   {formatDateTime(run.finishedAt)}
                 </p>
@@ -326,7 +324,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
         size="lg"
       >
         {runs.length === 0 ? (
-          <p className="text-body-sm text-ink-muted">Nenhuma execução registrada.</p>
+          <p className="text-copy text-ink-muted">Nenhuma execução registrada.</p>
         ) : (
           <ol className="space-y-3">
             {runs.map((run) => (
@@ -335,19 +333,19 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
                   <Badge variant={toneVariant(syncRunTone(run.status))}>
                     {syncRunStatusLabels[run.status] ?? run.status}
                   </Badge>
-                  <span className="text-caption text-ink-muted">
+                  <span className="text-secondary text-ink-muted">
                     {formatDateTime(run.startedAt)}
                   </span>
                 </div>
-                <p className="mt-2 text-body-sm text-ink">{runSummary(run)}</p>
+                <p className="mt-2 text-copy text-ink">{runSummary(run)}</p>
                 {run.errorCode ? (
-                  <p className="mt-1 text-body-sm text-ink-muted">{errorMessage(run.errorCode)}</p>
+                  <p className="mt-1 text-copy text-ink-muted">{errorMessage(run.errorCode)}</p>
                 ) : null}
                 <details className="mt-2">
-                  <summary className="cursor-pointer text-caption font-medium text-ink-muted">
+                  <summary className="cursor-pointer text-secondary font-medium text-ink-muted">
                     Detalhes técnicos
                   </summary>
-                  <dl className="mt-2 grid gap-1 text-caption text-ink-muted sm:grid-cols-2">
+                  <dl className="mt-2 grid gap-1 text-secondary text-ink-muted sm:grid-cols-2">
                     <div>
                       <dt className="inline font-medium text-ink">Identificador: </dt>
                       <dd className="inline">
@@ -396,7 +394,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
         ) : null}
 
         {runsQuery.isFetching && !runsQuery.isFetchingNextPage ? (
-          <p role="status" className="mt-3 text-caption text-ink-muted">
+          <p role="status" className="mt-3 text-secondary text-ink-muted">
             Atualizando histórico…
           </p>
         ) : null}

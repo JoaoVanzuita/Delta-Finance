@@ -56,7 +56,7 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
         </div>
       </main>
 
-      <footer className="border-t border-line px-4 py-4 text-caption text-ink-muted sm:px-6 lg:px-10">
+      <footer className="border-t border-line px-4 py-4 text-secondary text-ink-muted sm:px-6 lg:px-10">
         <div className="mx-auto w-full max-w-[var(--content-max)]">Delta Finance</div>
       </footer>
     </div>

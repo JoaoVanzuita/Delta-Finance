@@ -53,7 +53,7 @@ export function AccountMenu({
           aria-current={administrative ? 'page' : undefined}
           onClick={toggle}
           className={cn(
-            'flex size-11 items-center justify-center rounded-pill border text-caption font-bold',
+            'flex size-11 items-center justify-center rounded-pill border text-secondary font-bold',
             'transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
             administrative
@@ -68,10 +68,8 @@ export function AccountMenu({
       {({ close }) => (
         <div className="space-y-1">
           <div className="px-2 pb-2">
-            <p className="truncate text-body-sm font-semibold text-ink">
-              {username ?? 'Sua conta'}
-            </p>
-            <p className="text-caption text-ink-muted">Titular do Delta Finance</p>
+            <p className="truncate text-copy font-semibold text-ink">{username ?? 'Sua conta'}</p>
+            <p className="text-secondary text-ink-muted">Titular do Delta Finance</p>
           </div>
           <div className="border-y border-line py-2">
             <ThemeChoice />
@@ -85,7 +83,7 @@ export function AccountMenu({
           <Link
             to="/settings"
             onClick={close}
-            className="flex min-h-11 items-center gap-2 rounded-control px-2 text-body-sm font-medium text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="flex min-h-11 items-center gap-2 rounded-control px-2 text-copy font-medium text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <Settings aria-hidden="true" className="size-4 text-ink-muted" />
             Configurações
@@ -96,7 +94,7 @@ export function AccountMenu({
               close()
               void logout.mutateAsync()
             }}
-            className="flex min-h-11 w-full items-center gap-2 rounded-control px-2 text-left text-body-sm font-medium text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="flex min-h-11 w-full items-center gap-2 rounded-control px-2 text-left text-copy font-medium text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <LogOut aria-hidden="true" className="size-4 text-ink-muted" />
             Sair

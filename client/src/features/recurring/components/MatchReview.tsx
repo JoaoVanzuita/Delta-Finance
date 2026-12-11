@@ -216,10 +216,7 @@ function Review({
     >
       <div className="space-y-4">
         {notice ? <Alert variant="warning">{notice}</Alert> : null}
-        <section
-          aria-label="Conta fixa"
-          className="rounded-card border border-line p-3 text-body-sm"
-        >
+        <section aria-label="Conta fixa" className="rounded-card border border-line p-3 text-copy">
           <h3 className="font-semibold text-ink">{occurrence.name}</h3>
           <div className="flex flex-wrap items-center gap-3">
             <Badge>{OCCURRENCE_STATES[occurrence.state]}</Badge>
@@ -267,7 +264,7 @@ function Review({
               </form>
             ) : null}
             {empty ? (
-              <p className="text-body-sm text-ink-muted">
+              <p className="text-copy text-ink-muted">
                 {mode === 'SUGGESTED'
                   ? 'A busca não encontrou um lançamento compatível, mas você pode conferir outras datas.'
                   : 'Nenhum lançamento foi encontrado neste período, então tente outras datas.'}
@@ -351,7 +348,7 @@ function CandidateOption({
           checked={checked}
           onChange={onSelect}
         />
-        <span className="min-w-0 text-body-sm">
+        <span className="min-w-0 text-copy">
           <span className="block font-semibold text-ink">{description}</span>
           <span className="block text-ink-muted">
             {date}

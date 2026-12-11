@@ -79,7 +79,7 @@ export function DashboardError({ message, onRetry }: { message: string; onRetry?
       <h2 className="text-section-title font-semibold text-ink">
         Não foi possível carregar o dashboard
       </h2>
-      <p className="mt-1 max-w-prose text-body-sm text-ink-muted">{message}</p>
+      <p className="mt-1 max-w-prose text-copy text-ink-muted">{message}</p>
       {onRetry ? (
         <Button
           type="button"
@@ -105,8 +105,8 @@ export function DashboardPartialError({
 }) {
   return (
     <div role="alert" className="rounded-card border border-warning/40 bg-warning-soft p-4">
-      <p className="text-body-sm font-semibold text-ink">{title}</p>
-      <p className="mt-1 text-caption text-ink-muted">{message}</p>
+      <p className="text-copy font-semibold text-ink">{title}</p>
+      <p className="mt-1 text-secondary text-ink-muted">{message}</p>
       {onRetry ? (
         <Button type="button" variant="secondary" size="sm" className="mt-3" onClick={onRetry}>
           Tentar novamente

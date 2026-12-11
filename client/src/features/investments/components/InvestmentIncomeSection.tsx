@@ -167,10 +167,10 @@ export function InvestmentIncomeSection({
           <p className="overline text-ink-muted">Proventos recebidos</p>
           {empty ? null : (
             <>
-              <p className="numeric mt-1 text-metric-lg font-semibold text-ink">
+              <p className="numeric mt-1 text-title font-semibold text-ink">
                 {formatMoney(income.total, 'BRL')}
               </p>
-              <p className="mt-1 text-caption text-ink-muted">
+              <p className="mt-1 text-secondary text-ink-muted">
                 {period.from} a {period.to}
               </p>
             </>
@@ -182,13 +182,13 @@ export function InvestmentIncomeSection({
       </div>
 
       {error ? (
-        <p role="alert" className="text-body-sm text-expense">
+        <p role="alert" className="text-copy text-danger">
           {error}
         </p>
       ) : null}
 
       {empty ? (
-        <div className="rounded-card border border-line bg-surface-muted p-4 text-body-sm leading-relaxed text-ink-muted">
+        <div className="rounded-card border border-line bg-surface-muted p-4 text-copy leading-relaxed text-ink-muted">
           Nenhum provento entre {period.from} e {period.to}.
         </div>
       ) : (
@@ -196,7 +196,7 @@ export function InvestmentIncomeSection({
           <InvestmentIncomeChart byMonth={income.byMonth} />
 
           <section aria-labelledby="income-by-asset-heading" className="space-y-2">
-            <h3 id="income-by-asset-heading" className="text-body-sm font-semibold text-ink">
+            <h3 id="income-by-asset-heading" className="text-copy font-semibold text-ink">
               Por ativo
             </h3>
             <ul className="divide-y divide-line rounded-card border border-line bg-surface">
@@ -206,17 +206,17 @@ export function InvestmentIncomeSection({
                   className="flex items-center justify-between gap-3 px-3 py-2.5"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-body-sm font-medium text-ink">
+                    <span className="block truncate text-copy font-medium text-ink">
                       {assetName(group)}
                     </span>
-                    <span className="text-caption text-ink-muted">
+                    <span className="text-secondary text-ink-muted">
                       {group.code ? `${group.code} · ` : ''}
                       {plural(group.count, 'lançamento', 'lançamentos')} ·{' '}
                       {formatPercent(Number(group.sharePercent), { maximumFractionDigits: 1 })} do
                       período
                     </span>
                   </span>
-                  <span className="numeric text-body-sm font-semibold text-ink">
+                  <span className="numeric text-copy font-semibold text-ink">
                     {formatMoney(group.amount, 'BRL')}
                   </span>
                 </li>
@@ -266,11 +266,11 @@ export function InvestmentIncomeSection({
                     <TD>
                       <span className="block text-ink">{assetName(item)}</span>
                       {item.code ? (
-                        <span className="text-caption text-ink-muted">{item.code}</span>
+                        <span className="text-secondary text-ink-muted">{item.code}</span>
                       ) : null}
                     </TD>
                     <TD>{INCOME_TYPE_LABELS[item.incomeType] ?? item.incomeType}</TD>
-                    <TD className="text-caption text-ink-muted">
+                    <TD className="text-secondary text-ink-muted">
                       <IncomeSource item={item} />
                       <PossibleDuplicateBadge item={item} />
                     </TD>
@@ -283,7 +283,7 @@ export function InvestmentIncomeSection({
                           {actionsFor(item)}
                         </span>
                       ) : (
-                        <span className="text-caption text-ink-muted">—</span>
+                        <span className="text-secondary text-ink-muted">—</span>
                       )}
                     </TD>
                   </TR>
@@ -299,20 +299,20 @@ export function InvestmentIncomeSection({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-body-sm font-medium break-words text-ink">
+                    <p className="text-copy font-medium break-words text-ink">
                       {assetName(item)}
                       {item.code ? (
-                        <span className="ml-1 text-caption text-ink-muted">{item.code}</span>
+                        <span className="ml-1 text-secondary text-ink-muted">{item.code}</span>
                       ) : null}
                     </p>
-                    <p className="mt-0.5 text-caption text-ink-muted">
+                    <p className="mt-0.5 text-secondary text-ink-muted">
                       {formatReferenceDate(item.date)} ·{' '}
                       {INCOME_TYPE_LABELS[item.incomeType] ?? item.incomeType} ·{' '}
                       <IncomeSource item={item} />
                     </p>
                     <PossibleDuplicateBadge item={item} />
                   </div>
-                  <p className="numeric shrink-0 text-body-sm font-semibold text-ink">
+                  <p className="numeric shrink-0 text-copy font-semibold text-ink">
                     {formatMoney(item.amount, 'BRL')}
                   </p>
                 </div>

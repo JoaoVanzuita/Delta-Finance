@@ -30,9 +30,7 @@ export function EmptyState({ title, description, icon, action, className }: Empt
       ) : null}
       <div className="space-y-1">
         <h2 className="text-section-title text-ink">{title}</h2>
-        {description ? (
-          <p className="max-w-prose text-body-sm text-ink-muted">{description}</p>
-        ) : null}
+        {description ? <p className="max-w-prose text-copy text-ink-muted">{description}</p> : null}
       </div>
       {action ? <div className="pt-1">{action}</div> : null}
     </div>

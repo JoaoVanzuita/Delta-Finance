@@ -194,13 +194,13 @@ export function BatchPreviewDialog({
       {batchView ? (
         <div className="space-y-4">
           {direct ? (
-            <p role="status" className="text-body-sm text-ink">
+            <p role="status" className="text-copy text-ink">
               {result
                 ? `Aplicado a ${plural(result.appliedCount, 'lançamento', 'lançamentos')}.`
                 : `Aplicando ${plural(batchView.affectedCount, 'alteração', 'alterações')}…`}
             </p>
           ) : null}
-          <p className="text-caption text-ink-muted">
+          <p className="text-secondary text-ink-muted">
             {batchView.mode === 'SET_EXCLUDED'
               ? `Estado: ${batchView.targetExcludedFromAnalysis ? 'ignorar nas análises' : 'incluir nas análises'}`
               : `Categoria: ${batchView.categoryName ?? batchView.categoryId}`}{' '}
@@ -214,7 +214,7 @@ export function BatchPreviewDialog({
           </p>
           {!direct ? (
             <>
-              <dl className="grid gap-2 text-body-sm sm:grid-cols-4">
+              <dl className="grid gap-2 text-copy sm:grid-cols-4">
                 <div>
                   <dt className="text-ink-muted">Candidatos</dt>
                   <dd className="font-semibold text-ink">{batchView.candidateCount}</dd>
@@ -233,7 +233,7 @@ export function BatchPreviewDialog({
                 </div>
               </dl>
               {batchView.similarityCriterion ? (
-                <p className="rounded-control border border-line bg-surface-muted p-3 text-caption text-ink-muted">
+                <p className="rounded-control border border-line bg-surface-muted p-3 text-secondary text-ink-muted">
                   <span className="font-medium text-ink">Critério de semelhança:</span>{' '}
                   {batchView.similarityCriterion}
                 </p>
@@ -245,7 +245,7 @@ export function BatchPreviewDialog({
                   lote.
                 </Alert>
               ) : null}
-              <div className="grid gap-2 text-caption text-ink-muted sm:grid-cols-3">
+              <div className="grid gap-2 text-secondary text-ink-muted sm:grid-cols-3">
                 <p>
                   <span className="font-medium text-ink">Campos afetados:</span>{' '}
                   {(batchView.affectedFields ?? []).join(', ') || 'categoria e origem'}
@@ -280,7 +280,7 @@ export function BatchPreviewDialog({
                 </p>
               </div>
               {(batchView.overrideCount ?? 0) > 0 ? (
-                <label className="flex min-h-11 items-start gap-2 rounded-control border border-warning/40 bg-warning-soft p-3 text-body-sm text-ink">
+                <label className="flex min-h-11 items-start gap-2 rounded-control border border-warning/40 bg-warning-soft p-3 text-copy text-ink">
                   <input
                     type="checkbox"
                     className="mt-1 size-5 rounded border-line"
@@ -295,7 +295,7 @@ export function BatchPreviewDialog({
                 </label>
               ) : null}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-caption text-ink-muted">
+                <p className="text-secondary text-ink-muted">
                   {showAll
                     ? `${fullItems.length} de ${plural(batchView.candidateCount, 'item carregado', 'itens carregados')}`
                     : 'Amostra do conjunto'}
@@ -316,9 +316,9 @@ export function BatchPreviewDialog({
                       key={item.transactionId}
                       className="flex flex-wrap items-center gap-2 px-3 py-2"
                     >
-                      <span className="min-w-0 flex-1 text-body-sm text-ink">
+                      <span className="min-w-0 flex-1 text-copy text-ink">
                         {item.description ?? item.transactionId}
-                        <span className="block text-caption text-ink-muted">
+                        <span className="block text-secondary text-ink-muted">
                           {item.accountName ?? 'Conta'} · {item.postedOn ?? '—'}
                           {item.previousCategoryId
                             ? ` · categoria anterior: ${item.previousCategoryName ?? item.previousCategoryId}`
@@ -331,14 +331,14 @@ export function BatchPreviewDialog({
                             : ''}
                         </span>
                         {item.errorCode ? (
-                          <span className="block text-caption text-expense">
+                          <span className="block text-secondary text-danger">
                             {CATEGORY_BATCH_PROTECTION_LABELS[item.errorCode] ?? item.errorCode}
                           </span>
                         ) : null}
                       </span>
-                      <span className="text-caption text-ink-muted">{item.result}</span>
+                      <span className="text-secondary text-ink-muted">{item.result}</span>
                       {item.amount ? (
-                        <span className="numeric text-body-sm text-ink">
+                        <span className="numeric text-copy text-ink">
                           {formatMoney(item.amount, item.currency ?? 'BRL')}
                         </span>
                       ) : null}
@@ -396,12 +396,12 @@ export function BatchPreviewDialog({
             ) : null}
           </div>
           {result && !undo.data && !undoOpen ? (
-            <p role="status" className="text-caption text-ink-muted">
+            <p role="status" className="text-secondary text-ink-muted">
               Prazo para desfazer encerrado.
             </p>
           ) : null}
           {result ? (
-            <p role="status" className="text-caption text-ink-muted">
+            <p role="status" className="text-secondary text-ink-muted">
               {plural(result.appliedCount, 'aplicada', 'aplicadas')},{' '}
               {plural(result.failedCount, 'falha', 'falhas')},{' '}
               {plural(result.protectedCount, 'protegida', 'protegidas')}.
@@ -414,7 +414,7 @@ export function BatchPreviewDialog({
           ) : null}
         </div>
       ) : preview.isLoading ? (
-        <p className="text-body-sm text-ink-muted" role="status">
+        <p className="text-copy text-ink-muted" role="status">
           Calculando o conjunto…
         </p>
       ) : null}

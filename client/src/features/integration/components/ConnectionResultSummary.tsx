@@ -84,7 +84,7 @@ export function ConnectionResultSummary({
           >
             {connection.displayName ?? connection.institutionName ?? 'Instituição conectada'}
           </h2>
-          <p className="mt-1 text-caption text-ink-muted">
+          <p className="mt-1 text-secondary text-ink-muted">
             {connection.nameCustomized && connection.institutionName
               ? `Instituição na conexão: ${connection.institutionName}`
               : `Código da conexão ${connection.itemIdMasked ?? 'não informado'}`}
@@ -104,29 +104,29 @@ export function ConnectionResultSummary({
         </Alert>
       ) : null}
 
-      <dl className="mt-5 grid gap-4 text-body-sm sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="mt-5 grid gap-4 text-copy sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <dt className="text-caption text-ink-muted">Contas na instituição</dt>
+          <dt className="text-secondary text-ink-muted">Contas na instituição</dt>
           <dd className="numeric mt-1 text-body font-semibold text-ink">
             {pending ? 'em andamento' : countLabel(accounts?.resourceCount)}
           </dd>
         </div>
         <div>
-          <dt className="text-caption text-ink-muted">Cartões na instituição</dt>
+          <dt className="text-secondary text-ink-muted">Cartões na instituição</dt>
           <dd className="numeric mt-1 text-body font-semibold text-ink">
             {pending ? 'em andamento' : countLabel(cards?.resourceCount)}
           </dd>
         </div>
         <div>
-          <dt className="text-caption text-ink-muted">Instituição atualizou</dt>
+          <dt className="text-secondary text-ink-muted">Instituição atualizou</dt>
           <dd className="mt-1 text-ink">{formatDateTime(summary?.providerLastUpdatedAt)}</dd>
         </div>
         <div>
-          <dt className="text-caption text-ink-muted">Consulta do Delta</dt>
+          <dt className="text-secondary text-ink-muted">Consulta do Delta</dt>
           <dd className="mt-1 text-ink">{formatDateTime(summary?.metadataCheckedAt)}</dd>
         </div>
         <div>
-          <dt className="text-caption text-ink-muted">Importação local</dt>
+          <dt className="text-secondary text-ink-muted">Importação local</dt>
           <dd className="mt-1 text-ink">
             {pending
               ? 'em andamento'
@@ -136,14 +136,14 @@ export function ConnectionResultSummary({
           </dd>
         </div>
         <div>
-          <dt className="text-caption text-ink-muted">Contas e cartões importados</dt>
+          <dt className="text-secondary text-ink-muted">Contas e cartões importados</dt>
           <dd className="numeric mt-1 text-ink">
             {pending ? 'em andamento' : (connection.accountCount ?? 0)}
           </dd>
         </div>
       </dl>
 
-      <p className="mt-4 rounded-control border border-line bg-surface-muted p-3 text-caption text-ink-muted">
+      <p className="mt-4 rounded-control border border-line bg-surface-muted p-3 text-secondary text-ink-muted">
         {coverageState === 'COMPLETE'
           ? 'Dados compartilhados completos para os produtos verificados. Dados compartilhados não são garantia de atualização bancária.'
           : 'Dados compartilhados parciais ou desconhecidos não significam ausência de dados. Consulte os dados por produto antes de concluir que um produto não existe.'}

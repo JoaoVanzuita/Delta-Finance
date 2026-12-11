@@ -184,7 +184,7 @@ export function IntegrationSetupPage({
           <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-4 marker:content-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">
             <div>
               <p className="text-section-title font-semibold text-ink">Diagnóstico</p>
-              <p className="text-caption text-ink-muted">
+              <p className="text-secondary text-ink-muted">
                 Datas, cobertura, histórico de execuções e credenciais.
               </p>
             </div>
@@ -223,19 +223,19 @@ export function IntegrationSetupPage({
                 <h3 id="meu-pluggy-heading" className="text-section-title font-semibold text-ink">
                   Configuração Meu Pluggy
                 </h3>
-                <p className="text-caption text-ink-muted">
+                <p className="text-secondary text-ink-muted">
                   Acesso avançado às credenciais da aplicação pessoal.
                 </p>
               </div>
-              <dl className="grid gap-3 text-body-sm sm:grid-cols-2">
+              <dl className="grid gap-3 text-copy sm:grid-cols-2">
                 <div>
-                  <dt className="text-caption text-ink-muted">Client ID</dt>
+                  <dt className="text-secondary text-ink-muted">Client ID</dt>
                   <dd className="mt-0.5 font-medium text-ink">
                     {integration?.clientIdMasked ?? 'Não configurado'}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-caption text-ink-muted">Conexões</dt>
+                  <dt className="text-secondary text-ink-muted">Conexões</dt>
                   <dd className="numeric mt-0.5 text-ink">
                     {connectionCount}
                     {connectionLimit !== undefined ? ` de ${connectionLimit}` : ''}

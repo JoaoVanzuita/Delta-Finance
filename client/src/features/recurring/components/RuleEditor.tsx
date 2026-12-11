@@ -159,7 +159,7 @@ export function RuleEditor({ rule, accounts, categories, onClose, onSaved }: Rul
           />
         </Field>
         {shortDate ? (
-          <p className="text-body-sm text-ink-muted">Próxima data curta: {formatDate(shortDate)}</p>
+          <p className="text-copy text-ink-muted">Próxima data curta: {formatDate(shortDate)}</p>
         ) : null}
         <Field id="rule-frequency" label="Frequência">
           <Select
@@ -226,10 +226,10 @@ function Choice<T extends string>({
 }) {
   return (
     <fieldset>
-      <legend className="text-body-sm font-medium text-ink">{legend}</legend>
+      <legend className="text-copy font-medium text-ink">{legend}</legend>
       <div className="flex flex-wrap gap-4">
         {options.map(([option, label]) => (
-          <label key={option} className="flex min-h-11 items-center gap-2 text-body-sm text-ink">
+          <label key={option} className="flex min-h-11 items-center gap-2 text-copy text-ink">
             <input
               type="radio"
               name={name}

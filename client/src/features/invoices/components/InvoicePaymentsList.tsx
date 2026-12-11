@@ -287,7 +287,7 @@ export function InvoicePaymentsList({
             ))}
           </ul>
           {decideError ? (
-            <p role="alert" className="text-xs text-expense">
+            <p role="alert" className="text-xs text-danger">
               {decideError instanceof ApiError
                 ? decideError.message
                 : 'Não foi possível registrar a decisão. O par permanece para revisão.'}

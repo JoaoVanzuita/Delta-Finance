@@ -12,7 +12,7 @@ export function InvestmentIncomeChart({
 }) {
   if (byMonth.length === 0) {
     return (
-      <p className="rounded-card border border-line bg-surface-muted p-4 text-body-sm text-ink-muted">
+      <p className="rounded-card border border-line bg-surface-muted p-4 text-copy text-ink-muted">
         Sem proventos mensais para representar no período.
       </p>
     )
@@ -22,7 +22,7 @@ export function InvestmentIncomeChart({
 
   return (
     <figure className="rounded-card border border-line bg-surface p-4">
-      <figcaption className="text-caption text-ink-muted">
+      <figcaption className="text-secondary text-ink-muted">
         Proventos por mês no período selecionado.
       </figcaption>
       <div
@@ -47,7 +47,7 @@ export function InvestmentIncomeChart({
                 className="w-full max-w-12 rounded-t-control bg-income"
                 style={{ height: `${height}%` }}
               />
-              <span className="whitespace-nowrap text-caption text-ink-muted">{month.month}</span>
+              <span className="whitespace-nowrap text-secondary text-ink-muted">{month.month}</span>
             </div>
           )
         })}

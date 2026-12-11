@@ -33,14 +33,14 @@ export function RuleList({
               <h3 className="text-body font-semibold text-ink">{rule.name}</h3>
               {rule.state === 'PAUSED' ? <Badge>{RULE_STATES[rule.state]}</Badge> : null}
             </div>
-            <p className="text-body-sm text-ink-muted">
+            <p className="text-copy text-ink-muted">
               {FREQUENCIES[rule.frequency]}
               {rule.state === 'ACTIVE' && rule.nextExpectedOn
                 ? ` · Próxima data: ${formatDate(rule.nextExpectedOn)}`
                 : ''}
             </p>
             {rule.account == null && rule.state !== 'ENDED' ? (
-              <p className="text-body-sm text-ink">{ACCOUNT_REMOVED}</p>
+              <p className="text-copy text-ink">{ACCOUNT_REMOVED}</p>
             ) : null}
             <div className="flex flex-wrap gap-2">
               {rule.actions.includes('EDIT') ? (

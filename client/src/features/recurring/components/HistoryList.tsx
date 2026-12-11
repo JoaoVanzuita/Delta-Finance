@@ -18,7 +18,7 @@ export function HistoryList({
   return (
     <ul className="space-y-2">
       {entries.map((entry) => (
-        <li key={entry.id} className="rounded-card border border-line p-3 text-body-sm">
+        <li key={entry.id} className="rounded-card border border-line p-3 text-copy">
           <p className="font-semibold text-ink">{HISTORY_ACTIONS[entry.action]}</p>
           <p className="text-ink-muted">
             Decisão em <time dateTime={entry.at}>{formatDate(entry.at)}</time>

@@ -275,7 +275,7 @@ export function InvoiceItemDialog({
           </Field>
         </div>
         {!item && Number(totalInstallments) > 1 ? (
-          <p className="rounded-card border border-line bg-surface-muted p-3 text-caption text-ink-muted">
+          <p className="rounded-card border border-line bg-surface-muted p-3 text-secondary text-ink-muted">
             Serão criadas {totalInstallments} parcelas, uma por ciclo. A primeira fica nesta fatura
             e as seguintes nas faturas futuras.
           </p>

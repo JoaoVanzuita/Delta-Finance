@@ -94,17 +94,17 @@ export function InstallmentsSection({
       className="group rounded-card border border-line bg-surface"
       onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)}
     >
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-body-sm font-semibold text-ink marker:content-none">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-copy font-semibold text-ink marker:content-none">
         <span>Parcelas futuras</span>
         {open ? (
-          <span className="text-caption font-normal text-ink-muted">
+          <span className="text-secondary font-normal text-ink-muted">
             {plural(visible.length, 'ciclo consultado', 'ciclos consultados')}
           </span>
         ) : null}
       </summary>
       <div className="space-y-3 border-t border-line p-4">
         {loading ? (
-          <p role="status" className="text-body-sm text-ink-muted">
+          <p role="status" className="text-copy text-ink-muted">
             Carregando parcelas…
           </p>
         ) : null}
@@ -114,7 +114,7 @@ export function InstallmentsSection({
             <ul className="mt-2 space-y-1">
               {failed.map(({ invoice, query }) => (
                 <li key={invoice.id} className="flex flex-wrap items-center gap-2">
-                  <span className="text-caption text-ink-muted">
+                  <span className="text-secondary text-ink-muted">
                     Ciclo de {formatDate(invoice.cycleStart)} a {formatDate(invoice.cycleEnd)}
                   </span>
                   <button
@@ -130,20 +130,18 @@ export function InstallmentsSection({
           </Alert>
         ) : null}
         {!loading && failed.length === 0 && rows.length === 0 && !canLoadMore ? (
-          <p className="text-body-sm text-ink-muted">
-            Nenhuma compra parcelada nos ciclos futuros.
-          </p>
+          <p className="text-copy text-ink-muted">Nenhuma compra parcelada nos ciclos futuros.</p>
         ) : null}
         {rows.length > 0 ? (
           <ul className="divide-y divide-line rounded-control border border-line">
             {rows.map(({ invoice, item }) => (
               <li
                 key={item.id}
-                className="flex items-baseline justify-between gap-3 px-3 py-2 text-body-sm"
+                className="flex items-baseline justify-between gap-3 px-3 py-2 text-copy"
               >
                 <span className="min-w-0 text-ink">
                   <span className="block truncate">{item.description || 'Parcela'}</span>
-                  <span className="text-caption text-ink-muted">
+                  <span className="text-secondary text-ink-muted">
                     Ciclo {formatDate(invoice.cycleStart)} a {formatDate(invoice.cycleEnd)} · vence{' '}
                     {formatDate(invoice.dueDate)} · parcela {item.installmentNumber}/
                     {item.totalInstallments}

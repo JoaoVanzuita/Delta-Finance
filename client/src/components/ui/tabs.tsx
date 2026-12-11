@@ -120,7 +120,7 @@ export function Tab({ value, children, disabled = false }: TabProps) {
       onClick={() => onChange(value)}
       onKeyDown={onKeyDown}
       className={cn(
-        'inline-flex min-h-11 items-center border-b-2 px-3 text-body-sm font-semibold transition-colors',
+        'inline-flex min-h-11 items-center border-b-2 px-3 text-copy font-semibold transition-colors',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
         selected
           ? 'border-primary text-ink'

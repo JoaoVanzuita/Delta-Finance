@@ -23,7 +23,7 @@ export function RecurringSummary({ summary }: { readonly summary: Summary }) {
           const text = formatMoney(group.knownAmount, group.currency)
           return (
             <div key={`${group.direction}-${group.currency}`}>
-              <dt className="text-body-sm text-ink-muted">{openLabel(group.direction)}</dt>
+              <dt className="text-copy text-ink-muted">{openLabel(group.direction)}</dt>
               <dd>
                 <span
                   className="text-section-title font-semibold text-ink"
@@ -32,7 +32,7 @@ export function RecurringSummary({ summary }: { readonly summary: Summary }) {
                   {text}
                 </span>
                 {group.partial ? (
-                  <span className="ml-2 text-caption text-ink-muted">Total parcial</span>
+                  <span className="ml-2 text-secondary text-ink-muted">Total parcial</span>
                 ) : null}
               </dd>
             </div>

@@ -29,7 +29,7 @@ export function ImpactSummary({
   const showCounts = !settled && (unchanged || before.partial !== after.partial)
 
   return (
-    <div className="rounded-card border border-line bg-surface-muted p-3 text-body-sm">
+    <div className="rounded-card border border-line bg-surface-muted p-3 text-copy">
       <p className="font-semibold text-ink">{monthScope(impact.month)}</p>
       {amount ? (
         <p className="text-ink">

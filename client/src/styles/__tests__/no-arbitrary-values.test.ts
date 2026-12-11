@@ -32,6 +32,11 @@ const RULES: ReadonlyArray<{ readonly name: string; readonly pattern: RegExp }> 
     name: 'valores arbitrários (use tokens de tokens.css; `[var(...)]` é permitido)',
     pattern: /\b(text|rounded|w|h|min-w)-\[(?!var\()/,
   },
+  {
+    name: 'classes tipográficas legadas (use text-copy, text-secondary, text-hero, text-title, text-section-title, text-danger, text-attention)',
+    pattern:
+      /(?<![\w-])(text-body-sm|text-caption|text-metric-(xl|lg|md|sm)|text-expense|text-warning)(?![\w-])/,
+  },
 ]
 
 describe('escala visual única', () => {

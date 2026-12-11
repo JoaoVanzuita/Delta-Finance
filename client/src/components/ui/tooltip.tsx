@@ -30,7 +30,7 @@ export function Tooltip({ label, children, side = 'top', className }: TooltipPro
         role="tooltip"
         className={cn(
           'pointer-events-none absolute z-50 w-max max-w-48 rounded-control border border-line',
-          'bg-surface-raised px-2 py-1 text-caption font-medium text-ink opacity-0 shadow-[var(--shadow-card)]',
+          'bg-surface-raised px-2 py-1 text-secondary font-medium text-ink opacity-0 shadow-[var(--shadow-card)]',
           'transition-opacity duration-[var(--motion-fast)] group-hover:opacity-100 group-focus-within:opacity-100',
           side === 'right'
             ? 'left-full top-1/2 ml-2 -translate-y-1/2'

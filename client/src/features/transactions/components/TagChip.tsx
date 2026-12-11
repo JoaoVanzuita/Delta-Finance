@@ -14,7 +14,7 @@ export function TagChip({
   return (
     <span
       className={cn(
-        'inline-flex min-h-6 items-center gap-1 rounded-pill border px-2 py-0.5 text-caption font-medium text-ink',
+        'inline-flex min-h-6 items-center gap-1 rounded-pill border px-2 py-0.5 text-secondary font-medium text-ink',
         className,
       )}
       style={{ borderColor: tag.color, backgroundColor: `${tag.color}1A` }}

@@ -356,7 +356,7 @@ function WealthContent() {
         }
       >
         {deleteError ? <Alert variant="danger">{deleteError}</Alert> : null}
-        <p className="text-body-sm text-ink-muted">O item deixa de compor o patrimônio.</p>
+        <p className="text-copy text-ink-muted">O item deixa de compor o patrimônio.</p>
       </Dialog>
     </PageFrame>
   )

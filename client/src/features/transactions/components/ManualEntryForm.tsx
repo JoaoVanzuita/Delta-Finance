@@ -208,8 +208,8 @@ export function ManualEntryForm({
         <div className="flex items-start gap-3 rounded-control border border-primary/25 bg-primary-soft p-3">
           {effect.icon}
           <div>
-            <p className="text-body-sm font-semibold text-ink">{effect.label}</p>
-            <p className="text-caption text-ink-muted">
+            <p className="text-copy font-semibold text-ink">{effect.label}</p>
+            <p className="text-secondary text-ink-muted">
               {effect.description}
               {validAmount !== null && effect.kind !== 'transfer'
                 ? ` Valor: ${formatMoney(amountPreview, 'BRL')}.`
@@ -273,12 +273,12 @@ export function ManualEntryForm({
       </Card>
 
       <details className="group rounded-card border border-line bg-surface">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-5 py-3 text-body-sm font-semibold text-ink marker:content-none">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-5 py-3 text-copy font-semibold text-ink marker:content-none">
           <span className="inline-flex items-center gap-2">
             <Info aria-hidden="true" className="size-4 text-ink-muted" />
             Observações
           </span>
-          <span className="inline-flex items-center gap-1 text-caption font-normal text-ink-muted">
+          <span className="inline-flex items-center gap-1 text-secondary font-normal text-ink-muted">
             Opcional
             <ChevronDown
               aria-hidden="true"
@@ -341,6 +341,6 @@ function expectedEffect(type: ManualType, amount: number | null) {
     kind: 'expense' as const,
     label: 'Saída',
     description: 'Reduz o saldo da conta e pode compor despesas.',
-    icon: <ArrowUpRight aria-hidden="true" className="size-5 text-expense" />,
+    icon: <ArrowUpRight aria-hidden="true" className="size-5 text-danger" />,
   }
 }

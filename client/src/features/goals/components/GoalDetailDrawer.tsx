@@ -176,11 +176,11 @@ export function GoalDetailDrawer({
 
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-body-sm text-ink-muted">
+          <p className="text-copy text-ink-muted">
             {SOURCE_LABELS[current.sourceType ?? 'MANUAL'] ?? current.sourceType} ·{' '}
             {current.sourceLabel} · Prazo: {formatDate(current.targetDate)}
           </p>
-          <p className="text-caption text-ink-muted">
+          <p className="text-secondary text-ink-muted">
             {QUALITY_LABELS[current.quality] ?? current.quality}
             {current.referenceDate ? ` · referência ${formatDate(current.referenceDate)}` : ''}
           </p>
@@ -211,7 +211,7 @@ export function GoalDetailDrawer({
             style={{ width: `${percentage ?? 0}%` }}
           />
         </div>
-        <div className="flex flex-wrap justify-between gap-2 text-caption text-ink-muted">
+        <div className="flex flex-wrap justify-between gap-2 text-secondary text-ink-muted">
           <span>
             {available
               ? `${formatPercent(current.percentage)} concluído`
@@ -226,7 +226,7 @@ export function GoalDetailDrawer({
       </div>
 
       {available ? (
-        <dl className="grid grid-cols-2 gap-3 rounded-card border border-line bg-surface-muted p-4 text-body-sm sm:grid-cols-3">
+        <dl className="grid grid-cols-2 gap-3 rounded-card border border-line bg-surface-muted p-4 text-copy sm:grid-cols-3">
           <Value label="Guardado" value={current.currentValue} />
           <Value label="Alvo" value={current.targetAmount} />
           <Value label="Falta" value={current.remainingAmount} />
@@ -244,30 +244,30 @@ export function GoalDetailDrawer({
       ) : null}
 
       {current.sourceType === 'MANUAL' && current.manualAmount != null ? (
-        <p className="text-body-sm text-ink-muted">
+        <p className="text-copy text-ink-muted">
           Quantia informada: <MoneyText value={current.manualAmount} label="Quantia manual" />.
           Nenhum lançamento foi criado.
         </p>
       ) : null}
 
       <section className="space-y-2">
-        <h3 className="text-body-sm font-semibold text-ink">Evolução mensal da fonte</h3>
+        <h3 className="text-copy font-semibold text-ink">Evolução mensal da fonte</h3>
         {progressQuery.isPending ? (
-          <p className="text-caption text-ink-muted">Carregando evolução…</p>
+          <p className="text-secondary text-ink-muted">Carregando evolução…</p>
         ) : progressQuery.isError ? (
-          <p className="text-caption text-expense">Não foi possível carregar a evolução.</p>
+          <p className="text-secondary text-danger">Não foi possível carregar a evolução.</p>
         ) : series?.basis === 'MANUAL' ? (
-          <p className="text-caption text-ink-muted">
+          <p className="text-secondary text-ink-muted">
             Metas com valor manual não têm histórico patrimonial mensal. O valor informado é o valor
             atual desta meta.
           </p>
         ) : !series || series.items.length === 0 ? (
-          <p className="text-caption text-ink-muted">
+          <p className="text-secondary text-ink-muted">
             Nenhum mês fechado desde o início deste vínculo.
           </p>
         ) : (
           <div className="overflow-x-auto rounded-card border border-line">
-            <table className="w-full text-left text-caption">
+            <table className="w-full text-left text-secondary">
               <caption className="sr-only">Observações mensais da fonte desta meta</caption>
               <thead className="bg-surface-muted text-ink-muted">
                 <tr>
@@ -304,7 +304,7 @@ export function GoalDetailDrawer({
                         <span className="text-ink-muted">Sem observação</span>
                       )}
                       {point.quality === 'STALE' ? (
-                        <span className="ml-2 text-warning">desatualizado</span>
+                        <span className="ml-2 text-attention">desatualizado</span>
                       ) : null}
                     </td>
                   </tr>
@@ -316,8 +316,8 @@ export function GoalDetailDrawer({
       </section>
 
       <section className="space-y-2 rounded-card border border-expense/30 bg-expense-soft p-4">
-        <h3 className="text-body-sm font-semibold text-ink">Excluir meta</h3>
-        <p className="text-caption text-ink-muted">
+        <h3 className="text-copy font-semibold text-ink">Excluir meta</h3>
+        <p className="text-secondary text-ink-muted">
           Remove esta meta e libera a fonte. Nenhuma movimentação financeira é desfeita.
         </p>
         {confirmingDelete ? (
@@ -348,8 +348,8 @@ export function GoalDetailDrawer({
 function Value({ label, value }: { label: string; value: string | null | undefined }) {
   return (
     <div>
-      <dt className="text-caption text-ink-muted">{label}</dt>
-      <dd className="numeric mt-0.5 text-body-sm font-semibold text-ink">
+      <dt className="text-secondary text-ink-muted">{label}</dt>
+      <dd className="numeric mt-0.5 text-copy font-semibold text-ink">
         <MoneyText value={value} label={label} fallback="—" />
       </dd>
     </div>

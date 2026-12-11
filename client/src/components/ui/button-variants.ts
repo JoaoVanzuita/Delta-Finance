@@ -18,8 +18,8 @@ export const buttonVariants = cva(
         link: 'text-action underline underline-offset-4 hover:text-action-hover',
       },
       size: {
-        sm: 'min-h-11 px-3 text-body-sm sm:min-h-9',
-        md: 'min-h-11 px-4 text-body-sm',
+        sm: 'min-h-11 px-3 text-copy sm:min-h-9',
+        md: 'min-h-11 px-4 text-copy',
         lg: 'min-h-12 px-5 text-body',
       },
       fullWidth: {

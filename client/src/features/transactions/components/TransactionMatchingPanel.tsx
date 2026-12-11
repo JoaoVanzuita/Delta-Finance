@@ -78,8 +78,8 @@ export function TransactionMatchingPanel({
   if (!matching && !choosing) {
     return (
       <section className="rounded-card border border-line bg-surface-muted p-4">
-        <h4 className="text-body-sm font-semibold text-ink">Movimento interno</h4>
-        <p className="mt-1 text-caption text-ink-muted">
+        <h4 className="text-copy font-semibold text-ink">Movimento interno</h4>
+        <p className="mt-1 text-secondary text-ink-muted">
           {transaction.categorySource === 'USER_OVERRIDE' && transaction.type === 'TRANSFER'
             ? 'Classificada como transferência por você.'
             : 'Marque se este lançamento é uma transferência entre suas contas.'}
@@ -99,11 +99,11 @@ export function TransactionMatchingPanel({
   return (
     <section className="rounded-card border border-line bg-surface-muted p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-body-sm font-semibold text-ink">
+        <h4 className="text-copy font-semibold text-ink">
           {matching ? (KIND_LABELS[matching.kind] ?? 'Movimento interno') : 'É transferência minha'}
         </h4>
         {matching?.origin ? (
-          <span className="text-caption font-medium text-ink-muted">
+          <span className="text-secondary font-medium text-ink-muted">
             {matching.origin === 'AUTO' ? 'Reconhecida automaticamente' : 'Decisão sua'}
           </span>
         ) : null}
@@ -156,7 +156,7 @@ export function TransactionMatchingPanel({
       {choosing ? (
         <div className="mt-4 space-y-3">
           {candidatesQuery.isLoading ? (
-            <p className="text-caption text-ink-muted">Carregando contrapartes…</p>
+            <p className="text-secondary text-ink-muted">Carregando contrapartes…</p>
           ) : null}
           {candidatesQuery.isError ? (
             <Alert variant="danger" title="Não foi possível carregar as contrapartes">
@@ -177,7 +177,7 @@ export function TransactionMatchingPanel({
           ) : null}
           {!candidatesQuery.isLoading && candidates.length > 0 ? (
             <fieldset className="space-y-2">
-              <legend className="text-caption font-semibold text-ink-muted">
+              <legend className="text-secondary font-semibold text-ink-muted">
                 Escolha a outra ponta
               </legend>
               {candidates.map((candidate) => {
@@ -186,7 +186,7 @@ export function TransactionMatchingPanel({
                   <label
                     key={`${candidate.kind}-${id}`}
                     className={cn(
-                      'flex min-h-11 cursor-pointer items-center gap-3 rounded-control border px-3 py-2 text-body-sm',
+                      'flex min-h-11 cursor-pointer items-center gap-3 rounded-control border px-3 py-2 text-copy',
                       selected === id
                         ? 'border-primary bg-primary-soft'
                         : 'border-line bg-surface hover:bg-surface-muted',
@@ -204,7 +204,7 @@ export function TransactionMatchingPanel({
                       <span className="block truncate font-medium text-ink">
                         {candidate.accountName ?? KIND_LABELS[candidate.kind ?? ''] ?? 'Conta'}
                       </span>
-                      <span className="text-caption text-ink-muted">
+                      <span className="text-secondary text-ink-muted">
                         {candidate.date ? formatDate(candidate.date) : ''}
                         {candidate.amount
                           ? ` · ${formatMoney(candidate.amount, candidate.currency ?? 'BRL')}`
@@ -235,7 +235,7 @@ export function TransactionMatchingPanel({
             </fieldset>
           ) : null}
           {!candidatesQuery.isLoading && candidates.length === 0 ? (
-            <p className="text-caption text-ink-muted">
+            <p className="text-secondary text-ink-muted">
               Nenhuma contraparte encontrada. Use a opção abaixo se a outra conta não está no Delta.
             </p>
           ) : null}

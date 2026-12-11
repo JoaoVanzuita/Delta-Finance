@@ -14,7 +14,7 @@ export interface TableProps extends TableHTMLAttributes<HTMLTableElement> {
 export function Table({ caption, captionClassName, className, children, ...props }: TableProps) {
   return (
     <div className="w-full overflow-x-auto" role="region" aria-label={caption} tabIndex={0}>
-      <table className={cn('w-full border-collapse text-body-sm', className)} {...props}>
+      <table className={cn('w-full border-collapse text-copy', className)} {...props}>
         <caption className={cn('sr-only', captionClassName)}>{caption}</caption>
         {children}
       </table>
@@ -39,7 +39,7 @@ export function TH({ className, ...props }: ThHTMLAttributes<HTMLTableCellElemen
     <th
       scope="col"
       className={cn(
-        'px-3 py-2 text-left text-caption font-semibold whitespace-nowrap text-ink-muted',
+        'px-3 py-2 text-left text-secondary font-semibold whitespace-nowrap text-ink-muted',
         className,
       )}
       {...props}

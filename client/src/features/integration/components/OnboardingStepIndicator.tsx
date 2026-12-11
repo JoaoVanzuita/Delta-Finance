@@ -29,7 +29,7 @@ export function OnboardingStepIndicator({
 
   return (
     <nav aria-label="Etapas da conexão">
-      <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-muted">
+      <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-secondary text-ink-muted">
         {order.map((step, index) => {
           const active = step === current
           return (

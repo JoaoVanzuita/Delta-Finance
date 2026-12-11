@@ -80,7 +80,7 @@ export function RulePreviewDialog({
       ) : null}
       {batch ? (
         <div className="space-y-4">
-          <dl className="grid grid-cols-3 gap-2 text-body-sm">
+          <dl className="grid grid-cols-3 gap-2 text-copy">
             <div>
               <dt className="text-ink-muted">Candidatos</dt>
               <dd className="font-semibold text-ink">{batch.candidateCount}</dd>
@@ -94,15 +94,15 @@ export function RulePreviewDialog({
               <dd className="font-semibold text-ink">{batch.protectedCount}</dd>
             </div>
           </dl>
-          <p className="rounded-control border border-line bg-surface-muted p-3 text-caption text-ink-muted">
+          <p className="rounded-control border border-line bg-surface-muted p-3 text-secondary text-ink-muted">
             <span className="font-medium text-ink">Categoria de destino:</span>{' '}
             {batch.categoryName ?? batch.categoryId ?? 'não informada'}
           </p>
-          <p className="rounded-control border border-line bg-surface-muted p-3 text-caption text-ink-muted">
+          <p className="rounded-control border border-line bg-surface-muted p-3 text-secondary text-ink-muted">
             <span className="font-medium text-ink">Campos afetados:</span>{' '}
             {(batch.affectedFields ?? []).join(', ') || 'categoria e origem'}
           </p>
-          <div className="grid gap-2 text-caption text-ink-muted sm:grid-cols-3">
+          <div className="grid gap-2 text-secondary text-ink-muted sm:grid-cols-3">
             <p>
               <span className="font-medium text-ink">Moedas:</span>{' '}
               {currencyGroups(batch.currencies)
@@ -134,8 +134,8 @@ export function RulePreviewDialog({
           </div>
           {(batch.conflicts ?? []).length > 0 ? (
             <section className="rounded-card border border-warning/40 bg-warning-soft p-3">
-              <h4 className="text-body-sm font-semibold text-ink">Conflitos de regra</h4>
-              <ul className="mt-2 space-y-1 text-caption text-ink-muted">
+              <h4 className="text-copy font-semibold text-ink">Conflitos de regra</h4>
+              <ul className="mt-2 space-y-1 text-secondary text-ink-muted">
                 {(batch.conflicts ?? []).map((conflict) => (
                   <li key={conflict.ruleId}>
                     {conflict.ruleName ?? conflict.ruleId} · prioridade {conflict.priority}
@@ -158,7 +158,7 @@ export function RulePreviewDialog({
             </section>
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-caption text-ink-muted">
+            <p className="text-secondary text-ink-muted">
               {showAll
                 ? plural(fullItems.length, 'item carregado', 'itens carregados')
                 : 'Amostra do conjunto'}
@@ -174,9 +174,9 @@ export function RulePreviewDialog({
           </div>
           <ul className="max-h-64 divide-y divide-line overflow-auto rounded-card border border-line">
             {displayItems.map((item) => (
-              <li key={item.transactionId} className="px-3 py-2 text-body-sm text-ink">
+              <li key={item.transactionId} className="px-3 py-2 text-copy text-ink">
                 {item.description ?? item.transactionId}
-                <span className="block text-caption text-ink-muted">
+                <span className="block text-secondary text-ink-muted">
                   {item.result}
                   {item.previousCategoryId
                     ? ` · categoria anterior: ${item.previousCategoryName ?? item.previousCategoryId}${
@@ -235,20 +235,20 @@ export function RulePreviewDialog({
             ) : null}
           </div>
           {applied ? (
-            <p role="status" className="text-caption text-ink-muted">
+            <p role="status" className="text-secondary text-ink-muted">
               {plural(applied.appliedCount ?? 0, 'aplicada', 'aplicadas')},{' '}
               {plural(applied.failedCount ?? 0, 'falha', 'falhas')},{' '}
               {plural(applied.protectedCount ?? 0, 'protegida', 'protegidas')}.
             </p>
           ) : null}
           {revert.data ? (
-            <p role="status" className="text-caption text-ink-muted">
+            <p role="status" className="text-secondary text-ink-muted">
               {plural(revert.data.reverted ?? 0, 'transação revertida', 'transações revertidas')}.
             </p>
           ) : null}
         </div>
       ) : preview.isLoading ? (
-        <p className="text-body-sm text-ink-muted" role="status">
+        <p className="text-copy text-ink-muted" role="status">
           Calculando…
         </p>
       ) : null}

@@ -29,7 +29,7 @@ export function RuleHistory({
     <Dialog open onClose={onClose} title={`Histórico de ${rule.name}`} size="lg">
       <div className="space-y-3">
         {rule.account == null && rule.state !== 'ENDED' ? (
-          <p className="text-body-sm text-ink">{ACCOUNT_REMOVED}</p>
+          <p className="text-copy text-ink">{ACCOUNT_REMOVED}</p>
         ) : null}
         <AgendaFeedback
           loading={history.isPending}

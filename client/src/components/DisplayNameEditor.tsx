@@ -138,7 +138,7 @@ export function DisplayNameEditor({
           Este nome vale só neste sistema; o nome original do Pluggy continua salvo.
         </p>
         {error ? (
-          <p id={errorId} role="alert" className="text-xs text-expense">
+          <p id={errorId} role="alert" className="text-xs text-danger">
             {error}
           </p>
         ) : null}
@@ -193,7 +193,7 @@ export function DisplayNameEditor({
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-xs text-expense">
+        <p role="alert" className="text-xs text-danger">
           {error}
         </p>
       ) : null}

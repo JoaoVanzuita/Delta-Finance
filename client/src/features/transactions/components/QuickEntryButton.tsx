@@ -54,7 +54,7 @@ export function QuickEntryButton({ placement }: QuickEntryButtonProps) {
       aria-expanded={isOpen}
       title="Novo (N)"
       className={cn(
-        'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-primary px-3 text-body-sm font-semibold text-on-primary',
+        'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-primary px-3 text-copy font-semibold text-on-primary',
         'transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-primary-strong',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
       )}

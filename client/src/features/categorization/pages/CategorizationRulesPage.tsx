@@ -118,7 +118,7 @@ export function CategorizationRulesPage({
       {rulesQuery.isSuccess && rules.length === 0 ? (
         <div className="rounded-card border border-dashed border-line-strong bg-surface p-6">
           <h2 className="text-section-title font-semibold text-ink">Nenhuma regra ainda</h2>
-          <p className="mt-1 text-body-sm text-ink-muted">
+          <p className="mt-1 text-copy text-ink-muted">
             Crie uma regra para classificar novos lançamentos. A aplicação retroativa exige prévia.
           </p>
         </div>
@@ -133,7 +133,7 @@ export function CategorizationRulesPage({
                   {rule.active ? 'Ativa' : 'Inativa'}
                 </Badge>
               </div>
-              <p className="text-caption text-ink-muted">
+              <p className="text-secondary text-ink-muted">
                 {rule.categoryName ?? 'Categoria'} ·{' '}
                 {criterionLabel(rule.matcherKind, rule.matcherValue)} · prioridade {rule.priority}
               </p>
@@ -169,7 +169,7 @@ export function CategorizationRulesPage({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="min-h-11 text-expense"
+                  className="min-h-11 text-danger"
                   onClick={() => remove.mutate(rule.id)}
                   leadingIcon={<Trash2 aria-hidden="true" className="size-4" />}
                 >

@@ -54,21 +54,21 @@ export function ConnectionRemovalDialog({
       {connection ? (
         <div className="space-y-4">
           <div className="rounded-card border border-line bg-surface-muted p-3">
-            <p className="text-body-sm font-semibold text-ink">
+            <p className="text-copy font-semibold text-ink">
               {connection.displayName ?? connection.institutionName ?? 'Conexão'}
             </p>
-            <p className="mt-1 text-caption text-ink-muted">
+            <p className="mt-1 text-secondary text-ink-muted">
               {plural(connection.accountCount ?? 0, 'item importado', 'itens importados')} · código{' '}
               {connection.itemIdMasked ?? 'não informado'}
             </p>
           </div>
 
           <div className="rounded-card border border-line bg-surface p-3">
-            <p className="flex items-center gap-2 text-body-sm font-semibold text-ink">
+            <p className="flex items-center gap-2 text-copy font-semibold text-ink">
               <Unplug aria-hidden="true" className="size-4 text-ink-muted" />
               Desativar e manter dados
             </p>
-            <p className="mt-1 text-body-sm text-ink-muted">
+            <p className="mt-1 text-copy text-ink-muted">
               Interrompe novas sincronizações e tira as contas importadas dos saldos correntes. O
               histórico importado, as faturas e os relatórios permanecem consultáveis. Esta ação é
               reversível por nova autorização válida.
@@ -86,17 +86,17 @@ export function ConnectionRemovalDialog({
           </div>
 
           <div className="rounded-card border border-expense/35 bg-expense-soft p-3">
-            <p className="flex items-center gap-2 text-body-sm font-semibold text-ink">
-              <Trash2 aria-hidden="true" className="size-4 text-expense" />
+            <p className="flex items-center gap-2 text-copy font-semibold text-ink">
+              <Trash2 aria-hidden="true" className="size-4 text-danger" />
               Excluir conexão e dados
             </p>
-            <p className="mt-1 text-body-sm text-ink-muted">
+            <p className="mt-1 text-copy text-ink-muted">
               Apaga as transações, faturas e investimentos importados por esta conexão e o histórico
               operacional dela. Contas manuais, lançamentos manuais, categorias e demais conexões
               são preservados. Notas e categorizações das transações importadas ficam apenas como
               metadados históricos, sem recompor saldos ou relatórios. Esta ação não é reversível.
             </p>
-            <label className="mt-3 flex min-h-11 items-start gap-2 text-body-sm text-ink">
+            <label className="mt-3 flex min-h-11 items-start gap-2 text-copy text-ink">
               <input
                 type="checkbox"
                 checked={confirmDelete}

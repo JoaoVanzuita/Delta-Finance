@@ -142,7 +142,7 @@ export function AppShell({ children, actionCounts, sync }: AppShellProps) {
                         }
                         title={item.label}
                         className={cn(
-                          'flex min-h-11 items-center gap-3 rounded-control px-3 text-body-sm font-medium',
+                          'flex min-h-11 items-center gap-3 rounded-control px-3 text-copy font-medium',
                           'transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
                           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
                           isNavigationItemActive(item, location.pathname)
@@ -164,7 +164,7 @@ export function AppShell({ children, actionCounts, sync }: AppShellProps) {
                           {item.label}
                         </span>
                         {actionCountFor(item, actionCounts) > 0 ? (
-                          <span className="shrink-0 rounded-pill bg-primary px-2 py-0.5 text-caption font-semibold text-on-primary md:sr-only lg:not-sr-only">
+                          <span className="shrink-0 rounded-pill bg-primary px-2 py-0.5 text-secondary font-semibold text-on-primary md:sr-only lg:not-sr-only">
                             <span className="sr-only">Ação necessária: </span>
                             {actionCountFor(item, actionCounts)}
                           </span>

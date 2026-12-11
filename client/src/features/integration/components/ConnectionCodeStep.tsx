@@ -90,7 +90,7 @@ export function ConnectionCodeStep({
           <Landmark aria-hidden="true" className="size-4 text-ink-muted" />
           Como autorizar no Meu Pluggy
         </h3>
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-body-sm text-ink-muted">
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-copy text-ink-muted">
           <li>Abra o Meu Pluggy e use o conector MeuPluggy para conectar a instituição.</li>
           <li>Autorize a leitura dos dados que você quer acompanhar no Delta.</li>
           <li>
@@ -98,7 +98,7 @@ export function ConnectionCodeStep({
             autorização.
           </li>
         </ol>
-        <p className="mt-2 text-caption text-ink-muted">
+        <p className="mt-2 text-secondary text-ink-muted">
           A atualização acontece na cadência do Meu Pluggy, atualmente diária.
         </p>
       </div>
@@ -180,7 +180,7 @@ export function ConnectionCodeStep({
         </div>
 
         {add.isPending ? (
-          <p role="status" aria-live="polite" className="text-body-sm text-ink-muted">
+          <p role="status" aria-live="polite" className="text-copy text-ink-muted">
             Validando a conexão…
           </p>
         ) : null}

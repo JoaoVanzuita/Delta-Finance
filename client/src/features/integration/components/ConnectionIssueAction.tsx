@@ -118,12 +118,12 @@ export function ConnectionIssueAction({
         className,
       )}
     >
-      <p className="flex items-start gap-2 text-body-sm text-ink">
+      <p className="flex items-start gap-2 text-copy text-ink">
         <Icon
           aria-hidden="true"
           className={cn(
             'mt-0.5 size-4 shrink-0',
-            content.tone === 'attention' ? 'text-warning' : 'text-ink-muted',
+            content.tone === 'attention' ? 'text-attention' : 'text-ink-muted',
           )}
         />
         <span>{content.text}</span>
@@ -132,7 +132,7 @@ export function ConnectionIssueAction({
         <button
           type="button"
           onClick={() => (content.kind ? onAction?.(content.kind) : undefined)}
-          className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-body-sm font-semibold text-action hover:text-action-hover"
+          className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-copy font-semibold text-action hover:text-action-hover"
         >
           {content.kind === 'wait' ? (
             <Clock aria-hidden="true" className="size-4" />

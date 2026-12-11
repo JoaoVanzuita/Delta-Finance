@@ -318,9 +318,9 @@ export function InvoicePaymentDialog({
       {locked ? (
         <section
           aria-labelledby="invoice-payment-recovery"
-          className="mb-4 space-y-2 rounded-card border border-line bg-surface-muted p-3 text-caption text-ink"
+          className="mb-4 space-y-2 rounded-card border border-line bg-surface-muted p-3 text-secondary text-ink"
         >
-          <h3 id="invoice-payment-recovery" className="text-body-sm font-semibold text-ink">
+          <h3 id="invoice-payment-recovery" className="text-copy font-semibold text-ink">
             Resultado a confirmar
           </h3>
           <p className="text-ink-muted">
@@ -393,7 +393,7 @@ export function InvoicePaymentDialog({
         </Field>
 
         {accountsQuery.isLoading ? (
-          <p role="status" className="text-caption text-ink-muted">
+          <p role="status" className="text-secondary text-ink-muted">
             Carregando contas de pagamento…
           </p>
         ) : null}
@@ -412,7 +412,7 @@ export function InvoicePaymentDialog({
         ) : null}
 
         {accountsQuery.isSuccess && paymentAccounts.length === 0 ? (
-          <p className="rounded-card border border-warning/35 bg-warning-soft p-3 text-caption text-ink">
+          <p className="rounded-card border border-warning/35 bg-warning-soft p-3 text-secondary text-ink">
             Nenhuma conta ativa compatível com a moeda do cartão. Cadastre ou ative uma conta antes
             de registrar o pagamento.
           </p>
@@ -437,7 +437,7 @@ export function InvoicePaymentDialog({
         </Field>
 
         {exceedsOutstanding ? (
-          <p className="rounded-card border border-line bg-surface-muted p-2 text-caption text-ink-muted">
+          <p className="rounded-card border border-line bg-surface-muted p-2 text-secondary text-ink-muted">
             O valor supera o restante. O excedente pode virar crédito para faturas futuras.
           </p>
         ) : null}

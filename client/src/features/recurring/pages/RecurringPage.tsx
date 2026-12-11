@@ -211,7 +211,7 @@ function Agenda() {
               </div>
 
               {coverage && !coverage.complete && coverage.gapFrom && coverage.gapTo ? (
-                <details className="text-body-sm text-ink-muted">
+                <details className="text-copy text-ink-muted">
                   <summary className="min-h-11 cursor-pointer py-2">
                     Dados compartilhados parciais
                   </summary>

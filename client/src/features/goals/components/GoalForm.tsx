@@ -204,19 +204,19 @@ export function GoalForm({ initial, pending, submitLabel, onSubmit, onCancel }: 
             onChange={(event) => setManualAmount(event.target.value)}
             className="mt-1 block w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink"
           />
-          <span className="mt-1 block text-caption text-ink-muted">
+          <span className="mt-1 block text-secondary text-ink-muted">
             Informe quanto já foi guardado. Zero é um valor válido.
           </span>
         </label>
       ) : null}
 
-      <p className="rounded-card border border-line bg-surface-muted p-3 text-caption text-ink-muted">
+      <p className="rounded-card border border-line bg-surface-muted p-3 text-secondary text-ink-muted">
         O progresso acompanha a totalidade do saldo da fonte escolhida ou a quantia manual. Nenhum
         lançamento é criado e nenhum dinheiro é movimentado.
       </p>
 
       {error ? (
-        <p role="alert" className="text-sm text-expense">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       ) : null}

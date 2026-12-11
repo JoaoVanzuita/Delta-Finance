@@ -280,12 +280,12 @@ export function BudgetLimitEditor({
         ) : null}
 
         <div className="space-y-1.5">
-          <label htmlFor={selectId} className="text-body-sm font-medium text-ink">
+          <label htmlFor={selectId} className="text-copy font-medium text-ink">
             Alvo
           </label>
           <select
             id={selectId}
-            className="min-h-11 w-full rounded-control border border-line bg-surface px-3 text-body-sm text-ink"
+            className="min-h-11 w-full rounded-control border border-line bg-surface px-3 text-copy text-ink"
             value={selectedKey}
             onChange={(event) => changeTarget(event.target.value)}
           >
@@ -304,7 +304,7 @@ export function BudgetLimitEditor({
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor={valueId} className="text-body-sm font-medium text-ink">
+          <label htmlFor={valueId} className="text-copy font-medium text-ink">
             Valor em reais
           </label>
           <Input

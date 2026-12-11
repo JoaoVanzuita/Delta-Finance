@@ -18,7 +18,7 @@ export function IdentificationQueue({
         Aguardando identificação
       </h2>
       {open.length === 0 ? (
-        <p className="text-body-sm text-ink-muted">
+        <p className="text-copy text-ink-muted">
           Nenhuma previsão aguarda o extrato neste período, então confira outro mês.
         </p>
       ) : (

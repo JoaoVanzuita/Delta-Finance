@@ -23,7 +23,7 @@ export function InvoiceCorrections({ itemId }: { readonly itemId: string }) {
     return <p className="text-xs text-ink-muted">Carregando histórico…</p>
   }
   if (query.isError) {
-    return <p className="text-xs text-expense">Não foi possível carregar o histórico.</p>
+    return <p className="text-xs text-danger">Não foi possível carregar o histórico.</p>
   }
   const corrections = query.data ?? []
   if (corrections.length === 0) {

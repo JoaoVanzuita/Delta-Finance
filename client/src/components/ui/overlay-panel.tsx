@@ -102,7 +102,7 @@ export function OverlayPanel({
               {title}
             </h2>
             {description ? (
-              <p id={descriptionId} className="text-body-sm text-ink-muted">
+              <p id={descriptionId} className="text-copy text-ink-muted">
                 {description}
               </p>
             ) : null}

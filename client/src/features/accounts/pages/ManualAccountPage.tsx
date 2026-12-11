@@ -61,7 +61,7 @@ export function ManualAccountPage() {
 
   if (editing && accountQuery.isLoading) {
     return (
-      <p role="status" className="text-body-sm text-ink-muted">
+      <p role="status" className="text-copy text-ink-muted">
         Carregando conta…
       </p>
     )
@@ -211,7 +211,7 @@ function ManualAccountForm({ account }: { readonly account?: Account }) {
         <Card className="space-y-4 p-5 sm:p-6">
           <div>
             <h2 className="text-section-title font-semibold text-ink">Dados principais</h2>
-            <p className="text-caption text-ink-muted">Usado nos relatórios.</p>
+            <p className="text-secondary text-ink-muted">Usado nos relatórios.</p>
           </div>
 
           <Field
@@ -260,7 +260,7 @@ function ManualAccountForm({ account }: { readonly account?: Account }) {
         <Card className="space-y-4 p-5 sm:p-6">
           <div>
             <h2 className="text-section-title font-semibold text-ink">Saldo de referência</h2>
-            <p className="text-caption text-ink-muted">Ponto de partida do saldo atual.</p>
+            <p className="text-secondary text-ink-muted">Ponto de partida do saldo atual.</p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -290,9 +290,9 @@ function ManualAccountForm({ account }: { readonly account?: Account }) {
         </Card>
 
         <details className="group rounded-card border border-line bg-surface">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-5 py-3 text-body-sm font-semibold text-ink marker:content-none">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-5 py-3 text-copy font-semibold text-ink marker:content-none">
             Observações e detalhes
-            <span className="text-caption font-normal text-ink-muted">Opcional</span>
+            <span className="text-secondary font-normal text-ink-muted">Opcional</span>
           </summary>
           <div className="border-t border-line p-5">
             <Field id="manual-account-notes" label="Observações">
@@ -313,7 +313,7 @@ function ManualAccountForm({ account }: { readonly account?: Account }) {
           </Button>
           <Link
             to={editing && account ? `/accounts/${account.id}` : '/accounts'}
-            className="inline-flex min-h-11 items-center justify-center rounded-control border border-line-strong bg-surface px-4 text-body-sm font-semibold text-ink hover:bg-surface-muted"
+            className="inline-flex min-h-11 items-center justify-center rounded-control border border-line-strong bg-surface px-4 text-copy font-semibold text-ink hover:bg-surface-muted"
           >
             Cancelar
           </Link>

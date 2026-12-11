@@ -115,7 +115,7 @@ export function AccountSettingsPage({
             </span>
           }
         />
-        <dl className="mt-4 grid gap-3 text-body-sm sm:grid-cols-[180px_1fr]">
+        <dl className="mt-4 grid gap-3 text-copy sm:grid-cols-[180px_1fr]">
           <dt className="text-ink-muted">Nome de usuário</dt>
           <dd className="font-medium text-ink">{user?.username ?? '—'}</dd>
           <dt className="text-ink-muted">Conta criada em</dt>

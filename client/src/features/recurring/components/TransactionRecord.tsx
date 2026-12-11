@@ -17,7 +17,7 @@ export function TransactionRecord({
   const { formatMoney } = useValueVisibility()
   const description = transaction.description ?? NO_DESCRIPTION
   return (
-    <section aria-label="Extrato" className="rounded-card border border-line p-3 text-body-sm">
+    <section aria-label="Extrato" className="rounded-card border border-line p-3 text-copy">
       <h3 className="font-semibold text-ink">{description}</h3>
       <p className="text-ink-muted">
         Efetivado · <time dateTime={transaction.postedOn}>{formatDate(transaction.postedOn)}</time>

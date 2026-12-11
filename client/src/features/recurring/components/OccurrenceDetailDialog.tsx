@@ -50,7 +50,7 @@ export function OccurrenceDetailDialog({
         />
         {detail && occurrence ? (
           <>
-            <section aria-label="Conta fixa" className="space-y-1 text-body-sm">
+            <section aria-label="Conta fixa" className="space-y-1 text-copy">
               <div className="flex flex-wrap items-center gap-3">
                 <Badge variant={occurrence.state === 'MATCHED' ? 'income' : 'neutral'}>
                   {OCCURRENCE_STATES[occurrence.state]}
@@ -76,7 +76,7 @@ export function OccurrenceDetailDialog({
               onSourcePurged={onSourcePurged}
             />
             {extract ? (
-              <details className="text-body-sm text-ink-muted">
+              <details className="text-copy text-ink-muted">
                 <summary className="min-h-11 cursor-pointer py-2">Origem e atualização</summary>
                 <p>{extract.origin === 'MANUAL' ? 'Registro manual' : 'Extrato'}</p>
                 {extract.lastUpdatedAt ? (

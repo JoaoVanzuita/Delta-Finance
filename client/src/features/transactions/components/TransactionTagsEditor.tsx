@@ -86,7 +86,7 @@ export function TransactionTagsEditor({
   return (
     <section className="rounded-card border border-line bg-surface-muted p-4" aria-label="Tags">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-body-sm font-semibold text-ink">Tags</h4>
+        <h4 className="text-copy font-semibold text-ink">Tags</h4>
         <Button
           type="button"
           size="sm"
@@ -98,7 +98,7 @@ export function TransactionTagsEditor({
           Salvar tags
         </Button>
       </div>
-      <p className="mt-1 text-caption text-ink-muted">
+      <p className="mt-1 text-secondary text-ink-muted">
         Marque quantas quiser. Tags arquivadas podem ser mantidas ou removidas.
       </p>
       {error ? (
@@ -126,11 +126,11 @@ export function TransactionTagsEditor({
           )
         })}
         {tags.length === 0 && !tagsQuery.isLoading ? (
-          <span className="text-body-sm text-ink-muted">Nenhuma tag cadastrada ainda.</span>
+          <span className="text-copy text-ink-muted">Nenhuma tag cadastrada ainda.</span>
         ) : null}
       </div>
       <div className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="min-w-0 flex-1 text-body-sm">
+        <label className="min-w-0 flex-1 text-copy">
           <span className="font-medium text-ink">Nova tag</span>
           <Input
             className="mt-1"
@@ -158,7 +158,7 @@ export function TransactionTagsEditor({
         </Button>
       </div>
       {tagsQuery.isError ? (
-        <p className="mt-2 text-caption text-expense">Não foi possível carregar o catálogo.</p>
+        <p className="mt-2 text-secondary text-danger">Não foi possível carregar o catálogo.</p>
       ) : null}
     </section>
   )

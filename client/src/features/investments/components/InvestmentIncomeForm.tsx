@@ -270,7 +270,7 @@ export function InvestmentIncomeForm({
         ) : null}
       </div>
       {error ? (
-        <p role="alert" className="text-sm text-expense">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       ) : null}

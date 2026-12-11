@@ -148,15 +148,15 @@ export function PrivacySettingsPage({
           description="ZIP com seus dados em JSON Lines e CSV."
         />
         <details className="mt-3 rounded-control border border-line bg-surface-muted p-3">
-          <summary className="cursor-pointer text-body-sm font-medium text-ink">
+          <summary className="cursor-pointer text-copy font-medium text-ink">
             O que está incluído
           </summary>
-          <p className="mt-2 text-body-sm leading-relaxed text-ink-muted">
+          <p className="mt-2 text-copy leading-relaxed text-ink-muted">
             Perfil, contas, cartões, categorias, transações, faturas, itens, pagamentos,
             reconciliações, investimentos, patrimônio, metas, histórico de metas, integrações e
             auditoria.
           </p>
-          <p className="mt-2 text-body-sm leading-relaxed text-ink-muted">
+          <p className="mt-2 text-copy leading-relaxed text-ink-muted">
             Segredos, credenciais, API Keys, tokens, chaves e hashes não são incluídos.
           </p>
         </details>
@@ -187,7 +187,7 @@ export function PrivacySettingsPage({
         />
 
         {integrationQuery.isLoading ? (
-          <p role="status" className="mt-3 text-body-sm text-ink-muted">
+          <p role="status" className="mt-3 text-copy text-ink-muted">
             Carregando estado da integração…
           </p>
         ) : null}
@@ -205,11 +205,11 @@ export function PrivacySettingsPage({
         {integration && configured ? (
           <div className="mt-3 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-body-sm text-ink-muted">Estado atual:</span>
+              <span className="text-copy text-ink-muted">Estado atual:</span>
               <Badge variant="neutral">{integrationLabel(integration)}</Badge>
             </div>
 
-            <label className="flex items-start gap-2 rounded-card border border-line bg-surface-muted p-3 text-body-sm text-ink">
+            <label className="flex items-start gap-2 rounded-card border border-line bg-surface-muted p-3 text-copy text-ink">
               <input
                 type="checkbox"
                 checked={deleteImportedData}
@@ -251,17 +251,17 @@ export function PrivacySettingsPage({
         <div className="flex items-start gap-3">
           <span
             aria-hidden="true"
-            className="flex size-10 shrink-0 items-center justify-center rounded-control bg-surface text-expense"
+            className="flex size-10 shrink-0 items-center justify-center rounded-control bg-surface text-danger"
           >
             <ShieldAlert className="size-5" />
           </span>
           <div className="min-w-0 flex-1">
             <h2 className="text-section-title font-semibold text-ink">Excluir minha conta</h2>
-            <p className="mt-1 text-body-sm text-ink-muted">
+            <p className="mt-1 text-copy text-ink-muted">
               Esta ação é permanente e afeta apenas a sua conta nesta instalação.
             </p>
 
-            <ul className="mt-3 list-disc space-y-1 pl-5 text-body-sm text-ink-muted">
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-copy text-ink-muted">
               <li>Os dados ativos são removidos imediatamente e o acesso é encerrado.</li>
               <li>Cópias de backup são expiradas em até 30 dias.</li>
               <li>
@@ -336,7 +336,7 @@ export function PrivacySettingsPage({
             {deleteError}
           </Alert>
         ) : null}
-        <div className="mb-4 rounded-card border border-expense/35 bg-expense-soft p-3 text-body-sm text-ink">
+        <div className="mb-4 rounded-card border border-expense/35 bg-expense-soft p-3 text-copy text-ink">
           <p className="font-semibold">O que será removido</p>
           <p className="mt-1 text-ink-muted">
             Contas, cartões, transações, faturas, investimentos, patrimônio, metas e histórico.
@@ -367,7 +367,7 @@ export function PrivacySettingsPage({
               onChange={(event) => setConfirmation(event.target.value)}
             />
           </Field>
-          <label className="flex items-start gap-2 text-body-sm text-ink">
+          <label className="flex items-start gap-2 text-copy text-ink">
             <input
               type="checkbox"
               checked={policyAcknowledged}

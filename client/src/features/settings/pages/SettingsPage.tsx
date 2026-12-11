@@ -103,12 +103,12 @@ export function SettingsPage() {
       <PageHeader title="Configurações" />
 
       {pull.isPending ? (
-        <p role="status" className="text-body-sm text-ink-muted">
+        <p role="status" className="text-copy text-ink-muted">
           Pedindo atualização das instituições…
         </p>
       ) : null}
       {pull.isSuccess ? (
-        <p role="status" className="text-body-sm text-ink-muted">
+        <p role="status" className="text-copy text-ink-muted">
           {pull.data.requested === 0
             ? 'Nenhuma instituição conectada.'
             : `Atualização pedida para ${pull.data.accepted} de ${pull.data.requested} instituições.`}

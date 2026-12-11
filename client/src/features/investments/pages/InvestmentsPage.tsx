@@ -228,7 +228,7 @@ function InvestmentsContent() {
             />
           </section>
         ) : (
-          <p role="status" className="text-body-sm text-ink-muted">
+          <p role="status" className="text-copy text-ink-muted">
             Carregando proventos…
           </p>
         )}

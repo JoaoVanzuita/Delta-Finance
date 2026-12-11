@@ -42,22 +42,22 @@ export function InvestmentCoverage({
         <h2 id="investment-coverage-heading" className="text-section-title font-semibold text-ink">
           Dados compartilhados da importação
         </h2>
-        <p className="text-caption text-ink-muted">
+        <p className="text-secondary text-ink-muted">
           O que cada instituição compartilha. Ausência de posição não significa saldo zero.
         </p>
       </div>
 
       {sources.length === 0 ? (
         <div className="rounded-card border border-warning/40 bg-warning-soft p-4">
-          <p className="text-body-sm font-semibold text-ink">
+          <p className="text-copy font-semibold text-ink">
             Dados compartilhados de investimentos não informados
           </p>
-          <p className="mt-1 text-caption text-ink-muted">
+          <p className="mt-1 text-secondary text-ink-muted">
             Verifique a conexão antes de assumir que não há investimentos.
           </p>
           <Link
             to="/settings/integration"
-            className="mt-3 inline-flex min-h-11 items-center text-body-sm font-semibold text-action underline underline-offset-4 hover:text-action-hover"
+            className="mt-3 inline-flex min-h-11 items-center text-copy font-semibold text-action underline underline-offset-4 hover:text-action-hover"
           >
             Revisar integração
           </Link>
@@ -77,15 +77,15 @@ export function InvestmentCoverage({
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="text-body-sm font-semibold text-ink">{connectionName}</p>
-                    {hint ? <p className="mt-1 text-caption text-ink-muted">{hint}</p> : null}
+                    <p className="text-copy font-semibold text-ink">{connectionName}</p>
+                    {hint ? <p className="mt-1 text-secondary text-ink-muted">{hint}</p> : null}
                   </div>
                   <Badge variant={scopeVariant(source.scope)}>
                     {SCOPE_LABELS[source.scope] ?? 'Dados compartilhados desconhecidos'}
                   </Badge>
                 </div>
                 {showCounts ? (
-                  <dl className="mt-3 grid grid-cols-2 gap-2 text-caption sm:grid-cols-4">
+                  <dl className="mt-3 grid grid-cols-2 gap-2 text-secondary sm:grid-cols-4">
                     <div>
                       <dt className="text-ink-muted">Recursos</dt>
                       <dd className="numeric font-semibold text-ink">{source.resourceCount}</dd>
@@ -110,16 +110,16 @@ export function InvestmentCoverage({
                     </div>
                   </dl>
                 ) : null}
-                <p className="mt-2 text-caption text-ink-muted">
+                <p className="mt-2 text-secondary text-ink-muted">
                   Última tentativa: {formatDateTime(source.lastSyncedAt)}
                 </p>
-                <p className="text-caption text-ink-muted">
+                <p className="text-secondary text-ink-muted">
                   Última sincronização bem-sucedida:{' '}
                   {source.resourcesCollectedAt
                     ? formatDateTime(source.resourcesCollectedAt)
                     : 'Não informada'}
                 </p>
-                <p className="text-caption text-ink-muted">
+                <p className="text-secondary text-ink-muted">
                   Frescor:{' '}
                   {source.resourcesCollectedAt
                     ? freshnessLabel(source.resourcesCollectedAt)
@@ -128,7 +128,7 @@ export function InvestmentCoverage({
                 {source.scope !== 'AVAILABLE' ? (
                   <Link
                     to="/settings/integration"
-                    className="mt-2 inline-flex min-h-11 items-center text-body-sm font-semibold text-action underline underline-offset-4 hover:text-action-hover"
+                    className="mt-2 inline-flex min-h-11 items-center text-copy font-semibold text-action underline underline-offset-4 hover:text-action-hover"
                   >
                     Revisar conexão
                   </Link>

@@ -5,7 +5,7 @@ import { CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react'
 
 import { cn } from '@/lib/cn'
 
-const alertVariants = cva('flex gap-3 rounded-card border p-4 text-body-sm', {
+const alertVariants = cva('flex gap-3 rounded-card border p-4 text-copy', {
   variants: {
     variant: {
       info: 'border-info/35 bg-info-soft text-ink',
@@ -31,8 +31,8 @@ const icons = {
 const iconTones = {
   info: 'text-info',
   success: 'text-income',
-  warning: 'text-warning',
-  danger: 'text-expense',
+  warning: 'text-attention',
+  danger: 'text-danger',
   neutral: 'text-ink-muted',
 } as const
 

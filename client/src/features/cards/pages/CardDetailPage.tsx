@@ -345,9 +345,9 @@ export function CardDetailPage() {
             tone={card.overdueAmount ? 'danger' : 'ink'}
           />
         ) : (
-          <p className="text-metric-sm font-semibold text-ink-muted">—</p>
+          <p className="text-section-title font-semibold text-ink-muted">—</p>
         )}
-        <p className="text-caption text-ink-muted">
+        <p className="text-secondary text-ink-muted">
           {card.overdueAmount
             ? `${formatMoney(card.overdueAmount, currency)} em atraso`
             : card.invoiceSummary
@@ -378,7 +378,7 @@ export function CardDetailPage() {
           />
         </ListSection>
       </section>
-      <details className="text-caption text-ink-muted">
+      <details className="text-secondary text-ink-muted">
         <summary className="cursor-pointer font-medium text-ink">De onde vêm estes números</summary>
         <p className="mt-1">
           {[creditLimitSourceLabel(card.creditLimitSource), cycleSourceLabel(card.cycleSource)]
@@ -390,14 +390,14 @@ export function CardDetailPage() {
 
       <div>
         <MonthHeader as="h2" month={month} onChange={selectMonth} />
-        <p className="px-2 text-caption text-ink-muted">Mês de vencimento da fatura</p>
+        <p className="px-2 text-secondary text-ink-muted">Mês de vencimento da fatura</p>
       </div>
 
       {paymentNotice ? (
         <p
           role="status"
           aria-live="polite"
-          className="rounded-card border border-income/30 bg-income/5 p-3 text-body-sm text-ink"
+          className="rounded-card border border-income/30 bg-income/5 p-3 text-copy text-ink"
         >
           {paymentNotice}
         </p>
@@ -429,14 +429,14 @@ export function CardDetailPage() {
       {monthEmpty ? (
         <Card className="space-y-3 p-5">
           <h2 className="text-section-title font-semibold text-ink">Sem fatura neste mês</h2>
-          <p className="text-body-sm text-ink-muted">
+          <p className="text-copy text-ink-muted">
             {nearest
               ? 'Há uma fatura disponível em outro mês deste cartão. A página só troca o mês quando você escolher.'
               : 'Este cartão ainda não tem faturas. Você pode continuar consultando outros meses.'}
           </p>
           {nearest ? (
             <div className="flex flex-wrap items-center gap-3">
-              <p className="text-body-sm text-ink">
+              <p className="text-copy text-ink">
                 Fatura mais próxima: <strong>{formatDate(nearest.dueDate)}</strong>
               </p>
               <button
@@ -455,7 +455,7 @@ export function CardDetailPage() {
         <>
           {sameMonth.length > 1 ? (
             <section aria-label="Ciclos que vencem neste mês" className="space-y-2">
-              <h2 className="text-body-sm font-semibold text-ink">
+              <h2 className="text-copy font-semibold text-ink">
                 {plural(sameMonth.length, 'ciclo vence', 'ciclos vencem')} neste mês
               </h2>
               <div className="flex flex-wrap gap-2">
@@ -534,7 +534,7 @@ export function CardDetailPage() {
               </button>
             ) : null}
             {paid ? (
-              <p className="text-body-sm text-ink-muted">
+              <p className="text-copy text-ink-muted">
                 Fatura paga é histórica: itens, valores e pagamentos não podem mais ser alterados.
               </p>
             ) : null}
@@ -646,7 +646,7 @@ export function CardDetailPage() {
               aria-expanded={pendingOpen}
               className="flex w-full min-h-11 items-center justify-between gap-2 text-left"
             >
-              <span className="flex items-center gap-2 text-body-sm font-semibold text-ink">
+              <span className="flex items-center gap-2 text-copy font-semibold text-ink">
                 <ShoppingCart aria-hidden="true" className="size-4 text-ink-muted" />
                 Compras ainda sem fatura
               </span>
@@ -657,7 +657,7 @@ export function CardDetailPage() {
             {pendingOpen ? (
               <div className="space-y-3 pt-2">
                 {pendingQuery.isLoading ? (
-                  <p role="status" className="text-caption text-ink-muted">
+                  <p role="status" className="text-secondary text-ink-muted">
                     Carregando movimentos…
                   </p>
                 ) : pendingQuery.isError ? (
@@ -682,7 +682,7 @@ export function CardDetailPage() {
                       transactions={unallocatedCredits}
                       currency={currency}
                     />
-                    <p className="text-caption text-ink-muted">
+                    <p className="text-secondary text-ink-muted">
                       A lista é uma amostra paginada.{' '}
                       <Link
                         to={`/transactions?accountId=${encodeURIComponent(accountId)}`}
@@ -716,15 +716,15 @@ export function CardDetailPage() {
                     className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-body-sm font-medium text-ink">
+                      <p className="truncate text-copy font-medium text-ink">
                         {transaction.description || 'Sem descrição'}
                       </p>
-                      <p className="text-caption text-ink-muted">
+                      <p className="text-secondary text-ink-muted">
                         {formatDate(transaction.postedOn)}
                         {transaction.status === 'PENDING' ? ' · Pendente' : ''}
                       </p>
                     </div>
-                    <span className="shrink-0 text-body-sm font-semibold">
+                    <span className="shrink-0 text-copy font-semibold">
                       <Money
                         value={transaction.amount}
                         currency={transaction.currency}
@@ -781,7 +781,7 @@ export function CardDetailPage() {
           {account.origin === 'IMPORTED' ? (
             <Card className="p-4">
               <h2 className="text-section-title font-semibold text-ink">Identificação</h2>
-              <p className="mt-1 text-body-sm text-ink-muted">
+              <p className="mt-1 text-copy text-ink-muted">
                 O nome de exibição é local. O nome original da instituição permanece preservado.
               </p>
               <div className="mt-3">
@@ -813,17 +813,17 @@ function TransactionGroup({
 }) {
   return (
     <div>
-      <h3 className="text-caption font-semibold text-ink">
+      <h3 className="text-secondary font-semibold text-ink">
         {title} ({transactions.length})
       </h3>
       {transactions.length === 0 ? (
-        <p className="mt-1 text-caption text-ink-muted">Nenhum item carregado nesta página.</p>
+        <p className="mt-1 text-secondary text-ink-muted">Nenhum item carregado nesta página.</p>
       ) : (
         <ul className="mt-1 divide-y divide-line rounded-control border border-line bg-surface">
           {transactions.map((transaction) => (
             <li
               key={transaction.id}
-              className="flex items-baseline justify-between gap-3 px-3 py-2 text-body-sm"
+              className="flex items-baseline justify-between gap-3 px-3 py-2 text-copy"
             >
               <span className="min-w-0 truncate text-ink">
                 {formatDate(transaction.postedOn)} · {transaction.description ?? 'Sem descrição'}

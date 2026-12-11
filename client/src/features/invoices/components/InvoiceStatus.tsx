@@ -31,7 +31,7 @@ export function InvoiceStatus({ invoice, creditBalance, currency = 'BRL' }: Invo
             className={[
               'rounded-card border px-3 py-1 text-sm font-semibold',
               invoice.status === 'OVERDUE'
-                ? 'border-expense/50 bg-expense/5 text-expense'
+                ? 'border-expense/50 bg-expense/5 text-danger'
                 : invoice.status === 'PAID'
                   ? 'border-income/40 bg-income/5 text-ink'
                   : 'border-line bg-surface-muted text-ink',

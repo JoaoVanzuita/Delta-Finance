@@ -26,7 +26,7 @@ export function ThemeChoice() {
             <label
               key={option}
               className={cn(
-                'cursor-pointer rounded-control border px-2 py-2 text-center text-caption font-medium',
+                'cursor-pointer rounded-control border px-2 py-2 text-center text-secondary font-medium',
                 'focus-within:outline-none focus-within:ring-2 focus-within:ring-focus focus-within:ring-offset-1 focus-within:ring-offset-surface-raised',
                 theme === option
                   ? 'border-primary bg-primary-soft text-ink'
@@ -47,7 +47,7 @@ export function ThemeChoice() {
         </div>
       </fieldset>
 
-      <p className="text-caption text-ink-muted">
+      <p className="text-secondary text-ink-muted">
         Tema {THEME_LABELS[theme].toLowerCase()} · {THEME_LABELS[resolvedTheme]}
       </p>
     </div>

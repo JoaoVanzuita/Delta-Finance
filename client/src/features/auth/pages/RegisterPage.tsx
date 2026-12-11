@@ -153,7 +153,7 @@ export function RegisterPage() {
         </form>
       </Card>
 
-      <p className="mt-4 text-body-sm text-ink-muted">
+      <p className="mt-4 text-copy text-ink-muted">
         Já tem conta?{' '}
         <Link
           to="/login"

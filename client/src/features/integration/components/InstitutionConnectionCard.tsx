@@ -101,7 +101,7 @@ export function InstitutionConnectionCard({
             {connection.displayName ?? connection.institutionName ?? 'Instituição não informada'}
           </p>
           {connection.nameCustomized && connection.institutionName ? (
-            <p className="mt-0.5 truncate text-caption text-ink-muted">
+            <p className="mt-0.5 truncate text-secondary text-ink-muted">
               Instituição no Pluggy: {connection.institutionName}
             </p>
           ) : null}
@@ -134,43 +134,43 @@ export function InstitutionConnectionCard({
         </div>
       </div>
 
-      <p className="mt-3 text-body-sm text-ink-muted">
+      <p className="mt-3 text-copy text-ink-muted">
         Última importação: {formatDateTime(connection.quality?.lastImportCompletedAt)}
       </p>
 
       <details className="mt-3 rounded-card border border-line">
-        <summary className="min-h-11 cursor-pointer px-3 py-2 text-body-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+        <summary className="min-h-11 cursor-pointer px-3 py-2 text-copy font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
           Detalhes da conexão
         </summary>
-        <div className="space-y-4 border-t border-line p-3 text-body-sm">
+        <div className="space-y-4 border-t border-line p-3 text-copy">
           <section aria-labelledby={`connection-origin-${connection.id}`}>
             <h3
               id={`connection-origin-${connection.id}`}
-              className="text-caption font-semibold tracking-[0.04em] text-ink-muted uppercase"
+              className="text-secondary font-semibold tracking-[0.04em] text-ink-muted uppercase"
             >
               Origem e atualização
             </h3>
             <dl className="mt-2 grid gap-2 sm:grid-cols-2">
               <div>
-                <dt className="text-caption text-ink-muted">Instituição atualizou</dt>
+                <dt className="text-secondary text-ink-muted">Instituição atualizou</dt>
                 <dd className="mt-0.5 text-ink">
                   {formatDateTime(connection.quality?.providerLastUpdatedAt)}
                 </dd>
               </div>
               <div>
-                <dt className="text-caption text-ink-muted">Delta consultou</dt>
+                <dt className="text-secondary text-ink-muted">Delta consultou</dt>
                 <dd className="mt-0.5 text-ink">
                   {formatDateTime(connection.quality?.metadataCheckedAt)}
                 </dd>
               </div>
               <div>
-                <dt className="text-caption text-ink-muted">Importação concluída</dt>
+                <dt className="text-secondary text-ink-muted">Importação concluída</dt>
                 <dd className="mt-0.5 text-ink">
                   {formatDateTime(connection.quality?.lastImportCompletedAt)}
                 </dd>
               </div>
               <div>
-                <dt className="text-caption text-ink-muted">Última tentativa</dt>
+                <dt className="text-secondary text-ink-muted">Última tentativa</dt>
                 <dd className="mt-0.5 text-ink">
                   {connection.quality?.lastImportAttemptAt
                     ? `${formatDateTime(connection.quality.lastImportAttemptAt)}${
@@ -187,32 +187,32 @@ export function InstitutionConnectionCard({
           <section aria-labelledby={`connection-authorization-${connection.id}`}>
             <h3
               id={`connection-authorization-${connection.id}`}
-              className="text-caption font-semibold tracking-[0.04em] text-ink-muted uppercase"
+              className="text-secondary font-semibold tracking-[0.04em] text-ink-muted uppercase"
             >
               Autorização e dados
             </h3>
             <dl className="mt-2 grid gap-2 sm:grid-cols-2">
               <div>
-                <dt className="text-caption text-ink-muted">Código da conexão</dt>
+                <dt className="text-secondary text-ink-muted">Código da conexão</dt>
                 <dd className="mt-0.5 break-all text-ink">
                   {connection.itemIdMasked ?? 'não informado'}
                 </dd>
               </div>
               <div>
-                <dt className="text-caption text-ink-muted">Contas e cartões importados</dt>
+                <dt className="text-secondary text-ink-muted">Contas e cartões importados</dt>
                 <dd className="numeric mt-0.5 text-ink">
                   {pendingImport ? 'em andamento' : (connection.accountCount ?? 0)}
                 </dd>
               </div>
               <div>
-                <dt className="text-caption text-ink-muted">Próxima atualização automática</dt>
+                <dt className="text-secondary text-ink-muted">Próxima atualização automática</dt>
                 <dd className="mt-0.5 text-ink">
                   {formatOptionalDateTime(connection.quality?.nextAutoSyncAt)}
                 </dd>
               </div>
               {connection.consentExpiresAt ? (
                 <div>
-                  <dt className="text-caption text-ink-muted">Autorização válida até</dt>
+                  <dt className="text-secondary text-ink-muted">Autorização válida até</dt>
                   <dd className="mt-0.5 text-ink">{formatDateTime(connection.consentExpiresAt)}</dd>
                 </div>
               ) : null}
@@ -225,12 +225,12 @@ export function InstitutionConnectionCard({
       (connection.quality.action !== 'NONE' || coverageUnknown || coverageState !== 'COMPLETE') ? (
         <div className="mt-3 rounded-card border border-line bg-surface-muted p-3">
           {connection.quality.action !== 'NONE' ? (
-            <p className="text-body-sm font-medium text-ink">
+            <p className="text-copy font-medium text-ink">
               {qualityActionLabels[connection.quality.action] ?? connection.quality.action}
             </p>
           ) : null}
           {coverageUnknown || coverageState !== 'COMPLETE' ? (
-            <p className="mt-1 text-caption text-ink-muted">
+            <p className="mt-1 text-secondary text-ink-muted">
               {coverageUnknown ? (
                 'Dados compartilhados não verificados.'
               ) : (
@@ -251,7 +251,7 @@ export function InstitutionConnectionCard({
           {connection.quality.state === 'TEMPORARY_ERROR' ||
           connection.quality.state === 'PARTIAL' ||
           coverageState === 'ERROR' ? (
-            <p className="mt-1 text-caption text-ink-muted">
+            <p className="mt-1 text-secondary text-ink-muted">
               Os últimos dados compartilhados conhecidos continuam disponíveis.
             </p>
           ) : null}
@@ -268,7 +268,7 @@ export function InstitutionConnectionCard({
         <button
           type="button"
           onClick={() => onAction?.('check-data')}
-          className="mt-3 inline-flex min-h-11 items-center text-body-sm font-semibold text-action hover:text-action-hover"
+          className="mt-3 inline-flex min-h-11 items-center text-copy font-semibold text-action hover:text-action-hover"
         >
           Acompanhar
         </button>
@@ -313,7 +313,7 @@ export function InstitutionConnectionCard({
         <Button
           variant="ghost"
           size="sm"
-          className="ml-auto text-expense hover:bg-expense-soft"
+          className="ml-auto text-danger hover:bg-expense-soft"
           leadingIcon={<Trash2 aria-hidden="true" className="size-4" />}
           disabled={busy}
           onClick={onRemove}
@@ -321,7 +321,7 @@ export function InstitutionConnectionCard({
           Remover
         </Button>
       </div>
-      <p className="mt-2 text-caption text-ink-muted">
+      <p className="mt-2 text-secondary text-ink-muted">
         Consulta e importa o que a instituição já disponibilizou. Não solicita atualização imediata
         à instituição.
       </p>
@@ -348,11 +348,11 @@ export function InstitutionConnectionCard({
         >
           <label
             htmlFor={`new-item-${connection.id}`}
-            className="block text-body-sm font-medium text-ink"
+            className="block text-copy font-medium text-ink"
           >
             Novo código da conexão
           </label>
-          <p className="text-caption text-ink-muted">
+          <p className="text-secondary text-ink-muted">
             Use o código da nova autorização no Meu Pluggy — também chamado de Item ID. O servidor
             valida antes de reconciliar o histórico existente; um código inválido mantém a
             autorização anterior.
@@ -369,7 +369,7 @@ export function InstitutionConnectionCard({
             <p
               id={`new-item-error-${connection.id}`}
               role="alert"
-              className="text-caption text-expense"
+              className="text-secondary text-danger"
             >
               {authorizationError}
             </p>

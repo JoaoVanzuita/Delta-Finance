@@ -220,7 +220,7 @@ export function RuleFormDialog({
             />
           </Field>
         </div>
-        <label className="flex min-h-11 items-center gap-2 text-body-sm text-ink">
+        <label className="flex min-h-11 items-center gap-2 text-copy text-ink">
           <input
             type="checkbox"
             className="size-5 rounded border-line"

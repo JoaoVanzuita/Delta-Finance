@@ -108,7 +108,7 @@ export function QuickEntryProvider({ children }: { readonly children: ReactNode 
       {announcement ? (
         <div
           role="status"
-          className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 mx-auto w-fit rounded-pill border border-income/35 bg-income-soft px-4 py-2 text-body-sm font-semibold text-ink shadow-[var(--shadow-overlay)] md:bottom-6"
+          className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 mx-auto w-fit rounded-pill border border-income/35 bg-income-soft px-4 py-2 text-copy font-semibold text-ink shadow-[var(--shadow-overlay)] md:bottom-6"
         >
           {announcement}
         </div>

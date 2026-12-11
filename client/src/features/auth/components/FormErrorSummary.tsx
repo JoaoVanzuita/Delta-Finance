@@ -37,7 +37,7 @@ export function FormErrorSummary({
       aria-labelledby={`${id}-title`}
       className="rounded-card border border-expense/30 bg-expense/5 p-4"
     >
-      <h2 id={`${id}-title`} className="text-sm font-semibold text-expense">
+      <h2 id={`${id}-title`} className="text-sm font-semibold text-danger">
         {title}
       </h2>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink">

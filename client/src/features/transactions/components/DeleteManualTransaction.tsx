@@ -54,7 +54,7 @@ export function DeleteManualTransaction({ transaction }: DeleteManualTransaction
               type="button"
               disabled={deletion.isPending}
               onClick={() => deletion.mutate()}
-              className="inline-flex min-h-11 items-center justify-center rounded-card border border-expense/50 bg-expense/5 px-3 text-xs font-semibold text-expense disabled:opacity-60"
+              className="inline-flex min-h-11 items-center justify-center rounded-card border border-expense/50 bg-expense/5 px-3 text-xs font-semibold text-danger disabled:opacity-60"
             >
               {deletion.isPending ? 'Excluindo…' : 'Confirmar exclusão'}
             </button>
@@ -79,7 +79,7 @@ export function DeleteManualTransaction({ transaction }: DeleteManualTransaction
               setError(null)
               setConfirming(true)
             }}
-            className="inline-flex min-h-11 items-center justify-center rounded-card border border-expense/40 bg-surface px-3 text-xs font-medium text-expense transition-colors hover:bg-expense/5 disabled:opacity-60"
+            className="inline-flex min-h-11 items-center justify-center rounded-card border border-expense/40 bg-surface px-3 text-xs font-medium text-danger transition-colors hover:bg-expense/5 disabled:opacity-60"
           >
             Excluir lançamento
           </button>
@@ -98,7 +98,7 @@ export function DeleteManualTransaction({ transaction }: DeleteManualTransaction
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-xs text-expense">
+        <p role="alert" className="text-xs text-danger">
           {error}
         </p>
       ) : null}

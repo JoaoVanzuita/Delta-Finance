@@ -11,10 +11,10 @@ export interface LabelProps {
 
 export function Label({ htmlFor, children, required = false, className }: LabelProps) {
   return (
-    <label htmlFor={htmlFor} className={cn('block text-body-sm font-medium text-ink', className)}>
+    <label htmlFor={htmlFor} className={cn('block text-copy font-medium text-ink', className)}>
       {children}
       {required ? (
-        <span className="ml-1 text-expense" aria-hidden="true">
+        <span className="ml-1 text-danger" aria-hidden="true">
           *
         </span>
       ) : null}
@@ -31,7 +31,7 @@ export interface FormErrorProps {
 
 export function FormError({ id, children, className }: FormErrorProps) {
   return (
-    <p id={id} className={cn('mt-1 text-body-sm text-expense', className)}>
+    <p id={id} className={cn('mt-1 text-copy text-danger', className)}>
       {children}
     </p>
   )
@@ -73,7 +73,7 @@ export function Field({
         {label}
       </Label>
       {hint ? (
-        <p id={hintId} className="text-caption text-ink-muted">
+        <p id={hintId} className="text-secondary text-ink-muted">
           {hint}
         </p>
       ) : null}

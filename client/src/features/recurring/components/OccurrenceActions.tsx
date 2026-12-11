@@ -105,7 +105,7 @@ export function OccurrenceActions({
       </p>
       {confirming ? (
         <div className="space-y-2">
-          <p className="text-body-sm text-ink">{consequence}</p>
+          <p className="text-copy text-ink">{consequence}</p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={pending} onClick={() => mutation.mutate(confirming)}>
               {confirming === 'SKIP' ? 'Não pagar este mês' : 'Desfazer associação'}

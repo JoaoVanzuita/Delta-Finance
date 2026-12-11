@@ -159,8 +159,8 @@ export function ConnectionsList({
 
       {configured && connections.length === 0 ? (
         <div className="rounded-card border border-dashed border-line-strong bg-surface p-6">
-          <p className="text-body-sm font-medium text-ink">Nenhuma conexão configurada</p>
-          <p className="mt-1 max-w-prose text-body-sm text-ink-muted">
+          <p className="text-copy font-medium text-ink">Nenhuma conexão configurada</p>
+          <p className="mt-1 max-w-prose text-copy text-ink-muted">
             Use “Conectar instituição” para autorizar uma instituição no Meu Pluggy e informar o
             código da conexão.
           </p>

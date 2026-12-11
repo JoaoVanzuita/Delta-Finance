@@ -321,8 +321,8 @@ export function TransactionDetailSheet({
 
                 {display.suggestedCategoryId || display.suggestionReason ? (
                   <section className="rounded-card border border-line p-3">
-                    <h4 className="text-body-sm font-semibold text-ink">Categoria sugerida</h4>
-                    <p className="mt-1 text-caption text-ink-muted">
+                    <h4 className="text-copy font-semibold text-ink">Categoria sugerida</h4>
+                    <p className="mt-1 text-secondary text-ink-muted">
                       {display.suggestedCategoryName ?? display.suggestedCategoryId}
                       {display.suggestionReason ? ` · ${display.suggestionReason}` : ''}
                     </p>
@@ -331,11 +331,11 @@ export function TransactionDetailSheet({
 
                 {(display.editedFields ?? []).length > 0 ? (
                   <section className="rounded-card border border-line p-3">
-                    <h4 className="flex items-center gap-2 text-body-sm font-semibold text-ink">
+                    <h4 className="flex items-center gap-2 text-copy font-semibold text-ink">
                       <FileText aria-hidden="true" className="size-4 text-ink-muted" />
                       Dados de correção
                     </h4>
-                    <p className="mt-1 text-caption text-ink-muted">
+                    <p className="mt-1 text-secondary text-ink-muted">
                       Campos corrigidos manualmente:{' '}
                       {(display.editedFields ?? [])
                         .map((field) => FIELD_LABELS[field] ?? field)
@@ -347,7 +347,7 @@ export function TransactionDetailSheet({
                 <section aria-labelledby="category-history-title">
                   <h4
                     id="category-history-title"
-                    className="flex items-center gap-2 text-body-sm font-semibold text-ink"
+                    className="flex items-center gap-2 text-copy font-semibold text-ink"
                   >
                     <History aria-hidden="true" className="size-4 text-ink-muted" />
                     Histórico de categoria
@@ -358,12 +358,14 @@ export function TransactionDetailSheet({
                     </Alert>
                   ) : null}
                   {(historyQuery.data?.items ?? []).length === 0 ? (
-                    <p className="mt-2 text-caption text-ink-muted">Nenhuma correção registrada.</p>
+                    <p className="mt-2 text-secondary text-ink-muted">
+                      Nenhuma correção registrada.
+                    </p>
                   ) : (
                     <ul className="mt-2 divide-y divide-line rounded-card border border-line">
                       {(historyQuery.data?.items ?? []).map((entry) => (
                         <li key={entry.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
-                          <span className="min-w-0 flex-1 text-caption text-ink">
+                          <span className="min-w-0 flex-1 text-secondary text-ink">
                             {entry.oldCategoryName ?? 'Sem categoria'} →{' '}
                             {entry.newCategoryName ?? 'Sem categoria'}
                             <span className="block text-ink-muted">
@@ -398,7 +400,7 @@ export function TransactionDetailSheet({
                     </ul>
                   )}
                   {revert.error ? (
-                    <p role="alert" className="mt-2 text-caption text-expense">
+                    <p role="alert" className="mt-2 text-secondary text-danger">
                       {revert.error instanceof ApiError
                         ? revert.error.message
                         : 'Não foi possível reverter a categoria.'}

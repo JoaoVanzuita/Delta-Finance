@@ -272,7 +272,7 @@ export function AccountDetailPage() {
               {account.connectionStatus === 'ITEM_UNAVAILABLE' ||
               account.connectionStatus === 'AUTHORIZATION_EXPIRED' ||
               account.connectionStatus === 'CREDENTIAL_FAILURE' ? (
-                <p className="mt-2 rounded-control border border-warning/35 bg-warning-soft p-2 text-caption text-ink">
+                <p className="mt-2 rounded-control border border-warning/35 bg-warning-soft p-2 text-secondary text-ink">
                   Conexão indisponível. O último saldo e a referência conhecidos foram preservados;
                   os valores não são apresentados como atuais.
                 </p>
@@ -283,11 +283,14 @@ export function AccountDetailPage() {
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 className="text-section-title font-semibold text-ink">Caixa do período</h2>
-                  <p className="mt-1 text-caption text-ink-muted">
+                  <p className="mt-1 text-secondary text-ink-muted">
                     Entradas e saídas efetivadas no período.
                   </p>
                 </div>
-                <label className="text-caption font-medium text-ink" htmlFor="account-cash-period">
+                <label
+                  className="text-secondary font-medium text-ink"
+                  htmlFor="account-cash-period"
+                >
                   Período
                   <Select
                     id="account-cash-period"
@@ -303,7 +306,7 @@ export function AccountDetailPage() {
               </div>
 
               {cashQuery.isLoading ? (
-                <p role="status" className="mt-4 text-body-sm text-ink-muted">
+                <p role="status" className="mt-4 text-copy text-ink-muted">
                   Carregando caixa do período…
                 </p>
               ) : null}
@@ -347,7 +350,7 @@ export function AccountDetailPage() {
                       }
                     />
                   </ul>
-                  <p className="mt-2 text-caption text-ink-muted">
+                  <p className="mt-2 text-secondary text-ink-muted">
                     {formatDate(cashQuery.data.from)} a {formatDate(cashQuery.data.to)} ·{' '}
                     {cashQuery.data.coverage === 'COMPLETE'
                       ? 'Dados compartilhados completos dos movimentos locais.'
@@ -356,7 +359,7 @@ export function AccountDetailPage() {
                   {cashQuery.data.coverage === 'DERIVED' &&
                   cashQuery.data.inflows === '0.00' &&
                   cashQuery.data.outflows === '0.00' ? (
-                    <p className="mt-1 text-caption text-ink-muted">
+                    <p className="mt-1 text-secondary text-ink-muted">
                       Nenhum movimento local no período.
                     </p>
                   ) : null}
@@ -370,13 +373,13 @@ export function AccountDetailPage() {
                   <h2 className="text-section-title font-semibold text-ink">
                     Movimentações recentes
                   </h2>
-                  <p className="text-caption text-ink-muted">
+                  <p className="text-secondary text-ink-muted">
                     Período do extrato: {formatDate(range.from)} a {formatDate(range.to)}.
                   </p>
                 </div>
                 <Link
                   to={`/transactions?accountId=${account.id}&from=${range.from}&to=${range.to}`}
-                  className="inline-flex min-h-11 items-center gap-2 text-body-sm inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4 hover:text-action-hover"
+                  className="inline-flex min-h-11 items-center gap-2 text-copy inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4 hover:text-action-hover"
                 >
                   <ArrowLeftRight aria-hidden="true" className="size-4" />
                   Abrir extrato
@@ -384,7 +387,7 @@ export function AccountDetailPage() {
               </div>
 
               {transactionsQuery.isLoading ? (
-                <p role="status" className="mt-3 text-body-sm text-ink-muted">
+                <p role="status" className="mt-3 text-copy text-ink-muted">
                   Carregando movimentações…
                 </p>
               ) : null}
@@ -403,7 +406,7 @@ export function AccountDetailPage() {
                 </Alert>
               ) : null}
               {transactionsQuery.isSuccess && transactions.length === 0 ? (
-                <p className="mt-3 rounded-card border border-line bg-surface-muted p-4 text-body-sm text-ink-muted">
+                <p className="mt-3 rounded-card border border-line bg-surface-muted p-4 text-copy text-ink-muted">
                   Nenhuma movimentação registrada neste período.
                 </p>
               ) : null}
@@ -490,13 +493,13 @@ export function AccountDetailPage() {
                 <h2 className="text-section-title font-semibold text-ink">
                   Movimentações recentes
                 </h2>
-                <p className="text-caption text-ink-muted">
+                <p className="text-secondary text-ink-muted">
                   Período do extrato: {formatDate(range.from)} a {formatDate(range.to)}.
                 </p>
               </div>
               <Link
                 to={`/transactions?accountId=${account.id}&from=${range.from}&to=${range.to}`}
-                className="inline-flex min-h-11 items-center gap-2 text-body-sm inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4 hover:text-action-hover"
+                className="inline-flex min-h-11 items-center gap-2 text-copy inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4 hover:text-action-hover"
               >
                 <ArrowLeftRight aria-hidden="true" className="size-4" />
                 Abrir transações
@@ -504,7 +507,7 @@ export function AccountDetailPage() {
             </div>
 
             {transactionsQuery.isLoading ? (
-              <p role="status" className="text-body-sm text-ink-muted">
+              <p role="status" className="text-copy text-ink-muted">
                 Carregando movimentações…
               </p>
             ) : null}
@@ -523,7 +526,7 @@ export function AccountDetailPage() {
               </Alert>
             ) : null}
             {transactionsQuery.isSuccess && transactions.length === 0 ? (
-              <p className="rounded-card border border-line bg-surface p-4 text-body-sm text-ink-muted">
+              <p className="rounded-card border border-line bg-surface p-4 text-copy text-ink-muted">
                 Nenhuma movimentação registrada nesta conta.
               </p>
             ) : null}
@@ -535,10 +538,10 @@ export function AccountDetailPage() {
                     className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-body-sm font-medium text-ink">
+                      <p className="truncate text-copy font-medium text-ink">
                         {transaction.description || 'Sem descrição'}
                       </p>
-                      <p className="text-caption text-ink-muted">
+                      <p className="text-secondary text-ink-muted">
                         {formatDate(transaction.postedOn)}
                         {transaction.categoryName ? ` · ${transaction.categoryName}` : ''}
                         {transaction.status === 'PENDING' ? ' · Pendente' : ''}
@@ -548,7 +551,7 @@ export function AccountDetailPage() {
                       value={transaction.amount}
                       currency={transaction.currency}
                       tone={Number(transaction.amount) < 0 ? 'ink' : 'income'}
-                      className="shrink-0 text-body-sm font-semibold"
+                      className="shrink-0 text-copy font-semibold"
                     />
                   </li>
                 ))}
@@ -566,7 +569,7 @@ export function AccountDetailPage() {
               </div>
               {account.origin === 'IMPORTED' ? (
                 <div className="mt-4">
-                  <p className="text-body-sm text-ink-muted">
+                  <p className="text-copy text-ink-muted">
                     O nome de exibição é local. Os dados bancários continuam vindo da instituição.
                   </p>
                   <div className="mt-3">
@@ -581,7 +584,7 @@ export function AccountDetailPage() {
                 </div>
               ) : (
                 <div className="mt-4 space-y-3">
-                  <p className="text-body-sm text-ink-muted">
+                  <p className="text-copy text-ink-muted">
                     Conta manual: edite saldo de referência, observações e estado.
                   </p>
                   <Link
@@ -601,11 +604,11 @@ export function AccountDetailPage() {
                   <Wallet aria-hidden="true" className="size-4 text-ink-muted" />
                   <h2 className="text-section-title font-semibold text-ink">Conta da corretora</h2>
                 </div>
-                <p className="mt-2 text-body-sm text-ink-muted">
+                <p className="mt-2 text-copy text-ink-muted">
                   Aportes e resgates usam esta conta como origem e destino. A marcação não altera o
                   saldo nem os lançamentos.
                 </p>
-                <label className="mt-3 flex items-start gap-2 rounded-card border border-line bg-surface-muted p-3 text-body-sm text-ink">
+                <label className="mt-3 flex items-start gap-2 rounded-card border border-line bg-surface-muted p-3 text-copy text-ink">
                   <input
                     type="checkbox"
                     checked={Boolean(account.investmentAccount)}
@@ -619,7 +622,7 @@ export function AccountDetailPage() {
                   </span>
                 </label>
                 {investmentFlag.isError ? (
-                  <p role="alert" className="mt-2 text-body-sm text-expense">
+                  <p role="alert" className="mt-2 text-copy text-danger">
                     {investmentFlag.error instanceof ApiError
                       ? investmentFlag.error.message
                       : 'Não foi possível atualizar a marcação.'}
@@ -633,7 +636,7 @@ export function AccountDetailPage() {
                 <Wallet aria-hidden="true" className="size-4 text-ink-muted" />
                 <h2 className="text-section-title font-semibold text-ink">Origem dos dados</h2>
               </div>
-              <dl className="mt-4 grid gap-x-6 gap-y-2 text-body-sm sm:grid-cols-[180px_1fr]">
+              <dl className="mt-4 grid gap-x-6 gap-y-2 text-copy sm:grid-cols-[180px_1fr]">
                 <dt className="text-ink-muted">Origem</dt>
                 <dd className="text-ink">
                   {account.origin === 'IMPORTED' ? 'Importada' : 'Manual'}

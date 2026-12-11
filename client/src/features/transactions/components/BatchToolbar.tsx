@@ -75,7 +75,7 @@ export function BatchToolbar({
       >
         <X aria-hidden="true" className="size-5" />
       </button>
-      <p className="shrink-0 whitespace-nowrap text-body-sm font-medium" role="status">
+      <p className="shrink-0 whitespace-nowrap text-copy font-medium" role="status">
         {plural(selectedCount, 'selecionada', 'selecionadas')}
         {totalCount != null ? ` de ${totalCount}` : ''}
       </p>
@@ -84,14 +84,14 @@ export function BatchToolbar({
           type="button"
           onClick={onSelectAll}
           aria-label={`Selecionar todos os ${totalCount} resultados`}
-          className="ml-auto min-w-0 truncate text-body-sm font-medium underline underline-offset-2 hover:opacity-80"
+          className="ml-auto min-w-0 truncate text-copy font-medium underline underline-offset-2 hover:opacity-80"
         >
           <span className="md:hidden">Todos ({totalCount})</span>
           <span className="hidden md:inline">Selecionar todos os {totalCount} resultados</span>
         </button>
       ) : null}
       <div className="flex w-full min-w-0 items-center gap-2 md:w-auto">
-        <label className="min-w-0 flex-1 text-body-sm md:w-48 md:flex-none">
+        <label className="min-w-0 flex-1 text-copy md:w-48 md:flex-none">
           <span className="sr-only">Categoria de destino</span>
           <Select
             aria-label="Categoria de destino"
@@ -134,7 +134,7 @@ export function BatchToolbar({
           <div className="space-y-4">
             {onPreviewTag ? (
               <div className="space-y-2">
-                <label className="block text-body-sm">
+                <label className="block text-copy">
                   <span className="sr-only">Tag-alvo</span>
                   <Select
                     aria-label="Tag-alvo"

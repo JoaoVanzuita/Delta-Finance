@@ -72,7 +72,7 @@ export function CategoriesPage({ embedded = false }: { readonly embedded?: boole
     <div className="flex flex-wrap gap-2">
       <Link
         to="/categories/rules"
-        className="inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-body-sm font-semibold text-ink hover:bg-surface-muted"
+        className="inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-copy font-semibold text-ink hover:bg-surface-muted"
       >
         Regras
       </Link>
@@ -95,7 +95,7 @@ export function CategoriesPage({ embedded = false }: { readonly embedded?: boole
       )}
 
       <div className="flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface p-4">
-        <label className="min-w-0 flex-1 text-body-sm">
+        <label className="min-w-0 flex-1 text-copy">
           <span className="font-medium text-ink">Buscar categoria</span>
           <span className="relative mt-1 block">
             <Search
@@ -112,7 +112,7 @@ export function CategoriesPage({ embedded = false }: { readonly embedded?: boole
           </span>
         </label>
         {search.trim() ? (
-          <p role="status" className="text-caption text-ink-muted">
+          <p role="status" className="text-secondary text-ink-muted">
             {visible.length} de {plural(categories.length, 'categoria', 'categorias')}
           </p>
         ) : null}
@@ -149,7 +149,7 @@ export function CategoriesPage({ embedded = false }: { readonly embedded?: boole
       ) : null}
 
       {categoriesQuery.isSuccess && categories.length > 0 && groups.length === 0 ? (
-        <p className="rounded-card border border-line bg-surface p-5 text-body-sm text-ink-muted">
+        <p className="rounded-card border border-line bg-surface p-5 text-copy text-ink-muted">
           Nenhuma categoria corresponde a “{search.trim()}”. Limpe a busca para ver todas.
         </p>
       ) : null}
@@ -234,12 +234,7 @@ function CategoryRow({
     <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
       <CategoryIcon id={category.id} name={category.name} />
       <div className="min-w-0 flex-1">
-        <p
-          className={cn(
-            'text-body-sm font-medium',
-            category.active ? 'text-ink' : 'text-ink-muted',
-          )}
-        >
+        <p className={cn('text-copy font-medium', category.active ? 'text-ink' : 'text-ink-muted')}>
           {category.name}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -423,7 +418,7 @@ function DeactivateCategoryDialog({
     >
       <div className="space-y-4">
         {error ? <Alert variant="danger">{error}</Alert> : null}
-        <p className="text-body-sm text-ink-muted">
+        <p className="text-copy text-ink-muted">
           Transações existentes desta categoria serão reatribuídas para a opção abaixo. Se você
           escolher “Sem categoria”, elas permanecem visíveis e editáveis, mas sem classificação.
         </p>
@@ -467,7 +462,7 @@ function TagsSection() {
           <h2 id="tags-title" className="text-section-title font-semibold text-ink">
             Tags
           </h2>
-          <p className="text-body-sm text-ink-muted">
+          <p className="text-copy text-ink-muted">
             Rótulos livres para marcar lançamentos entre categorias, como “café” e “trabalho”.
           </p>
         </div>
@@ -481,7 +476,7 @@ function TagsSection() {
         </Alert>
       ) : null}
       {tagsQuery.isSuccess && tags.length === 0 ? (
-        <p className="rounded-card border border-dashed border-line-strong bg-surface p-5 text-body-sm text-ink-muted">
+        <p className="rounded-card border border-dashed border-line-strong bg-surface p-5 text-copy text-ink-muted">
           Nenhuma tag cadastrada. Crie “café” para somar compras de categorias diferentes.
         </p>
       ) : null}
@@ -495,7 +490,7 @@ function TagsSection() {
                 style={{ backgroundColor: tag.color }}
               />
               <div className="min-w-0 flex-1">
-                <p className="text-body-sm font-medium text-ink">{tag.name}</p>
+                <p className="text-copy font-medium text-ink">{tag.name}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-1">
                   <Badge variant="neutral">{tag.color}</Badge>
                   {tag.archivedAt ? <Badge variant="warning">Arquivada</Badge> : null}
@@ -636,11 +631,11 @@ function TagFormDialog({
               onChange={(event) => setColor(event.target.value.toUpperCase())}
               className="h-11 w-16 rounded border border-line bg-surface"
             />
-            <span className="text-body-sm text-ink-muted">{color}</span>
+            <span className="text-copy text-ink-muted">{color}</span>
           </div>
         </Field>
         {tag ? (
-          <label className="flex items-center gap-2 text-body-sm text-ink">
+          <label className="flex items-center gap-2 text-copy text-ink">
             <input
               type="checkbox"
               checked={archived}

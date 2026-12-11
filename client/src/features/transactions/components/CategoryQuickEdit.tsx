@@ -143,21 +143,21 @@ export function CategoryQuickEdit({
         </Select>
       </Field>
       {error ? (
-        <p role="alert" className="text-caption text-expense">
+        <p role="alert" className="text-secondary text-danger">
           {error}
         </p>
       ) : null}
       {ruleNotice ? (
-        <p role="status" className="text-caption text-income">
+        <p role="status" className="text-secondary text-income">
           {ruleNotice}
         </p>
       ) : null}
       {showOffer && offer ? (
         <div className="rounded-card border border-line bg-surface-muted p-3">
-          <p className="text-body-sm text-ink">
+          <p className="text-copy text-ink">
             Criar uma regra para “{offer.matcherValue}” e classificar como {offerCategoryName}?
           </p>
-          <p className="mt-1 text-caption text-ink-muted">
+          <p className="mt-1 text-secondary text-ink-muted">
             A regra vale para as próximas importações. Nenhum lançamento já existente muda.
           </p>
           <div className="mt-2 flex flex-wrap gap-2">

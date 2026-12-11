@@ -121,7 +121,7 @@ export function CardCycleSettings({
         <h2 id="card-cycle-heading" className="text-section-title font-semibold text-ink">
           Ciclo do cartão
         </h2>
-        <p className="mt-1 text-body-sm text-ink-muted">
+        <p className="mt-1 text-copy text-ink-muted">
           {profile
             ? 'Fechamento, vencimento e limite usados para organizar as faturas por ciclo.'
             : 'Este cartão ainda não tem ciclo configurado. Sem ciclo, as compras ficam não alocadas.'}
@@ -131,7 +131,7 @@ export function CardCycleSettings({
       {message ? (
         <p
           role="status"
-          className="rounded-card border border-income/30 bg-income-soft p-3 text-body-sm text-ink"
+          className="rounded-card border border-income/30 bg-income-soft p-3 text-copy text-ink"
         >
           {message}
         </p>
@@ -139,7 +139,7 @@ export function CardCycleSettings({
       {error ? (
         <p
           role="alert"
-          className="rounded-card border border-expense/30 bg-expense-soft p-3 text-body-sm text-ink"
+          className="rounded-card border border-expense/30 bg-expense-soft p-3 text-copy text-ink"
         >
           {error}
         </p>
@@ -155,7 +155,7 @@ export function CardCycleSettings({
       >
         <div className="grid gap-3 sm:grid-cols-3">
           {officialCycle ? (
-            <p className="rounded-card border border-line bg-surface-muted p-3 text-body-sm text-ink sm:col-span-2">
+            <p className="rounded-card border border-line bg-surface-muted p-3 text-copy text-ink sm:col-span-2">
               Fechamento e vencimento informados pela instituição: dia{' '}
               <strong>{profile?.closingDay}</strong> e dia <strong>{profile?.dueDay}</strong>. As
               datas dispensam configuração e permanecem oficiais ao salvar apenas o limite.

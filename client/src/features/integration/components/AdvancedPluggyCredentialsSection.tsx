@@ -110,12 +110,12 @@ export function AdvancedPluggyCredentialsSection({
   return (
     <div className="space-y-4">
       {integration?.clientIdMasked ? (
-        <p className="text-body-sm text-ink-muted">
+        <p className="text-copy text-ink-muted">
           Client ID configurado:{' '}
           <span className="font-medium text-ink">{integration.clientIdMasked}</span>
         </p>
       ) : (
-        <p className="text-body-sm text-ink-muted">
+        <p className="text-copy text-ink-muted">
           Use a aplicação pessoal criada no Meu Pluggy. O Delta apenas lê os dados que você
           autorizar e não executa pagamentos.
         </p>

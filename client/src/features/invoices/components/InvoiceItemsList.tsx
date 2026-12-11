@@ -254,7 +254,7 @@ export function InvoiceItemsList({
                     ) : null}
                   </div>
                 </div>
-                <p className="shrink-0 text-body-sm font-semibold">
+                <p className="shrink-0 text-copy font-semibold">
                   <Money
                     value={itemDisplayAmount(item)}
                     currency={currency}

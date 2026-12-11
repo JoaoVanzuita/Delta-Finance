@@ -17,7 +17,7 @@ export function Brand({ className, rail = false }: BrandProps) {
         Δ
       </span>
       <span className={cn('min-w-0 leading-tight', rail && 'md:sr-only lg:not-sr-only')}>
-        <span className="block truncate text-body-sm font-semibold tracking-tight text-ink">
+        <span className="block truncate text-copy font-semibold tracking-tight text-ink">
           Delta Finance
         </span>
       </span>

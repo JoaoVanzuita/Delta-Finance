@@ -44,7 +44,7 @@ export function SectionHeader({
     <div className={cn('flex flex-wrap items-start justify-between gap-3', className)}>
       <div className="min-w-0 space-y-1">
         <Heading className="text-section-title font-semibold text-ink">{title}</Heading>
-        {description ? <p className="text-body-sm text-ink-muted">{description}</p> : null}
+        {description ? <p className="text-copy text-ink-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>

@@ -141,7 +141,7 @@ export function ConnectionOnboardingWizard({
 
         {step === 'intro' ? (
           <div className="mt-4 space-y-5">
-            <p className="text-body-sm text-ink-muted">
+            <p className="text-copy text-ink-muted">
               Você autoriza a leitura no <strong className="text-ink">Meu Pluggy</strong> no passo
               indicado. O Delta apenas lê os dados autorizados e não executa pagamentos.
               {configured ? ' Suas credenciais já estão configuradas.' : ''}
@@ -167,7 +167,7 @@ export function ConnectionOnboardingWizard({
               </Button>
               <Link
                 to="/settings/integration"
-                className="inline-flex min-h-11 items-center text-body-sm font-semibold text-action underline underline-offset-4 hover:text-action-hover"
+                className="inline-flex min-h-11 items-center text-copy font-semibold text-action underline underline-offset-4 hover:text-action-hover"
               >
                 Voltar para instituições conectadas
               </Link>
@@ -177,7 +177,7 @@ export function ConnectionOnboardingWizard({
 
         {step === 'credentials' ? (
           <div className="mt-4 space-y-4">
-            <p className="flex items-center gap-2 text-body-sm text-ink-muted">
+            <p className="flex items-center gap-2 text-copy text-ink-muted">
               <ShieldCheck aria-hidden="true" className="size-4 text-ink-muted" />O Client Secret
               não fica gravado no navegador.
             </p>
@@ -195,7 +195,7 @@ export function ConnectionOnboardingWizard({
             {configured ? (
               <div className="mb-4 rounded-card border border-line bg-surface-muted p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-body-sm text-ink-muted">
+                  <p className="text-copy text-ink-muted">
                     Meu Pluggy configurado · Client ID{' '}
                     <span className="font-medium text-ink">{integration?.clientIdMasked}</span>
                   </p>

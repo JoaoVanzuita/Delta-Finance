@@ -20,7 +20,7 @@ const DESTINATIONS: readonly SettingsDestination[] = [
 
 const linkClasses = (active: boolean) =>
   cn(
-    'flex min-h-12 items-center gap-2 border-b-2 px-3 py-2 text-body-sm font-semibold',
+    'flex min-h-12 items-center gap-2 border-b-2 px-3 py-2 text-copy font-semibold',
     'transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
     active

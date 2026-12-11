@@ -27,7 +27,7 @@ export function OccurrenceRow({
     >
       <div className="min-w-0">
         <h3 className="truncate text-body font-semibold text-ink">{occurrence.name}</h3>
-        <p className="mt-0.5 text-body-sm text-ink-muted">
+        <p className="mt-0.5 text-copy text-ink-muted">
           <time dateTime={occurrence.expectedOn}>{date}</time>
         </p>
       </div>
@@ -58,7 +58,7 @@ export function OccurrenceRow({
 export function OccurrenceAmount({ occurrence }: { readonly occurrence: RecurringOccurrence }) {
   const { hidden, formatMoney, accessibleValue } = useValueVisibility()
   if (occurrence.amount == null) {
-    return <span className="text-body-sm text-ink-muted">Valor em aberto</span>
+    return <span className="text-copy text-ink-muted">Valor em aberto</span>
   }
   const text = formatMoney(occurrence.amount, occurrence.currency)
   return (
@@ -70,7 +70,7 @@ export function OccurrenceAmount({ occurrence }: { readonly occurrence: Recurrin
         {text}
       </span>
       {occurrence.amountMode === 'VARIABLE' ? (
-        <span className="block text-caption text-ink-muted">Valor estimado</span>
+        <span className="block text-secondary text-ink-muted">Valor estimado</span>
       ) : null}
     </span>
   )

@@ -135,7 +135,7 @@ export function LoginPage() {
         </form>
       </Card>
 
-      <p className="mt-4 text-body-sm text-ink-muted">
+      <p className="mt-4 text-copy text-ink-muted">
         Ainda não tem conta?{' '}
         <Link
           to="/register"
