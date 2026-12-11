@@ -234,7 +234,11 @@ export function ManualEntryForm({
         />
 
         {needsOriginal ? (
-          <Field id="manual-entry-original" label="Transação original" hint="Opcional.">
+          <Field
+            id="manual-entry-original"
+            label="Transação original"
+            hint="Opcional. Vincula o reembolso à despesa original."
+          >
             <Select
               id="manual-entry-original"
               value={draft.relatedTransactionId}

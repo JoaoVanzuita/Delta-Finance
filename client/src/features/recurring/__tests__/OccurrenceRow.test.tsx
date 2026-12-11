@@ -19,7 +19,12 @@ describe('OccurrenceRow', () => {
       expect(screen.queryByText(other)).not.toBeInTheDocument()
     }
     expect(screen.getAllByText('05/05/2027')).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Detalhes: Aluguel, 05/05/2027' })).toBeEnabled()
+    expect(
+      screen.getByRole('button', {
+        name: new RegExp(`^Detalhes: Aluguel, 05/05/2027, ${label}, `),
+      }),
+    ).toBeEnabled()
+    expect(document.querySelector('svg.lucide-chevron-right')).not.toBeNull()
     expect(document.body.textContent).not.toContain(state)
     expectCleanCopy()
   })

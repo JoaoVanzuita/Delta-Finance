@@ -18,7 +18,15 @@ export function OccurrenceRow({
   actionLabel = 'Detalhes',
   onAction,
 }: OccurrenceRowProps) {
+  const { hidden, formatMoney, accessibleValue } = useValueVisibility()
   const date = formatDate(occurrence.expectedOn)
+  const state = OCCURRENCE_STATES[occurrence.state]
+  const amountText =
+    occurrence.amount == null
+      ? 'Valor em aberto'
+      : hidden
+        ? accessibleValue(formatMoney(occurrence.amount, occurrence.currency))
+        : formatMoney(occurrence.amount, occurrence.currency)
   const origin =
     occurrence.state === 'MATCHED' && occurrence.matchOrigin
       ? occurrence.matchOrigin === 'AUTO'
@@ -30,11 +38,11 @@ export function OccurrenceRow({
       title={occurrence.name}
       subtitle={
         <>
-          <time dateTime={occurrence.expectedOn}>{date}</time>
-          {' · '}
           <span className={occurrence.state === 'OVERDUE' ? 'text-attention' : undefined}>
-            {OCCURRENCE_STATES[occurrence.state]}
+            {state}
           </span>
+          {' · '}
+          <time dateTime={occurrence.expectedOn}>{date}</time>
           {origin ? (
             <>
               {' · '}
@@ -45,7 +53,8 @@ export function OccurrenceRow({
       }
       value={<OccurrenceAmount occurrence={occurrence} />}
       onClick={() => onAction(occurrence)}
-      ariaLabel={`${actionLabel}: ${occurrence.name}, ${date}`}
+      chevron
+      ariaLabel={`${actionLabel}: ${occurrence.name}, ${date}, ${state}, ${amountText}`}
     />
   )
 }

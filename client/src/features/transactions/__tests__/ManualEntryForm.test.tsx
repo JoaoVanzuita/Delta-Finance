@@ -237,6 +237,7 @@ describe('formulário de lançamento manual', () => {
     expect(screen.getByLabelText('Observações')).toHaveAttribute('maxLength', '2000')
     await user.selectOptions(screen.getByLabelText('Conta'), 'acc-1')
     const original = await screen.findByLabelText('Transação original')
+    expect(screen.getByText('Opcional. Vincula o reembolso à despesa original.')).toBeVisible()
     await screen.findByRole('option', { name: /Compra original/ })
     await user.selectOptions(original, 'tx-original')
     await user.type(screen.getByLabelText('Valor (R$)'), '10,00')
