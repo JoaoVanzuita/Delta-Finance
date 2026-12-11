@@ -89,6 +89,7 @@ export function BudgetLimitEditor({
   const baseId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const retryRef = useRef<HTMLButtonElement>(null)
+  const lastRemoveRef = useRef(false)
   const intentRef = useRef<{ key: string; intent: string; limit: string } | null>(null)
   const [reloaded, setReloaded] = useState(false)
   const [reloadedGroup, setReloadedGroup] = useState<BudgetGroup | null>(null)
@@ -146,6 +147,7 @@ export function BudgetLimitEditor({
   }, [error])
 
   async function save(remove = false) {
+    lastRemoveRef.current = remove
     setError(null)
     const normalized = normalizeMoneyInput(value)
     if (
@@ -294,7 +296,7 @@ export function BudgetLimitEditor({
                 variant="link"
                 size="sm"
                 className="mt-2 px-0"
-                onClick={() => void save()}
+                onClick={() => void save(lastRemoveRef.current)}
               >
                 Tentar novamente
               </Button>

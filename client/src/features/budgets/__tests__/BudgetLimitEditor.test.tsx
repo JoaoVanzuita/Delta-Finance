@@ -337,6 +337,47 @@ describe('BudgetLimitEditor', () => {
     expect(saved).toHaveBeenCalledWith('Limite removido.')
   })
 
+  it('tentar novamente repete a remoção, não grava o valor digitado', async () => {
+    const food: BudgetGroup = {
+      scope: 'CATEGORY',
+      categoryId: 'cat-food',
+      categoryName: 'Alimentação',
+      canSetLimit: true,
+      limitVersion: 1,
+      limitWriteToken: 'tok',
+      spent: '140.00',
+      limit: '400.00',
+      remaining: '260.00',
+      percentage: '35',
+      band: 'NORMAL',
+      excludedCount: 0,
+    }
+    const del = vi
+      .spyOn(budgetsApi, 'deleteCategory')
+      .mockRejectedValueOnce(new ApiError(500, 'INTERNAL_ERROR', 'Falha'))
+      .mockResolvedValueOnce(undefined as never)
+    const put = vi.spyOn(budgetsApi, 'putCategory')
+    const saved = vi.fn()
+    renderWithProviders(
+      <BudgetLimitEditor
+        open
+        month="2026-11"
+        target={food}
+        groups={[food]}
+        categories={[]}
+        onClose={vi.fn()}
+        onSaved={saved}
+      />,
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remover limite' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Tentar novamente' }))
+
+    await waitFor(() => expect(del).toHaveBeenCalledTimes(2))
+    expect(put).not.toHaveBeenCalled()
+    expect(saved).toHaveBeenCalledWith('Limite removido.')
+  })
+
   it('em mês passado pede o escopo antes de salvar', async () => {
     renderWithProviders(
       <BudgetLimitEditor
