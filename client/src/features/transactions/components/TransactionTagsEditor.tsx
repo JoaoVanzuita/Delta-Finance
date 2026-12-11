@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { tagErrorMessage } from '@/features/categories/tag-errors'
 import { ApiError } from '@/lib/api/problem'
 import { invalidateTransactionViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
@@ -50,7 +51,7 @@ export function TransactionTagsEditor({
       onSaved?.()
     },
     onError: (caught) => {
-      setError(caught instanceof ApiError ? caught.message : 'Não foi possível salvar as tags.')
+      setError(tagErrorMessage(caught, 'Não foi possível salvar as tags.'))
       if (caught instanceof ApiError && caught.code === 'TAG_NAME_CONFLICT') {
         void tagsQuery.refetch()
       }
@@ -65,7 +66,7 @@ export function TransactionTagsEditor({
       await queryClient.invalidateQueries({ queryKey: queryKeys.tags })
     },
     onError: (caught) => {
-      setError(caught instanceof ApiError ? caught.message : 'Não foi possível criar a tag.')
+      setError(tagErrorMessage(caught, 'Não foi possível criar a tag.'))
       if (caught instanceof ApiError && caught.code === 'TAG_NAME_CONFLICT') {
         void tagsQuery.refetch()
       }
@@ -98,9 +99,6 @@ export function TransactionTagsEditor({
           Salvar tags
         </Button>
       </div>
-      <p className="mt-1 text-secondary text-ink-muted">
-        Marque quantas quiser. Tags arquivadas podem ser mantidas ou removidas.
-      </p>
       {error ? (
         <Alert variant="danger" className="mt-2">
           {error}
@@ -136,7 +134,6 @@ export function TransactionTagsEditor({
             className="mt-1"
             value={draft}
             maxLength={60}
-            placeholder="Ex.: café"
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {

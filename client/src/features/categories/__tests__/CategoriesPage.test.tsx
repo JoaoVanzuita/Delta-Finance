@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -142,7 +142,7 @@ describe('categorias', () => {
     ).toBeInTheDocument()
   })
 
-  it('gerencia tags ativas e arquivadas com confirmação e cor legível', async () => {
+  it('gerencia tags ativas e arquivadas pela lista e pelo diálogo de edição', async () => {
     const user = userEvent.setup()
     renderWithProviders(<CategoriesPage />, { route: '/categories' })
 
@@ -150,14 +150,83 @@ describe('categorias', () => {
     expect(await screen.findByText('café')).toBeInTheDocument()
     expect(screen.getByText('trabalho')).toBeInTheDocument()
     expect(screen.getByText('Arquivada')).toBeInTheDocument()
-    expect(screen.getByText('#FF8800')).toBeInTheDocument()
+    expect(screen.queryByText(/#[0-9a-f]{6}/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Rótulos livres/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument()
 
-    const tagRow = screen.getByText('café').closest('li')
-    expect(tagRow).not.toBeNull()
-    await user.click(within(tagRow as HTMLElement).getByRole('button', { name: 'Excluir' }))
+    await user.click(screen.getByRole('button', { name: 'café' }))
+    const editDialog = await screen.findByRole('dialog', { name: 'Editar tag' })
+    expect(within(editDialog).queryByText(/O nome é único/)).not.toBeInTheDocument()
+    expect(within(editDialog).queryByText(/#[0-9a-f]{6}/i)).not.toBeInTheDocument()
+    await user.click(within(editDialog).getByRole('button', { name: 'Excluir' }))
+
     const dialog = await screen.findByRole('dialog', { name: /Excluir “café”/ })
     expect(within(dialog).getByText(/remove as associações desta tag/)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Excluir tag' }))
+  })
+
+  it('arquiva uma tag pelo diálogo de edição', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<CategoriesPage />, { route: '/categories' })
+
+    await user.click(await screen.findByRole('button', { name: 'café' }))
+    const editDialog = await screen.findByRole('dialog', { name: 'Editar tag' })
+    expect(within(editDialog).getByRole('button', { name: 'Arquivar' })).toBeInTheDocument()
+    await user.click(within(editDialog).getByRole('button', { name: 'Arquivar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('mostra o estado vazio de tags sem exemplos', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init: RequestInit = {}) => {
+        const method = init.method ?? 'GET'
+        if (url.includes('/categories') && method === 'GET') return jsonResponse(CATEGORIES)
+        if (url.includes('/tags') && method === 'GET') return jsonResponse({ tags: [] })
+        return jsonResponse({}, 404)
+      }),
+    )
+    renderWithProviders(<CategoriesPage />, { route: '/categories' })
+
+    expect(await screen.findByText('Nenhuma tag.')).toBeInTheDocument()
+    expect(screen.queryByText(/café/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Nova tag' })).toBeInTheDocument()
+  })
+
+  it('mostra o conflito de nome na mensagem de erro do diálogo', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init: RequestInit = {}) => {
+        const method = init.method ?? 'GET'
+        if (url.includes('/categories') && method === 'GET') return jsonResponse(CATEGORIES)
+        if (url.includes('/tags') && method === 'GET') return jsonResponse(TAGS)
+        if (url.includes('/tags') && method === 'POST') {
+          return jsonResponse(
+            {
+              type: 'about:blank',
+              title: 'Conflito',
+              status: 409,
+              code: 'TAG_NAME_CONFLICT',
+              detail: 'Já existe uma tag com esse nome.',
+            },
+            409,
+          )
+        }
+        return jsonResponse({}, 404)
+      }),
+    )
+    renderWithProviders(<CategoriesPage />, { route: '/categories' })
+
+    await user.click(await screen.findByRole('button', { name: 'Nova tag' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Nova tag' })
+    expect(within(dialog).queryByText(/O nome é único/)).not.toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText(/Nome/), 'café')
+    await user.click(within(dialog).getByRole('button', { name: 'Criar tag' }))
+
+    expect(
+      await within(dialog).findByText('Já existe uma tag com esse nome, ativa ou arquivada.'),
+    ).toBeInTheDocument()
   })
 
   it('não tem violações WCAG 2.1 A/AA', async () => {
