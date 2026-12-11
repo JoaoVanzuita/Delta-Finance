@@ -2,11 +2,10 @@ import { categoriesApi, tagsApi, type Category, type Tag } from '@/lib/api/finan
 import { useMemo, useRef, useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Search, Tags } from 'lucide-react'
+import { Search, Tags } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -18,13 +17,12 @@ import { ListSection } from '@/components/ui/v2/ListSection'
 import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CategoryIcon } from '@/features/categories/CategoryIcon'
+import { categoryVisual } from '@/features/categories/visuals'
 import { tagErrorMessage } from '@/features/categories/tag-errors'
 import { ApiError } from '@/lib/api/problem'
 import { plural } from '@/lib/format'
 import { invalidateCategoryViews, invalidateTagViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
-import { cn } from '@/lib/cn'
 
 const KIND_OPTIONS = [
   { value: 'EXPENSE', label: 'Despesa' },
@@ -72,21 +70,12 @@ export function CategoriesPage({ embedded = false }: { readonly embedded?: boole
   })).filter((group) => group.categories.length > 0)
 
   const actions = (
-    <div className="flex flex-wrap gap-2">
-      <Link
-        to="/categories/rules"
-        className="inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-copy font-semibold text-ink hover:bg-surface-muted"
-      >
-        Regras
-      </Link>
-      <Button
-        type="button"
-        onClick={() => setCreating(true)}
-        leadingIcon={<Plus className="size-4" />}
-      >
-        Nova categoria
-      </Button>
-    </div>
+    <Link
+      to="/categories/rules"
+      className="inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-copy font-semibold text-ink hover:bg-surface-muted"
+    >
+      Regras
+    </Link>
   )
 
   return (
@@ -159,33 +148,20 @@ export function CategoriesPage({ embedded = false }: { readonly embedded?: boole
 
       <TagsSection />
 
-      {groups.map((group) => (
-        <section
+      {groups.map((group, index) => (
+        <ListSection
           key={group.kind}
-          aria-labelledby={`categories-${group.kind}`}
-          className="space-y-3"
+          title={GROUP_LABELS[group.kind]}
+          footer={
+            index === groups.length - 1
+              ? { add: { label: 'Nova categoria', onClick: () => setCreating(true) } }
+              : undefined
+          }
         >
-          <div className="flex items-center justify-between gap-2">
-            <h2
-              id={`categories-${group.kind}`}
-              className="text-section-title font-semibold text-ink"
-            >
-              {GROUP_LABELS[group.kind]}
-            </h2>
-            <Badge variant="neutral">{group.categories.length}</Badge>
-          </div>
-          <ul className="divide-y divide-line rounded-card border border-line bg-surface">
-            {group.categories.map((category) => (
-              <li key={category.id}>
-                <CategoryRow
-                  category={category}
-                  onEdit={() => setEditing(category)}
-                  onDeactivate={() => setDeactivating(category)}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
+          {group.categories.map((category) => (
+            <CategoryRow key={category.id} category={category} onEdit={setEditing} />
+          ))}
+        </ListSection>
       ))}
 
       {creating ? (
@@ -205,6 +181,10 @@ export function CategoriesPage({ embedded = false }: { readonly embedded?: boole
           onSaved={() => {
             setEditing(null)
             void invalidateCategoryViews(queryClient)
+          }}
+          onDeactivate={() => {
+            setDeactivating(editing)
+            setEditing(null)
           }}
         />
       ) : null}
@@ -227,39 +207,19 @@ export function CategoriesPage({ embedded = false }: { readonly embedded?: boole
 function CategoryRow({
   category,
   onEdit,
-  onDeactivate,
 }: {
   readonly category: Category
-  readonly onEdit: () => void
-  readonly onDeactivate: () => void
+  readonly onEdit: (category: Category) => void
 }) {
+  const visual = categoryVisual({ id: category.id, name: category.name })
   return (
-    <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
-      <CategoryIcon id={category.id} name={category.name} />
-      <div className="min-w-0 flex-1">
-        <p className={cn('text-copy font-medium', category.active ? 'text-ink' : 'text-ink-muted')}>
-          {category.name}
-        </p>
-        <div className="mt-1 flex flex-wrap items-center gap-1">
-          <Badge variant="neutral">{category.predefined ? 'Predefinida' : 'Personalizada'}</Badge>
-          {!category.active ? <Badge variant="warning">Inativa</Badge> : null}
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2 sm:ml-auto">
-        {category.predefined ? null : (
-          <>
-            <Button type="button" variant="secondary" size="sm" onClick={onEdit}>
-              Editar
-            </Button>
-            {category.active ? (
-              <Button type="button" variant="ghost" size="sm" onClick={onDeactivate}>
-                Desativar
-              </Button>
-            ) : null}
-          </>
-        )}
-      </div>
-    </div>
+    <ListRow
+      icon={<visual.icon className={visual.textClass} />}
+      title={category.name}
+      subtitle={category.active ? undefined : 'Inativa'}
+      muted={!category.active}
+      onClick={category.predefined ? undefined : () => onEdit(category)}
+    />
   )
 }
 
@@ -267,10 +227,12 @@ function CategoryFormDialog({
   category,
   onClose,
   onSaved,
+  onDeactivate,
 }: {
   readonly category?: Category
   readonly onClose: () => void
   readonly onSaved: () => void
+  readonly onDeactivate?: () => void
 }) {
   const editing = Boolean(category)
   const [name, setName] = useState(category?.name ?? '')
@@ -360,6 +322,13 @@ function CategoryFormDialog({
             ))}
           </Select>
         </Field>
+        {category?.active && onDeactivate ? (
+          <div className="border-t border-line pt-4">
+            <Button type="button" variant="ghost" size="sm" onClick={onDeactivate}>
+              Desativar
+            </Button>
+          </div>
+        ) : null}
       </form>
     </Dialog>
   )

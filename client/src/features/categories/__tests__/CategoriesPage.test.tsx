@@ -110,27 +110,40 @@ describe('categorias', () => {
     document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
   })
 
-  it('agrupa por tipo, busca localmente e explica o impacto de desativar', async () => {
+  it('lista as categorias em seções nomeadas, com Nova categoria no rodapé', async () => {
+    renderWithProviders(<CategoriesPage />, { route: '/categories' })
+
+    const despesas = within(await screen.findByRole('region', { name: 'Despesas' }))
+    expect(await despesas.findByText('Moradia')).toBeInTheDocument()
+    expect(despesas.getByText('Feira')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('region', { name: 'Receitas' })).getByText('Salário'),
+    ).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Transferências' })).toBeInTheDocument()
+    expect(screen.queryByText('Personalizada')).not.toBeInTheDocument()
+
+    const adds = screen.getAllByRole('button', { name: 'Nova categoria' })
+    expect(adds).toHaveLength(1)
+    expect(adds[0]?.closest('li')).toHaveClass('justify-between')
+    expect(adds[0]?.closest('section')).not.toBeNull()
+    expect(screen.getByRole('link', { name: 'Regras' })).toHaveAttribute(
+      'href',
+      '/categories/rules',
+    )
+  })
+
+  it('busca localmente e desativa pelo diálogo de edição', async () => {
     const user = userEvent.setup()
     renderWithProviders(<CategoriesPage />, { route: '/categories' })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Categorias' })).toBeInTheDocument()
-    expect(screen.queryByText('Organizar')).not.toBeInTheDocument()
-    expect(await screen.findByText('Moradia')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Despesas' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Receitas' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Transferências' })).toBeInTheDocument()
-    expect(screen.getAllByText('Predefinida').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Personalizada').length).toBeGreaterThan(0)
-
-    await user.type(screen.getByLabelText('Buscar categoria'), 'feira')
+    await user.type(await screen.findByLabelText('Buscar categoria'), 'feira')
     expect(screen.getByText('Feira')).toBeInTheDocument()
     expect(screen.queryByText('Moradia')).not.toBeInTheDocument()
-    expect(screen.queryByText('Salário')).not.toBeInTheDocument()
 
-    const row = screen.getByText('Feira').closest('li')
-    expect(row).not.toBeNull()
-    await user.click(within(row as HTMLElement).getByRole('button', { name: 'Desativar' }))
+    await user.click(screen.getByRole('button', { name: /Feira/ }))
+    const edit = await screen.findByRole('dialog', { name: 'Editar categoria' })
+    await user.click(within(edit).getByRole('button', { name: 'Desativar' }))
 
     const dialog = await screen.findByRole('dialog', { name: /Desativar “Feira”/ })
     expect(
@@ -140,6 +153,12 @@ describe('categorias', () => {
     expect(
       within(dialog).getByRole('button', { name: 'Confirmar desativação' }),
     ).toBeInTheDocument()
+  })
+
+  it('categorias predefinidas não abrem edição', async () => {
+    renderWithProviders(<CategoriesPage />, { route: '/categories' })
+    await screen.findByText('Moradia')
+    expect(screen.queryByRole('button', { name: /Moradia/ })).not.toBeInTheDocument()
   })
 
   it('gerencia tags ativas e arquivadas pela lista e pelo diálogo de edição', async () => {
