@@ -114,7 +114,7 @@ describe('BudgetLimitEditor', () => {
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Revisar limite' }))
-    expect(input).toHaveValue('500.00')
+    expect(input).toHaveValue('500,00')
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
 
     await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
@@ -298,5 +298,57 @@ describe('BudgetLimitEditor', () => {
     ).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Tentar novamente' })).toHaveFocus()
     expect(saved).not.toHaveBeenCalled()
+  })
+
+  it('remove o limite da linha escolhida com a pré-condição vigente', async () => {
+    const food: BudgetGroup = {
+      scope: 'CATEGORY',
+      categoryId: 'cat-food',
+      categoryName: 'Alimentação',
+      canSetLimit: true,
+      limitVersion: 1,
+      limitWriteToken: 'tok',
+      spent: '140.00',
+      limit: '400.00',
+      remaining: '260.00',
+      percentage: '35',
+      band: 'NORMAL',
+      excludedCount: 0,
+    }
+    const del = vi.spyOn(budgetsApi, 'deleteCategory').mockResolvedValue(undefined as never)
+    const saved = vi.fn()
+    renderWithProviders(
+      <BudgetLimitEditor
+        open
+        month="2026-11"
+        target={food}
+        groups={[food]}
+        categories={[]}
+        onClose={vi.fn()}
+        onSaved={saved}
+      />,
+    )
+
+    expect(screen.getByLabelText('Valor em reais')).toHaveValue('400,00')
+    expect(screen.queryByLabelText('Alvo')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Remover limite' }))
+
+    await waitFor(() => expect(del).toHaveBeenCalledWith('2026-11', 'cat-food', 'tok', 'FROM_HERE'))
+    expect(saved).toHaveBeenCalledWith('Limite removido.')
+  })
+
+  it('em mês passado pede o escopo antes de salvar', async () => {
+    renderWithProviders(
+      <BudgetLimitEditor
+        open
+        month="2020-01"
+        groups={[GENERAL]}
+        categories={[]}
+        initialTarget={{ scope: 'GENERAL' }}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('radio', { name: 'Só este mês' })).toBeInTheDocument()
   })
 })

@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -95,14 +95,100 @@ describe('BudgetsPage (Planejar)', () => {
     expect(screen.getByRole('heading', { name: 'Metas' })).toBeInTheDocument()
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
     expect(screen.queryByText(/Ver composição/)).not.toBeInTheDocument()
-    // Tocar na categoria leva ao Extrato do recorte.
-    expect(screen.getByRole('link', { name: 'Ver lançamentos de Alimentação' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('/transactions?'),
-    )
+    expect(screen.getByRole('button', { name: /Alimentação/ })).toBeInTheDocument()
+    expect(document.querySelector('.decoration-dotted')).toBeNull()
   })
 
-  it('edita o limite tocando no valor, sem diálogo', async () => {
+  it('rotula a linha com o que sobra e o que passou', async () => {
+    const base = month()
+    const row = (name: string, id: string, spent: string, limit: string) => ({
+      ...base.categories[0]!,
+      categoryId: id,
+      categoryName: name,
+      spent,
+      limit,
+      limitWriteToken: `t-${id}`,
+      limitVersion: 1,
+    })
+    vi.spyOn(budgetsApi, 'month').mockResolvedValue({
+      month: {
+        ...base,
+        categories: [
+          row('Alimentação', 'cat-food', '320.00', '500.00'),
+          row('Transporte', 'cat-transport', '540.00', '500.00'),
+          { ...base.categories[0]!, categoryId: 'cat-fun', categoryName: 'Lazer', spent: '70.00' },
+        ],
+      },
+      revision: 'rev-1',
+    })
+    renderWithProviders(<BudgetsPage />, { route: '/budgets?month=2026-11' })
+
+    const food = await screen.findByRole('button', { name: /Alimentação/ })
+    expect(food).toHaveTextContent('R$ 180 livre')
+    expect(food).toHaveTextContent('R$ 320 de R$ 500')
+    const transport = screen.getByRole('button', { name: /Transporte/ })
+    expect(transport).toHaveTextContent('R$ 40 acima')
+    expect(screen.getByText('R$ 40 acima')).toHaveClass('text-danger')
+    const fun = screen.getByRole('button', { name: /Lazer/ })
+    expect(fun).toHaveTextContent('Sem limite')
+    expect(fun).toHaveTextContent('R$ 70')
+  })
+
+  it('abre o editor único ao tocar na linha, com valor atual e link para lançamentos', async () => {
+    const user = userEvent.setup()
+    const base = month()
+    const food = {
+      ...base.categories[0]!,
+      limit: '500.00',
+      limitWriteToken: 'token-food',
+      limitVersion: 1,
+    }
+    vi.spyOn(budgetsApi, 'month').mockResolvedValue({
+      month: { ...base, categories: [food] },
+      revision: 'rev-1',
+    })
+    renderWithProviders(<BudgetsPage />, { route: '/budgets?month=2026-11' })
+
+    await user.click(await screen.findByRole('button', { name: /Alimentação/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Editar limite' })
+    expect(within(dialog).getByLabelText('Valor em reais')).toHaveValue('500,00')
+    expect(within(dialog).getByRole('link', { name: 'Ver lançamentos' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('categoryId=cat-food'),
+    )
+    expect(within(dialog).getByRole('button', { name: 'Remover limite' })).toBeInTheDocument()
+  })
+
+  it('mostra o ritmo por dia no mês corrente, contando hoje', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-19T15:00:00-03:00'))
+    try {
+      const base = month()
+      vi.spyOn(budgetsApi, 'month').mockResolvedValue({
+        month: {
+          ...base,
+          general: { ...base.general, spent: '1800.00', limit: '3000.00', remaining: '1200.00' },
+        },
+        revision: 'rev-1',
+      })
+      renderWithProviders(<BudgetsPage />, { route: '/budgets?month=2026-11' })
+      expect(await screen.findByText(/R\$\s*1\.800 de R\$\s*3\.000/)).toHaveTextContent(
+        'R$ 1.800 de R$ 3.000 · R$ 100 por dia',
+      )
+      expect(screen.getByRole('button', { name: 'Editar limite' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('em outro mês mostra só gasto e limite, sem ritmo', async () => {
+    vi.spyOn(budgetsApi, 'month').mockResolvedValue({ month: month(), revision: 'rev-1' })
+    renderWithProviders(<BudgetsPage />, { route: '/budgets?month=2026-11' })
+    const line = await screen.findByText(/R\$\s*140 de R\$\s*250/)
+    expect(line).not.toHaveTextContent('por dia')
+  })
+
+  it('edita o limite no editor da folha', async () => {
     const user = userEvent.setup()
     const base = month()
     const food = {
@@ -129,8 +215,8 @@ describe('BudgetsPage (Planejar)', () => {
     })
     renderWithProviders(<BudgetsPage />, { route: '/budgets?month=2026-11' })
 
-    await user.click(await screen.findByRole('button', { name: 'Editar limite de Alimentação' }))
-    const field = screen.getByLabelText(/Limite de Alimentação/)
+    await user.click(await screen.findByRole('button', { name: /Alimentação/ }))
+    const field = await screen.findByLabelText('Valor em reais')
     await user.clear(field)
     await user.type(field, '500,00')
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
@@ -144,7 +230,6 @@ describe('BudgetsPage (Planejar)', () => {
         'FROM_HERE',
       ),
     )
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('em mês passado pergunta só este mês ou daqui em diante', async () => {
@@ -163,8 +248,8 @@ describe('BudgetsPage (Planejar)', () => {
     })
     renderWithProviders(<BudgetsPage />, { route: '/budgets?month=2020-01' })
 
-    await user.click(await screen.findByRole('button', { name: 'Definir limite de Alimentação' }))
-    await user.type(screen.getByLabelText(/Limite de Alimentação/), '90')
+    await user.click(await screen.findByRole('button', { name: /Alimentação/ }))
+    await user.type(await screen.findByLabelText('Valor em reais'), '90')
     await user.click(screen.getByRole('radio', { name: 'Só este mês' }))
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
 

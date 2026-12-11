@@ -10,7 +10,7 @@ import {
   type BudgetMonth,
 } from '@/lib/api/finance'
 import { ApiError } from '@/lib/api/problem'
-import { currentCivilMonth, formatCivilMonth, formatDateTime, formatMoney } from '@/lib/format'
+import { currentCivilMonth, formatCivilMonth, formatDateTime } from '@/lib/format'
 import { invalidateBudgetViews } from '@/lib/invalidation'
 import { useMonthParam } from '@/lib/month/useMonthParam'
 import { queryKeys } from '@/lib/query-keys'
@@ -21,18 +21,24 @@ import { ValueVisibilityProvider } from '@/features/dashboard/visibility'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { HeroFigure, MeterBar, MonthHeader } from '@/components/ui/v2'
+import { HeroFigure, ListSection, MeterBar, MonthHeader } from '@/components/ui/v2'
 import { PageFrame } from '@/components/ui/v2/PageFrame'
 
 import { BudgetLimitEditor } from '../components/BudgetLimitEditor'
-import { BudgetRow } from '../components/BudgetRow'
-import { InlineLimitEditor } from '../components/InlineLimitEditor'
+import { BudgetRow, useBrlText } from '../components/BudgetRow'
 
+/** Dias restantes do mês corrente, contando hoje. */
 function daysLeft(month: string): number | null {
   if (month !== currentCivilMonth()) return null
   const today = new Date()
   const last = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()
-  return last - today.getDate()
+  return last - today.getDate() + 1
+}
+
+/** Quanto ainda cabe por dia, arredondado para baixo em centavos. */
+function perDay(remaining: number, days: number): string {
+  const cents = Math.floor(Math.round(remaining * 100) / days)
+  return (cents / 100).toFixed(2)
 }
 
 /** Configuração recuperável mesmo quando a leitura do consumo falha. */
@@ -74,13 +80,12 @@ function PlanningContent() {
   const queryClient = useQueryClient()
   const location = useLocation()
   const { month, setMonth } = useMonthParam()
-  const [editing, setEditing] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
+  // `null`: fechado; `{}`: novo limite (escolhe a categoria); `{ target }`: linha tocada.
+  const [editor, setEditor] = useState<{ target?: BudgetGroup } | null>(null)
   const [editorMonth, setEditorMonth] = useState(month)
   if (editorMonth !== month) {
     setEditorMonth(month)
-    setEditing(null)
-    setAdding(false)
+    setEditor(null)
   }
 
   const monthQuery = useQuery({
@@ -138,10 +143,10 @@ function PlanningContent() {
   const remaining = spent != null && limit != null ? limit - spent : null
   const over = remaining != null && remaining < 0
   const left = daysLeft(month)
+  const text = useBrlText()
 
   async function refreshed() {
-    setEditing(null)
-    setAdding(false)
+    setEditor(null)
     await invalidateBudgetViews(queryClient)
   }
 
@@ -228,98 +233,81 @@ function PlanningContent() {
           >
             {limit != null && spent != null ? (
               <div className="flex flex-col gap-2">
-                <MeterBar
-                  value={spent}
-                  max={limit}
-                  label={`Uso do limite de ${formatCivilMonth(month)}`}
-                />
-                {editing === 'GENERAL' && !generalDerived ? null : (
-                  <p className="numeric text-secondary text-ink-muted">
-                    {formatMoney(general.spent)} de{' '}
-                    {generalDerived ? (
-                      formatMoney(general.limit)
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setEditing('GENERAL')}
-                        aria-label="Editar limite do mês"
-                        className="min-h-11 underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                      >
-                        {formatMoney(general.limit)}
-                      </button>
-                    )}
-                    {left == null ? '' : ` · faltam ${left} ${left === 1 ? 'dia' : 'dias'}`}
-                  </p>
-                )}
+                <div className="flex items-center gap-3">
+                  <MeterBar
+                    value={spent}
+                    max={limit}
+                    label={`Uso do limite de ${formatCivilMonth(month)}`}
+                    className="flex-1"
+                  />
+                  {generalDerived ? null : (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setEditor({ target: general })}
+                    >
+                      Editar limite
+                    </Button>
+                  )}
+                </div>
+                <p className="numeric text-secondary text-ink-muted">
+                  {text(general.spent)} de {text(general.limit)}
+                  {left != null && remaining != null && remaining > 0
+                    ? ` · ${text(perDay(remaining, left))} por dia`
+                    : ''}
+                </p>
               </div>
             ) : null}
             {limit == null && rows.every((group) => group.limit == null) ? (
-              <Button type="button" variant="secondary" onClick={() => setEditing('GENERAL')}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setEditor({ target: general })}
+              >
                 Definir limite do mês
               </Button>
             ) : null}
           </HeroFigure>
-          {editing === 'GENERAL' && !generalDerived ? (
-            <InlineLimitEditor
-              month={month}
-              group={general}
-              label="mês inteiro"
-              onDone={refreshed}
-              onCancel={() => setEditing(null)}
-              onConflict={() => void monthQuery.refetch()}
-            />
-          ) : null}
         </section>
       ) : null}
 
       {data || rows.length > 0 ? (
-        <section aria-label="Limites por categoria" className="pt-5">
-          <ul className="divide-y divide-divider overflow-hidden rounded-card bg-surface py-1.5">
-            {rows.map((group) => {
-              const key = `${group.scope}-${group.categoryId ?? 'none'}`
-              return (
-                <li key={key} className="list-none">
-                  <ul>
-                    <BudgetRow group={group} month={month} onEditLimit={() => setEditing(key)} />
-                  </ul>
-                  {editing === key ? (
-                    <InlineLimitEditor
-                      month={month}
-                      group={group}
-                      label={group.categoryName}
-                      onDone={refreshed}
-                      onCancel={() => setEditing(null)}
-                      onConflict={() => void monthQuery.refetch()}
-                    />
-                  ) : null}
-                </li>
-              )
-            })}
-            <li className="px-4 py-0.5">
-              <button
-                type="button"
-                onClick={() => setAdding(true)}
-                className="flex min-h-11 items-center gap-2 text-copy text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-              >
-                Limite para outra categoria
-              </button>
-            </li>
-          </ul>
-        </section>
+        <ListSection
+          title="Por categoria"
+          footer={{ add: { label: 'Limite para categoria', onClick: () => setEditor({}) } }}
+        >
+          {rows.map((group) => (
+            <BudgetRow
+              key={`${group.scope}-${group.categoryId ?? 'none'}`}
+              group={group}
+              month={month}
+              onOpen={(target) => setEditor({ target })}
+            />
+          ))}
+        </ListSection>
       ) : null}
 
       <FixedBillsSection month={month} />
       <GoalsSection />
 
       <BudgetLimitEditor
-        key={`${adding ? 'open' : 'closed'}-${month}`}
-        open={adding}
+        key={`${editor ? 'open' : 'closed'}-${month}-${editor?.target?.categoryId ?? editor?.target?.scope ?? 'new'}`}
+        open={editor != null}
         month={month}
+        target={editor?.target}
         groups={data ? [data.general, ...data.categories] : recovered}
         categories={categoriesQuery.data?.items ?? []}
         generalDerived={generalDerived || rows.some((group) => group.limit != null)}
-        onClose={() => setAdding(false)}
+        onClose={() => setEditor(null)}
         onSaved={refreshed}
+        onReloadTarget={async (reload) => {
+          const fresh = (await monthQuery.refetch()).data?.month
+          if (!fresh) return null
+          return reload.scope === 'GENERAL'
+            ? fresh.general
+            : (fresh.categories.find((item) => item.categoryId === reload.categoryId) ?? null)
+        }}
       />
 
       <span className="sr-only" aria-live="polite">

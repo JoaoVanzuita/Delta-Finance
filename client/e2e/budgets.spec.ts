@@ -337,7 +337,7 @@ for (const viewport of [
 
     await expect(page.getByRole('button', { name: /Escolher mês, novembro de 2026/ })).toBeVisible()
     await expect(page.getByText('Ainda pode gastar')).toBeVisible()
-    await expect(page.getByText(/R\$\s*320,00/).first()).toBeVisible()
+    await expect(page.getByText(/R\$\s*320\b/).first()).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Contas fixas' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Metas' })).toBeVisible()
 
@@ -346,26 +346,27 @@ for (const viewport of [
       .analyze()
     expect(accessibility.violations).toEqual([])
 
-    // A composição é a própria lista de Transações do recorte: um link, sem drawer.
-    await expect(
-      page.getByRole('link', { name: 'Ver lançamentos de Alimentação' }),
-    ).toHaveAttribute('href', '/transactions?month=2026-11&categoryId=cat-food')
-    await page.getByRole('button', { name: /Editar limite de Alimentação/ }).click()
-    const editor = page.getByLabel(/Limite de Alimentação/)
+    // Um alvo só: a linha abre o editor, que traz o link para os lançamentos do recorte.
+    await page.getByRole('button', { name: /Alimentação/ }).click()
+    const editor = page.getByLabel('Valor em reais')
     await expect(editor).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Ver lançamentos' })).toHaveAttribute(
+      'href',
+      '/transactions?month=2026-11&categoryId=cat-food',
+    )
     const editorA11y = await new AxeBuilder({ page: page as never })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze()
     expect(editorA11y.violations).toEqual([])
     await editor.fill('500,00')
     await page.getByRole('button', { name: 'Salvar', exact: true }).click()
-    await expect(page.getByText(/R\$\s*500,00/).first()).toBeVisible()
+    await expect(page.getByText(/R\$\s*500/).first()).toBeVisible()
     expect(state.writes).toHaveLength(1)
     expect(state.writes[0]?.precondition).toBe('token-cat-food')
-    await expect(page.getByText(/R\$\s*500,00/).first()).toBeVisible()
 
     // Clicar no link leva à lista com o mesmo recorte e preserva o mês.
-    await page.getByRole('link', { name: 'Ver lançamentos de Alimentação' }).click()
+    await page.getByRole('button', { name: /Alimentação/ }).click()
+    await page.getByRole('link', { name: 'Ver lançamentos' }).click()
     await expect(page).toHaveURL(/\/transactions\?month=2026-11&categoryId=cat-food/)
     await expect(
       page.getByRole('button', { name: /Remover filtro Categoria: Alimentação/ }),
@@ -384,18 +385,18 @@ for (const viewport of [
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     const state = await installStub(page)
     await page.goto('/budgets?month=2026-11')
-    await expect(page.getByText(/R\$\s*320,00/).first()).toBeVisible()
+    await expect(page.getByText(/R\$\s*320\b/).first()).toBeVisible()
 
     await page.getByRole('button', { name: /Próximo mês/ }).click()
     await expect(page.getByRole('button', { name: /Escolher mês, dezembro de 2026/ })).toBeVisible()
-    await expect(page.getByText(/R\$\s*40,00/).first()).toBeVisible()
-    await expect(page.getByText(/R\$\s*320,00/)).toHaveCount(0)
+    await expect(page.getByText(/R\$\s*40\b/).first()).toBeVisible()
+    await expect(page.getByText(/R\$\s*320\b/)).toHaveCount(0)
     await expect(page.getByText(/0% utilizado/)).toHaveCount(0)
 
     await page.getByRole('button', { name: /Próximo mês/ }).click()
     await expect(page.getByRole('button', { name: /Escolher mês, janeiro de 2027/ })).toBeVisible()
-    await expect(page.getByText(/R\$\s*90,00/).first()).toBeVisible()
-    await expect(page.getByText(/R\$\s*40,00/)).toHaveCount(0)
+    await expect(page.getByText(/R\$\s*90\b/).first()).toBeVisible()
+    await expect(page.getByText(/R\$\s*40\b/)).toHaveCount(0)
 
     await page.getByRole('button', { name: /Mês anterior/ }).click()
     await expect(page.getByRole('button', { name: /Escolher mês, dezembro de 2026/ })).toBeVisible()
@@ -421,9 +422,9 @@ test('duas sessões não compartilham o orçamento', async ({ browser }) => {
   await alicePage.goto('/budgets?month=2026-11')
   await bobPage.goto('/budgets?month=2026-11')
 
-  await expect(alicePage.getByText(/R\$\s*320,00/).first()).toBeVisible()
-  await expect(bobPage.getByText(/R\$\s*90,00/).first()).toBeVisible()
-  await expect(bobPage.getByText(/R\$\s*320,00/)).toHaveCount(0)
+  await expect(alicePage.getByText(/R\$\s*320\b/).first()).toBeVisible()
+  await expect(bobPage.getByText(/R\$\s*90\b/).first()).toBeVisible()
+  await expect(bobPage.getByText(/R\$\s*320\b/)).toHaveCount(0)
   await expect(bobPage.getByText(/Alimentação/)).toHaveCount(0)
 
   await aliceContext.close()
@@ -433,7 +434,7 @@ test('duas sessões não compartilham o orçamento', async ({ browser }) => {
 test('trocar a competência não carrega filtro de categoria nem drawer', async ({ page }) => {
   await installStub(page)
   await page.goto('/budgets?month=2026-11')
-  await expect(page.getByRole('link', { name: 'Ver lançamentos de Alimentação' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Alimentação/ })).toBeVisible()
 
   await page.getByRole('button', { name: /Próximo mês/ }).click()
   await expect(page.getByRole('button', { name: /Escolher mês, dezembro de 2026/ })).toBeVisible()
@@ -442,5 +443,5 @@ test('trocar a competência não carrega filtro de categoria nem drawer', async 
 
   await page.goBack()
   await expect(page).toHaveURL(/month=2026-11/)
-  await expect(page.getByRole('link', { name: 'Ver lançamentos de Alimentação' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Alimentação/ })).toBeVisible()
 })

@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 
 import { budgetsApi, type BudgetApply, type BudgetGroup, type Category } from '@/lib/api/finance'
 import { ApiError } from '@/lib/api/problem'
 import { normalizeMoneyInput } from '@/lib/format'
+import { transactionsPath } from '@/lib/transaction-links'
 
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -23,6 +25,8 @@ export interface BudgetLimitEditorProps {
   readonly groups: readonly BudgetGroup[]
   readonly categories: readonly Category[]
   readonly initialTarget?: BudgetEditorTarget
+  /** Linha tocada: abre com a categoria escolhida e o valor atual. */
+  readonly target?: BudgetGroup
   /** Limite geral calculado pela soma das categorias: não é editável. */
   readonly generalDerived?: boolean
   readonly onClose: () => void
@@ -33,6 +37,11 @@ export interface BudgetLimitEditorProps {
 
 function targetKey(scope: string, categoryId?: string | null): string {
   return scope === 'GENERAL' ? 'GENERAL' : `CATEGORY:${categoryId ?? ''}`
+}
+
+/** Valor da API (`500.00`) como o usuário digita (`500,00`). */
+function toInput(limit: string | null | undefined): string {
+  return limit ? limit.replace('.', ',') : ''
 }
 
 function errorFor(caught: unknown): {
@@ -71,6 +80,7 @@ export function BudgetLimitEditor({
   groups,
   categories,
   initialTarget,
+  target,
   generalDerived = false,
   onClose,
   onSaved,
@@ -83,13 +93,15 @@ export function BudgetLimitEditor({
   const [reloaded, setReloaded] = useState(false)
   const [reloadedGroup, setReloadedGroup] = useState<BudgetGroup | null>(null)
   const [selectedKey, setSelectedKey] = useState<string>(() =>
-    initialTarget
-      ? targetKey(initialTarget.scope, initialTarget.categoryId)
-      : generalDerived
-        ? 'CATEGORY:'
-        : targetKey('GENERAL'),
+    target
+      ? targetKey(target.scope, target.categoryId)
+      : initialTarget
+        ? targetKey(initialTarget.scope, initialTarget.categoryId)
+        : generalDerived
+          ? 'CATEGORY:'
+          : targetKey('GENERAL'),
   )
-  const [value, setValue] = useState('')
+  const [value, setValue] = useState(() => toInput(target?.limit))
   const [error, setError] = useState<{
     message: string
     field?: string
@@ -104,7 +116,8 @@ export function BudgetLimitEditor({
   const selectedGroup =
     selectedKey === 'GENERAL'
       ? general
-      : categoryGroups.find((group) => targetKey('CATEGORY', group.categoryId) === selectedKey)
+      : (categoryGroups.find((group) => targetKey('CATEGORY', group.categoryId) === selectedKey) ??
+        (target && targetKey(target.scope, target.categoryId) === selectedKey ? target : undefined))
   const effectiveGroup = reloaded ? reloadedGroup : selectedGroup
   const selectedCategoryId =
     selectedKey === 'GENERAL' ? undefined : selectedKey.replace('CATEGORY:', '')
@@ -124,7 +137,7 @@ export function BudgetLimitEditor({
       key === 'GENERAL'
         ? general
         : categoryGroups.find((candidate) => targetKey('CATEGORY', candidate.categoryId) === key)
-    setValue(group?.limit ?? '')
+    setValue(toInput(group?.limit))
     intentRef.current = null
   }
 
@@ -132,13 +145,14 @@ export function BudgetLimitEditor({
     if (error?.retry) retryRef.current?.focus()
   }, [error])
 
-  async function save() {
+  async function save(remove = false) {
     setError(null)
     const normalized = normalizeMoneyInput(value)
     if (
-      !normalized ||
-      !/^(0|[1-9][0-9]*)(\.[0-9]{1,2})?$/.test(normalized) ||
-      Number(normalized) <= 0
+      !remove &&
+      (!normalized ||
+        !/^(0|[1-9][0-9]*)(\.[0-9]{1,2})?$/.test(normalized) ||
+        Number(normalized) <= 0)
     ) {
       setError({
         message: 'Informe um valor maior que zero, com até duas casas decimais.',
@@ -153,8 +167,8 @@ export function BudgetLimitEditor({
     }
     const isEdit = effectiveGroup?.limitWriteToken != null
     let precondition = effectiveGroup?.limitWriteToken ?? ''
-    let bodyLimit = normalized
-    if (!isEdit) {
+    let bodyLimit = normalized ?? ''
+    if (!isEdit && !remove) {
       if (
         !intentRef.current ||
         intentRef.current.key !== selectedKey ||
@@ -168,6 +182,15 @@ export function BudgetLimitEditor({
     }
     setPending(true)
     try {
+      if (remove) {
+        if (selectedKey === 'GENERAL') {
+          await budgetsApi.deleteGeneral(month, precondition, apply)
+        } else if (selectedCategoryId) {
+          await budgetsApi.deleteCategory(month, selectedCategoryId, precondition, apply)
+        }
+        onSaved('Limite removido.')
+        return
+      }
       if (selectedKey === 'GENERAL') {
         await budgetsApi.putGeneral(
           month,
@@ -229,7 +252,7 @@ export function BudgetLimitEditor({
 
   function reviewCurrentLimit() {
     setError(null)
-    setValue(effectiveGroup?.limit ?? '')
+    setValue(toInput(effectiveGroup?.limit))
     // A confirmação explícita é o que autoriza uma nova intenção de criação.
     intentRef.current = null
     inputRef.current?.focus()
@@ -244,7 +267,7 @@ export function BudgetLimitEditor({
       open={open}
       onClose={onClose}
       title={effectiveGroup?.limit != null ? 'Editar limite' : 'Definir limite'}
-      description={`Mês ${month}`}
+      description={target ? target.categoryName : `Mês ${month}`}
       size="sm"
       busy={pending}
       initialFocusRef={inputRef}
@@ -279,29 +302,31 @@ export function BudgetLimitEditor({
           </Alert>
         ) : null}
 
-        <div className="space-y-1.5">
-          <label htmlFor={selectId} className="text-copy font-medium text-ink">
-            Alvo
-          </label>
-          <select
-            id={selectId}
-            className="min-h-11 w-full rounded-control border border-line bg-surface px-3 text-copy text-ink"
-            value={selectedKey}
-            onChange={(event) => changeTarget(event.target.value)}
-          >
-            {generalDerived ? null : <option value="GENERAL">Mês inteiro</option>}
-            {categoryGroups.map((group) => (
-              <option key={group.categoryId} value={targetKey('CATEGORY', group.categoryId)}>
-                {group.categoryName}
-              </option>
-            ))}
-            {categoryOptions.map((category) => (
-              <option key={category.id} value={targetKey('CATEGORY', category.id)}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        {target ? null : (
+          <div className="space-y-1.5">
+            <label htmlFor={selectId} className="text-copy font-medium text-ink">
+              Alvo
+            </label>
+            <select
+              id={selectId}
+              className="min-h-11 w-full rounded-control border border-line bg-surface px-3 text-copy text-ink"
+              value={selectedKey}
+              onChange={(event) => changeTarget(event.target.value)}
+            >
+              {generalDerived ? null : <option value="GENERAL">Mês inteiro</option>}
+              {categoryGroups.map((group) => (
+                <option key={group.categoryId} value={targetKey('CATEGORY', group.categoryId)}>
+                  {group.categoryName}
+                </option>
+              ))}
+              {categoryOptions.map((category) => (
+                <option key={category.id} value={targetKey('CATEGORY', category.id)}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div className="space-y-1.5">
           <label htmlFor={valueId} className="text-copy font-medium text-ink">
@@ -322,7 +347,27 @@ export function BudgetLimitEditor({
 
         {isPastMonth(month) ? <LimitScopeChoice value={apply} onChange={setApply} /> : null}
 
-        <div className="flex flex-wrap justify-end gap-2 pt-2">
+        {selectedKey !== 'GENERAL' && selectedCategoryId ? (
+          <Link
+            to={transactionsPath({ month, categoryId: selectedCategoryId })}
+            className="inline-flex min-h-11 items-center text-copy text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            Ver lançamentos
+          </Link>
+        ) : null}
+
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+          {effectiveGroup?.limitWriteToken != null ? (
+            <Button
+              type="button"
+              variant="link"
+              className="mr-auto px-0"
+              disabled={pending}
+              onClick={() => void save(true)}
+            >
+              Remover limite
+            </Button>
+          ) : null}
           <Button type="button" variant="secondary" onClick={onClose} disabled={pending}>
             Cancelar
           </Button>
