@@ -17,7 +17,15 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { HeroFigure, ListRow, ListSection, Money, Sheet, Sparkbars } from '@/components/ui/v2'
+import {
+  CompositionBar,
+  HeroFigure,
+  ListRow,
+  ListSection,
+  Money,
+  Sheet,
+  Sparkbars,
+} from '@/components/ui/v2'
 import type { SparkbarItem } from '@/components/ui/v2'
 import { PageHeader } from '@/components/ui/page-header'
 import { PageFrame } from '@/components/ui/v2/PageFrame'
@@ -117,6 +125,15 @@ function WealthContent() {
     })
   }, [historyQuery.data, month, overview])
 
+  // Mesmo snapshot que alimenta a barra do mês anterior; sem ele, não há variação.
+  const previousMonth = lastCivilMonths(month, 2)[0] ?? month
+  const previousNetWorth = useMemo(() => {
+    const latest = (historyQuery.data ?? [])
+      .filter((entry) => entry.referenceDate.startsWith(previousMonth))
+      .sort((a, b) => b.referenceDate.localeCompare(a.referenceDate))[0]
+    return latest?.netWorth ?? null
+  }, [historyQuery.data, previousMonth])
+
   // Endereços antigos (/accounts, /cards, /investments) chegam com âncora para a seção.
   useEffect(() => {
     const id = location.hash.replace('#', '')
@@ -172,9 +189,23 @@ function WealthContent() {
     )
   }
 
-  const hasReserve = (overview.items as readonly { sourceType: string }[]).some(
-    (item) => item.sourceType === 'RESERVED_BALANCE',
-  )
+  const delta =
+    overview.hasData && previousNetWorth !== null
+      ? Number(overview.netWorth) - Number(previousNetWorth)
+      : null
+  const monthName = formatCivilMonth(previousMonth).split(' de ')[0]?.toLowerCase()
+  const manualAssets = sum(included.filter((item) => item.sourceType === 'MANUAL_ASSET'))
+  const parts = [
+    { key: 'accounts', label: 'Contas', value: sum(accountItems), color: 'var(--df-tone-blue)' },
+    {
+      key: 'investments',
+      label: 'Investimentos',
+      value: sum(investmentItems),
+      color: 'var(--df-tone-green)',
+    },
+    { key: 'others', label: 'Outros bens', value: manualAssets, color: 'var(--df-tone-violet)' },
+  ]
+  const debts = Number(overview.liabilities)
 
   return (
     <PageFrame width="wide" className="pb-6">
@@ -184,14 +215,28 @@ function WealthContent() {
         value={overview.hasData ? overview.netWorth : null}
         visibilityToggle
       >
-        {overview.completeness === 'PARTIAL' ? (
-          <p className="text-secondary text-ink-muted">Total parcial.</p>
+        {delta !== null && Number.isFinite(delta) ? (
+          <p className="text-secondary text-ink-muted">
+            <Money
+              value={delta.toFixed(2)}
+              signDisplay="always"
+              tone={delta < 0 ? 'danger' : 'income'}
+              hideCents
+            />{' '}
+            desde {monthName}
+          </p>
         ) : null}
       </HeroFigure>
-      <Sparkbars label="Últimos 12 meses" items={bars} selectedKey={month} />
-      {hasReserve ? (
-        <p className="px-6 pt-1 text-secondary text-ink-muted">Meses antigos sem reservas.</p>
-      ) : null}
+      <Sparkbars label="Últimos 12 meses" items={bars} selectedKey={month} showSelectedValue />
+      <div className="space-y-2 px-6 pt-4">
+        <CompositionBar label="Composição" parts={parts} />
+        {debts !== 0 ? (
+          <p className="flex items-baseline justify-between text-secondary text-ink-muted">
+            Dívidas
+            <Money value={Math.abs(debts).toFixed(2)} tone="danger" />
+          </p>
+        ) : null}
+      </div>
 
       <div className="px-4">
         <div id="contas" className="scroll-mt-4">

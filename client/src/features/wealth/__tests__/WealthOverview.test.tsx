@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { currentCivilMonth } from '@/lib/format'
+import { lastCivilMonths } from '@/lib/month/useMonthParam'
 import { WealthPage } from '@/features/wealth/pages/WealthPage'
 import { expectNoA11yViolations } from '@/test/axe'
 import { renderWithProviders } from '@/test/render'
@@ -167,7 +169,11 @@ const ACCOUNT = {
 
 function stubApi({
   snapshots = SNAPSHOTS,
-}: { readonly snapshots?: readonly Record<string, unknown>[] } = {}): {
+  overview = OVERVIEW,
+}: {
+  readonly snapshots?: readonly Record<string, unknown>[]
+  readonly overview?: Record<string, unknown>
+} = {}): {
   mock: ReturnType<typeof vi.fn>
   state: StubState
 } {
@@ -175,7 +181,7 @@ function stubApi({
   const mock = vi.fn((url: string, init: RequestInit = {}) => {
     const method = init.method ?? 'GET'
     if (url.includes('/auth/me')) return jsonResponse(USER)
-    if (url.includes('/wealth/overview')) return jsonResponse(OVERVIEW)
+    if (url.includes('/wealth/overview')) return jsonResponse(overview)
     if (url.includes('/wealth/history') && method === 'GET') {
       return jsonResponse(snapshots)
     }
@@ -356,5 +362,49 @@ describe('Patrimônio v2', () => {
 
     const hero = await screen.findByRole('region', { name: 'Patrimônio líquido' })
     expect(within(hero).queryByText(/R\$\s*0,00/)).toBeNull()
+  })
+
+  it('não mostra notas técnicas de total parcial nem de reservas', async () => {
+    stubApi()
+    renderPage()
+
+    await screen.findByRole('region', { name: 'Patrimônio líquido' })
+    expect(screen.queryByText('Total parcial.')).toBeNull()
+    expect(screen.queryByText('Meses antigos sem reservas.')).toBeNull()
+  })
+
+  it('mostra a variação desde o mês anterior abaixo do valor', async () => {
+    const previous = lastCivilMonths(currentCivilMonth(), 2)[0] ?? ''
+    stubApi({
+      overview: { ...OVERVIEW, netWorth: '12300.00' },
+      snapshots: [
+        {
+          ...SNAPSHOTS[1],
+          id: 'snap-prev',
+          referenceDate: `${previous}-28`,
+          netWorth: '10000.00',
+        },
+      ],
+    })
+    renderPage()
+
+    const line = await screen.findByText(/desde novembro|desde [a-zç]+$/)
+    expect(line.textContent).toMatch(/^\+R\$\s*2\.300/)
+    expect(line.textContent).toMatch(/desde [a-zç]+$/)
+  })
+
+  it('omite a variação quando não há snapshot do mês anterior', async () => {
+    stubApi({ snapshots: [] })
+    renderPage()
+
+    await screen.findByRole('region', { name: 'Patrimônio líquido' })
+    expect(screen.queryByText(/desde /)).toBeNull()
+  })
+
+  it('mostra a composição do patrimônio', async () => {
+    stubApi()
+    renderPage()
+
+    expect(await screen.findByRole('img', { name: /Composição/ })).toBeInTheDocument()
   })
 })
