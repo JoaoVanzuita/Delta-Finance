@@ -11,11 +11,14 @@ export interface SheetProps {
   readonly children: ReactNode
   readonly footer?: ReactNode
   readonly dismissible?: boolean
+  readonly closeOnEscape?: boolean
   readonly size?: 'sm' | 'md' | 'lg'
   readonly busy?: boolean
   readonly initialFocusRef?: RefObject<HTMLElement | null>
   readonly className?: string
   readonly bodyClassName?: string
+  /** Acrescenta classes ao rodapé (ex.: alinhar ações à direita). */
+  readonly footerClassName?: string
 }
 
 const sizes = {
@@ -38,10 +41,12 @@ export function Sheet({
   footer,
   size = 'md',
   dismissible = true,
+  closeOnEscape = true,
   busy = false,
   initialFocusRef,
   className,
   bodyClassName,
+  footerClassName,
 }: SheetProps) {
   return (
     <OverlayPanel
@@ -51,6 +56,7 @@ export function Sheet({
       description={description}
       footer={footer}
       dismissible={dismissible}
+      closeOnEscape={closeOnEscape}
       busy={busy}
       initialFocusRef={initialFocusRef}
       portalClassName="flex items-end justify-center lg:items-center lg:justify-center"
@@ -60,7 +66,7 @@ export function Sheet({
         className,
       )}
       bodyClassName={bodyClassName}
-      footerClassName="border-t border-divider bg-surface-raised px-5 py-4"
+      footerClassName={cn('border-t border-divider bg-surface-raised px-5 py-4', footerClassName)}
       topSlot={
         <span
           aria-hidden="true"

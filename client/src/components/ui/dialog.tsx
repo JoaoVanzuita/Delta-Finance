@@ -1,13 +1,8 @@
 import type { ReactNode, RefObject } from 'react'
 
-import { OverlayPanel } from './overlay-panel'
+import { Sheet } from './v2/Sheet'
 
-const sizes = {
-  sm: 'sm:max-w-md',
-  md: 'sm:max-w-lg',
-  lg: 'sm:max-w-2xl',
-  xl: 'sm:max-w-4xl',
-} as const
+const sizes = { sm: 'sm', md: 'md', lg: 'lg', xl: 'lg' } as const
 
 export interface DialogProps {
   readonly open: boolean
@@ -27,51 +22,15 @@ export interface DialogProps {
 }
 
 /**
- * Dialog modal acessível.
- *
- * Implementação própria (sem dependência nova): portal, foco inicial, trap de
- * foco, Escape opcional, fundo inerte, scroll lock e retorno de foco ao gatilho.
- * O formulário permanece montado em caso de erro, preservando os dados.
+ * Compatibilidade com os usos antigos: delega ao `Sheet`, a única primitiva de overlay.
+ * Mantém a API (`size`, `footer`, `closeOnEscape`) e as ações do rodapé à direita.
  */
-export function Dialog({
-  open,
-  onClose,
-  title,
-  description,
-  children,
-  size = 'md',
-  dismissible = true,
-  closeOnEscape = true,
-  busy = false,
-  initialFocusRef,
-  className,
-  bodyClassName,
-  footer,
-}: DialogProps) {
+export function Dialog({ size = 'md', ...props }: DialogProps) {
   return (
-    <OverlayPanel
-      open={open}
-      onClose={onClose}
-      title={title}
-      description={description}
-      dismissible={dismissible}
-      closeOnEscape={closeOnEscape}
-      busy={busy}
-      initialFocusRef={initialFocusRef}
-      portalClassName="flex items-end justify-center sm:items-center sm:p-4"
-      panelClassName={[
-        'max-h-[var(--sheet-max-h-sm)] w-full overflow-hidden border border-line',
-        'rounded-t-panel sm:rounded-panel',
-        sizes[size],
-        className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
-      bodyClassName={bodyClassName}
-      footerClassName="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface px-5 py-4"
-      footer={footer}
-    >
-      {children}
-    </OverlayPanel>
+    <Sheet
+      {...props}
+      size={sizes[size]}
+      footerClassName="flex flex-wrap items-center justify-end gap-2"
+    />
   )
 }
