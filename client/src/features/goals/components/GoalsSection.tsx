@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
 import { useState } from 'react'
 
 import { goalsApi, type Goal, type GoalInput } from '@/lib/api/finance'
@@ -12,7 +11,7 @@ import { MoneyText, ValueVisibilityProvider } from '@/features/dashboard/visibil
 import { Alert } from '@/components/ui/alert'
 import { Sheet } from '@/components/ui/v2/Sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { GoalRing } from '@/components/ui/v2'
+import { GoalRing, ListSection } from '@/components/ui/v2'
 
 import { formatDate } from '../format'
 import { GoalDetailDrawer } from './GoalDetailDrawer'
@@ -55,58 +54,46 @@ function Goals() {
   const visible = showArchived ? all : all.filter((goal) => goal.status !== 'ARCHIVED')
 
   return (
-    <section id="metas" aria-labelledby="metas-title" className="scroll-mt-4 pt-7">
-      <h2 id="metas-title" className="px-2 pb-2.5 text-[1.0625rem] font-semibold text-ink">
-        Metas
-      </h2>
-      {goalsQuery.isLoading ? (
-        <div role="status" aria-live="polite">
-          <span className="sr-only">Carregando metas…</span>
-          <Skeleton className="h-20 rounded-card" />
-        </div>
-      ) : null}
-      {goalsQuery.isError ? (
-        <Alert variant="danger" title="Não foi possível carregar as metas">
-          {messageFrom(goalsQuery.error, 'Tente novamente em instantes.')}
-        </Alert>
-      ) : null}
-      {goalsQuery.isSuccess ? (
-        <ul className="divide-y divide-divider overflow-hidden rounded-card bg-surface py-1">
-          {visible.map((goal) => (
-            <li key={goal.id}>
-              <GoalRow goal={goal} onOpen={() => setDetail(goal)} />
-            </li>
-          ))}
-          {visible.length === 0 ? (
-            <li className="px-4 py-3 text-copy text-ink-muted">
-              Crie uma meta para acompanhar quanto falta.
-            </li>
-          ) : null}
-          <li className="flex items-center justify-between gap-3 px-4 py-1">
-            <button
-              type="button"
-              onClick={() => {
-                setFormError(null)
-                setForm('new')
-              }}
-              className="flex min-h-11 items-center gap-2 text-copy text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            >
-              <Plus aria-hidden="true" className="size-4" />
-              Nova meta
-            </button>
-            {archived.length > 0 ? (
-              <button
-                type="button"
-                aria-pressed={showArchived}
-                onClick={() => setShowArchived((current) => !current)}
-                className="min-h-11 text-secondary text-primary hover:underline"
-              >
-                {showArchived ? 'Ocultar arquivadas' : `Arquivadas (${archived.length})`}
-              </button>
-            ) : null}
+    <>
+      <ListSection
+        id="metas"
+        title="Metas"
+        empty="Crie uma meta para acompanhar quanto falta."
+        footer={{
+          add: {
+            label: 'Nova meta',
+            onClick: () => {
+              setFormError(null)
+              setForm('new')
+            },
+          },
+          secondary:
+            archived.length > 0
+              ? {
+                  label: showArchived ? 'Ocultar arquivadas' : `Arquivadas (${archived.length})`,
+                  onClick: () => setShowArchived((current) => !current),
+                }
+              : undefined,
+        }}
+        status={
+          goalsQuery.isLoading ? (
+            <div role="status" aria-live="polite">
+              <span className="sr-only">Carregando metas…</span>
+              <Skeleton className="h-20 rounded-card" />
+            </div>
+          ) : goalsQuery.isError ? (
+            <Alert variant="danger" title="Não foi possível carregar as metas">
+              {messageFrom(goalsQuery.error, 'Tente novamente em instantes.')}
+            </Alert>
+          ) : undefined
+        }
+      >
+        {visible.map((goal) => (
+          <li key={goal.id}>
+            <GoalRow goal={goal} onOpen={() => setDetail(goal)} />
           </li>
-        </ul>
-      ) : null}
+        ))}
+      </ListSection>
 
       <Sheet
         open={form !== null}
@@ -143,7 +130,7 @@ function Goals() {
           setForm(goal)
         }}
       />
-    </section>
+    </>
   )
 }
 

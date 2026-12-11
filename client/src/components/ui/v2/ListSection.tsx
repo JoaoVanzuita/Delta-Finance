@@ -1,4 +1,5 @@
-import { useId, type ReactNode } from 'react'
+import { Plus } from 'lucide-react'
+import { Children, useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { cn } from '@/lib/cn'
@@ -23,8 +24,16 @@ export interface ListSectionProps {
   /** Sem bloco de superfície, para listas dentro de painéis e folhas. */
   readonly flat?: boolean
   readonly headingLevel?: 2 | 3
+  /** Rodapé padrão: `add` é a única forma de adicionar; `secondary` fica à direita. */
+  readonly footer?: { readonly add: ListSectionAction; readonly secondary?: ListSectionAction }
+  /** Linha mostrada quando não há filhos. */
+  readonly empty?: string
+  /** Substitui a lista (carregando ou erro). */
+  readonly status?: ReactNode
+  /** Âncora da seção (`#metas`). */
+  readonly id?: string
   /** Linhas (`ListRow`/`AttentionRow`). */
-  readonly children: ReactNode
+  readonly children?: ReactNode
   readonly className?: string
 }
 
@@ -39,6 +48,10 @@ export function ListSection({
   variant = 'section',
   flat = false,
   headingLevel = 2,
+  footer,
+  empty,
+  status,
+  id: anchor,
   children,
   className,
 }: ListSectionProps) {
@@ -47,7 +60,11 @@ export function ListSection({
   const group = variant === 'group'
 
   return (
-    <section aria-labelledby={id} className={cn(group ? 'pb-4 pt-5' : 'pt-7', className)}>
+    <section
+      id={anchor}
+      aria-labelledby={id}
+      className={cn(group ? 'pb-4 pt-5' : 'pt-7', anchor && 'scroll-mt-4', className)}
+    >
       <div className={cn('flex items-baseline justify-between px-2', group ? 'pb-1.5' : 'pb-2.5')}>
         <Heading
           id={id}
@@ -86,14 +103,60 @@ export function ListSection({
           )
         ) : null}
       </div>
-      <ul
-        className={cn(
-          'divide-y divide-divider overflow-hidden',
-          flat ? '' : 'rounded-card bg-surface py-1',
-        )}
-      >
-        {children}
-      </ul>
+      {status ?? (
+        <ul
+          className={cn(
+            'divide-y divide-divider overflow-hidden',
+            flat ? '' : 'rounded-card bg-surface py-1',
+          )}
+        >
+          {children}
+          {empty && Children.count(children) === 0 ? (
+            <li className="px-4 py-3 text-copy text-ink-muted">{empty}</li>
+          ) : null}
+          {footer ? (
+            <li className="flex items-center justify-between gap-3 px-4 py-1">
+              <ActionButton
+                action={footer.add}
+                className="min-h-11 gap-2 text-copy text-primary"
+                icon={<Plus aria-hidden="true" className="size-4" />}
+              />
+              {footer.secondary ? (
+                <ActionButton
+                  action={footer.secondary}
+                  className="min-h-11 text-secondary text-primary hover:underline"
+                />
+              ) : null}
+            </li>
+          ) : null}
+        </ul>
+      )}
     </section>
+  )
+}
+
+function ActionButton({
+  action,
+  className,
+  icon,
+}: {
+  readonly action: ListSectionAction
+  readonly className: string
+  readonly icon?: ReactNode
+}) {
+  const classes = cn(
+    'flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+    className,
+  )
+  return action.href ? (
+    <Link to={action.href} className={classes}>
+      {icon}
+      {action.label}
+    </Link>
+  ) : (
+    <button type="button" onClick={action.onClick} className={classes}>
+      {icon}
+      {action.label}
+    </button>
   )
 }

@@ -180,6 +180,50 @@ describe('ListSection', () => {
   })
 })
 
+describe('ListSection rodapé e vazio', () => {
+  it('o rodapé é a última linha, com adicionar (ícone) e ação secundária', async () => {
+    const user = userEvent.setup()
+    const onClick = vi.fn()
+    renderV2(
+      <ListSection
+        title="Metas"
+        footer={{
+          add: { label: 'Nova meta', onClick },
+          secondary: { label: 'Arquivadas (2)', href: '/goals' },
+        }}
+      >
+        <ListRow title="Viagem" />
+      </ListSection>,
+    )
+    const items = screen.getAllByRole('listitem')
+    const last = items[items.length - 1] as HTMLElement
+    const add = within(last).getByRole('button', { name: 'Nova meta' })
+    expect(add.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    expect(add).toHaveClass('text-copy', 'text-primary', 'min-h-11')
+    expect(within(last).getByRole('link', { name: 'Arquivadas (2)' })).toHaveClass(
+      'text-secondary',
+      'text-primary',
+    )
+    await user.click(add)
+    expect(onClick).toHaveBeenCalledOnce()
+  })
+
+  it('mostra a linha vazia só quando não há filhos', () => {
+    const { rerender } = renderV2(
+      <ListSection title="Metas" empty="Nenhuma meta.">
+        {[]}
+      </ListSection>,
+    )
+    expect(screen.getByText('Nenhuma meta.')).toHaveClass('text-copy', 'text-ink-muted')
+    rerender(
+      <ListSection title="Metas" empty="Nenhuma meta.">
+        <ListRow title="Viagem" />
+      </ListSection>,
+    )
+    expect(screen.queryByText('Nenhuma meta.')).toBeNull()
+  })
+})
+
 describe('AttentionRow', () => {
   it('é uma linha com ícone âmbar, frase curta, valor e ação por toque', async () => {
     const user = userEvent.setup()
