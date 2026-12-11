@@ -152,7 +152,7 @@ export function ConnectionRows({ connections, configured }: ConnectionRowsProps)
     }
   }
 
-  return (
+  const feedback = (
     <>
       {message ? (
         <Alert variant="success" role="status">
@@ -164,6 +164,12 @@ export function ConnectionRows({ connections, configured }: ConnectionRowsProps)
           {error}
         </Alert>
       ) : null}
+    </>
+  )
+
+  return (
+    <>
+      {opened ? null : feedback}
       <ListSection title="Conexões" variant="section" id="conexoes">
         {connections.length === 0 ? (
           <li className="list-none px-4 py-4 text-copy text-ink-muted">
@@ -202,6 +208,7 @@ export function ConnectionRows({ connections, configured }: ConnectionRowsProps)
         title={nameOf(opened)}
         size="md"
       >
+        {opened ? feedback : null}
         {opened ? (
           <InstitutionConnectionCard
             connection={opened}

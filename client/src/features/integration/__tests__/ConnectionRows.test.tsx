@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -44,8 +44,10 @@ function jsonResponse(body: unknown, status = 200): Response {
   })
 }
 
-function stubApi() {
+function stubApi(override?: (url: string, init: RequestInit) => Response | null) {
   const mock = vi.fn((url: string, init: RequestInit = {}) => {
+    const custom = override?.(url, init)
+    if (custom) return custom
     if (url.includes('/auth/csrf')) return new Response(null, { status: 204 })
     if (url.includes('/connections/conn-1/quality')) {
       return jsonResponse({
@@ -283,6 +285,33 @@ describe('remoção de conexão', () => {
 
     expect(screen.getAllByRole('list', { name: /Conexões/ })).toHaveLength(1)
     expect(screen.getByRole('dialog', { name: 'Banco principal' })).toBeInTheDocument()
+  })
+
+  it('mostra o resultado da consulta dentro da folha aberta', async () => {
+    stubApi((url, init) =>
+      url.includes('/connections/conn-1/sync') && init.method === 'POST'
+        ? new Response(null, { status: 202 })
+        : null,
+    )
+    const { user } = await renderRows()
+    await user.click(screen.getByRole('button', { name: 'Verificar dados disponíveis' }))
+    const dialog = screen.getByRole('dialog')
+    expect(await within(dialog).findByText(/Consulta enfileirada/)).toBeInTheDocument()
+  })
+
+  it('mostra o erro da consulta dentro da folha aberta', async () => {
+    stubApi((url, init) =>
+      url.includes('/connections/conn-1/sync') && init.method === 'POST'
+        ? new Response(
+            JSON.stringify({ title: 'x', status: 500, detail: 'Falha ao enfileirar.' }),
+            { status: 500, headers: { 'content-type': 'application/problem+json' } },
+          )
+        : null,
+    )
+    const { user } = await renderRows()
+    await user.click(screen.getByRole('button', { name: 'Verificar dados disponíveis' }))
+    const dialog = screen.getByRole('dialog')
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
   })
 
   it('não tem violações de acessibilidade na CTA e no resumo', async () => {
