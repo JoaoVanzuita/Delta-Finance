@@ -370,6 +370,18 @@ describe('metas financeiras', () => {
     })
   })
 
+  it('o alternador de arquivadas anuncia aria-pressed', async () => {
+    stubApi([goal(), goal({ id: 'goal-2', name: 'Viagem', status: 'ARCHIVED' })])
+    const user = userEvent.setup()
+    await renderPage()
+
+    const toggle = await screen.findByRole('button', { name: 'Arquivadas (1)' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await user.click(toggle)
+    const open = await screen.findByRole('button', { name: 'Ocultar arquivadas' })
+    expect(open).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('arquiva e reativa a meta', async () => {
     const { mock } = stubApi([goal()])
     const user = userEvent.setup()

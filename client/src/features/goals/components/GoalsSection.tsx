@@ -72,6 +72,7 @@ function Goals() {
               ? {
                   label: showArchived ? 'Ocultar arquivadas' : `Arquivadas (${archived.length})`,
                   onClick: () => setShowArchived((current) => !current),
+                  pressed: showArchived,
                 }
               : undefined,
         }}

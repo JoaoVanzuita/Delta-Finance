@@ -8,12 +8,16 @@ export interface ListSectionAction {
   readonly label: string
   readonly href?: string
   readonly onClick?: () => void
+  /** Alternador: anuncia `aria-pressed` no botão. */
+  readonly pressed?: boolean
 }
 
 export interface ListSectionProps {
   readonly title: string
   /** Total do grupo, à direita do cabeçalho (normalmente um `<Money />`). */
   readonly total?: ReactNode
+  /** Linha de apoio sob o título (ex.: `1 de 3 pagas`). */
+  readonly subtitle?: ReactNode
   /** Ação textual à direita (`Ver todos`). */
   readonly action?: ListSectionAction
   /**
@@ -44,6 +48,7 @@ export interface ListSectionProps {
 export function ListSection({
   title,
   total,
+  subtitle,
   action,
   variant = 'section',
   flat = false,
@@ -65,7 +70,12 @@ export function ListSection({
       aria-labelledby={id}
       className={cn(group ? 'pb-4 pt-5' : 'pt-7', anchor && 'scroll-mt-4', className)}
     >
-      <div className={cn('flex items-baseline justify-between px-2', group ? 'pb-1.5' : 'pb-2.5')}>
+      <div
+        className={cn(
+          'flex items-baseline justify-between px-2',
+          group ? 'pb-1.5' : subtitle ? 'pb-0.5' : 'pb-2.5',
+        )}
+      >
         <Heading
           id={id}
           className={cn(
@@ -103,6 +113,9 @@ export function ListSection({
           )
         ) : null}
       </div>
+      {subtitle ? (
+        <p className="numeric px-2 pb-2.5 text-secondary text-ink-muted">{subtitle}</p>
+      ) : null}
       {status ?? (
         <ul
           className={cn(
@@ -154,7 +167,12 @@ function ActionButton({
       {action.label}
     </Link>
   ) : (
-    <button type="button" onClick={action.onClick} className={classes}>
+    <button
+      type="button"
+      onClick={action.onClick}
+      aria-pressed={action.pressed}
+      className={classes}
+    >
       {icon}
       {action.label}
     </button>

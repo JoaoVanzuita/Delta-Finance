@@ -10,7 +10,7 @@ import {
 } from '@/lib/api/finance'
 import { queryKeys } from '@/lib/query-keys'
 
-import { ListSection, Money } from '@/components/ui/v2'
+import { ListRow, ListSection, Money } from '@/components/ui/v2'
 import { cn } from '@/lib/cn'
 
 import { monthBounds, OCCURRENCE_STATUS_LABELS, SOURCE_PURGED } from '../labels'
@@ -104,6 +104,9 @@ function Bills({ month }: { readonly month: string }) {
     .sort((left, right) => left.expectedOn.localeCompare(right.expectedOn))
   const counted = items.filter((occurrence) => !occurrence.skipped)
   const paid = counted.filter((occurrence) => occurrence.status === 'PAID').length
+  const missing = counted
+    .filter((occurrence) => occurrence.status !== 'PAID' && occurrence.amount != null)
+    .reduce((sum, occurrence) => sum + Math.round(Number(occurrence.amount) * 100), 0)
   const noRules = rules.isSuccess && (rules.data?.items.length ?? 0) === 0
   const error = agenda.error ?? rules.error
 
@@ -119,11 +122,16 @@ function Bills({ month }: { readonly month: string }) {
       <ListSection
         id="contas-fixas"
         title="Contas fixas"
+        subtitle={
+          counted.length > 0
+            ? `${paid} de ${counted.length} ${counted.length === 1 ? 'paga' : 'pagas'}`
+            : undefined
+        }
         total={
-          counted.length > 0 ? (
-            <span className="numeric">
-              {paid} de {counted.length} {counted.length === 1 ? 'paga' : 'pagas'}
-            </span>
+          missing > 0 ? (
+            <>
+              Falta <Money value={(missing / 100).toFixed(2)} />
+            </>
           ) : undefined
         }
         empty={
@@ -151,42 +159,32 @@ function Bills({ month }: { readonly month: string }) {
       >
         {items.map((occurrence) => {
           const done = occurrence.status === 'PAID' || occurrence.skipped
+          const day = dayOf(occurrence.expectedOn)
+          const overdue = occurrence.status === 'OVERDUE' && !occurrence.skipped
+          const subtitle = occurrence.skipped
+            ? 'Não pagar este mês'
+            : occurrence.status === 'PAID'
+              ? 'Paga'
+              : overdue
+                ? `Venceu dia ${day}`
+                : `Vence dia ${day}`
           return (
-            <li key={occurrence.id}>
-              <button
-                type="button"
-                onClick={() => setOverlay({ kind: 'detail', id: occurrence.id })}
-                aria-label={`${occurrence.name}, dia ${dayOf(occurrence.expectedOn)}`}
-                className="flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
-              >
-                <StatusMark occurrence={occurrence} />
-                <span
-                  className={cn(
-                    'min-w-0 flex-1 truncate text-copy',
-                    done ? 'text-ink-muted' : 'text-ink',
-                  )}
-                >
-                  {occurrence.name}
-                </span>
-                <span
-                  className={cn(
-                    'w-11 text-secondary',
-                    occurrence.status === 'OVERDUE'
-                      ? 'font-semibold text-danger'
-                      : 'text-ink-faint',
-                  )}
-                >
-                  {dayOf(occurrence.expectedOn)}
-                </span>
-                <span className={cn('w-20 text-right text-copy', done && 'text-ink-muted')}>
-                  {occurrence.amount == null ? (
-                    <span className="text-secondary text-ink-muted">Em aberto</span>
-                  ) : (
-                    <Money value={occurrence.amount} bare tone={done ? 'muted' : 'ink'} />
-                  )}
-                </span>
-              </button>
-            </li>
+            <ListRow
+              key={occurrence.id}
+              icon={<StatusMark occurrence={occurrence} />}
+              title={occurrence.name}
+              subtitle={overdue ? <span className="text-danger">{subtitle}</span> : subtitle}
+              ariaLabel={`${occurrence.name}, ${subtitle.toLowerCase()}`}
+              muted={done}
+              onClick={() => setOverlay({ kind: 'detail', id: occurrence.id })}
+              value={
+                occurrence.amount == null ? (
+                  <span className="text-secondary text-ink-muted">Em aberto</span>
+                ) : (
+                  <Money value={occurrence.amount} bare tone={done ? 'muted' : 'ink'} />
+                )
+              }
+            />
           )
         })}
       </ListSection>
