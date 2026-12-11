@@ -165,16 +165,16 @@ describe('proventos por origem', () => {
     expectPlainCopy(document.body)
   })
 
-  it('mostra o valor só no mês selecionado', async () => {
+  it('é só informativo: legenda do último mês e barras sem controles', async () => {
     stubInvestmentsApi({ income: FILLED_INCOME })
-    const user = userEvent.setup()
     renderPage()
     const section = await openIncomeSection()
 
     const caption = section.querySelector('figcaption') as HTMLElement
     expect(caption).toHaveTextContent(/out\/2026.*110,60/)
-    await user.click(within(section).getByRole('button', { name: /^set\/2026/ }))
-    expect(caption).toHaveTextContent(/set\/2026.*50,00/)
+    const chart = within(section).getByRole('group', { name: 'Proventos por mês' })
+    expect(within(chart).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(chart).getByRole('img', { name: /^set\/2026/ })).toHaveAccessibleName(/50,00/)
   })
 
   it('descreve só o período quando não há proventos', async () => {
