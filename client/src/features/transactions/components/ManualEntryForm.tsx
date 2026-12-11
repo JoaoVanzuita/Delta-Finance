@@ -12,7 +12,6 @@ import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronDown, Info } from '
 
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -151,7 +150,7 @@ export function ManualEntryForm({
   const effect = expectedEffect(draft.type, validAmount)
 
   return (
-    <form noValidate className="space-y-5" onSubmit={submit}>
+    <form noValidate className="space-y-6" onSubmit={submit}>
       {message ? (
         <Alert variant="success" role="status">
           {message}
@@ -176,7 +175,7 @@ export function ManualEntryForm({
         </Alert>
       ) : null}
 
-      <Card className="space-y-4 p-5 sm:p-6">
+      <section className="space-y-4">
         <div>
           <p className="overline text-ink-muted">Primeiro passo</p>
           <h2 className="mt-1 text-section-title font-semibold text-ink">Tipo de movimentação</h2>
@@ -217,9 +216,9 @@ export function ManualEntryForm({
             </p>
           </div>
         </div>
-      </Card>
+      </section>
 
-      <Card className="space-y-4 p-5 sm:p-6">
+      <section className="space-y-4">
         <div>
           <h2 className="text-section-title font-semibold text-ink">Dados da movimentação</h2>
         </div>
@@ -235,11 +234,7 @@ export function ManualEntryForm({
         />
 
         {needsOriginal ? (
-          <Field
-            id="manual-entry-original"
-            label="Transação original"
-            hint="Opcional. O vínculo permite reembolso parcial e limita a redução ao valor da despesa original."
-          >
+          <Field id="manual-entry-original" label="Transação original" hint="Opcional.">
             <Select
               id="manual-entry-original"
               value={draft.relatedTransactionId}
@@ -270,10 +265,10 @@ export function ManualEntryForm({
             />
           </Field>
         ) : null}
-      </Card>
+      </section>
 
-      <details className="group rounded-card border border-line bg-surface">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-5 py-3 text-copy font-semibold text-ink marker:content-none">
+      <details className="group border-y border-divider">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between py-3 text-copy font-semibold text-ink marker:content-none">
           <span className="inline-flex items-center gap-2">
             <Info aria-hidden="true" className="size-4 text-ink-muted" />
             Observações
@@ -286,7 +281,7 @@ export function ManualEntryForm({
             />
           </span>
         </summary>
-        <div className="border-t border-line p-5">
+        <div className="pb-4">
           <Field id="manual-entry-notes" label="Observações">
             <Textarea
               id="manual-entry-notes"

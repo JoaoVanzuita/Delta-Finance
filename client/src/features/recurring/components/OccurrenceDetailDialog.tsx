@@ -4,7 +4,6 @@ import { recurringApi, type RecurringImpact } from '@/lib/api/finance'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { queryKeys } from '@/lib/query-keys'
 
-import { Badge } from '@/components/ui/badge'
 import { Dialog } from '@/components/ui/dialog'
 
 import { OCCURRENCE_STATES } from '../labels'
@@ -52,9 +51,11 @@ export function OccurrenceDetailDialog({
           <>
             <section aria-label="Conta fixa" className="space-y-1 text-copy">
               <div className="flex flex-wrap items-center gap-3">
-                <Badge variant={occurrence.state === 'MATCHED' ? 'income' : 'neutral'}>
+                <span
+                  className={occurrence.state === 'OVERDUE' ? 'text-attention' : 'text-ink-muted'}
+                >
                   {OCCURRENCE_STATES[occurrence.state]}
-                </Badge>
+                </span>
                 <time dateTime={occurrence.expectedOn}>{formatDate(occurrence.expectedOn)}</time>
                 {occurrence.state === 'MATCHED' ? null : (
                   <OccurrenceAmount occurrence={occurrence} />

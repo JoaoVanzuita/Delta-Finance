@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ListRow, ListSection, Stat } from '@/components/ui/v2'
 import { Sheet } from '@/components/ui/v2/Sheet'
 import { ApiError } from '@/lib/api/problem'
 import { invalidateGoalViews } from '@/lib/invalidation'
@@ -185,15 +185,17 @@ export function GoalDetailDrawer({
             {current.referenceDate ? ` · referência ${formatDate(current.referenceDate)}` : ''}
           </p>
         </div>
-        <Badge
-          variant={
-            current.behindSchedule ? 'warning' : current.status === 'DONE' ? 'income' : 'neutral'
+        <p
+          className={
+            current.behindSchedule
+              ? 'text-secondary text-attention'
+              : 'text-secondary text-ink-muted'
           }
         >
           {current.behindSchedule
             ? 'Prazo vencido'
             : (STATUS_LABELS[current.status] ?? current.status)}
-        </Badge>
+        </p>
       </div>
 
       <div className="space-y-2">
@@ -226,7 +228,7 @@ export function GoalDetailDrawer({
       </div>
 
       {available ? (
-        <dl className="grid grid-cols-2 gap-3 rounded-card border border-line bg-surface-muted p-4 text-copy sm:grid-cols-3">
+        <dl className="grid grid-cols-3 gap-3 text-copy">
           <Value label="Guardado" value={current.currentValue} />
           <Value label="Alvo" value={current.targetAmount} />
           <Value label="Falta" value={current.remainingAmount} />
@@ -266,52 +268,29 @@ export function GoalDetailDrawer({
             Nenhum mês fechado desde o início deste vínculo.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-card border border-line">
-            <table className="w-full text-left text-secondary">
-              <caption className="sr-only">Observações mensais da fonte desta meta</caption>
-              <thead className="bg-surface-muted text-ink-muted">
-                <tr>
-                  <th scope="col" className="px-3 py-2">
-                    Mês
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Captura
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Referência
-                  </th>
-                  <th scope="col" className="px-3 py-2 text-right">
-                    Valor
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {series.items.map((point) => (
-                  <tr key={point.month}>
-                    <th scope="row" className="px-3 py-2 font-medium text-ink">
-                      {formatMonth(point.month)}
-                    </th>
-                    <td className="px-3 py-2 text-ink-muted">
-                      {point.capturedOn ? formatDate(point.capturedOn) : '—'}
-                    </td>
-                    <td className="px-3 py-2 text-ink-muted">
-                      {point.referenceDate ? formatDate(point.referenceDate) : 'Sem observação'}
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      {point.currentValue != null ? (
-                        <MoneyText value={point.currentValue} label={`Valor de ${point.month}`} />
-                      ) : (
-                        <span className="text-ink-muted">Sem observação</span>
-                      )}
-                      {point.quality === 'STALE' ? (
-                        <span className="ml-2 text-attention">desatualizado</span>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ListSection label="Observações mensais da fonte desta meta" flat>
+            {series.items.map((point) => (
+              <ListRow
+                key={point.month}
+                title={formatMonth(point.month)}
+                subtitle={`Captura: ${point.capturedOn ? formatDate(point.capturedOn) : '—'} · Referência: ${
+                  point.referenceDate ? formatDate(point.referenceDate) : 'Sem observação'
+                }`}
+                value={
+                  <>
+                    {point.currentValue != null ? (
+                      <MoneyText value={point.currentValue} label={`Valor de ${point.month}`} />
+                    ) : (
+                      <span className="text-ink-muted">Sem observação</span>
+                    )}
+                    {point.quality === 'STALE' ? (
+                      <span className="ml-2 text-attention">desatualizado</span>
+                    ) : null}
+                  </>
+                }
+              />
+            ))}
+          </ListSection>
         )}
       </section>
 
@@ -347,11 +326,13 @@ export function GoalDetailDrawer({
 
 function Value({ label, value }: { label: string; value: string | null | undefined }) {
   return (
-    <div>
-      <dt className="text-secondary text-ink-muted">{label}</dt>
-      <dd className="numeric mt-0.5 text-copy font-semibold text-ink">
-        <MoneyText value={value} label={label} fallback="—" />
-      </dd>
-    </div>
+    <Stat
+      label={label}
+      value={
+        <span className="numeric text-copy font-semibold">
+          <MoneyText value={value} label={label} fallback="—" />
+        </span>
+      }
+    />
   )
 }

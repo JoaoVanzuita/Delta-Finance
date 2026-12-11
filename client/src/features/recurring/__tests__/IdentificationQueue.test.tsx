@@ -19,7 +19,7 @@ describe('IdentificationQueue', () => {
       />,
     )
     expect(screen.getAllByText('Aguardando identificação')).toHaveLength(1)
-    expect(screen.getAllByRole('article')).toHaveLength(1)
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
     await userEvent.click(screen.getByRole('button', { name: /Procurar no extrato: Aluguel/ }))
     expect(search).toHaveBeenCalledWith(occurrence)
     expectCleanCopy()

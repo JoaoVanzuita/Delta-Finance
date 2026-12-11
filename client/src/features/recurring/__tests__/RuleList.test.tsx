@@ -26,9 +26,9 @@ describe('RuleList', () => {
         onHistory={vi.fn()}
       />,
     )
-    const [active, paused] = screen.getAllByRole('article') as HTMLElement[]
+    const [active, paused] = screen.getAllByRole('listitem') as HTMLElement[]
     // Encerrada sai da UI (R17); a ativa não mostra selo de estado.
-    expect(screen.getAllByRole('article')).toHaveLength(2)
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
     expect(within(active as HTMLElement).queryByText('Ativa')).not.toBeInTheDocument()
     expect(active).toHaveTextContent('Próxima data: 05/05/2027')
     expect(within(paused as HTMLElement).getByText('Pausada')).toBeVisible()

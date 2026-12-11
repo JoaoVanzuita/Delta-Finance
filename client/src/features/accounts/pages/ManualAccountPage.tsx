@@ -12,7 +12,6 @@ import { Link, useNavigate, useParams } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { PageHeader } from '@/components/ui/page-header'
@@ -206,9 +205,9 @@ function ManualAccountForm({ account }: { readonly account?: Account }) {
           event.preventDefault()
           submit()
         }}
-        className="space-y-4"
+        className="space-y-6"
       >
-        <Card className="space-y-4 p-5 sm:p-6">
+        <section className="space-y-4">
           <div>
             <h2 className="text-section-title font-semibold text-ink">Dados principais</h2>
             <p className="text-secondary text-ink-muted">Usado nos relatórios.</p>
@@ -255,9 +254,9 @@ function ManualAccountForm({ account }: { readonly account?: Account }) {
               </Select>
             </Field>
           ) : null}
-        </Card>
+        </section>
 
-        <Card className="space-y-4 p-5 sm:p-6">
+        <section className="space-y-4">
           <div>
             <h2 className="text-section-title font-semibold text-ink">Saldo de referência</h2>
             <p className="text-secondary text-ink-muted">Ponto de partida do saldo atual.</p>
@@ -287,14 +286,14 @@ function ManualAccountForm({ account }: { readonly account?: Account }) {
               />
             </Field>
           </div>
-        </Card>
+        </section>
 
-        <details className="group rounded-card border border-line bg-surface">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-5 py-3 text-copy font-semibold text-ink marker:content-none">
+        <details className="group border-y border-divider">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between py-3 text-copy font-semibold text-ink marker:content-none">
             Observações e detalhes
             <span className="text-secondary font-normal text-ink-muted">Opcional</span>
           </summary>
-          <div className="border-t border-line p-5">
+          <div className="pb-4">
             <Field id="manual-account-notes" label="Observações">
               <Textarea
                 id="manual-account-notes"

@@ -5,7 +5,7 @@ import { openRecurring } from './recurringApp'
 test('edita e exclui a conta fixa', async ({ page }) => {
   await openRecurring(page)
   await page.getByRole('radio', { name: 'Regras' }).click()
-  const rule = page.getByRole('article', { name: /Aluguel/ })
+  const rule = page.getByRole('listitem', { name: /Aluguel/ })
 
   await rule.getByRole('button', { name: 'Editar' }).click()
   const editor = page.getByRole('dialog', { name: 'Editar regra' })
@@ -21,5 +21,5 @@ test('edita e exclui a conta fixa', async ({ page }) => {
   const confirmation = page.getByRole('dialog')
   await expect(confirmation).toContainText('A exclusão é imediata e definitiva.')
   await confirmation.getByRole('button', { name: 'Excluir conta fixa' }).click()
-  await expect(page.getByRole('article', { name: /Aluguel/ })).toHaveCount(0)
+  await expect(page.getByRole('listitem', { name: /Aluguel/ })).toHaveCount(0)
 })

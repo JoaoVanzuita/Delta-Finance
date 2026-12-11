@@ -16,7 +16,6 @@ import { formatDate } from '@/lib/format'
 import { queryKeys } from '@/lib/query-keys'
 
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
@@ -216,10 +215,10 @@ function Review({
     >
       <div className="space-y-4">
         {notice ? <Alert variant="warning">{notice}</Alert> : null}
-        <section aria-label="Conta fixa" className="rounded-card border border-line p-3 text-copy">
+        <section aria-label="Conta fixa" className="text-copy">
           <h3 className="font-semibold text-ink">{occurrence.name}</h3>
           <div className="flex flex-wrap items-center gap-3">
-            <Badge>{OCCURRENCE_STATES[occurrence.state]}</Badge>
+            <span className="text-ink-muted">{OCCURRENCE_STATES[occurrence.state]}</span>
             <time dateTime={occurrence.expectedOn}>{formatDate(occurrence.expectedOn)}</time>
             <OccurrenceAmount occurrence={occurrence} />
           </div>

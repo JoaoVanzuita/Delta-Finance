@@ -73,7 +73,7 @@ for (const width of [320, 360, 390, 768, 1280]) {
   test(`agenda, revisão e resultado em ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await openRecurring(page, '2027-05-06')
-    await expect(page.getByRole('article', { name: /Aluguel/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Detalhes: Aluguel/ })).toBeVisible()
     await audit(page)
 
     await page.getByRole('radio', { name: 'Identificação' }).click()

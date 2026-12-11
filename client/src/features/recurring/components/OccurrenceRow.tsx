@@ -2,8 +2,7 @@ import { useValueVisibility } from '@/features/dashboard/visibility'
 import type { RecurringOccurrence } from '@/lib/api/finance'
 import { formatDate } from '@/lib/format'
 
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { ListRow } from '@/components/ui/v2'
 
 import { OCCURRENCE_STATES } from '../labels'
 
@@ -13,45 +12,41 @@ export interface OccurrenceRowProps {
   readonly onAction: (occurrence: RecurringOccurrence) => void
 }
 
-/** Um nome, um estado, uma data e a quantia quando conhecida. */
+/** Uma linha de lista: nome, data e estado no subtítulo, quantia quando conhecida. */
 export function OccurrenceRow({
   occurrence,
   actionLabel = 'Detalhes',
   onAction,
 }: OccurrenceRowProps) {
   const date = formatDate(occurrence.expectedOn)
+  const origin =
+    occurrence.state === 'MATCHED' && occurrence.matchOrigin
+      ? occurrence.matchOrigin === 'AUTO'
+        ? 'Associada automaticamente'
+        : 'Associação sua'
+      : null
   return (
-    <article
-      aria-label={`${occurrence.name}, ${date}`}
-      className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface p-4"
-    >
-      <div className="min-w-0">
-        <h3 className="truncate text-body font-semibold text-ink">{occurrence.name}</h3>
-        <p className="mt-0.5 text-copy text-ink-muted">
+    <ListRow
+      title={occurrence.name}
+      subtitle={
+        <>
           <time dateTime={occurrence.expectedOn}>{date}</time>
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <OccurrenceAmount occurrence={occurrence} />
-        <Badge variant={occurrence.state === 'MATCHED' ? 'income' : 'neutral'}>
-          {OCCURRENCE_STATES[occurrence.state]}
-        </Badge>
-        {occurrence.state === 'MATCHED' && occurrence.matchOrigin ? (
-          <Badge variant={occurrence.matchOrigin === 'AUTO' ? 'info' : 'neutral'}>
-            {occurrence.matchOrigin === 'AUTO' ? 'Associada automaticamente' : 'Associação sua'}
-          </Badge>
-        ) : null}
-        <Button
-          type="button"
-          variant="secondary"
-          className="min-h-11"
-          onClick={() => onAction(occurrence)}
-          aria-label={`${actionLabel}: ${occurrence.name}, ${date}`}
-        >
-          {actionLabel}
-        </Button>
-      </div>
-    </article>
+          {' · '}
+          <span className={occurrence.state === 'OVERDUE' ? 'text-attention' : undefined}>
+            {OCCURRENCE_STATES[occurrence.state]}
+          </span>
+          {origin ? (
+            <>
+              {' · '}
+              <span>{origin}</span>
+            </>
+          ) : null}
+        </>
+      }
+      value={<OccurrenceAmount occurrence={occurrence} />}
+      onClick={() => onAction(occurrence)}
+      ariaLabel={`${actionLabel}: ${occurrence.name}, ${date}`}
+    />
   )
 }
 

@@ -18,7 +18,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Field } from '@/components/ui/field'
-import { MonthHeader, SegmentedControl } from '@/components/ui/v2'
+import { ListSection, MonthHeader, SegmentedControl } from '@/components/ui/v2'
 import { useMonthParam } from '@/lib/month/useMonthParam'
 import { PageHeader } from '@/components/ui/page-header'
 import { PageFrame } from '@/components/ui/v2/PageFrame'
@@ -239,7 +239,7 @@ function Agenda() {
                       }
                     />
                   ) : (
-                    <div className="space-y-3">
+                    <ListSection label="Previsões do período">
                       {occurrences.map((occurrence) => (
                         <OccurrenceRow
                           key={occurrence.id}
@@ -247,7 +247,7 @@ function Agenda() {
                           onAction={() => setOverlay({ kind: 'detail', id: occurrence.id })}
                         />
                       ))}
-                    </div>
+                    </ListSection>
                   )}
                 </>
               )}

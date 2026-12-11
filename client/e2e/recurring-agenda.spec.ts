@@ -19,17 +19,17 @@ test('cadastra a primeira regra e acompanha a agenda do mês', async ({ page }) 
   await editor.getByLabel('Valor previsto').fill('1000')
   await editor.getByRole('button', { name: 'Criar', exact: true }).click()
 
-  const row = page.getByRole('article', { name: 'Aluguel, 05/05/2027' })
+  const row = page.getByRole('button', { name: 'Detalhes: Aluguel, 05/05/2027' })
   await expect(row.getByText('Prevista', { exact: true })).toHaveCount(1)
   await page.getByRole('button', { name: 'Próximo mês' }).click()
-  await expect(page.getByRole('article', { name: 'Aluguel, 05/06/2027' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Detalhes: Aluguel, 05/06/2027' })).toBeVisible()
 })
 
 test('o estado acompanha a data e "não pagar este mês" pode ser revertido no dia seguinte', async ({
   page,
 }) => {
   const app = await openRecurring(page)
-  const row = page.getByRole('article', { name: 'Aluguel, 05/05/2027' })
+  const row = page.getByRole('button', { name: 'Detalhes: Aluguel, 05/05/2027' })
   await expect(row.getByText('Prevista', { exact: true })).toBeVisible()
 
   await app.moveTo('2027-05-05')
@@ -38,7 +38,7 @@ test('o estado acompanha a data e "não pagar este mês" pode ser revertido no d
   await expect(row.getByText('Sem correspondência')).toBeVisible()
   await expect(page.getByText(/Vencida|Em atraso|Inadimplente/)).toHaveCount(0)
 
-  await row.getByRole('button', { name: /Detalhes/ }).click()
+  await row.click()
   const dialog = page.getByRole('dialog', { name: 'Aluguel' })
   await dialog.getByRole('button', { name: 'Não pagar este mês' }).click()
   await expect(
@@ -50,7 +50,7 @@ test('o estado acompanha a data e "não pagar este mês" pode ser revertido no d
 
   await app.moveTo('2027-05-07')
   await expect(row.getByText('Não pagar este mês', { exact: true })).toBeVisible()
-  await row.getByRole('button', { name: /Detalhes/ }).click()
+  await row.click()
   await dialog.getByRole('button', { name: 'Voltar a prever' }).click()
   await expect(dialog.getByText('Sem correspondência')).toHaveCount(1)
 })
@@ -133,6 +133,6 @@ test('agenda identifica a associação automática da conta fixa', async ({ page
     })
   })
   await page.reload()
-  const row = page.getByRole('article', { name: 'Internet, 05/05/2027' })
+  const row = page.getByRole('button', { name: 'Detalhes: Internet, 05/05/2027' })
   await expect(row.getByText('Associada automaticamente')).toBeVisible()
 })

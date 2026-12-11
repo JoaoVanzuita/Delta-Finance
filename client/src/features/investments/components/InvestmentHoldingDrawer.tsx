@@ -1,5 +1,5 @@
 import { Sheet } from '@/components/ui/v2/Sheet'
-import { Badge } from '@/components/ui/badge'
+import { ListRow, ListSection } from '@/components/ui/v2'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import type { InvestmentHolding } from '@/lib/api/finance'
 
@@ -40,14 +40,14 @@ export function InvestmentHoldingDrawer({
                 Valor atual informado pela instituição
               </p>
             </div>
-            <Badge variant={holding.unavailableAt ? 'neutral' : 'income'}>
+            <p className="text-secondary text-ink-muted">
               {holding.unavailableAt
                 ? 'Indisponível'
                 : (HOLDING_STATUS_LABELS[holding.status] ?? holding.status)}
-            </Badge>
+            </p>
           </div>
 
-          <dl className="grid grid-cols-2 gap-3 rounded-card border border-line bg-surface-muted p-4 text-copy sm:grid-cols-3">
+          <ListSection label="Dados da posição" flat>
             <Value label="Quantidade" value={formatQuantity(holding.quantity)} />
             <Value
               label="Preço unitário"
@@ -81,13 +81,13 @@ export function InvestmentHoldingDrawer({
                 holding.classificationSource
               }
             />
-          </dl>
+          </ListSection>
 
-          <details className="rounded-card border border-line">
-            <summary className="min-h-11 cursor-pointer px-3 py-2.5 text-copy font-medium text-ink">
+          <details>
+            <summary className="min-h-11 cursor-pointer py-2.5 text-copy font-medium text-ink">
               Informações da instituição
             </summary>
-            <dl className="grid grid-cols-2 gap-3 border-t border-line p-4 text-copy sm:grid-cols-3">
+            <ListSection label="Informações da instituição" flat>
               <Value
                 label="Valor bruto"
                 value={formatMoney(holding.amount, holding.currency || 'BRL')}
@@ -141,9 +141,9 @@ export function InvestmentHoldingDrawer({
                 }
               />
               <Value label="Última leitura" value={formatDateTime(holding.syncedAt)} />
-            </dl>
+            </ListSection>
             {holding.costBasisSource === 'DERIVED' ? (
-              <p className="px-4 pb-4 text-secondary text-ink-muted">
+              <p className="pt-2 text-secondary text-ink-muted">
                 Custo derivado da soma das compras da instituição. As quantidades compradas conferem
                 com a posição atual; custos de corretagem não entram neste valor.
               </p>
@@ -158,10 +158,5 @@ export function InvestmentHoldingDrawer({
 }
 
 function Value({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-secondary text-ink-muted">{label}</dt>
-      <dd className="numeric mt-0.5 text-ink">{value}</dd>
-    </div>
-  )
+  return <ListRow title={label} value={<span className="numeric">{value}</span>} />
 }
