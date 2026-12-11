@@ -34,7 +34,7 @@ export function InvoiceStatus({ invoice, creditBalance, currency = 'BRL' }: Invo
                 ? 'border-expense/50 bg-expense/5 text-danger'
                 : invoice.status === 'PAID'
                   ? 'border-income/40 bg-income/5 text-ink'
-                  : 'border-line bg-surface-muted text-ink',
+                  : 'border-transparent bg-surface-muted text-ink',
             ].join(' ')}
           >
             {INVOICE_STATUS_LABELS[invoice.status] ?? invoice.status}

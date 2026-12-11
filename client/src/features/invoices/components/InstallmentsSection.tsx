@@ -91,7 +91,7 @@ export function InstallmentsSection({
 
   return (
     <details
-      className="group rounded-card border border-line bg-surface"
+      className="group rounded-card bg-surface"
       onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)}
     >
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-copy font-semibold text-ink marker:content-none">
@@ -102,7 +102,7 @@ export function InstallmentsSection({
           </span>
         ) : null}
       </summary>
-      <div className="space-y-3 border-t border-line p-4">
+      <div className="space-y-3 border-t border-divider p-4">
         {loading ? (
           <p role="status" className="text-copy text-ink-muted">
             Carregando parcelas…
@@ -133,7 +133,7 @@ export function InstallmentsSection({
           <p className="text-copy text-ink-muted">Nenhuma compra parcelada nos ciclos futuros.</p>
         ) : null}
         {rows.length > 0 ? (
-          <ul className="divide-y divide-line rounded-control border border-line">
+          <ul className="divide-y divide-line rounded-control">
             {rows.map(({ invoice, item }) => (
               <li
                 key={item.id}

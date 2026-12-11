@@ -211,7 +211,7 @@ export function InvoiceItemsList({
           <button
             type="button"
             onClick={onAdd}
-            className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-surface-muted"
+            className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-surface-muted"
           >
             Adicionar item
           </button>
@@ -219,13 +219,13 @@ export function InvoiceItemsList({
       </div>
 
       {items.length === 0 ? (
-        <p className="rounded-card border border-line bg-surface p-4 text-sm text-ink-muted">
+        <p className="rounded-card bg-surface p-4 text-sm text-ink-muted">
           {officialOnly
             ? 'O detalhamento por compras não foi importado para esta fatura.'
             : 'Nenhum item nesta fatura.'}
         </p>
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+        <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface">
           {items.map((item) => (
             <li
               key={item.id}
@@ -244,11 +244,11 @@ export function InvoiceItemsList({
                   </p>
                   <ItemMovement item={item} transactionsById={transactionsById} />
                   <div className="mt-1 flex flex-wrap gap-2 text-xs">
-                    <span className="rounded-card border border-line bg-surface-muted px-2 py-0.5 text-ink">
+                    <span className="rounded-card bg-surface-muted px-2 py-0.5 text-ink">
                       {item.source === 'IMPORTED' ? 'Importado' : 'Manual'}
                     </span>
                     {item.transactionId ? (
-                      <span className="rounded-card border border-line bg-surface-muted px-2 py-0.5 text-ink">
+                      <span className="rounded-card bg-surface-muted px-2 py-0.5 text-ink">
                         Vinculado a uma transação
                       </span>
                     ) : null}
@@ -269,7 +269,7 @@ export function InvoiceItemsList({
                     <button
                       type="button"
                       onClick={() => onEdit(item)}
-                      className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-3 text-xs font-medium text-ink hover:bg-surface-muted"
+                      className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-3 text-xs font-medium text-ink hover:bg-surface-muted"
                     >
                       Editar
                     </button>
@@ -277,7 +277,7 @@ export function InvoiceItemsList({
                       type="button"
                       onClick={() => onRemove(item)}
                       disabled={removePending}
-                      className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-3 text-xs font-medium text-ink hover:bg-surface-muted disabled:opacity-60"
+                      className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-3 text-xs font-medium text-ink hover:bg-surface-muted disabled:opacity-60"
                     >
                       Remover
                     </button>
@@ -289,7 +289,7 @@ export function InvoiceItemsList({
                     onClick={() =>
                       setHistoryItemId((current) => (current === item.id ? null : item.id))
                     }
-                    className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-3 text-xs font-medium text-ink hover:bg-surface-muted"
+                    className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-3 text-xs font-medium text-ink hover:bg-surface-muted"
                   >
                     Histórico ({item.correctionCount ?? 0})
                   </button>

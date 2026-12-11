@@ -191,10 +191,7 @@ describe('detalhe da conta com nome personalizado', () => {
       await screen.findByRole('heading', { level: 1, name: 'Conta da Casa' }),
     ).toBeInTheDocument()
 
-    await user.click(screen.getByRole('tab', { name: 'Configurações' }))
-    const selectedTabs = screen.getAllByRole('tab', { selected: true })
-    expect(selectedTabs).toHaveLength(1)
-    expect(selectedTabs[0]).toHaveTextContent('Configurações')
+    await user.click(screen.getByRole('button', { name: /Nome de exibição/ }))
     await user.click(screen.getByRole('button', { name: 'Renomear' }))
     const input = screen.getByLabelText('Nome de exibição')
     await user.clear(input)
@@ -228,7 +225,7 @@ describe('detalhe da conta com nome personalizado', () => {
     renderPage()
 
     await screen.findByRole('heading', { level: 1, name: 'Conta da Casa' })
-    await user.click(screen.getByRole('tab', { name: 'Configurações' }))
+    await user.click(screen.getByRole('button', { name: /Conta da corretora/ }))
     const checkbox = screen.getByRole('checkbox', {
       name: /Usar esta conta para aportes e resgates/i,
     })
@@ -312,7 +309,7 @@ describe('detalhe da conta com nome personalizado', () => {
     expect(within(section).queryByText(/R\$\s*0,00/)).not.toBeInTheDocument()
   })
 
-  it('mostra saldo, caixa do período e movimentações recentes antes dos dados técnicos', async () => {
+  it('mostra saldo, caixa do período e últimos lançamentos, sem abas', async () => {
     stubApi()
     renderPage()
 
@@ -321,10 +318,30 @@ describe('detalhe da conta com nome personalizado', () => {
     expect(screen.getByText('Entradas')).toBeInTheDocument()
     expect(screen.getByText('Saídas')).toBeInTheDocument()
     expect(screen.getByText('Variação de caixa')).toBeInTheDocument()
-    expect(screen.getAllByText('Conta de luz').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(await screen.findByText('Conta de luz')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver no Extrato' })).toHaveAttribute(
+      'href',
+      '/transactions?accountId=acc-1',
+    )
     expect(screen.getAllByText(/R\$\s*45,00/).length).toBeGreaterThan(0)
     expect(screen.queryByText('Disponível declarado')).not.toBeInTheDocument()
     expect(screen.queryByText(/Comparação de saldos/)).not.toBeInTheDocument()
+  })
+
+  it('ignora o parâmetro ?tab= antigo sem erro', async () => {
+    stubApi()
+    renderWithProviders(
+      <Routes>
+        <Route path="/accounts/:id" element={<AccountDetailPage />} />
+      </Routes>,
+      { route: '/accounts/acc-1?tab=transactions' },
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Conta da Casa' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('tablist')).toBeNull()
   })
 
   it('mantém o editor fora de contas manuais', async () => {
@@ -439,7 +456,7 @@ describe('comparação de saldos e leitura por seção', () => {
 
     failTransactions = false
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
-    expect(await screen.findAllByText('Conta de luz')).toHaveLength(2)
+    expect(await screen.findAllByText('Conta de luz')).toHaveLength(1)
     expect(transactionCalls).toBe(2)
   })
 

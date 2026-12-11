@@ -13,9 +13,7 @@ import { Settings2, ShoppingCart, Wallet } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button-variants'
-import { Card } from '@/components/ui/card'
 import { Sheet } from '@/components/ui/v2/Sheet'
 import { PageHeader } from '@/components/ui/page-header'
 import { PageFrame } from '@/components/ui/v2/PageFrame'
@@ -299,6 +297,11 @@ export function CardDetailPage() {
       syncAccount.connectionStatus ?? '',
     )
 
+  const identification = [
+    account.institutionName ?? card.institutionName,
+    card.brand ?? profile?.brand,
+    (card.last4 ?? profile?.last4) ? `•••• ${card.last4 ?? profile?.last4}` : null,
+  ].filter(Boolean)
   const notes = [
     account.status === 'ACTIVE' ? null : (CARD_STATUS_LABELS[account.status ?? card.status] ?? '—'),
     currency !== 'BRL' ? currency : null,
@@ -306,33 +309,40 @@ export function CardDetailPage() {
 
   return (
     <PageFrame width="narrow" className="space-y-6">
-      <PageHeader
-        back={returnTo ? { to: returnTo, label: 'Composição' } : { to: '/cards', label: 'Cartões' }}
-        title={account.alias ?? card.alias ?? 'Cartão'}
-        actions={
-          <>
-            <Link
-              to={`/transactions?accountId=${encodeURIComponent(accountId)}`}
-              className={cn(buttonVariants({ variant: 'secondary' }))}
-            >
-              <Wallet aria-hidden="true" className="size-4" />
-              Transações
-            </Link>
-            <button
-              type="button"
-              onClick={() => setSettings(true)}
-              aria-label="Ajustes do cartão"
-              className={cn(buttonVariants({ variant: 'secondary' }))}
-            >
-              <Settings2 aria-hidden="true" className="size-4" />
-              Ajustes
-            </button>
-          </>
-        }
-      />
-      {notes.length > 0 ? (
-        <p className="-mt-4 text-secondary text-ink-muted">{notes.join(' · ')}</p>
-      ) : null}
+      <div className="space-y-1">
+        <PageHeader
+          back={
+            returnTo ? { to: returnTo, label: 'Composição' } : { to: '/cards', label: 'Cartões' }
+          }
+          title={account.alias ?? card.alias ?? 'Cartão'}
+          actions={
+            <>
+              <Link
+                to={`/transactions?accountId=${encodeURIComponent(accountId)}`}
+                className={cn(buttonVariants({ variant: 'secondary' }))}
+              >
+                <Wallet aria-hidden="true" className="size-4" />
+                Transações
+              </Link>
+              <button
+                type="button"
+                onClick={() => setSettings(true)}
+                aria-label="Ajustes do cartão"
+                className={cn(buttonVariants({ variant: 'secondary' }))}
+              >
+                <Settings2 aria-hidden="true" className="size-4" />
+                Ajustes
+              </button>
+            </>
+          }
+        />
+        {identification.length > 0 ? (
+          <p className="text-secondary text-ink-muted">{identification.join(' · ')}</p>
+        ) : null}
+        {notes.length > 0 ? (
+          <p className="text-secondary text-ink-muted">{notes.join(' · ')}</p>
+        ) : null}
+      </div>
 
       <section aria-label="Resumo do cartão" className="space-y-1">
         <p className="text-secondary text-ink-muted">Fatura do mês</p>
@@ -427,28 +437,32 @@ export function CardDetailPage() {
       ) : null}
 
       {monthEmpty ? (
-        <Card className="space-y-3 p-5">
-          <h2 className="text-section-title font-semibold text-ink">Sem fatura neste mês</h2>
-          <p className="text-copy text-ink-muted">
-            {nearest
-              ? 'Há uma fatura disponível em outro mês deste cartão. A página só troca o mês quando você escolher.'
-              : 'Este cartão ainda não tem faturas. Você pode continuar consultando outros meses.'}
-          </p>
-          {nearest ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="text-copy text-ink">
-                Fatura mais próxima: <strong>{formatDate(nearest.dueDate)}</strong>
+        <ListSection
+          title="Sem fatura neste mês"
+          status={
+            <div className="space-y-3 rounded-card bg-surface p-4">
+              <p className="text-copy text-ink-muted">
+                {nearest
+                  ? 'Há uma fatura disponível em outro mês deste cartão. A página só troca o mês quando você escolher.'
+                  : 'Este cartão ainda não tem faturas. Você pode continuar consultando outros meses.'}
               </p>
-              <button
-                type="button"
-                onClick={openNearest}
-                className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }))}
-              >
-                Abrir fatura de {formatCivilMonth(nearest.dueDate.slice(0, 7))}
-              </button>
+              {nearest ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="text-copy text-ink">
+                    Fatura mais próxima: <strong>{formatDate(nearest.dueDate)}</strong>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={openNearest}
+                    className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }))}
+                  >
+                    Abrir fatura de {formatCivilMonth(nearest.dueDate.slice(0, 7))}
+                  </button>
+                </div>
+              ) : null}
             </div>
-          ) : null}
-        </Card>
+          }
+        />
       ) : null}
 
       {detail ? (
@@ -589,7 +603,7 @@ export function CardDetailPage() {
               ) : pendingTransactions.length === 0 ? (
                 <p className="text-sm text-ink-muted">Nenhuma compra pendente neste ciclo.</p>
               ) : (
-                <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+                <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface">
                   {pendingTransactions.map((transaction) => (
                     <li
                       key={transaction.id}
@@ -639,7 +653,7 @@ export function CardDetailPage() {
             decideError={decidePair.error}
           />
 
-          <section className="space-y-2 rounded-card border border-line bg-surface p-4">
+          <section className="space-y-2 rounded-card bg-surface p-4">
             <button
               type="button"
               onClick={() => setPendingOpen((current) => !current)}
@@ -650,9 +664,9 @@ export function CardDetailPage() {
                 <ShoppingCart aria-hidden="true" className="size-4 text-ink-muted" />
                 Compras ainda sem fatura
               </span>
-              <Badge variant="neutral">
+              <span className="text-secondary text-ink-muted">
                 {card.unallocatedPurchaseCount ?? card.unallocatedCount ?? 0}
-              </Badge>
+              </span>
             </button>
             {pendingOpen ? (
               <div className="space-y-3 pt-2">
@@ -709,7 +723,7 @@ export function CardDetailPage() {
           {showTransactions ? (
             <section className="space-y-3">
               <h2 className="text-lg font-semibold text-ink">Movimentos do cartão</h2>
-              <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+              <ul className="divide-y divide-line rounded-card bg-surface">
                 {(pendingQuery.data?.items ?? []).map((transaction) => (
                   <li
                     key={transaction.id}
@@ -779,21 +793,20 @@ export function CardDetailPage() {
       >
         <div className="space-y-4">
           {account.origin === 'IMPORTED' ? (
-            <Card className="p-4">
-              <h2 className="text-section-title font-semibold text-ink">Identificação</h2>
-              <p className="mt-1 text-copy text-ink-muted">
-                O nome de exibição é local. O nome original da instituição permanece preservado.
-              </p>
-              <div className="mt-3">
-                <DisplayNameEditor
-                  currentName={account.alias ?? null}
-                  originalName={account.providerName ?? null}
-                  customized={Boolean(account.nameCustomized)}
-                  onRename={renameCard}
-                  onReset={resetCardName}
-                />
-              </div>
-            </Card>
+            <ListSection
+              title="Identificação"
+              status={
+                <div className="rounded-card bg-surface p-4">
+                  <DisplayNameEditor
+                    currentName={account.alias ?? null}
+                    originalName={account.providerName ?? null}
+                    customized={Boolean(account.nameCustomized)}
+                    onRename={renameCard}
+                    onReset={resetCardName}
+                  />
+                </div>
+              }
+            />
           ) : null}
           <CardCycleSettings accountId={accountId} profile={profile} currency={currency} />
         </div>
@@ -819,7 +832,7 @@ function TransactionGroup({
       {transactions.length === 0 ? (
         <p className="mt-1 text-secondary text-ink-muted">Nenhum item carregado nesta página.</p>
       ) : (
-        <ul className="mt-1 divide-y divide-line rounded-control border border-line bg-surface">
+        <ul className="mt-1 divide-y divide-line rounded-control bg-surface">
           {transactions.map((transaction) => (
             <li
               key={transaction.id}

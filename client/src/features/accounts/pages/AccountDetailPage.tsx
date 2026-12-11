@@ -2,36 +2,29 @@ import { accountsApi, transactionsApi } from '@/lib/api/finance'
 import { useMemo, useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeftRight, IdCard, Settings2, Wallet } from 'lucide-react'
-import { Link, Navigate, useParams, useSearchParams } from 'react-router'
+import { Link, Navigate, useParams } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
-import { buttonVariants } from '@/components/ui/button-variants'
-import { Card } from '@/components/ui/card'
 import { HeroFigure, ListRow, ListSection, Money } from '@/components/ui/v2'
+import { Sheet } from '@/components/ui/v2/Sheet'
 import { PageHeader } from '@/components/ui/page-header'
 import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/tabs'
 import { DisplayNameEditor } from '@/components/DisplayNameEditor'
 import { formatDate, formatDateTime, todayIsoDate } from '@/lib/format'
 import { ACCOUNT_STATUS_LABELS, ACCOUNT_SUBTYPE_LABELS, ACCOUNT_TYPE_LABELS } from '@/lib/labels'
 import { invalidateAccountViews } from '@/lib/invalidation'
 import { queryKeys } from '@/lib/query-keys'
-import { cn } from '@/lib/cn'
+import { transactionsPath } from '@/lib/transaction-links'
 import { ApiError } from '@/lib/api/problem'
 
 import { connectionStatusLabels } from '@/features/integration/syncLabels'
 
 import { ReservedBalancesSection } from '../components/ReservedBalancesSection'
 
-type AccountTab = 'overview' | 'transactions' | 'settings'
+type AccountSheet = 'name' | 'broker' | 'data'
 type CashPeriod = 'CURRENT_MONTH' | 'PREVIOUS_MONTH' | 'LAST_30_DAYS'
-
-function parseTab(value: string | null): AccountTab {
-  return value === 'transactions' || value === 'settings' ? value : 'overview'
-}
 
 function periodRange(period: CashPeriod): { from: string; to: string } {
   const today = todayIsoDate()
@@ -55,9 +48,8 @@ function periodRange(period: CashPeriod): { from: string; to: string } {
 
 export function AccountDetailPage() {
   const { id } = useParams<{ id: string }>()
-  const [searchParams, setSearchParams] = useSearchParams()
   const queryClient = useQueryClient()
-  const tab = parseTab(searchParams.get('tab'))
+  const [sheet, setSheet] = useState<AccountSheet | null>(null)
   const [cashPeriod, setCashPeriod] = useState<CashPeriod>('CURRENT_MONTH')
   const range = periodRange(cashPeriod)
 
@@ -69,16 +61,12 @@ export function AccountDetailPage() {
   const transactionsQuery = useQuery({
     queryKey: queryKeys.transactionFilters({
       accountId: id,
-      limit: 20,
-      from: range.from,
-      to: range.to,
+      limit: 5,
     }),
     queryFn: () =>
       transactionsApi.transactions({
         accountId: id ?? '',
-        limit: 20,
-        from: range.from,
-        to: range.to,
+        limit: 5,
       }),
     enabled: Boolean(id),
   })
@@ -144,13 +132,6 @@ export function AccountDetailPage() {
     },
   })
 
-  function selectTab(next: string) {
-    const params = new URLSearchParams(searchParams)
-    if (next === 'overview') params.delete('tab')
-    else params.set('tab', next)
-    setSearchParams(params, { replace: false })
-  }
-
   if (accountQuery.isLoading) {
     return (
       <div className="space-y-4" role="status" aria-live="polite">
@@ -196,6 +177,7 @@ export function AccountDetailPage() {
   }
 
   const transactions = transactionsQuery.data?.items ?? []
+  const cash = cashQuery.data
 
   const notes = [
     account.status === 'ACTIVE'
@@ -205,7 +187,7 @@ export function AccountDetailPage() {
   ].filter(Boolean)
 
   return (
-    <PageFrame width="narrow" className="space-y-6">
+    <PageFrame width="narrow" className="space-y-4">
       <div className="space-y-1">
         <PageHeader
           back={{ to: '/wealth#contas', label: 'Contas' }}
@@ -216,444 +198,279 @@ export function AccountDetailPage() {
         ) : null}
       </div>
 
-      <Tabs value={tab} onValueChange={selectTab}>
-        <TabList label="Seções da conta">
-          <Tab value="overview">
-            <span className="whitespace-nowrap">Visão geral</span>
-          </Tab>
-          <Tab value="transactions">
-            <span className="whitespace-nowrap">Movimentações</span>
-          </Tab>
-          <Tab value="settings">
-            <span className="whitespace-nowrap">Configurações</span>
-          </Tab>
-        </TabList>
-
-        <TabPanel value="overview">
-          <div className="space-y-4">
-            <div>
-              <HeroFigure
-                caption="Saldo atual"
-                value={account.currentBalance}
-                currency={account.currency}
-                className="px-2"
-              />
-              <p className="px-2 text-secondary text-ink-muted">
-                {account.origin === 'MANUAL'
-                  ? account.balanceReferenceAt
-                    ? `Saldo derivado do valor de referência de ${formatDate(account.balanceReferenceAt)}.`
-                    : 'Data de referência não informada.'
-                  : 'Valor informado pela instituição na última sincronização.'}
-              </p>
-              <ListSection title="Referência do saldo" variant="group" flat>
-                <ListRow
-                  title={account.origin === 'MANUAL' ? 'Saldo de referência' : 'Saldo na origem'}
-                  value={
-                    account.referenceBalance == null ? (
-                      'Não informado'
-                    ) : (
-                      <Money value={account.referenceBalance} currency={account.currency} />
-                    )
-                  }
-                />
-                <ListRow
-                  title="Data de referência"
-                  value={
-                    account.balanceReferenceAt
-                      ? formatDate(account.balanceReferenceAt)
-                      : 'Não informada'
-                  }
-                />
-                <ListRow
-                  title="Origem do saldo atual"
-                  value={account.origin === 'MANUAL' ? 'Derivado dos movimentos' : 'Instituição'}
-                />
-              </ListSection>
-              {account.connectionStatus === 'ITEM_UNAVAILABLE' ||
-              account.connectionStatus === 'AUTHORIZATION_EXPIRED' ||
-              account.connectionStatus === 'CREDENTIAL_FAILURE' ? (
-                <p className="mt-2 rounded-control border border-warning/35 bg-warning-soft p-2 text-secondary text-ink">
-                  Conexão indisponível. O último saldo e a referência conhecidos foram preservados;
-                  os valores não são apresentados como atuais.
-                </p>
-              ) : null}
-            </div>
-
-            <Card className="p-5">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h2 className="text-section-title font-semibold text-ink">Caixa do período</h2>
-                  <p className="mt-1 text-secondary text-ink-muted">
-                    Entradas e saídas efetivadas no período.
-                  </p>
-                </div>
-                <label
-                  className="text-secondary font-medium text-ink"
-                  htmlFor="account-cash-period"
-                >
-                  Período
-                  <Select
-                    id="account-cash-period"
-                    className="mt-1 min-w-44"
-                    value={cashPeriod}
-                    onChange={(event) => setCashPeriod(event.target.value as CashPeriod)}
-                  >
-                    <option value="CURRENT_MONTH">Mês atual</option>
-                    <option value="PREVIOUS_MONTH">Mês anterior</option>
-                    <option value="LAST_30_DAYS">Últimos 30 dias</option>
-                  </Select>
-                </label>
-              </div>
-
-              {cashQuery.isLoading ? (
-                <p role="status" className="mt-4 text-copy text-ink-muted">
-                  Carregando caixa do período…
-                </p>
-              ) : null}
-              {cashQuery.isError ? (
-                <Alert variant="danger" className="mt-4" title="Caixa do período indisponível">
-                  {cashQuery.error instanceof ApiError
-                    ? cashQuery.error.message
-                    : 'Não foi possível apurar entradas e saídas deste período.'}{' '}
-                  <button
-                    type="button"
-                    onClick={() => void cashQuery.refetch()}
-                    className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
-                  >
-                    Tentar novamente
-                  </button>
-                </Alert>
-              ) : null}
-              {cashQuery.data ? (
-                <>
-                  <ul className="mt-2 divide-y divide-line">
-                    <ListRow
-                      title="Entradas"
-                      value={
-                        <Money
-                          value={cashQuery.data.inflows}
-                          currency={cashQuery.data.currency}
-                          tone="income"
-                        />
-                      }
-                    />
-                    <ListRow
-                      title="Saídas"
-                      value={
-                        <Money value={cashQuery.data.outflows} currency={cashQuery.data.currency} />
-                      }
-                    />
-                    <ListRow
-                      title="Variação de caixa"
-                      value={
-                        <Money value={cashQuery.data.net} currency={cashQuery.data.currency} />
-                      }
-                    />
-                  </ul>
-                  <p className="mt-2 text-secondary text-ink-muted">
-                    {formatDate(cashQuery.data.from)} a {formatDate(cashQuery.data.to)} ·{' '}
-                    {cashQuery.data.coverage === 'COMPLETE'
-                      ? 'Dados compartilhados completos dos movimentos locais.'
-                      : 'Dados compartilhados derivados dos movimentos locais; o extrato da instituição pode ser parcial.'}
-                  </p>
-                  {cashQuery.data.coverage === 'DERIVED' &&
-                  cashQuery.data.inflows === '0.00' &&
-                  cashQuery.data.outflows === '0.00' ? (
-                    <p className="mt-1 text-secondary text-ink-muted">
-                      Nenhum movimento local no período.
-                    </p>
-                  ) : null}
-                </>
-              ) : null}
-            </Card>
-
-            <Card className="p-5">
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <h2 className="text-section-title font-semibold text-ink">
-                    Movimentações recentes
-                  </h2>
-                  <p className="text-secondary text-ink-muted">
-                    Período do extrato: {formatDate(range.from)} a {formatDate(range.to)}.
-                  </p>
-                </div>
-                <Link
-                  to={`/transactions?accountId=${account.id}&from=${range.from}&to=${range.to}`}
-                  className="inline-flex min-h-11 items-center gap-2 text-copy inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4 hover:text-action-hover"
-                >
-                  <ArrowLeftRight aria-hidden="true" className="size-4" />
-                  Abrir extrato
-                </Link>
-              </div>
-
-              {transactionsQuery.isLoading ? (
-                <p role="status" className="mt-3 text-copy text-ink-muted">
-                  Carregando movimentações…
-                </p>
-              ) : null}
-              {transactionsQuery.isError ? (
-                <Alert variant="danger" className="mt-3" title="Movimentações indisponíveis">
-                  {transactionsQuery.error instanceof ApiError
-                    ? transactionsQuery.error.message
-                    : 'Não foi possível carregar as movimentações desta conta.'}{' '}
-                  <button
-                    type="button"
-                    onClick={() => void transactionsQuery.refetch()}
-                    className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
-                  >
-                    Tentar novamente
-                  </button>
-                </Alert>
-              ) : null}
-              {transactionsQuery.isSuccess && transactions.length === 0 ? (
-                <p className="mt-3 rounded-card border border-line bg-surface-muted p-4 text-copy text-ink-muted">
-                  Nenhuma movimentação registrada neste período.
-                </p>
-              ) : null}
-              {transactions.length > 0 ? (
-                <ul className="mt-2 divide-y divide-line">
-                  {transactions.map((transaction) => (
-                    <ListRow
-                      key={transaction.id}
-                      title={transaction.description || 'Sem descrição'}
-                      subtitle={`${formatDate(transaction.postedOn)}${transaction.status === 'PENDING' ? ' · Pendente' : ''}`}
-                      value={
-                        <Money
-                          value={transaction.amount}
-                          currency={transaction.currency}
-                          tone={Number(transaction.amount) < 0 ? 'ink' : 'income'}
-                        />
-                      }
-                    />
-                  ))}
-                </ul>
-              ) : null}
-            </Card>
-
-            {account.hasReservedBalance ? (
-              <ReservedBalancesSection
-                account={account}
-                items={reservedBalancesQuery.data?.items ?? []}
-                loading={reservedBalancesQuery.isLoading}
-                error={reservedBalancesQuery.isError}
-                onRename={(reservedBalanceId, displayName) =>
-                  renameReservedBalance.mutateAsync({
-                    id: reservedBalanceId,
-                    displayName,
-                  })
-                }
-                onReset={(reservedBalanceId) =>
-                  resetReservedBalanceName.mutateAsync(reservedBalanceId)
-                }
-                onRetry={() => void reservedBalancesQuery.refetch()}
-              />
-            ) : null}
-
-            <Card className="p-5">
-              <h2 className="text-section-title font-semibold text-ink">Dados da conta</h2>
-              <ul className="mt-2 divide-y divide-line">
-                <ListRow title="Tipo" value={ACCOUNT_TYPE_LABELS[account.type] ?? account.type} />
-                <ListRow title="Moeda" value={account.currency} />
-                <ListRow
-                  title="Estado"
-                  value={ACCOUNT_STATUS_LABELS[account.status ?? ''] ?? 'Não informado'}
-                />
-                {account.connectionStatus ? (
-                  <ListRow
-                    title="Conexão"
-                    value={
-                      connectionStatusLabels[account.connectionStatus] ?? account.connectionStatus
-                    }
-                  />
-                ) : null}
-                <ListRow title="Última sincronização" value={formatDateTime(account.lastSyncAt)} />
-                <ListRow
-                  title="Subtipo"
-                  value={
-                    account.subtype
-                      ? (ACCOUNT_SUBTYPE_LABELS[account.subtype] ?? 'Outro')
-                      : 'Não informado'
-                  }
-                />
-              </ul>
-            </Card>
-
-            {account.currency !== 'BRL' ? (
-              <Alert variant="warning" title={`Conta em ${account.currency}`}>
-                O saldo é exibido na moeda original. Ele não entra nos totais consolidados em BRL.
-              </Alert>
-            ) : null}
-          </div>
-        </TabPanel>
-
-        <TabPanel value="transactions">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <h2 className="text-section-title font-semibold text-ink">
-                  Movimentações recentes
-                </h2>
-                <p className="text-secondary text-ink-muted">
-                  Período do extrato: {formatDate(range.from)} a {formatDate(range.to)}.
-                </p>
-              </div>
-              <Link
-                to={`/transactions?accountId=${account.id}&from=${range.from}&to=${range.to}`}
-                className="inline-flex min-h-11 items-center gap-2 text-copy inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4 hover:text-action-hover"
-              >
-                <ArrowLeftRight aria-hidden="true" className="size-4" />
-                Abrir transações
-              </Link>
-            </div>
-
-            {transactionsQuery.isLoading ? (
-              <p role="status" className="text-copy text-ink-muted">
-                Carregando movimentações…
-              </p>
-            ) : null}
-            {transactionsQuery.isError ? (
-              <Alert variant="danger" title="Movimentações indisponíveis">
-                {transactionsQuery.error instanceof ApiError
-                  ? transactionsQuery.error.message
-                  : 'Não foi possível carregar as movimentações desta conta.'}{' '}
-                <button
-                  type="button"
-                  onClick={() => void transactionsQuery.refetch()}
-                  className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
-                >
-                  Tentar novamente
-                </button>
-              </Alert>
-            ) : null}
-            {transactionsQuery.isSuccess && transactions.length === 0 ? (
-              <p className="rounded-card border border-line bg-surface p-4 text-copy text-ink-muted">
-                Nenhuma movimentação registrada nesta conta.
-              </p>
-            ) : null}
-            {transactions.length > 0 ? (
-              <ul className="divide-y divide-line rounded-card border border-line bg-surface">
-                {transactions.map((transaction) => (
-                  <li
-                    key={transaction.id}
-                    className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-copy font-medium text-ink">
-                        {transaction.description || 'Sem descrição'}
-                      </p>
-                      <p className="text-secondary text-ink-muted">
-                        {formatDate(transaction.postedOn)}
-                        {transaction.categoryName ? ` · ${transaction.categoryName}` : ''}
-                        {transaction.status === 'PENDING' ? ' · Pendente' : ''}
-                      </p>
-                    </div>
-                    <Money
-                      value={transaction.amount}
-                      currency={transaction.currency}
-                      tone={Number(transaction.amount) < 0 ? 'ink' : 'income'}
-                      className="shrink-0 text-copy font-semibold"
-                    />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        </TabPanel>
-
-        <TabPanel value="settings">
-          <div className="space-y-4">
-            <Card className="p-5">
-              <div className="flex items-center gap-2">
-                <Settings2 aria-hidden="true" className="size-4 text-ink-muted" />
-                <h2 className="text-section-title font-semibold text-ink">Nome e identificação</h2>
-              </div>
-              {account.origin === 'IMPORTED' ? (
-                <div className="mt-4">
-                  <p className="text-copy text-ink-muted">
-                    O nome de exibição é local. Os dados bancários continuam vindo da instituição.
-                  </p>
-                  <div className="mt-3">
-                    <DisplayNameEditor
-                      currentName={account.alias ?? null}
-                      originalName={account.providerName ?? null}
-                      customized={Boolean(account.nameCustomized)}
-                      onRename={rename}
-                      onReset={resetName}
-                    />
-                  </div>
-                </div>
+      <div>
+        <HeroFigure
+          caption="Saldo atual"
+          value={account.currentBalance}
+          currency={account.currency}
+          className="px-2"
+        />
+        <p className="px-2 text-secondary text-ink-muted">
+          {account.origin === 'MANUAL'
+            ? account.balanceReferenceAt
+              ? `Saldo derivado do valor de referência de ${formatDate(account.balanceReferenceAt)}.`
+              : 'Data de referência não informada.'
+            : 'Valor informado pela instituição na última sincronização.'}
+        </p>
+        <ListSection title="Referência do saldo" variant="group" flat>
+          <ListRow
+            title={account.origin === 'MANUAL' ? 'Saldo de referência' : 'Saldo na origem'}
+            value={
+              account.referenceBalance == null ? (
+                'Não informado'
               ) : (
-                <div className="mt-4 space-y-3">
-                  <p className="text-copy text-ink-muted">
-                    Conta manual: edite saldo de referência, observações e estado.
-                  </p>
-                  <Link
-                    to={`/accounts/${account.id}/edit`}
-                    className={cn(buttonVariants({ variant: 'secondary' }))}
-                  >
-                    <IdCard aria-hidden="true" className="size-4" />
-                    Editar conta manual
-                  </Link>
-                </div>
-              )}
-            </Card>
+                <Money value={account.referenceBalance} currency={account.currency} />
+              )
+            }
+          />
+          <ListRow
+            title="Data de referência"
+            value={
+              account.balanceReferenceAt ? formatDate(account.balanceReferenceAt) : 'Não informada'
+            }
+          />
+          <ListRow
+            title="Origem do saldo atual"
+            value={account.origin === 'MANUAL' ? 'Derivado dos movimentos' : 'Instituição'}
+          />
+        </ListSection>
+        {account.connectionStatus === 'ITEM_UNAVAILABLE' ||
+        account.connectionStatus === 'AUTHORIZATION_EXPIRED' ||
+        account.connectionStatus === 'CREDENTIAL_FAILURE' ? (
+          <p className="mt-2 rounded-control bg-warning-soft p-2 text-secondary text-ink">
+            Conexão indisponível. O último saldo e a referência conhecidos foram preservados; os
+            valores não são apresentados como atuais.
+          </p>
+        ) : null}
+      </div>
 
-            {account.origin === 'IMPORTED' ? (
-              <Card className="p-5">
-                <div className="flex items-center gap-2">
-                  <Wallet aria-hidden="true" className="size-4 text-ink-muted" />
-                  <h2 className="text-section-title font-semibold text-ink">Conta da corretora</h2>
-                </div>
-                <p className="mt-2 text-copy text-ink-muted">
-                  Aportes e resgates usam esta conta como origem e destino. A marcação não altera o
-                  saldo nem os lançamentos.
-                </p>
-                <label className="mt-3 flex items-start gap-2 rounded-card border border-line bg-surface-muted p-3 text-copy text-ink">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(account.investmentAccount)}
-                    disabled={investmentFlag.isPending}
-                    onChange={(event) => investmentFlag.mutate(event.target.checked)}
-                    className="mt-1 size-4 accent-[var(--df-primary)]"
-                  />
-                  <span>
-                    Usar esta conta para aportes e resgates.
-                    {investmentFlag.isPending ? ' Salvando…' : ''}
-                  </span>
-                </label>
-                {investmentFlag.isError ? (
-                  <p role="alert" className="mt-2 text-copy text-danger">
-                    {investmentFlag.error instanceof ApiError
-                      ? investmentFlag.error.message
-                      : 'Não foi possível atualizar a marcação.'}
-                  </p>
-                ) : null}
-              </Card>
-            ) : null}
+      <ListSection
+        title="Caixa do período"
+        subtitle={
+          <label className="block font-medium text-ink" htmlFor="account-cash-period">
+            Período
+            <Select
+              id="account-cash-period"
+              className="mt-1 min-w-44"
+              value={cashPeriod}
+              onChange={(event) => setCashPeriod(event.target.value as CashPeriod)}
+            >
+              <option value="CURRENT_MONTH">Mês atual</option>
+              <option value="PREVIOUS_MONTH">Mês anterior</option>
+              <option value="LAST_30_DAYS">Últimos 30 dias</option>
+            </Select>
+          </label>
+        }
+        status={
+          cashQuery.isLoading ? (
+            <p role="status" className="px-2 text-copy text-ink-muted">
+              Carregando caixa do período…
+            </p>
+          ) : cashQuery.isError ? (
+            <Alert variant="danger" title="Caixa do período indisponível">
+              {cashQuery.error instanceof ApiError
+                ? cashQuery.error.message
+                : 'Não foi possível apurar entradas e saídas deste período.'}{' '}
+              <button
+                type="button"
+                onClick={() => void cashQuery.refetch()}
+                className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+              >
+                Tentar novamente
+              </button>
+            </Alert>
+          ) : undefined
+        }
+      >
+        {cash ? (
+          <>
+            <ListRow
+              title="Entradas"
+              value={<Money value={cash.inflows} currency={cash.currency} tone="income" />}
+            />
+            <ListRow
+              title="Saídas"
+              value={<Money value={cash.outflows} currency={cash.currency} />}
+            />
+            <ListRow
+              title="Variação de caixa"
+              value={<Money value={cash.net} currency={cash.currency} />}
+            />
+          </>
+        ) : null}
+      </ListSection>
+      {cash ? (
+        <p className="px-2 text-secondary text-ink-muted">
+          {formatDate(cash.from)} a {formatDate(cash.to)}
+          {cash.coverage === 'COMPLETE' ? '' : ' · O extrato da instituição pode ser parcial.'}
+          {cash.coverage === 'DERIVED' && cash.inflows === '0.00' && cash.outflows === '0.00'
+            ? ' · Nenhum movimento local no período.'
+            : ''}
+        </p>
+      ) : null}
 
-            <Card className="p-5">
-              <div className="flex items-center gap-2">
-                <Wallet aria-hidden="true" className="size-4 text-ink-muted" />
-                <h2 className="text-section-title font-semibold text-ink">Origem dos dados</h2>
-              </div>
-              <dl className="mt-4 grid gap-x-6 gap-y-2 text-copy sm:grid-cols-[180px_1fr]">
-                <dt className="text-ink-muted">Origem</dt>
-                <dd className="text-ink">
-                  {account.origin === 'IMPORTED' ? 'Importada' : 'Manual'}
-                </dd>
-                <dt className="text-ink-muted">Identificador da conta</dt>
-                <dd className="break-all text-ink-muted">{account.id}</dd>
-                {account.providerName ? (
-                  <>
-                    <dt className="text-ink-muted">Nome na instituição</dt>
-                    <dd className="text-ink">{account.providerName}</dd>
-                  </>
-                ) : null}
-              </dl>
-            </Card>
-          </div>
-        </TabPanel>
-      </Tabs>
+      <ListSection
+        title="Últimos lançamentos"
+        action={{ label: 'Ver no Extrato', href: transactionsPath({ accountId: account.id }) }}
+        empty="Nenhum lançamento nesta conta."
+        status={
+          transactionsQuery.isLoading ? (
+            <p role="status" className="px-2 text-copy text-ink-muted">
+              Carregando movimentações…
+            </p>
+          ) : transactionsQuery.isError ? (
+            <Alert variant="danger" title="Movimentações indisponíveis">
+              {transactionsQuery.error instanceof ApiError
+                ? transactionsQuery.error.message
+                : 'Não foi possível carregar as movimentações desta conta.'}{' '}
+              <button
+                type="button"
+                onClick={() => void transactionsQuery.refetch()}
+                className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4"
+              >
+                Tentar novamente
+              </button>
+            </Alert>
+          ) : undefined
+        }
+      >
+        {transactions.map((transaction) => (
+          <ListRow
+            key={transaction.id}
+            title={transaction.description || 'Sem descrição'}
+            subtitle={[
+              formatDate(transaction.postedOn),
+              transaction.categoryName,
+              transaction.status === 'PENDING' ? 'Pendente' : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            value={
+              <Money
+                value={transaction.amount}
+                currency={transaction.currency}
+                tone={Number(transaction.amount) < 0 ? 'ink' : 'income'}
+              />
+            }
+          />
+        ))}
+      </ListSection>
+
+      {account.hasReservedBalance ? (
+        <ReservedBalancesSection
+          account={account}
+          items={reservedBalancesQuery.data?.items ?? []}
+          loading={reservedBalancesQuery.isLoading}
+          error={reservedBalancesQuery.isError}
+          onRename={(reservedBalanceId, displayName) =>
+            renameReservedBalance.mutateAsync({ id: reservedBalanceId, displayName })
+          }
+          onReset={(reservedBalanceId) => resetReservedBalanceName.mutateAsync(reservedBalanceId)}
+          onRetry={() => void reservedBalancesQuery.refetch()}
+        />
+      ) : null}
+
+      {account.currency !== 'BRL' ? (
+        <Alert variant="warning" title={`Conta em ${account.currency}`}>
+          O saldo é exibido na moeda original. Ele não entra nos totais consolidados em BRL.
+        </Alert>
+      ) : null}
+
+      <ListSection title="Ajustes">
+        {account.origin === 'IMPORTED' ? (
+          <ListRow
+            title="Nome de exibição"
+            value={account.alias ?? 'Sem apelido'}
+            chevron
+            onClick={() => setSheet('name')}
+          />
+        ) : (
+          <ListRow title="Editar conta manual" chevron href={`/accounts/${account.id}/edit`} />
+        )}
+        {account.origin === 'IMPORTED' ? (
+          <ListRow
+            title="Conta da corretora"
+            value={account.investmentAccount ? 'Ativa' : 'Inativa'}
+            chevron
+            onClick={() => setSheet('broker')}
+          />
+        ) : null}
+        <ListRow title="Dados da conta" chevron onClick={() => setSheet('data')} />
+      </ListSection>
+
+      <Sheet open={sheet === 'name'} onClose={() => setSheet(null)} title="Nome da conta" size="sm">
+        <DisplayNameEditor
+          currentName={account.alias ?? null}
+          originalName={account.providerName ?? null}
+          customized={Boolean(account.nameCustomized)}
+          onRename={rename}
+          onReset={resetName}
+        />
+      </Sheet>
+
+      <Sheet
+        open={sheet === 'broker'}
+        onClose={() => setSheet(null)}
+        title="Conta da corretora"
+        size="sm"
+      >
+        <label className="flex min-h-11 items-start gap-2 text-copy text-ink">
+          <input
+            type="checkbox"
+            checked={Boolean(account.investmentAccount)}
+            disabled={investmentFlag.isPending}
+            onChange={(event) => investmentFlag.mutate(event.target.checked)}
+            className="mt-1 size-4 accent-primary"
+          />
+          <span>
+            Usar esta conta para aportes e resgates.
+            {investmentFlag.isPending ? ' Salvando…' : ''}
+          </span>
+        </label>
+        {investmentFlag.isError ? (
+          <p role="alert" className="mt-2 text-copy text-danger">
+            {investmentFlag.error instanceof ApiError
+              ? investmentFlag.error.message
+              : 'Não foi possível atualizar a marcação.'}
+          </p>
+        ) : null}
+      </Sheet>
+
+      <Sheet
+        open={sheet === 'data'}
+        onClose={() => setSheet(null)}
+        title="Dados da conta"
+        size="md"
+      >
+        <ul className="divide-y divide-divider">
+          <ListRow title="Tipo" value={ACCOUNT_TYPE_LABELS[account.type] ?? account.type} />
+          <ListRow title="Moeda" value={account.currency} />
+          <ListRow
+            title="Estado"
+            value={ACCOUNT_STATUS_LABELS[account.status ?? ''] ?? 'Não informado'}
+          />
+          {account.connectionStatus ? (
+            <ListRow
+              title="Conexão"
+              value={connectionStatusLabels[account.connectionStatus] ?? account.connectionStatus}
+            />
+          ) : null}
+          <ListRow title="Última sincronização" value={formatDateTime(account.lastSyncAt)} />
+          <ListRow
+            title="Subtipo"
+            value={
+              account.subtype
+                ? (ACCOUNT_SUBTYPE_LABELS[account.subtype] ?? 'Outro')
+                : 'Não informado'
+            }
+          />
+          <ListRow title="Origem" value={account.origin === 'IMPORTED' ? 'Importada' : 'Manual'} />
+          {account.providerName ? (
+            <ListRow title="Nome na instituição" value={account.providerName} />
+          ) : null}
+          <ListRow title="Identificador" value={<span className="break-all">{account.id}</span>} />
+        </ul>
+      </Sheet>
     </PageFrame>
   )
 }

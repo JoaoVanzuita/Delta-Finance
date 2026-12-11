@@ -149,18 +149,18 @@ export function InvoicePaymentsList({
           <button
             type="button"
             onClick={onRegister}
-            className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-surface-muted"
+            className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-surface-muted"
           >
             Registrar pagamento
           </button>
         ) : null}
       </div>
       {payments.length === 0 ? (
-        <p className="rounded-card border border-line bg-surface p-4 text-sm text-ink-muted">
+        <p className="rounded-card bg-surface p-4 text-sm text-ink-muted">
           Nenhum pagamento registrado.
         </p>
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+        <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface">
           {payments.map((payment) => (
             <li
               key={payment.id}
@@ -199,7 +199,7 @@ export function InvoicePaymentsList({
                   </span>
                 ) : null}
                 {decidedPaymentStatus.get(payment.id) === 'DISTINCT_PAYMENTS' ? (
-                  <span className="mt-1 inline-flex rounded-pill border border-line bg-surface-muted px-2 py-0.5 text-xs text-ink">
+                  <span className="mt-1 inline-flex rounded-pill bg-surface-muted px-2 py-0.5 text-xs text-ink">
                     Mantido separado
                   </span>
                 ) : null}
@@ -228,7 +228,7 @@ export function InvoicePaymentsList({
             {possiblePairs.map((pair) => (
               <li
                 key={`${pair.manualPaymentId}-${pair.importedPaymentId}`}
-                className="rounded-control border border-line bg-surface p-3"
+                className="rounded-control bg-surface p-3"
               >
                 <p className="text-sm font-medium text-ink">
                   {formatDate(pair.paidOn)} · {formatMoney(pair.amount, currency)}
@@ -278,7 +278,7 @@ export function InvoicePaymentsList({
                     aria-describedby={`payment-row-${pair.manualPaymentId} payment-row-${pair.importedPaymentId}`}
                     aria-label={`Manter separados${pairReference(pair, paymentRefs)}`}
                     onClick={() => onDecidePair(pair, 'DISTINCT_PAYMENTS')}
-                    className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-3 text-xs font-semibold text-ink hover:bg-surface-muted disabled:opacity-60"
+                    className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-3 text-xs font-semibold text-ink hover:bg-surface-muted disabled:opacity-60"
                   >
                     Manter separados
                   </button>
@@ -305,7 +305,7 @@ export function InvoicePaymentsList({
             {decidedPairs.map((pair) => (
               <li
                 key={pair.id ?? `${pair.manualPaymentId}-${pair.importedPaymentId}`}
-                className="rounded-card border border-line bg-surface-muted p-3 text-xs text-ink-muted"
+                className="rounded-card bg-surface-muted p-3 text-xs text-ink-muted"
               >
                 {pair.status === 'SAME_PAYMENT'
                   ? 'Mesma liquidação confirmada'

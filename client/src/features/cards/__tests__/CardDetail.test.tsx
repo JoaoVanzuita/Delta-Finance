@@ -209,6 +209,26 @@ describe('cartão e fatura em uma página', () => {
     ).toBe(false)
   })
 
+  it('identifica o cartão sob o título e não usa bordas v1 no conteúdo', async () => {
+    installFetch((url) => {
+      if (url.includes('/cards/overview')) return jsonResponse(OVERVIEW)
+      if (url.includes('/cards/card-1/invoices/by-month/2026-12')) {
+        return jsonResponse(monthDetail())
+      }
+      if (url.endsWith('/accounts')) return jsonResponse({ items: [] })
+      if (url.includes('/accounts/card-1')) return jsonResponse(ACCOUNT)
+      if (url.includes('/transactions')) return jsonResponse({ items: [], hasMore: false })
+      return jsonResponse({}, 404)
+    })
+
+    const { container } = renderPage()
+
+    await screen.findByRole('heading', { level: 1, name: 'Cartão Alfa' })
+    expect(await screen.findByText('Compra de novembro')).toBeInTheDocument()
+    expect(screen.getByText('Banco Alfa · VISA · •••• 1234')).toBeInTheDocument()
+    expect(container.querySelector('.border-line')).toBeNull()
+  })
+
   it('navega entre meses com a URL e consulta o mês escolhido', async () => {
     installFetch((url) => {
       if (url.includes('/cards/overview')) return jsonResponse(OVERVIEW)
