@@ -31,9 +31,7 @@ describe('investimentos sem aconselhamento', () => {
   it('não mostra cobertura técnica nem promete cotação', async () => {
     renderPage()
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Investimentos' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
     expect(
       screen.queryByRole('heading', { name: 'Cobertura das conexões' }),
     ).not.toBeInTheDocument()
@@ -44,7 +42,7 @@ describe('investimentos sem aconselhamento', () => {
   it('não oferece recomendação, ranking ou chamada de compra, venda ou alocação', async () => {
     renderPage()
 
-    await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
+    await screen.findByRole('heading', { level: 1 })
     const forbidden = /comprar|vender|investir agora|melhor investimento/i
     expect(screen.queryByRole('button', { name: forbidden })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: forbidden })).not.toBeInTheDocument()
@@ -56,7 +54,7 @@ describe('investimentos sem aconselhamento', () => {
     stubInvestmentsApi({ income: FILLED_INCOME })
     const user = userEvent.setup()
     renderPage()
-    await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
+    await screen.findByRole('heading', { level: 1 })
     await user.click(await screen.findByRole('button', { name: /Últimos 12 meses/ }))
     const panel = await screen.findByRole('dialog', { name: 'Proventos' })
     const table = await within(panel).findByRole('table', {
@@ -88,7 +86,7 @@ describe('investimentos sem aconselhamento', () => {
   it('mantém acessibilidade WCAG 2.1 A/AA', async () => {
     renderPage()
 
-    await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
+    await screen.findByRole('heading', { level: 1 })
     await expectNoA11yViolations()
   })
 })

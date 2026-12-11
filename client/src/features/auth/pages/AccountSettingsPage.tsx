@@ -10,6 +10,7 @@ import { Card } from '@/components/ui/card'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { PageHeader, SectionHeader } from '@/components/ui/page-header'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { formatDateLong } from '@/lib/format'
 import { ApiError } from '@/lib/api/problem'
 
@@ -99,7 +100,7 @@ export function AccountSettingsPage({
   })
 
   return (
-    <div className="space-y-6">
+    <PageFrame width="narrow" className="space-y-6">
       {embedded ? null : <PageHeader title="Configurações da conta" />}
 
       <Card className="p-5 sm:p-6">
@@ -233,7 +234,7 @@ export function AccountSettingsPage({
           Sair
         </Button>
       </Card>
-    </div>
+    </PageFrame>
   )
 }
 

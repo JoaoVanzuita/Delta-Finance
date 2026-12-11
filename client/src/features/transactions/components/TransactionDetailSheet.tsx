@@ -180,7 +180,7 @@ export function TransactionDetailSheet({
               size="hero"
               signDisplay="auto"
               tone={Number(display.amount) < 0 ? 'ink' : 'income'}
-              className="mt-1 text-[2.5rem]"
+              className="mt-1 text-figure"
             />
             <p className="mt-1 text-secondary text-ink-muted">
               {formatDate(display.postedOn)}

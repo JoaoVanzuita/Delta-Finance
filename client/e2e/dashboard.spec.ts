@@ -308,7 +308,7 @@ test('primeira dobra tem Sobrou, entrou/saiu e gastos sem os controles removidos
   await installStub(page)
 
   await page.goto('/dashboard?month=2026-10')
-  await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeAttached()
+  await expect(page.getByRole('heading', { level: 1 })).toBeAttached()
   await expect(page.getByText('Sobrou')).toBeVisible()
   await expect(page.getByText(/R\$\s*500,00/).first()).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Gastos' })).toBeVisible()

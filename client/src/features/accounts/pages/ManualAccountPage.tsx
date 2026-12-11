@@ -16,6 +16,7 @@ import { Card } from '@/components/ui/card'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { PageHeader } from '@/components/ui/page-header'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/api/problem'
@@ -178,7 +179,7 @@ function ManualAccountForm({ account }: { readonly account?: Account }) {
   const busy = create.isPending || update.isPending
 
   return (
-    <div className="w-full max-w-2xl space-y-6">
+    <PageFrame width="narrow" className="space-y-6">
       <PageHeader
         back={
           editing && account
@@ -186,11 +187,6 @@ function ManualAccountForm({ account }: { readonly account?: Account }) {
             : { to: '/wealth#contas', label: 'Contas' }
         }
         title={editing ? 'Editar conta manual' : 'Nova conta manual'}
-        description={
-          editing
-            ? 'Atualize os dados de referência e o estado da conta.'
-            : 'Informe o saldo de referência; o saldo atual soma os lançamentos efetivados a partir dele.'
-        }
       />
 
       {message ? (
@@ -323,6 +319,6 @@ function ManualAccountForm({ account }: { readonly account?: Account }) {
           </Link>
         </div>
       </form>
-    </div>
+    </PageFrame>
   )
 }

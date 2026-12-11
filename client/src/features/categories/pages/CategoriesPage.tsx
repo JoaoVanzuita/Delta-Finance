@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { PageHeader } from '@/components/ui/page-header'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CategoryIcon } from '@/features/categories/CategoryIcon'
@@ -86,7 +87,7 @@ export function CategoriesPage({ embedded = false }: { readonly embedded?: boole
   )
 
   return (
-    <div className="space-y-6">
+    <PageFrame width="narrow" className="space-y-6">
       {embedded ? (
         <div className="flex justify-end">{actions}</div>
       ) : (
@@ -216,7 +217,7 @@ export function CategoriesPage({ embedded = false }: { readonly embedded?: boole
           }}
         />
       ) : null}
-    </div>
+    </PageFrame>
   )
 }
 

@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { Skeleton } from '@/components/ui/skeleton'
 import { transactionsPath } from '@/lib/transaction-links'
 import { HeroFigure, MonthHeader, Money, Sparkbars } from '@/components/ui/v2'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import type { SparkbarItem } from '@/components/ui/v2'
 import { dashboardApi, type DashboardBucket } from '@/features/dashboard/api'
 import { DashboardLiveRegion } from '@/features/dashboard/components/DashboardAccessibility'
@@ -101,16 +102,11 @@ function HomeContent() {
   const emptyConfirmed =
     emptyCandidate && emptyProofQuery.isSuccess && (emptyProofQuery.data?.items.length ?? 0) === 0
 
-  const header = (
-    <>
-      <h1 className="sr-only">Início</h1>
-      <MonthHeader as="h2" month={month} onChange={(next) => reference.setMonth(next)} />
-    </>
-  )
+  const header = <MonthHeader month={month} onChange={(next) => reference.setMonth(next)} />
 
   if (summaryQuery.isLoading) {
     return (
-      <div className="max-w-5xl">
+      <PageFrame width="wide">
         {header}
         <div
           role="status"
@@ -125,13 +121,13 @@ function HomeContent() {
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-40 w-full" />
         </div>
-      </div>
+      </PageFrame>
     )
   }
 
   if (summaryQuery.isError || !summary) {
     return (
-      <div className="max-w-5xl">
+      <PageFrame width="wide">
         {header}
         <div className="px-4 pt-4">
           <DashboardError
@@ -143,7 +139,7 @@ function HomeContent() {
             onRetry={() => void summaryQuery.refetch()}
           />
         </div>
-      </div>
+      </PageFrame>
     )
   }
 
@@ -155,12 +151,12 @@ function HomeContent() {
 
   if (noAccountsOrConnections) {
     return (
-      <div className="max-w-5xl">
+      <PageFrame width="wide">
         {header}
         <div className="px-4 pt-4">
           <DashboardEmptyOnboarding />
         </div>
-      </div>
+      </PageFrame>
     )
   }
 
@@ -191,7 +187,7 @@ function HomeContent() {
       : `Início atualizado. Entrou ${formatMoney(summary.income, 'BRL')}, saiu ${formatMoney(summary.expenses, 'BRL')}, resultado ${formatMoney(summary.periodResult, 'BRL')}.`
 
   return (
-    <div className="max-w-5xl">
+    <PageFrame width="wide">
       {header}
       <DashboardLiveRegion message={announcement} />
 
@@ -279,6 +275,6 @@ function HomeContent() {
           </div>
         </div>
       )}
-    </div>
+    </PageFrame>
   )
 }

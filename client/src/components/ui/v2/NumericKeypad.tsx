@@ -43,7 +43,7 @@ export function NumericKeypad({ value, onChange, maxDigits = 9, className }: Num
           type="button"
           aria-label={key === 'backspace' ? 'Apagar' : key}
           onClick={() => (key === 'backspace' ? onChange(value.slice(0, -1)) : push(key))}
-          className="numeric flex h-[54px] items-center justify-center rounded-[12px] bg-canvas text-[1.375rem] font-medium text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus active:bg-track"
+          className="numeric flex h-[var(--h-key)] items-center justify-center rounded-tile bg-canvas text-key font-medium text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus active:bg-track"
         >
           {key === 'backspace' ? <Delete aria-hidden="true" className="size-6" /> : key}
         </button>

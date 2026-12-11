@@ -8,6 +8,7 @@ import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BackLink } from '@/components/ui/v2'
 import { RuleFormDialog } from '@/features/categorization/components/RuleFormDialog'
@@ -84,7 +85,7 @@ export function CategorizationRulesPage({
   )
 
   return (
-    <div className="space-y-6">
+    <PageFrame width="narrow" className="space-y-6">
       {embedded ? actions : <PageHeader title="Regras de categorização" actions={actions} />}
 
       {error ? <Alert variant="danger">{error}</Alert> : null}
@@ -186,6 +187,6 @@ export function CategorizationRulesPage({
       {previewId ? (
         <RulePreviewDialog ruleId={previewId} onClose={() => setPreviewId(null)} />
       ) : null}
-    </div>
+    </PageFrame>
   )
 }

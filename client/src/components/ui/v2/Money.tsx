@@ -66,7 +66,7 @@ export function Money({
           <span>{bare ? '••••' : 'R$ ••••'}</span>
         ) : parts.fallback ? (
           // Texto de fallback ("Não informado") no tamanho do herói estouraria 360 px.
-          <span className={cn(hero && 'text-[0.5em] font-medium text-ink-muted')}>
+          <span className={cn(hero && 'text-money-hero-unit font-medium text-ink-muted')}>
             {parts.text}
           </span>
         ) : (
@@ -76,7 +76,7 @@ export function Money({
               <span
                 className={cn(
                   'font-medium text-ink-faint',
-                  hero ? 'mr-1 text-[0.46em]' : 'mr-[0.3em] text-[0.8em]',
+                  hero ? 'mr-1 text-money-hero-sign' : 'mr-[0.3em] text-money-sign',
                 )}
               >
                 {parts.symbol}
@@ -84,7 +84,7 @@ export function Money({
             )}
             <span>{parts.integer}</span>
             {hideCents || !parts.cents ? null : (
-              <span className={cn(hero && 'font-medium text-ink-faint text-[0.5em]')}>
+              <span className={cn(hero && 'font-medium text-ink-faint text-money-hero-unit')}>
                 {parts.cents}
               </span>
             )}

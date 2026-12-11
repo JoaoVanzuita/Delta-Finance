@@ -22,6 +22,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { HeroFigure, MeterBar, MonthHeader } from '@/components/ui/v2'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 
 import { BudgetLimitEditor } from '../components/BudgetLimitEditor'
 import { BudgetRow } from '../components/BudgetRow'
@@ -150,8 +151,8 @@ function PlanningContent() {
       : 'Não foi possível carregar os gastos. Tente novamente.'
 
   return (
-    <div className="space-y-2">
-      <MonthHeader month={month} onChange={setMonth} as="h1" />
+    <PageFrame width="narrow" className="space-y-2">
+      <MonthHeader month={month} onChange={setMonth} />
 
       {monthQuery.isLoading ? (
         <div role="status" aria-live="polite" aria-busy="true" className="space-y-3">
@@ -324,6 +325,6 @@ function PlanningContent() {
       <span className="sr-only" aria-live="polite">
         {monthQuery.isSuccess ? `Planejamento de ${formatCivilMonth(month)} carregado.` : ''}
       </span>
-    </div>
+    </PageFrame>
   )
 }

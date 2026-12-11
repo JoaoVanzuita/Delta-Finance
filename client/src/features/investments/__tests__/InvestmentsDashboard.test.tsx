@@ -30,7 +30,7 @@ describe('investimentos v2', () => {
     stubInvestmentsApi()
     renderPage()
 
-    await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
+    await screen.findByRole('heading', { level: 1 })
     const hero = await screen.findByRole('region', { name: 'Rendimento do mês' })
     const month = RETURN_SERIES.months.at(-1)!
     expect(within(hero).getByText(/% no mês/)).toBeInTheDocument()

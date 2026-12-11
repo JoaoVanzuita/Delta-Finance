@@ -3,6 +3,7 @@ import { Landmark, Palette, ShieldCheck, Tag, Tags, UserRound } from 'lucide-rea
 
 import { Alert } from '@/components/ui/alert'
 import { PageHeader } from '@/components/ui/page-header'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { ListRow, ListSection } from '@/components/ui/v2'
 import { connectionsApi } from '@/lib/api/finance'
 import { queryKeys } from '@/lib/query-keys'
@@ -98,7 +99,7 @@ export function SettingsPage() {
   }, true)
 
   return (
-    <div ref={pullRef} className="w-full max-w-3xl space-y-4">
+    <PageFrame width="narrow" ref={pullRef} className="space-y-4">
       <PageHeader title="Configurações" />
 
       {pull.isPending ? (
@@ -132,6 +133,6 @@ export function SettingsPage() {
           />
         ))}
       </ListSection>
-    </div>
+    </PageFrame>
   )
 }

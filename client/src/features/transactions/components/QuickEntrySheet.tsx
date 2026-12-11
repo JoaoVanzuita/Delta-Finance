@@ -193,7 +193,7 @@ export function QuickEntrySheet({ userId, onClose, onCreated }: QuickEntrySheetP
             value={digits ? digitsToDecimal(digits) : '0'}
             size="hero"
             tone={draft.type === 'CREDIT' ? 'income' : 'ink'}
-            className="text-[2.5rem]"
+            className="text-figure"
           />
         </div>
         <NumericKeypad value={digits} onChange={changeDigits} className="px-0" />
@@ -269,7 +269,7 @@ export function QuickEntrySheet({ userId, onClose, onCreated }: QuickEntrySheetP
                     aria-pressed={selected}
                     onClick={() => patch({ categoryId: selected ? '' : category.id })}
                     className={[
-                      'flex min-h-16 flex-col items-center justify-center gap-1 rounded-[12px] px-1 py-2 text-center text-[0.75rem] leading-tight',
+                      'flex min-h-16 flex-col items-center justify-center gap-1 rounded-tile px-1 py-2 text-center text-tiny leading-tight',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
                       selected
                         ? 'bg-primary-soft font-semibold text-ink'

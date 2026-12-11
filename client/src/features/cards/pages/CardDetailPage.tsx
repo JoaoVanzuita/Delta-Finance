@@ -18,6 +18,7 @@ import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
 import { Sheet } from '@/components/ui/v2/Sheet'
 import { PageHeader } from '@/components/ui/page-header'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ListRow, ListSection, MonthHeader, Money } from '@/components/ui/v2'
 import { DisplayNameEditor } from '@/components/DisplayNameEditor'
@@ -298,32 +299,16 @@ export function CardDetailPage() {
       syncAccount.connectionStatus ?? '',
     )
 
+  const notes = [
+    account.status === 'ACTIVE' ? null : (CARD_STATUS_LABELS[account.status ?? card.status] ?? '—'),
+    currency !== 'BRL' ? currency : null,
+  ].filter(Boolean)
+
   return (
-    <div className="space-y-6">
+    <PageFrame width="narrow" className="space-y-6">
       <PageHeader
         back={returnTo ? { to: returnTo, label: 'Composição' } : { to: '/cards', label: 'Cartões' }}
         title={account.alias ?? card.alias ?? 'Cartão'}
-        description={[
-          account.institutionName ?? card.institutionName ?? 'Instituição não informada',
-          profile?.brand,
-          profile?.level,
-          profile?.last4 ? `•••• ${profile.last4}` : null,
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-        meta={
-          <>
-            <Badge variant={account.status === 'ACTIVE' ? 'income' : 'warning'}>
-              {CARD_STATUS_LABELS[account.status ?? card.status] ?? '—'}
-            </Badge>
-            {currency !== 'BRL' ? <Badge variant="warning">{currency}</Badge> : null}
-            {account.nameCustomized && account.providerName ? (
-              <span className="text-caption text-ink-muted">
-                Nome original: {account.providerName}
-              </span>
-            ) : null}
-          </>
-        }
         actions={
           <>
             <Link
@@ -345,6 +330,9 @@ export function CardDetailPage() {
           </>
         }
       />
+      {notes.length > 0 ? (
+        <p className="-mt-4 text-secondary text-ink-muted">{notes.join(' · ')}</p>
+      ) : null}
 
       <section aria-label="Resumo do cartão" className="space-y-1">
         <p className="text-secondary text-ink-muted">Fatura do mês</p>
@@ -353,7 +341,7 @@ export function CardDetailPage() {
             value={card.invoiceSummary.amount}
             currency={currency}
             size="hero"
-            className="text-[2.5rem]"
+            className="text-figure"
             tone={card.overdueAmount ? 'danger' : 'ink'}
           />
         ) : (
@@ -810,7 +798,7 @@ export function CardDetailPage() {
           <CardCycleSettings accountId={accountId} profile={profile} currency={currency} />
         </div>
       </Sheet>
-    </div>
+    </PageFrame>
   )
 }
 

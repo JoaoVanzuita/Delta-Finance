@@ -1,5 +1,6 @@
 import { useTheme } from '@/app/theme-context'
 import { PageHeader } from '@/components/ui/page-header'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { ListRow, ListSection, SegmentedControl, type SegmentOption } from '@/components/ui/v2'
 import type { ThemePreference } from '@/lib/theme/preferences'
 
@@ -17,7 +18,7 @@ export function PreferencesPage() {
   const { theme, setTheme } = useTheme()
 
   return (
-    <div className="w-full max-w-3xl space-y-6">
+    <PageFrame width="narrow" className="space-y-6">
       <PageHeader title="Aparência" />
 
       <ListSection title="Tema">
@@ -34,6 +35,6 @@ export function PreferencesPage() {
           }
         />
       </ListSection>
-    </div>
+    </PageFrame>
   )
 }

@@ -206,7 +206,7 @@ export function InvoiceItemsList({
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 px-2">
-        <h2 className="text-[1.0625rem] font-semibold text-ink">Itens da fatura</h2>
+        <h2 className="text-section-title font-semibold text-ink">Itens da fatura</h2>
         {!paid && !officialOnly && !managedByProvider ? (
           <button
             type="button"

@@ -19,6 +19,8 @@ import { Dialog } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { HeroFigure, ListRow, ListSection, Money, Sheet, Sparkbars } from '@/components/ui/v2'
 import type { SparkbarItem } from '@/components/ui/v2'
+import { PageHeader } from '@/components/ui/page-header'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { ValueVisibilityProvider } from '@/features/dashboard/visibility'
 import { ApiError } from '@/lib/api/problem'
 import { currentCivilMonth, formatCivilMonth, formatDate, formatMonthShort } from '@/lib/format'
@@ -149,22 +151,24 @@ function WealthContent() {
 
   if (overviewQuery.isLoading) {
     return (
-      <div className="max-w-5xl space-y-4" role="status" aria-live="polite">
-        <h1 className="sr-only">Patrimônio</h1>
-        <span className="sr-only">Carregando patrimônio…</span>
-        <Skeleton className="h-40 rounded-panel" />
-        <Skeleton className="h-64 rounded-card" />
-      </div>
+      <PageFrame width="wide" className="space-y-4">
+        <PageHeader title="Patrimônio" />
+        <div role="status" aria-live="polite" className="space-y-4">
+          <span className="sr-only">Carregando patrimônio…</span>
+          <Skeleton className="h-40 rounded-panel" />
+          <Skeleton className="h-64 rounded-card" />
+        </div>
+      </PageFrame>
     )
   }
   if (overviewQuery.isError || !overview) {
     return (
-      <>
-        <h1 className="sr-only">Patrimônio</h1>
+      <PageFrame width="wide" className="space-y-4">
+        <PageHeader title="Patrimônio" />
         <Alert variant="danger" title="Não foi possível carregar o patrimônio">
           {messageFrom(overviewQuery.error, 'Tente novamente em instantes.')}
         </Alert>
-      </>
+      </PageFrame>
     )
   }
 
@@ -173,8 +177,8 @@ function WealthContent() {
   )
 
   return (
-    <div className="max-w-5xl pb-6">
-      <h1 className="sr-only">Patrimônio</h1>
+    <PageFrame width="wide" className="pb-6">
+      <PageHeader title="Patrimônio" />
       <HeroFigure
         caption="Patrimônio líquido"
         value={overview.hasData ? overview.netWorth : null}
@@ -354,7 +358,7 @@ function WealthContent() {
         {deleteError ? <Alert variant="danger">{deleteError}</Alert> : null}
         <p className="text-body-sm text-ink-muted">O item deixa de compor o patrimônio.</p>
       </Dialog>
-    </div>
+    </PageFrame>
   )
 }
 

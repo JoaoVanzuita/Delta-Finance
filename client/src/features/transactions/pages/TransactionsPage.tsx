@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { MonthHeader } from '@/components/ui/v2'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { ValueVisibilityProvider } from '@/features/dashboard/visibility'
 import { BatchPreviewDialog } from '@/features/transactions/components/BatchPreviewDialog'
 import { BatchToolbar } from '@/features/transactions/components/BatchToolbar'
@@ -435,7 +436,10 @@ export function TransactionsPage() {
   )
 
   return (
-    <div className={selecting ? '-mt-5 pb-48 md:pb-28 lg:mt-0' : '-mt-5 pb-6 lg:mt-0'}>
+    <PageFrame
+      width="narrow"
+      className={selecting ? '-mt-5 pb-48 md:pb-28 lg:mt-0' : '-mt-5 pb-6 lg:mt-0'}
+    >
       {reference.mode === 'month' ? (
         <MonthHeader
           month={reference.month}
@@ -534,7 +538,7 @@ export function TransactionsPage() {
 
         {!filterError && transactionsQuery.isSuccess && loaded.length === 0 ? (
           <div className="mt-6 text-center">
-            <h2 className="text-[1.0625rem] font-semibold text-ink">
+            <h2 className="text-section-title font-semibold text-ink">
               {cardUndetailedActive
                 ? 'Fatura sem compras individuais'
                 : searchActive
@@ -648,7 +652,7 @@ export function TransactionsPage() {
       {batchRequest ? (
         <BatchPreviewDialog open request={batchRequest} onClose={() => setBatchRequest(null)} />
       ) : null}
-    </div>
+    </PageFrame>
   )
 }
 

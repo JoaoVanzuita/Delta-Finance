@@ -42,7 +42,7 @@ export function DesignSystemPage() {
   return (
     <ValueVisibilityProvider namespace="design-system">
       <main className="min-h-dvh bg-canvas text-ink">
-        <div className="mx-auto max-w-[1100px] px-4 py-8">
+        <div className="mx-auto max-w-6xl px-4 py-8">
           <h1 className="text-title font-semibold">Design system v2</h1>
           <p className="mt-1 text-secondary text-ink-muted">
             Galeria de desenvolvimento. Cada tema usa os mesmos componentes e tokens.

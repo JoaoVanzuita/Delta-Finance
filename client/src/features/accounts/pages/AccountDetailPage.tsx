@@ -6,11 +6,11 @@ import { ArrowLeftRight, IdCard, Settings2, Wallet } from 'lucide-react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
 import { HeroFigure, ListRow, ListSection, Money } from '@/components/ui/v2'
 import { PageHeader } from '@/components/ui/page-header'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/tabs'
@@ -197,31 +197,24 @@ export function AccountDetailPage() {
 
   const transactions = transactionsQuery.data?.items ?? []
 
+  const notes = [
+    account.status === 'ACTIVE'
+      ? null
+      : (ACCOUNT_STATUS_LABELS[account.status ?? ''] ?? 'Não informado'),
+    account.currency !== 'BRL' ? `Moeda ${account.currency}` : null,
+  ].filter(Boolean)
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        back={{ to: '/wealth#contas', label: 'Contas' }}
-        title={account.alias ?? 'Sem apelido'}
-        description={[
-          account.institutionName ?? 'Instituição não informada',
-          account.origin === 'IMPORTED' ? 'Importada' : 'Manual',
-        ].join(' · ')}
-        meta={
-          <>
-            <Badge variant={account.status === 'ACTIVE' ? 'income' : 'warning'}>
-              {ACCOUNT_STATUS_LABELS[account.status ?? ''] ?? 'Não informado'}
-            </Badge>
-            {account.currency !== 'BRL' ? (
-              <Badge variant="warning">Moeda {account.currency}</Badge>
-            ) : null}
-            {account.nameCustomized && account.providerName ? (
-              <span className="text-caption text-ink-muted">
-                Nome original: {account.providerName}
-              </span>
-            ) : null}
-          </>
-        }
-      />
+    <PageFrame width="narrow" className="space-y-6">
+      <div className="space-y-1">
+        <PageHeader
+          back={{ to: '/wealth#contas', label: 'Contas' }}
+          title={account.alias ?? 'Sem apelido'}
+        />
+        {notes.length > 0 ? (
+          <p className="text-secondary text-ink-muted">{notes.join(' · ')}</p>
+        ) : null}
+      </div>
 
       <Tabs value={tab} onValueChange={selectTab}>
         <TabList label="Seções da conta">
@@ -658,6 +651,6 @@ export function AccountDetailPage() {
           </div>
         </TabPanel>
       </Tabs>
-    </div>
+    </PageFrame>
   )
 }

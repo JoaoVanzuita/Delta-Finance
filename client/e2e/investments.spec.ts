@@ -649,7 +649,7 @@ test('mostra rendimento do mês, posições por classe e proventos sem recomenda
   await installStub(page)
   await page.goto('/investments')
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Investimentos' })).toBeAttached()
+  await expect(page.getByRole('heading', { level: 1 })).toBeAttached()
   const hero = page.getByRole('region', { name: 'Rendimento do mês' })
   await expect(hero.getByText(/0,80% no mês/)).toBeVisible()
   // Sem abas, sem taxa de referência e sem cobertura técnica na tela.

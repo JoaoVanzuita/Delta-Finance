@@ -88,16 +88,13 @@ export function Sparkbars({
             />
             <span
               aria-hidden="true"
-              className={cn(
-                'text-[0.75rem]',
-                selected ? 'font-semibold text-ink' : 'text-ink-muted',
-              )}
+              className={cn('text-tiny', selected ? 'font-semibold text-ink' : 'text-ink-muted')}
             >
               {item.shortLabel}
             </span>
           </>
         )
-        const common = 'flex h-[92px] flex-col items-center justify-end gap-1.5'
+        const common = 'flex h-[var(--h-spark)] flex-col items-center justify-end gap-1.5'
         return onSelect ? (
           <button
             key={item.key}

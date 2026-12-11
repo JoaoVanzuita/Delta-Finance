@@ -82,7 +82,7 @@ export function MonthHeader({
         >
           <ChevronLeft aria-hidden="true" className="size-5" />
         </button>
-        <Title className="m-0 min-w-[6.5rem] text-center text-title font-semibold">
+        <Title className="m-0 min-w-[var(--min-w-month)] text-center text-title font-semibold">
           <button
             type="button"
             aria-haspopup="dialog"

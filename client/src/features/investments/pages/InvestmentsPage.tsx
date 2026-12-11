@@ -13,6 +13,7 @@ import { Alert } from '@/components/ui/alert'
 import { Sheet } from '@/components/ui/v2/Sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { HeroFigure, ListRow, ListSection, MonthHeader, Money } from '@/components/ui/v2'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { ValueVisibilityProvider } from '@/features/dashboard/visibility'
 import { ApiError } from '@/lib/api/problem'
 import { invalidateAccountViews, invalidateInvestmentViews } from '@/lib/invalidation'
@@ -97,9 +98,8 @@ function InvestmentsContent() {
   const negative = gain !== null && Number(gain) < 0
 
   return (
-    <div className="max-w-3xl pb-6">
-      <h1 className="sr-only">Investimentos</h1>
-      <MonthHeader month={month} onChange={setMonth} as="h2" />
+    <PageFrame width="narrow" className="pb-6">
+      <MonthHeader month={month} onChange={setMonth} />
 
       {overviewQuery.isError ? (
         <Alert variant="danger" title="Não foi possível carregar os investimentos">
@@ -233,6 +233,6 @@ function InvestmentsContent() {
           </p>
         )}
       </Sheet>
-    </div>
+    </PageFrame>
   )
 }

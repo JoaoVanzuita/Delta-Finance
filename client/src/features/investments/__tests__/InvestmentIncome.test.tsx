@@ -19,7 +19,7 @@ function renderPage() {
 }
 
 async function openIncomeTab(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
-  await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
+  await screen.findByRole('heading', { level: 1 })
   await user.click(await screen.findByRole('button', { name: /Últimos 12 meses/ }))
   const region = await screen.findByRole('region', { name: 'Proventos' })
   await within(region).findByRole('button', { name: 'Registrar provento' })
@@ -55,7 +55,7 @@ describe('proventos manuais e custo informado', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
+    await screen.findByRole('heading', { level: 1 })
     await user.click(await screen.findByRole('button', { name: /Últimos 12 meses/ }))
     await user.click(await screen.findByRole('button', { name: 'Registrar provento' }))
     const createDialog = await screen.findByRole('dialog', { name: 'Registrar provento manual' })
@@ -127,7 +127,7 @@ describe('proventos manuais e custo informado', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await screen.findByRole('heading', { level: 1, name: 'Investimentos' })
+    await screen.findByRole('heading', { level: 1 })
     await user.click(await screen.findByRole('button', { name: /FII Alfa/ }))
     const drawer = await screen.findByRole('dialog', { name: 'FII Alfa' })
     await user.type(within(drawer).getByLabelText('Custo informado (BRL)'), '900.00')

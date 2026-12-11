@@ -40,7 +40,7 @@ export function InvestmentIncomeChart({
               className="flex h-full min-w-10 flex-1 flex-col items-center justify-end gap-1"
               aria-hidden="true"
             >
-              <span className="numeric text-[10px] text-ink-muted">
+              <span className="numeric text-nano text-ink-muted">
                 {formatMoney(month.amount, 'BRL')}
               </span>
               <span

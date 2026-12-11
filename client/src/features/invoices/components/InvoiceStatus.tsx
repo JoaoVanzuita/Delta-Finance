@@ -53,7 +53,7 @@ export function InvoiceStatus({ invoice, creditBalance, currency = 'BRL' }: Invo
           value={invoice.total}
           currency={currency}
           size="hero"
-          className="text-[2.5rem]"
+          className="text-figure"
           tone={invoice.status === 'OVERDUE' ? 'danger' : 'ink'}
         />
       </div>

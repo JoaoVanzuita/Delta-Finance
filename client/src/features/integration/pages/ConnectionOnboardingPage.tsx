@@ -1,4 +1,5 @@
 import { PageHeader } from '@/components/ui/page-header'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 
 import { ConnectionOnboardingWizard } from '../components/ConnectionOnboardingWizard'
 
@@ -10,12 +11,9 @@ import { ConnectionOnboardingWizard } from '../components/ConnectionOnboardingWi
  */
 export function ConnectionOnboardingPage() {
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Conectar instituição"
-        description="Autorize a instituição no Meu Pluggy e informe o código da conexão. A importação inicial continua em segundo plano."
-      />
+    <PageFrame width="narrow" className="space-y-6">
+      <PageHeader title="Conectar instituição" />
       <ConnectionOnboardingWizard />
-    </div>
+    </PageFrame>
   )
 }

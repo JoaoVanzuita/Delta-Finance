@@ -44,7 +44,7 @@ export function Switch({
         disabled={disabled}
         onClick={() => onCheckedChange(!checked)}
         className={cn(
-          'relative h-[26px] w-11 shrink-0 rounded-pill transition-colors duration-[var(--motion-base)]',
+          'relative h-[var(--h-switch)] w-11 shrink-0 rounded-pill transition-colors duration-[var(--motion-base)]',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
           'disabled:cursor-not-allowed disabled:opacity-50',
           checked ? 'bg-ink' : 'bg-line-strong',

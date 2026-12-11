@@ -49,7 +49,7 @@ export function OnboardingStepIndicator({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'flex size-5 items-center justify-center rounded-pill text-[0.6875rem]',
+                    'flex size-5 items-center justify-center rounded-pill text-micro',
                     active ? 'bg-primary text-on-primary' : 'bg-surface-muted text-ink-muted',
                   )}
                 >

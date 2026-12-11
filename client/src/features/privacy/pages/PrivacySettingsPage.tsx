@@ -13,6 +13,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { PageHeader, SectionHeader } from '@/components/ui/page-header'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { ApiError } from '@/lib/api/problem'
 import { markSessionCleared } from '@/lib/api/client'
 import { invalidateIntegrationViews, purgeRecurringViews } from '@/lib/invalidation'
@@ -138,7 +139,7 @@ export function PrivacySettingsPage({
   }
 
   return (
-    <div className="space-y-6">
+    <PageFrame width="narrow" className="space-y-6">
       {embedded ? null : <PageHeader title="Privacidade e dados" />}
 
       <Card className="p-5 sm:p-6">
@@ -397,7 +398,7 @@ export function PrivacySettingsPage({
           </div>
         </form>
       </Dialog>
-    </div>
+    </PageFrame>
   )
 }
 

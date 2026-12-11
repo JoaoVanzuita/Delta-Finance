@@ -71,7 +71,7 @@ export function ListSection({
           className={cn(
             group
               ? 'text-secondary font-semibold text-ink'
-              : 'text-[1.0625rem] font-semibold text-ink',
+              : 'text-section-title font-semibold text-ink',
           )}
         >
           {title}
@@ -88,7 +88,7 @@ export function ListSection({
           action.href ? (
             <Link
               to={action.href}
-              className="-mr-2 inline-flex min-h-11 min-w-11 items-center justify-end px-2 text-primary text-[0.875rem] hover:underline"
+              className="-mr-2 inline-flex min-h-11 min-w-11 items-center justify-end px-2 text-primary text-compact hover:underline"
             >
               {action.label}
             </Link>
@@ -96,7 +96,7 @@ export function ListSection({
             <button
               type="button"
               onClick={action.onClick}
-              className="-mr-2 inline-flex min-h-11 min-w-11 items-center justify-end px-2 text-primary text-[0.875rem] hover:underline"
+              className="-mr-2 inline-flex min-h-11 min-w-11 items-center justify-end px-2 text-primary text-compact hover:underline"
             >
               {action.label}
             </button>

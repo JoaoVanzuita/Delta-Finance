@@ -60,7 +60,7 @@ export function Dialog({
       initialFocusRef={initialFocusRef}
       portalClassName="flex items-end justify-center sm:items-center sm:p-4"
       panelClassName={[
-        'max-h-[92dvh] w-full overflow-hidden border border-line',
+        'max-h-[var(--sheet-max-h-sm)] w-full overflow-hidden border border-line',
         'rounded-t-panel sm:rounded-panel',
         sizes[size],
         className,

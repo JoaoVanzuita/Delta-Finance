@@ -53,7 +53,7 @@ function BottomNavigation({
           aria-label={count > 0 ? `${item.label}, ação necessária: ${count}` : undefined}
           className={cn(
             'flex min-h-14 flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-center',
-            'text-[0.625rem] font-semibold leading-tight whitespace-nowrap',
+            'text-nano font-semibold leading-tight whitespace-nowrap',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus',
             active ? 'text-primary' : 'text-ink-muted hover:text-ink',
           )}
@@ -61,7 +61,7 @@ function BottomNavigation({
           <span className="relative">
             <item.icon aria-hidden="true" className="size-5" />
             {count > 0 ? (
-              <span className="absolute -top-1.5 -right-2 min-w-4 rounded-pill bg-primary px-1 text-[0.625rem] font-bold text-on-primary">
+              <span className="absolute -top-1.5 -right-2 min-w-4 rounded-pill bg-primary px-1 text-nano font-bold text-on-primary">
                 {count}
               </span>
             ) : null}

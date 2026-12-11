@@ -5,10 +5,10 @@ import { ChevronDown } from 'lucide-react'
 import { useLocation, useSearchParams } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { PageHeader, SectionHeader } from '@/components/ui/page-header'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { queryKeys } from '@/lib/query-keys'
 
 import { connectionsApi, integrationsApi, investmentsApi, syncApi } from '@/lib/api/finance'
@@ -90,30 +90,21 @@ export function IntegrationSetupPage({
     (searchParams.get('connected') === '1' ? connections[0] : undefined)
 
   return (
-    <div className="space-y-6">
+    <PageFrame width="narrow" className="space-y-6">
       {embedded ? (
         <div className="flex flex-wrap justify-end gap-2">
           <ConnectInstitutionLink from="settings" />
         </div>
       ) : (
-        <PageHeader
-          title="Instituições conectadas"
-          description="Autorize instituições no Meu Pluggy e acompanhe o que foi importado, os dados compartilhados e a atualização."
-          meta={
-            <Badge
-              variant={
-                overall.tone === 'attention'
-                  ? 'warning'
-                  : overall.tone === 'positive'
-                    ? 'income'
-                    : 'neutral'
-              }
-            >
-              {overall.label}
-            </Badge>
-          }
-          actions={<ConnectInstitutionLink from="settings" />}
-        />
+        <div className="space-y-1">
+          <PageHeader
+            title="Instituições conectadas"
+            actions={<ConnectInstitutionLink from="settings" />}
+          />
+          {overall.tone === 'attention' ? (
+            <p className="text-secondary text-ink-muted">{overall.label}</p>
+          ) : null}
+        </div>
       )}
 
       {showConnected ? (
@@ -265,7 +256,7 @@ export function IntegrationSetupPage({
           </div>
         </details>
       </Card>
-    </div>
+    </PageFrame>
   )
 }
 

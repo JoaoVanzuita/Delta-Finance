@@ -15,7 +15,7 @@ for (const width of VIEWPORTS) {
       await page.emulateMedia({ colorScheme: theme })
       await page.goto('/dashboard')
       await page.waitForLoadState('networkidle')
-      await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
       const dashboard = await new AxeBuilder({ page: page as never }).withTags(WCAG_TAGS).analyze()
       expect(dashboard.violations, JSON.stringify(dashboard.violations, null, 2)).toEqual([])

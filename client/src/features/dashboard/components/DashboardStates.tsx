@@ -10,7 +10,7 @@ export function DashboardLoading() {
       <span className="sr-only">Carregando dashboard…</span>
       <section
         data-testid="dashboard-skeleton-hero"
-        className="rounded-panel border border-line bg-surface p-5 min-h-[491px] sm:p-7 lg:min-h-[292px]"
+        className="rounded-panel border border-line bg-surface p-5 min-h-[var(--skeleton-h-hero)] sm:p-7 lg:min-h-[var(--skeleton-h-hero-lg)]"
       >
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <div>
@@ -32,7 +32,7 @@ export function DashboardLoading() {
       </section>
       <div
         data-testid="dashboard-skeleton-attention"
-        className="space-y-3 min-h-[507px] lg:min-h-[297px]"
+        className="space-y-3 min-h-[var(--skeleton-h-plan)] lg:min-h-[var(--skeleton-h-plan-lg)]"
       >
         <Skeleton className="h-6 w-40" />
         <div className="grid gap-2 lg:grid-cols-2">
@@ -42,13 +42,16 @@ export function DashboardLoading() {
       </div>
       <section
         data-testid="dashboard-skeleton-chart"
-        className="space-y-3 min-h-[512px] lg:min-h-[560px]"
+        className="space-y-3 min-h-[var(--skeleton-h-lists)] lg:min-h-[var(--skeleton-h-lists-lg)]"
       >
         <Skeleton className="h-6 w-44" />
         <Skeleton className="h-10 w-64 max-w-full" />
         <Skeleton className="h-72 rounded-panel" />
       </section>
-      <section data-testid="dashboard-skeleton-movements" className="space-y-3 min-h-[317px]">
+      <section
+        data-testid="dashboard-skeleton-movements"
+        className="space-y-3 min-h-[var(--skeleton-h-movements)]"
+      >
         <Skeleton className="h-6 w-48" />
         <div className="space-y-1">
           {Array.from({ length: 4 }).map((_, index) => (

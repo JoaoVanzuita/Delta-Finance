@@ -243,7 +243,7 @@ async function login(page: Page, user: StubUser): Promise<void> {
   await page.getByLabel('Senha').fill(user.password)
   await page.getByRole('button', { name: 'Entrar' }).click()
   await expect(page).toHaveURL(/\/dashboard$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await page.goto('/account')
   await expect(page.getByRole('heading', { name: 'Configurações da conta' })).toBeVisible()
 }

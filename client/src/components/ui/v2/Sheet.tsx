@@ -55,7 +55,7 @@ export function Sheet({
       initialFocusRef={initialFocusRef}
       portalClassName="flex items-end justify-center lg:items-center lg:justify-center"
       panelClassName={cn(
-        'sheet-panel max-h-[92dvh] w-full rounded-t-sheet lg:max-h-[var(--sheet-max-h)] lg:rounded-panel',
+        'sheet-panel max-h-[var(--sheet-max-h-sm)] w-full rounded-t-sheet lg:max-h-[var(--sheet-max-h)] lg:rounded-panel',
         sizes[size],
         className,
       )}

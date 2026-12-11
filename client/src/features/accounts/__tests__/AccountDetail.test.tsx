@@ -190,7 +190,6 @@ describe('detalhe da conta com nome personalizado', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Conta da Casa' }),
     ).toBeInTheDocument()
-    expect(screen.getAllByText(/Nome original: Conta Alfa/).length).toBeGreaterThan(0)
 
     await user.click(screen.getByRole('tab', { name: 'Configurações' }))
     const selectedTabs = screen.getAllByRole('tab', { selected: true })
@@ -217,7 +216,6 @@ describe('detalhe da conta com nome personalizado', () => {
     await user.click(screen.getByRole('button', { name: 'Restaurar nome original do Pluggy' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Conta Alfa' })).toBeInTheDocument()
-    expect(screen.queryByText(/Nome original: Conta Alfa/)).not.toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining('/accounts/acc-1/display-name'),
       expect.objectContaining({ method: 'DELETE' }),

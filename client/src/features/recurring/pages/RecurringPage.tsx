@@ -21,6 +21,7 @@ import { Field } from '@/components/ui/field'
 import { MonthHeader, SegmentedControl } from '@/components/ui/v2'
 import { useMonthParam } from '@/lib/month/useMonthParam'
 import { PageHeader } from '@/components/ui/page-header'
+import { PageFrame } from '@/components/ui/v2/PageFrame'
 import { Select } from '@/components/ui/select'
 
 import { AgendaFeedback } from '../components/AgendaFeedback'
@@ -133,12 +134,8 @@ function Agenda() {
   }
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Contas fixas"
-        description="Compromissos previstos, identificação e regras de recorrência."
-        actions={firstRule ? undefined : createButton}
-      />
+    <PageFrame width="narrow" className="space-y-5">
+      <PageHeader title="Contas fixas" actions={firstRule ? undefined : createButton} />
       {purged ? <Alert variant="warning">{SOURCE_PURGED}</Alert> : null}
 
       {error ? (
@@ -298,6 +295,6 @@ function Agenda() {
       {overlay?.kind === 'history' ? (
         <RuleHistory rule={overlay.rule} onClose={() => setOverlay(null)} />
       ) : null}
-    </div>
+    </PageFrame>
   )
 }
