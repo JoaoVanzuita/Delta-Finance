@@ -9,7 +9,6 @@ import {
 import { Link } from 'react-router'
 
 import { buttonVariants } from '@/components/ui/button-variants'
-import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
 
 const MODULES = [
@@ -72,7 +71,7 @@ export function HomePage() {
         <ul className="grid gap-3 sm:grid-cols-2">
           {MODULES.map((module) => (
             <li key={module.title}>
-              <Card className="flex h-full gap-3 p-4">
+              <div className="flex h-full gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
                 <span
                   aria-hidden="true"
                   className="flex size-10 shrink-0 items-center justify-center rounded-control bg-primary-soft text-primary"
@@ -83,13 +82,13 @@ export function HomePage() {
                   <h3 className="text-copy font-semibold text-ink">{module.title}</h3>
                   <p className="text-secondary text-ink-muted">{module.description}</p>
                 </div>
-              </Card>
+              </div>
             </li>
           ))}
         </ul>
       </section>
 
-      <Card variant="muted" className="flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface-muted p-4">
         <div className="flex items-center gap-3">
           <ShieldCheck aria-hidden="true" className="size-5 shrink-0 text-income" />
           <p className="text-copy text-ink">
@@ -100,7 +99,7 @@ export function HomePage() {
           Abrir Início
           <LayoutDashboard aria-hidden="true" className="size-4" />
         </Link>
-      </Card>
+      </div>
     </div>
   )
 }
