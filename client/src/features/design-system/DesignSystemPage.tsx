@@ -22,6 +22,7 @@ import {
   MeterBar,
   Money,
   MonthHeader,
+  CompositionBar,
   NumericKeypad,
   SegmentedControl,
   Sheet,
@@ -206,6 +207,18 @@ function ThemePanel({
           describe={(item, value) =>
             `${item.name}: ${Number(item.value) < 0 ? 'faltou' : 'sobrou'} ${value}`
           }
+        />
+
+        <CompositionBar
+          label="Gastos do mês"
+          max={4}
+          parts={[
+            { key: 'a', label: 'Moradia', value: '2400', color: 'var(--df-category-1)' },
+            { key: 'b', label: 'Alimentação', value: '1200', color: 'var(--df-category-2)' },
+            { key: 'c', label: 'Transporte', value: '600', color: 'var(--df-category-3)' },
+            { key: 'd', label: 'Lazer', value: '300', color: 'var(--df-category-4)' },
+            { key: 'e', label: 'Saúde', value: '200', color: 'var(--df-category-5)' },
+          ]}
         />
 
         <AttentionList label="Precisa de você">
