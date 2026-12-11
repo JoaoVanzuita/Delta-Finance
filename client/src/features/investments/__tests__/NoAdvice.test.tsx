@@ -49,36 +49,34 @@ describe('investimentos sem aconselhamento', () => {
     expect(screen.queryByText(forbidden)).not.toBeInTheDocument()
   })
 
-  it('oferece em Proventos só abrir, editar e excluir', async () => {
+  it('oferece em Proventos só abrir e editar', async () => {
     vi.unstubAllGlobals()
     stubInvestmentsApi({ income: FILLED_INCOME })
     const user = userEvent.setup()
     renderPage()
     await screen.findByRole('heading', { level: 1 })
-    await user.click(await screen.findByRole('button', { name: /Últimos 12 meses/ }))
-    const panel = await screen.findByRole('dialog', { name: 'Proventos' })
-    const table = await within(panel).findByRole('table', {
-      name: 'Proventos de investimento por lançamento',
-    })
+    const panel = await screen.findByRole('region', { name: 'Proventos · 12 meses' })
 
-    for (const row of within(table).getAllByRole('row').slice(1)) {
+    const rows = screen
+      .getAllByRole('listitem')
+      .filter(
+        (row) => /\d{2}\/\d{2}\/\d{4} · /.test(row.textContent ?? '') && !row.querySelector('li'),
+      )
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
       const actions = [
         ...within(row).queryAllByRole('button'),
         ...within(row).queryAllByRole('link'),
-      ].map((control) => control.textContent)
-      const source = row.textContent?.includes('Conta de investimento')
-        ? ['Abrir lançamento']
-        : within(row).queryByText('Manual')
-          ? ['Editar', 'Excluir']
-          : []
-      expect(actions).toEqual(source)
+      ].length
+      const expected = /Conta de investimento|Manual/.test(row.textContent ?? '') ? 1 : 0
+      expect(actions).toBe(expected)
     }
     const forbidden = /comprar|vender|recomend|sugest|aloca|resgat/i
     expect(panel).not.toHaveTextContent(forbidden)
     await expectNoA11yViolations()
 
-    await user.click(within(panel).getByRole('button', { name: 'Registrar provento' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Registrar provento manual' })
+    await user.click(within(panel).getByRole('button', { name: 'Registrar' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Registrar provento' })
     expect(dialog).not.toHaveTextContent(forbidden)
     expect(within(dialog).queryByRole('button', { name: forbidden })).not.toBeInTheDocument()
   })

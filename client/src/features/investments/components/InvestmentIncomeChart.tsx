@@ -1,54 +1,76 @@
+import { useState } from 'react'
+
+import { HIDDEN_VALUE_LABEL, useValueVisibility } from '@/features/dashboard/visibility'
+import { Money } from '@/components/ui/v2'
+import { cn } from '@/lib/cn'
 import { formatMoney } from '@/lib/format'
 import type { InvestmentIncome } from '@/lib/api/finance'
 
+import { monthLabel } from '../format'
+
+const MAX_HEIGHT = 64
+const MIN_HEIGHT = 4
+
+/** Mês por extenso curto: `out/2026` vira `out`; o celular mostra só a inicial. */
+function shortMonth(month: string): string {
+  return monthLabel(month).split('/')[0] ?? month
+}
+
 /**
- * Gráfico mensal de proventos. A tabela da seção é a representação acessível
- * com os mesmos valores; o gráfico não cria pontos para meses sem lançamento.
+ * Gráfico mensal de proventos: 12 colunas fluidas, sem rolagem lateral. O valor aparece só
+ * no mês selecionado (toque ou teclado); o último mês começa selecionado.
  */
 export function InvestmentIncomeChart({
   byMonth,
 }: {
   readonly byMonth: InvestmentIncome['byMonth']
 }) {
-  if (byMonth.length === 0) {
-    return (
-      <p className="rounded-card border border-line bg-surface-muted p-4 text-copy text-ink-muted">
-        Sem proventos mensais para representar no período.
-      </p>
-    )
-  }
+  const { hidden } = useValueVisibility()
+  const [selected, setSelected] = useState<string | null>(null)
 
-  const max = Math.max(...byMonth.map((month) => Math.abs(Number(month.amount))), 0)
+  if (byMonth.length === 0) return null
+
+  // A API não garante a ordem; o gráfico vai do mais antigo ao mais recente.
+  const months = [...byMonth].sort((a, b) => a.month.localeCompare(b.month))
+  const current = months.find((month) => month.month === selected) ?? months[months.length - 1]!
+  const peak = Math.max(1, ...months.map((month) => Math.abs(Number(month.amount)) || 0))
 
   return (
-    <figure className="rounded-card border border-line bg-surface p-4">
-      <figcaption className="text-secondary text-ink-muted">
-        Proventos por mês no período selecionado.
+    <figure className="rounded-card bg-surface px-2 py-3">
+      <figcaption className="px-2 pb-3 text-secondary text-ink-muted">
+        {monthLabel(current.month)} · <Money value={current.amount} bare tone="income" />
       </figcaption>
       <div
-        role="img"
-        aria-label={`Proventos mensais: ${byMonth
-          .map((month) => `${month.month}, ${formatMoney(month.amount, 'BRL')}`)
-          .join('; ')}.`}
-        className="mt-4 flex h-40 items-end gap-2 overflow-x-auto pb-1"
+        role="group"
+        aria-label="Proventos por mês"
+        className="grid grid-cols-12 items-end gap-1"
       >
-        {byMonth.map((month) => {
-          const height = max > 0 ? Math.max(2, (Math.abs(Number(month.amount)) / max) * 100) : 2
+        {months.map((month) => {
+          const height = Math.max(
+            MIN_HEIGHT,
+            Math.round(((Math.abs(Number(month.amount)) || 0) / peak) * MAX_HEIGHT),
+          )
+          const active = month.month === current.month
+          const value = hidden ? HIDDEN_VALUE_LABEL.toLowerCase() : formatMoney(month.amount, 'BRL')
           return (
-            <div
+            <button
               key={month.month}
-              className="flex h-full min-w-10 flex-1 flex-col items-center justify-end gap-1"
-              aria-hidden="true"
+              type="button"
+              aria-pressed={active}
+              aria-label={`${monthLabel(month.month)}: ${value}`}
+              onClick={() => setSelected(month.month)}
+              className="flex min-h-11 min-w-0 flex-col items-center justify-end gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
-              <span className="numeric text-nano text-ink-muted">
-                {formatMoney(month.amount, 'BRL')}
-              </span>
               <span
-                className="w-full max-w-12 rounded-t-control bg-income"
-                style={{ height: `${height}%` }}
+                aria-hidden="true"
+                style={{ height }}
+                className={cn('block w-full max-w-9 rounded-md', active ? 'bg-income' : 'bg-line')}
               />
-              <span className="whitespace-nowrap text-secondary text-ink-muted">{month.month}</span>
-            </div>
+              <span aria-hidden="true" className="text-secondary text-ink-muted">
+                <span className="sm:hidden">{shortMonth(month.month).charAt(0)}</span>
+                <span className="hidden sm:inline">{shortMonth(month.month)}</span>
+              </span>
+            </button>
           )
         })}
       </div>

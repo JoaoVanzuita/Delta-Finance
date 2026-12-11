@@ -1,21 +1,22 @@
-import { investmentsApi, type InvestmentIncome, type InvestmentIncomeItem } from '@/lib/api/finance'
+import {
+  investmentsApi,
+  type InvestmentHolding,
+  type InvestmentIncome,
+  type InvestmentIncomeItem,
+} from '@/lib/api/finance'
 import { useState } from 'react'
 
 import { useMutation } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
-import { Link } from 'react-router'
 
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { buttonVariants } from '@/components/ui/button-variants'
-import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table'
-import { Tooltip } from '@/components/ui/tooltip'
+import { ListRow, ListSection, Money } from '@/components/ui/v2'
+import { Sheet } from '@/components/ui/v2/Sheet'
 import { ApiError } from '@/lib/api/problem'
-import { cn } from '@/lib/cn'
-import { formatMoney, formatPercent, plural } from '@/lib/format'
-import { formatDayMonth, formatReferenceDate, incomeTransactionHref } from '../format'
+import { formatPercent, plural } from '@/lib/format'
+import { formatReferenceDate, incomeTransactionHref, monthLabel } from '../format'
 import { INCOME_SOURCE_LABELS } from '../labels'
 import { InvestmentIncomeChart } from './InvestmentIncomeChart'
+import { InvestmentIncomeForm } from './InvestmentIncomeForm'
 
 const INCOME_TYPE_LABELS: Record<string, string> = {
   DIVIDEND: 'Dividendo',
@@ -32,13 +33,8 @@ function messageFrom(caught: unknown, fallback: string): string {
 
 interface InvestmentIncomeSectionProps {
   readonly income: InvestmentIncome
-  readonly onCreate: () => void
-  readonly onEdit: (item: InvestmentIncomeItem) => void
+  readonly holdings: readonly InvestmentHolding[]
   readonly onChanged: () => void
-}
-
-function hasActions(item: InvestmentIncomeItem): boolean {
-  return item.source === 'BANK' ? Boolean(item.transactionId) : Boolean(item.editable && item.id)
 }
 
 /** Nome do ativo; só crédito de conta pode ficar sem posição. */
@@ -54,54 +50,29 @@ function itemKey(item: InvestmentIncomeItem, index: number): string {
   return item.transactionId ?? item.id ?? `provider-${item.date}-${item.investmentId}-${index}`
 }
 
-function IncomeSource({ item }: { readonly item: InvestmentIncomeItem }) {
-  const label = INCOME_SOURCE_LABELS[item.source] ?? item.source
-  if (item.source !== 'BANK') return <>{label}</>
-  return (
-    <Tooltip label="Também entra nas receitas do Início.">
-      <span tabIndex={0} className="underline decoration-dotted underline-offset-4">
-        {label}
-      </span>
-    </Tooltip>
-  )
+function groupByMonth(items: readonly InvestmentIncomeItem[]) {
+  const groups = new Map<string, InvestmentIncomeItem[]>()
+  for (const item of items) {
+    const key = item.date.slice(0, 7)
+    groups.set(key, [...(groups.get(key) ?? []), item])
+  }
+  return [...groups.entries()]
 }
 
-/** A decisão de marcar é do servidor; aqui só se formata o crédito apontado. */
-function PossibleDuplicateBadge({ item }: { readonly item: InvestmentIncomeItem }) {
-  const credit = item.possibleDuplicate
-  if (!credit) return null
-  const detail = `Há crédito de ${formatMoney(credit.amount, 'BRL')} em ${formatDayMonth(credit.date)} na conta de investimento.`
-  return (
-    <span className="mt-1 block">
-      <Tooltip label={detail}>
-        <Badge
-          variant="warning"
-          role="note"
-          tabIndex={0}
-          aria-label={`Possível duplicidade. ${detail}`}
-        >
-          Possível duplicidade
-        </Badge>
-      </Tooltip>
-    </span>
-  )
-}
-
-/** Proventos da instituição, manuais e da conta; cadastro/edição acontecem em drawer. */
+/** Proventos como seção da página: total, gráfico mensal, por ativo e lançamentos por mês. */
 export function InvestmentIncomeSection({
   income,
-  onCreate,
-  onEdit,
+  holdings,
   onChanged,
 }: InvestmentIncomeSectionProps) {
-  const [confirmingId, setConfirmingId] = useState<string | null>(null)
+  const [form, setForm] = useState<'new' | InvestmentIncomeItem | null>(null)
+  const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const remove = useMutation({
     mutationFn: (id: string) => investmentsApi.deleteInvestmentIncome(id),
     onSuccess: () => {
-      setConfirmingId(null)
-      setError(null)
+      close()
       onChanged()
     },
     onError: (caught) => {
@@ -109,221 +80,155 @@ export function InvestmentIncomeSection({
     },
   })
 
-  const empty = income.items.length === 0
-  const period = { from: formatReferenceDate(income.from), to: formatReferenceDate(income.to) }
+  function close() {
+    setForm(null)
+    setConfirming(false)
+    setError(null)
+  }
 
-  function actionsFor(item: InvestmentIncomeItem) {
+  const empty = income.items.length === 0
+  const from = formatReferenceDate(income.from)
+  const to = formatReferenceDate(income.to)
+  const editing = form !== null && form !== 'new' ? form : null
+
+  function rowFor(item: InvestmentIncomeItem, index: number) {
+    const source = INCOME_SOURCE_LABELS[item.source] ?? item.source
+    const type = INCOME_TYPE_LABELS[item.incomeType] ?? item.incomeType
+    const subtitle = [
+      formatReferenceDate(item.date),
+      type,
+      source,
+      item.possibleDuplicate ? 'Possível duplicidade' : null,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    const common = {
+      key: itemKey(item, index),
+      title: assetName(item),
+      subtitle,
+      value: <Money value={item.amount} bare tone="income" />,
+    }
     if (item.source === 'BANK' && item.transactionId) {
       return (
-        <Link
-          to={incomeTransactionHref(item.transactionId)}
-          aria-label={`Abrir lançamento de ${item.code ?? 'posição não identificada'} de ${formatReferenceDate(item.date)}`}
-          className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'min-h-11')}
-        >
-          Abrir lançamento
-        </Link>
+        <ListRow
+          {...common}
+          href={incomeTransactionHref(item.transactionId)}
+          chevron
+          ariaLabel={`Abrir lançamento de ${item.code ?? 'posição não identificada'} de ${formatReferenceDate(item.date)}`}
+        />
       )
     }
-    if (confirmingId === item.id) {
-      return (
-        <>
-          <Button
-            type="button"
-            size="sm"
-            variant="danger"
-            loading={remove.isPending}
-            loadingLabel="Excluindo…"
-            onClick={() => remove.mutate(item.id ?? '')}
-          >
-            Confirmar
-          </Button>
-          <Button type="button" size="sm" variant="secondary" onClick={() => setConfirmingId(null)}>
-            Cancelar
-          </Button>
-        </>
-      )
+    if (item.source !== 'BANK' && item.editable && item.id) {
+      return <ListRow {...common} chevron onClick={() => setForm(item)} />
     }
-    return (
-      <>
-        <Button type="button" size="sm" variant="secondary" onClick={() => onEdit(item)}>
-          Editar
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => setConfirmingId(item.id ?? null)}
-        >
-          Excluir
-        </Button>
-      </>
-    )
+    return <ListRow {...common} />
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="overline text-ink-muted">Proventos recebidos</p>
-          {empty ? null : (
-            <>
-              <p className="numeric mt-1 text-title font-semibold text-ink">
-                {formatMoney(income.total, 'BRL')}
-              </p>
-              <p className="mt-1 text-secondary text-ink-muted">
-                {period.from} a {period.to}
-              </p>
-            </>
-          )}
-        </div>
-        <Button type="button" onClick={onCreate} leadingIcon={<Plus className="size-4" />}>
-          Registrar provento
-        </Button>
-      </div>
+    <>
+      <ListSection
+        id="proventos"
+        title="Proventos · 12 meses"
+        total={empty ? undefined : <Money value={income.total} bare tone="income" />}
+        action={{ label: 'Registrar', onClick: () => setForm('new') }}
+        empty={empty ? `Nenhum provento entre ${from} e ${to}.` : undefined}
+        status={empty ? undefined : <InvestmentIncomeChart byMonth={income.byMonth} />}
+      />
 
-      {error ? (
-        <p role="alert" className="text-copy text-danger">
-          {error}
-        </p>
-      ) : null}
-
-      {empty ? (
-        <div className="rounded-card border border-line bg-surface-muted p-4 text-copy leading-relaxed text-ink-muted">
-          Nenhum provento entre {period.from} e {period.to}.
-        </div>
-      ) : (
+      {empty ? null : (
         <>
-          <InvestmentIncomeChart byMonth={income.byMonth} />
-
-          <section aria-labelledby="income-by-asset-heading" className="space-y-2">
-            <h3 id="income-by-asset-heading" className="text-copy font-semibold text-ink">
-              Por ativo
-            </h3>
-            <ul className="divide-y divide-line rounded-card border border-line bg-surface">
-              {income.byAsset.map((group) => (
-                <li
-                  key={group.investmentId ?? group.code ?? 'sem-codigo'}
-                  className="flex items-center justify-between gap-3 px-3 py-2.5"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-copy font-medium text-ink">
-                      {assetName(group)}
-                    </span>
-                    <span className="text-secondary text-ink-muted">
-                      {group.code ? `${group.code} · ` : ''}
-                      {plural(group.count, 'lançamento', 'lançamentos')} ·{' '}
-                      {formatPercent(Number(group.sharePercent), { maximumFractionDigits: 1 })} do
-                      período
-                    </span>
-                  </span>
-                  <span className="numeric text-copy font-semibold text-ink">
-                    {formatMoney(group.amount, 'BRL')}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <Table caption="Proventos de investimento por mês">
-            <THead>
-              <TR>
-                <TH>Mês</TH>
-                <TH className="text-right">Proventos</TH>
-                <TH className="text-right">Lançamentos</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {income.byMonth.map((month) => (
-                <TR key={month.month}>
-                  <TH scope="row" className="text-left font-medium text-ink">
-                    {month.month}
-                  </TH>
-                  <TD className="numeric text-right text-income">
-                    {formatMoney(month.amount, 'BRL')}
-                  </TD>
-                  <TD className="numeric text-right text-ink-muted">{month.count}</TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-
-          <div className="hidden sm:block">
-            <Table caption="Proventos de investimento por lançamento">
-              <THead>
-                <TR>
-                  <TH>Data</TH>
-                  <TH>Ativo</TH>
-                  <TH>Tipo</TH>
-                  <TH>Origem</TH>
-                  <TH className="text-right">Valor</TH>
-                  <TH className="text-right">Ações</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {income.items.map((item, index) => (
-                  <TR key={itemKey(item, index)}>
-                    <TD className="text-ink-muted">{formatReferenceDate(item.date)}</TD>
-                    <TD>
-                      <span className="block text-ink">{assetName(item)}</span>
-                      {item.code ? (
-                        <span className="text-secondary text-ink-muted">{item.code}</span>
-                      ) : null}
-                    </TD>
-                    <TD>{INCOME_TYPE_LABELS[item.incomeType] ?? item.incomeType}</TD>
-                    <TD className="text-secondary text-ink-muted">
-                      <IncomeSource item={item} />
-                      <PossibleDuplicateBadge item={item} />
-                    </TD>
-                    <TD className="numeric text-right text-ink">
-                      {formatMoney(item.amount, 'BRL')}
-                    </TD>
-                    <TD className="text-right">
-                      {hasActions(item) ? (
-                        <span className="inline-flex flex-wrap justify-end gap-2">
-                          {actionsFor(item)}
-                        </span>
-                      ) : (
-                        <span className="text-secondary text-ink-muted">—</span>
-                      )}
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          </div>
-          <ul className="space-y-2 sm:hidden" aria-label="Proventos por lançamento">
-            {income.items.map((item, index) => (
-              <li
-                key={itemKey(item, index)}
-                className="rounded-card border border-line bg-surface p-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-copy font-medium break-words text-ink">
-                      {assetName(item)}
-                      {item.code ? (
-                        <span className="ml-1 text-secondary text-ink-muted">{item.code}</span>
-                      ) : null}
-                    </p>
-                    <p className="mt-0.5 text-secondary text-ink-muted">
-                      {formatReferenceDate(item.date)} ·{' '}
-                      {INCOME_TYPE_LABELS[item.incomeType] ?? item.incomeType} ·{' '}
-                      <IncomeSource item={item} />
-                    </p>
-                    <PossibleDuplicateBadge item={item} />
-                  </div>
-                  <p className="numeric shrink-0 text-copy font-semibold text-ink">
-                    {formatMoney(item.amount, 'BRL')}
-                  </p>
-                </div>
-                {hasActions(item) ? (
-                  <div className="mt-2 flex flex-wrap justify-end gap-2">{actionsFor(item)}</div>
-                ) : null}
-              </li>
+          <ListSection title="Por ativo" variant="group" headingLevel={3}>
+            {income.byAsset.map((group) => (
+              <ListRow
+                key={group.investmentId ?? group.code ?? 'sem-codigo'}
+                title={assetName(group)}
+                subtitle={`${group.code ? `${group.code} · ` : ''}${plural(group.count, 'lançamento', 'lançamentos')} · ${formatPercent(Number(group.sharePercent), { maximumFractionDigits: 1 })} do período`}
+                value={<Money value={group.amount} bare tone="income" />}
+              />
             ))}
-          </ul>
+          </ListSection>
+
+          {groupByMonth(income.items).map(([month, items]) => (
+            <ListSection
+              key={month}
+              title={monthLabel(month)}
+              variant="group"
+              headingLevel={3}
+              total={
+                <Money
+                  value={income.byMonth.find((entry) => entry.month === month)?.amount}
+                  bare
+                  tone="income"
+                />
+              }
+            >
+              {items.map((item, index) => rowFor(item, index))}
+            </ListSection>
+          ))}
         </>
       )}
-    </div>
+
+      <Sheet
+        open={form !== null}
+        onClose={close}
+        title={form === 'new' ? 'Registrar provento' : 'Editar provento'}
+        size="md"
+      >
+        {form !== null ? (
+          <div className="space-y-4">
+            <InvestmentIncomeForm
+              holdings={holdings}
+              initial={editing ?? undefined}
+              onSaved={() => {
+                close()
+                onChanged()
+              }}
+              onCancel={close}
+              embedded
+            />
+            {editing?.id ? (
+              <div className="flex flex-wrap items-center gap-2 border-t border-divider pt-3">
+                {error ? (
+                  <p role="alert" className="w-full text-copy text-danger">
+                    {error}
+                  </p>
+                ) : null}
+                {confirming ? (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="danger"
+                      loading={remove.isPending}
+                      loadingLabel="Excluindo…"
+                      onClick={() => remove.mutate(editing.id ?? '')}
+                    >
+                      Confirmar exclusão
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setConfirming(false)}
+                    >
+                      Cancelar
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setConfirming(true)}
+                  >
+                    Excluir
+                  </Button>
+                )}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </Sheet>
+    </>
   )
 }

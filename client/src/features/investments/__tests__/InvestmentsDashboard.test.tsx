@@ -39,7 +39,6 @@ describe('investimentos v2', () => {
     expect(screen.queryByRole('tablist')).toBeNull()
     expect(screen.queryByText(/referência/i)).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Cobertura das conexões' })).toBeNull()
-    expect(screen.queryByRole('img', { name: /Alocação/i })).toBeNull()
   })
 
   it('lista as posições por classe e abre o detalhe com o resultado da instituição', async () => {
@@ -57,16 +56,37 @@ describe('investimentos v2', () => {
     expect(within(drawer).getByText('Resultado da instituição')).toBeInTheDocument()
   })
 
-  it('mostra os proventos do ano numa linha que abre a lista', async () => {
+  it('mostra a alocação em barra logo abaixo do herói, uma parte por classe', async () => {
     stubInvestmentsApi()
+    renderPage()
+
+    const bar = await screen.findByRole('img', { name: /^Alocação:/ })
+    expect(bar.querySelectorAll('[data-segment]').length).toBeGreaterThan(0)
+    expect(bar.querySelector('[data-segment]')).toHaveStyle({
+      background: 'var(--df-category-1)',
+    })
+  })
+
+  it('mostra os proventos do ano na página, sem abrir diálogo', async () => {
+    stubInvestmentsApi()
+    renderPage()
+
+    const income = await screen.findByRole('region', { name: 'Proventos · 12 meses' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(within(income).getAllByText(/12,50/).length).toBeGreaterThan(0)
+  })
+
+  it('rola até #proventos pela linha de proventos recebidos', async () => {
+    stubInvestmentsApi()
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
     const user = userEvent.setup()
     renderPage()
 
-    const row = await screen.findByRole('button', { name: /Últimos 12 meses/ })
-    await user.click(row)
-    const dialog = await screen.findByRole('dialog', { name: 'Proventos' })
-    const income = await within(dialog).findByRole('region', { name: 'Proventos' })
-    expect(within(income).getAllByText(/R\$\s*12,50/).length).toBeGreaterThan(0)
+    await screen.findByRole('region', { name: 'Proventos · 12 meses' })
+    await user.click(await screen.findByRole('button', { name: /Últimos 12 meses/ }))
+    expect(scroll).toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('mostra estado vazio quando o provedor não informa proventos', async () => {
@@ -80,11 +100,8 @@ describe('investimentos v2', () => {
         items: [],
       },
     })
-    const user = userEvent.setup()
     renderPage()
 
-    await user.click(await screen.findByRole('button', { name: /Últimos 12 meses/ }))
-    const dialog = await screen.findByRole('dialog', { name: 'Proventos' })
-    expect(await within(dialog).findByText(/Nenhum provento/)).toBeInTheDocument()
+    expect(await screen.findByText(/Nenhum provento/)).toBeInTheDocument()
   })
 })

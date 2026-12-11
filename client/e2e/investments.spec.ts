@@ -662,9 +662,9 @@ test('mostra rendimento do mês, posições por classe e proventos sem recomenda
   await expect(fiis.getByText('FII Beta')).toBeVisible()
   await expect(page.getByText('FII Gama')).toHaveCount(0)
 
-  await page.getByRole('button', { name: /Últimos 12 meses/ }).click()
-  const income = page.getByRole('region', { name: 'Proventos', exact: true })
-  await expect(income.getByText(/R\$\s*12,50/).first()).toBeVisible()
+  const income = page.getByRole('region', { name: 'Proventos · 12 meses' })
+  await expect(income.getByText(/12,50/).first()).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /comprar|vender|investir agora/i })).toHaveCount(0)
 })
 
@@ -672,23 +672,17 @@ test('registra provento manual e custo informado', async ({ page }) => {
   await installStub(page)
   await page.goto('/investments')
 
-  await page.getByRole('button', { name: /Últimos 12 meses/ }).click()
-  const income = page.getByRole('region', { name: 'Proventos', exact: true })
-  await income.getByRole('button', { name: 'Registrar provento' }).click()
-  const incomeDialog = page.getByRole('dialog', { name: 'Registrar provento manual' })
+  const income = page.getByRole('region', { name: 'Proventos · 12 meses' })
+  await income.getByRole('button', { name: 'Registrar' }).click()
+  const incomeDialog = page.getByRole('dialog', { name: 'Registrar provento' })
   await incomeDialog.getByLabel('Posição').selectOption({ label: 'FII Alfa (AAAA11)' })
   await incomeDialog.getByLabel('Valor (BRL)').fill('7.50')
   await incomeDialog.getByLabel('Descrição (opcional)').fill('Dividendo manual')
   await incomeDialog.getByRole('button', { name: 'Registrar provento' }).click()
 
-  await expect(
-    page.getByRole('region', { name: 'Proventos', exact: true }).getByRole('cell', {
-      name: 'Dividendo',
-    }),
-  ).toBeVisible()
-  await page.keyboard.press('Escape')
+  await expect(page.getByText(/Dividendo · Manual/)).toBeVisible()
 
-  await page.getByRole('button', { name: /FII Alfa/ }).click()
+  await page.getByRole('button', { name: /^FII Alfa AAAA11/ }).click()
   const holdingDialog = page.getByRole('dialog', { name: 'FII Alfa' })
   await holdingDialog.getByLabel('Custo informado (BRL)').fill('900.00')
   await holdingDialog.getByRole('button', { name: 'Salvar custo' }).click()
@@ -724,12 +718,11 @@ test('mostra o período quando não há proventos', async ({ page }) => {
   await page.goto('/investments')
 
   await expect(page.getByText('Nenhuma posição ativa.')).toBeVisible()
-  await page.getByRole('button', { name: /Últimos 12 meses/ }).click()
   await expect(page.getByText('Nenhum provento entre 27/10/2025 e 27/10/2026.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Posições manuais' })).toHaveCount(0)
 })
 
-for (const width of [375, 768, 1280]) {
+for (const width of [320, 375, 768, 1280]) {
   test(`proventos de conta: origem, lançamento e retorno em ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await installStub(page, {
@@ -738,15 +731,13 @@ for (const width of [375, 768, 1280]) {
     })
     await page.goto('/investments')
 
-    await page.getByRole('button', { name: /Últimos 12 meses/ }).click()
-    const income = page.getByRole('region', { name: 'Proventos', exact: true })
-    await expect(income.getByText('Possível duplicidade').filter({ visible: true })).toBeVisible()
-    const link = income
-      .getByRole('link', { name: 'Abrir lançamento de BBBB11 de 16/10/2026' })
-      .filter({ visible: true })
+    const income = page.getByRole('region', { name: 'Proventos · 12 meses' })
+    await expect(page.getByText(/Possível duplicidade/)).toBeVisible()
+    const link = page.getByRole('link', { name: 'Abrir lançamento de BBBB11 de 16/10/2026' })
     await expect(link).toBeVisible()
     await expectNoViolations(page)
     expect(await noOverflow(page)).toBeLessThanOrEqual(0)
+    expect(await income.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
 
     // Somente teclado: abrir o lançamento e voltar para a lista de proventos.
     await link.focus()
@@ -759,7 +750,7 @@ for (const width of [375, 768, 1280]) {
     await back.focus()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/investments\?tab=income$/)
-    await expect(page.getByRole('dialog', { name: 'Proventos' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Proventos · 12 meses' })).toBeVisible()
   })
 }
 

@@ -18,27 +18,20 @@ function renderPage() {
   )
 }
 
-async function openIncomeTab(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+/** Seção inline de Proventos: sem overlay; o resto da página tem outras seções com "Proventos". */
+async function openIncomeSection(): Promise<HTMLElement> {
   await screen.findByRole('heading', { level: 1 })
-  await user.click(await screen.findByRole('button', { name: /Últimos 12 meses/ }))
-  const region = await screen.findByRole('region', { name: 'Proventos' })
-  await within(region).findByRole('button', { name: 'Registrar provento' })
-  return region
+  return screen.findByRole('region', { name: 'Proventos · 12 meses' })
 }
 
-function ledgerTable(region: HTMLElement): HTMLElement {
-  return within(region).getByRole('table', { name: 'Proventos de investimento por lançamento' })
-}
-
-function rowOf(region: HTMLElement, text: RegExp): HTMLElement {
-  const row = within(ledgerTable(region))
-    .getAllByRole('row')
-    .find((candidate) => text.test(candidate.textContent ?? ''))
+function rowOf(text: RegExp): HTMLElement {
+  const row = screen.getAllByRole('listitem').find((candidate) => {
+    const content = candidate.textContent ?? ''
+    return text.test(content) && !candidate.querySelector('li')
+  })
   expect(row, String(text)).toBeDefined()
   return row!
 }
-
-const DASHBOARD_TOOLTIP = 'Também entra nas receitas do Início.'
 
 describe('proventos manuais e custo informado', () => {
   beforeEach(() => {
@@ -55,10 +48,10 @@ describe('proventos manuais e custo informado', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await screen.findByRole('heading', { level: 1 })
-    await user.click(await screen.findByRole('button', { name: /Últimos 12 meses/ }))
-    await user.click(await screen.findByRole('button', { name: 'Registrar provento' }))
-    const createDialog = await screen.findByRole('dialog', { name: 'Registrar provento manual' })
+    const section = await openIncomeSection()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await user.click(within(section).getByRole('button', { name: 'Registrar' }))
+    const createDialog = await screen.findByRole('dialog', { name: 'Registrar provento' })
     await user.selectOptions(within(createDialog).getByLabelText('Posição'), 'holding-1')
     await user.type(within(createDialog).getByLabelText('Valor (BRL)'), '7.50')
     await user.type(within(createDialog).getByLabelText('Descrição (opcional)'), 'Dividendo manual')
@@ -77,14 +70,9 @@ describe('proventos manuais e custo informado', () => {
       })
     })
 
-    const income = await screen.findByRole('region', { name: 'Proventos' })
-    expect(await within(income).findByRole('cell', { name: 'Dividendo' })).toBeInTheDocument()
-    expect(within(income).getByText('Manual')).toBeInTheDocument()
-
-    const manualRow = within(income).getByRole('cell', { name: 'Dividendo' }).closest('tr')
-    expect(manualRow).not.toBeNull()
-    await user.click(within(manualRow as HTMLElement).getByRole('button', { name: 'Editar' }))
-    const editDialog = await screen.findByRole('dialog', { name: 'Editar provento manual' })
+    await screen.findByText(/Dividendo · Manual/)
+    await user.click(within(rowOf(/Dividendo · Manual/)).getByRole('button'))
+    const editDialog = await screen.findByRole('dialog', { name: 'Editar provento' })
     const amount = within(editDialog).getByLabelText('Valor (BRL)')
     await user.clear(amount)
     await user.type(amount, '8.00')
@@ -98,12 +86,11 @@ describe('proventos manuais e custo informado', () => {
       expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({ amount: '8.00' })
     })
 
-    const editedRow = within(await screen.findByRole('region', { name: 'Proventos' }))
-      .getByRole('cell', { name: 'Dividendo' })
-      .closest('tr')
-    expect(editedRow).not.toBeNull()
-    await user.click(within(editedRow as HTMLElement).getByRole('button', { name: 'Excluir' }))
-    await user.click(within(editedRow as HTMLElement).getByRole('button', { name: 'Confirmar' }))
+    await screen.findByText(/Dividendo · Manual/)
+    await user.click(within(rowOf(/Dividendo · Manual/)).getByRole('button'))
+    const deleteDialog = await screen.findByRole('dialog', { name: 'Editar provento' })
+    await user.click(within(deleteDialog).getByRole('button', { name: 'Excluir' }))
+    await user.click(within(deleteDialog).getByRole('button', { name: 'Confirmar exclusão' }))
 
     await waitFor(() => {
       expect(
@@ -113,13 +100,7 @@ describe('proventos manuais e custo informado', () => {
         ),
       ).toBe(true)
     })
-    await waitFor(() => {
-      expect(
-        within(screen.getByRole('region', { name: 'Proventos' })).queryByRole('cell', {
-          name: 'Dividendo',
-        }),
-      ).not.toBeInTheDocument()
-    })
+    await waitFor(() => expect(screen.queryByText(/Dividendo · Manual/)).not.toBeInTheDocument())
   })
 
   it('salva custo informado e classificacao do usuario', async () => {
@@ -167,17 +148,33 @@ describe('proventos por origem', () => {
     document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
   })
 
-  it('mostra no cabeçalho só o período', async () => {
+  it('é uma seção da página: sem diálogo, sem tabela e sem rolagem lateral', async () => {
+    stubInvestmentsApi({ income: FILLED_INCOME })
+    renderPage()
+    const section = await openIncomeSection()
+
+    expect(screen.getByRole('heading', { name: /Proventos/ })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(section.id).toBe('proventos')
+    expect(section).toHaveTextContent(/R\$\s*160,60/)
+    const chart = within(section).getByRole('group', { name: 'Proventos por mês' })
+    expect(chart).toHaveClass('grid-cols-12')
+    expect(section.querySelector('.overflow-x-auto')).toBeNull()
+    expect(section.querySelector('[class*="min-w-10"]')).toBeNull()
+    expectPlainCopy(document.body)
+  })
+
+  it('mostra o valor só no mês selecionado', async () => {
     stubInvestmentsApi({ income: FILLED_INCOME })
     const user = userEvent.setup()
     renderPage()
-    const region = await openIncomeTab(user)
+    const section = await openIncomeSection()
 
-    expect(within(region).getByText('27/10/2025 a 27/10/2026')).toBeInTheDocument()
-    expect(region).not.toHaveTextContent(
-      /Proventos não entram|origem não informada|instituição e manual/,
-    )
-    expectPlainCopy(region)
+    const caption = section.querySelector('figcaption') as HTMLElement
+    expect(caption).toHaveTextContent(/out\/2026.*110,60/)
+    await user.click(within(section).getByRole('button', { name: /^set\/2026/ }))
+    expect(caption).toHaveTextContent(/set\/2026.*50,00/)
   })
 
   it('descreve só o período quando não há proventos', async () => {
@@ -191,79 +188,56 @@ describe('proventos por origem', () => {
         items: [],
       },
     })
-    const user = userEvent.setup()
     renderPage()
-    const region = await openIncomeTab(user)
+    const section = await openIncomeSection()
 
-    const empty = within(region).getByText('Nenhum provento entre 27/10/2025 e 27/10/2026.')
+    const empty = within(section).getByText('Nenhum provento entre 27/10/2025 e 27/10/2026.')
     expect(empty).not.toHaveTextContent(/Registrar provento|conta|categoria|Dashboard|amplie/i)
-    expect(region.textContent?.match(/27\/10\/2025/g)).toHaveLength(1)
-    expect(region).not.toHaveTextContent(/R\$\s*0,00|Dashboard|amplie o período/)
-    expect(within(region).getByRole('button', { name: 'Registrar provento' })).toBeInTheDocument()
-    expectPlainCopy(region)
+    expect(section).not.toHaveTextContent(/R\$\s*0,00|Dashboard|amplie o período/)
+    expect(within(section).getByRole('button', { name: 'Registrar' })).toBeInTheDocument()
+    expectPlainCopy(section)
   })
 
-  it('identifica a origem e dá acesso ao lançamento só no item de conta', async () => {
+  it('identifica a origem na linha e abre o lançamento só no item de conta', async () => {
     const error = vi.spyOn(console, 'error')
     stubInvestmentsApi({ income: FILLED_INCOME })
-    const user = userEvent.setup()
     renderPage()
-    const region = await openIncomeTab(user)
+    await openIncomeSection()
 
-    const bank = rowOf(region, /15\/09\/2026/)
-    expect(within(bank).getByText('Conta de investimento')).toBeInTheDocument()
-    expect(within(bank).getByText('Conta de investimento')).toHaveAccessibleDescription(
-      DASHBOARD_TOOLTIP,
-    )
+    const bank = rowOf(/15\/09\/2026/)
+    expect(bank).toHaveTextContent('Conta de investimento')
     const link = within(bank).getByRole('link', {
       name: 'Abrir lançamento de AAAA11 de 15/09/2026',
     })
-    expect(link).toHaveTextContent('Abrir lançamento')
     expect(link).toHaveAttribute(
       'href',
       '/transactions?transactionId=tx-alfa&returnTo=%2Finvestments%3Ftab%3Dincome',
     )
-    expect(within(bank).queryByRole('button', { name: /Editar|Excluir/ })).not.toBeInTheDocument()
+    expect(within(bank).queryByRole('button')).not.toBeInTheDocument()
 
     for (const text of [/26\/10\/2026/, /10\/09\/2026/]) {
-      const row = rowOf(region, text)
-      expect(row).not.toHaveTextContent(DASHBOARD_TOOLTIP)
+      const row = rowOf(text)
       expect(within(row).queryByRole('link')).not.toBeInTheDocument()
     }
-    expect(within(rowOf(region, /26\/10\/2026/)).getByText('Instituição')).toBeInTheDocument()
-    expect(within(rowOf(region, /10\/09\/2026/)).getByText('Manual')).toBeInTheDocument()
+    expect(rowOf(/26\/10\/2026/)).toHaveTextContent('Instituição')
+    expect(within(rowOf(/26\/10\/2026/)).queryByRole('button')).not.toBeInTheDocument()
+    expect(rowOf(/10\/09\/2026/)).toHaveTextContent('Manual')
+    expect(within(rowOf(/10\/09\/2026/)).getByRole('button')).toBeInTheDocument()
 
-    const unknown = rowOf(region, /ZZZZ11/)
-    expect(within(unknown).getByText('Posição não identificada')).toBeInTheDocument()
-    expect(
-      within(unknown).getByRole('link', { name: 'Abrir lançamento de ZZZZ11 de 05/10/2026' }),
-    ).toBeInTheDocument()
-    expect(
-      within(region).getAllByRole('link', {
-        name: 'Abrir lançamento de posição não identificada de 05/10/2026',
-      }).length,
-    ).toBeGreaterThan(0)
-
-    const list = within(region).getByRole('list', { name: 'Proventos por lançamento' })
-    expect(within(list).getAllByText('Conta de investimento')).toHaveLength(4)
-    expect(list).not.toHaveTextContent('Sem ações')
+    const unknown = rowOf(/05\/10\/2026/)
+    expect(unknown).toHaveTextContent('Posição não identificada')
     expect(error.mock.calls.join(' ')).not.toMatch(/same key|unique "key"/)
-    expectPlainCopy(region)
+    await expectNoA11yViolations()
   })
 
-  it('leva o foco do teclado à origem e ao link', async () => {
+  it('abre "Editar provento" ao tocar num provento manual', async () => {
     stubInvestmentsApi({ income: FILLED_INCOME })
     const user = userEvent.setup()
     renderPage()
-    const region = await openIncomeTab(user)
-    const bank = rowOf(region, /15\/09\/2026/)
-    const source = within(bank).getByText('Conta de investimento')
+    await openIncomeSection()
 
-    source.focus()
-    expect(source).toHaveFocus()
-    await user.tab()
-    expect(within(bank).getByRole('link')).toHaveFocus()
-    await expectNoA11yViolations()
+    await user.click(within(rowOf(/10\/09\/2026/)).getByRole('button'))
+    expect(await screen.findByRole('dialog', { name: 'Editar provento' })).toBeInTheDocument()
   })
 
   it('exibe o agrupamento por ativo como a API entrega', async () => {
@@ -290,45 +264,36 @@ describe('proventos por origem', () => {
         ],
       },
     })
-    const user = userEvent.setup()
     renderPage()
-    const region = await openIncomeTab(user)
+    await openIncomeSection()
 
-    const groups = within(within(region).getByRole('region', { name: 'Por ativo' })).getAllByRole(
-      'listitem',
-    )
+    const group = screen.getByRole('region', { name: 'Por ativo' })
+    const groups = within(group).getAllByRole('listitem')
     expect(groups).toHaveLength(2)
     expect(groups[0]).toHaveTextContent('FII Alfa')
     expect(groups[0]).toHaveTextContent(/2 lançamentos · 12,3\s*% do período/)
-    expect(groups[0]).toHaveTextContent(/R\$\s*1,00/)
+    expect(groups[0]).toHaveTextContent(/1,00/)
     expect(groups[1]).toHaveTextContent('Posição não identificada')
     expect(groups[1]).toHaveTextContent(/ZZZZ11 · 1 lançamento · 87,7\s*% do período/)
-    expect(groups[1]).toHaveTextContent(/R\$\s*999,00/)
+    expect(groups[1]).toHaveTextContent(/999,00/)
   })
 
   it('marca a possível duplicidade só no manual apontado pelo servidor', async () => {
     stubInvestmentsApi({ income: FILLED_INCOME })
-    const user = userEvent.setup()
     renderPage()
-    const region = await openIncomeTab(user)
-    const tooltip = /Há crédito de R\$\s*43,10 em 16\/10 na conta de investimento\./
+    await openIncomeSection()
 
-    const badge = within(rowOf(region, /18\/10\/2026/)).getByRole('note', {
-      name: /^Possível duplicidade\. Há crédito de R\$\s*43,10 em 16\/10/,
-    })
-    expect(badge).toHaveTextContent('Possível duplicidade')
-    expect(badge).toHaveAccessibleDescription(tooltip)
-    expect(within(ledgerTable(region)).getAllByText('Possível duplicidade')).toHaveLength(1)
-    expect(region).not.toHaveTextContent('Se for o mesmo provento')
+    expect(rowOf(/18\/10\/2026/)).toHaveTextContent('Possível duplicidade')
+    expect(screen.getAllByText(/Possível duplicidade/)).toHaveLength(1)
   })
 
   it('avisa no formulário quando já há crédito na janela, sem bloquear', async () => {
     const mock = stubInvestmentsApi({ income: FILLED_INCOME })
     const user = userEvent.setup()
     renderPage()
-    const region = await openIncomeTab(user)
-    await user.click(within(region).getByRole('button', { name: 'Registrar provento' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Registrar provento manual' })
+    const section = await openIncomeSection()
+    await user.click(within(section).getByRole('button', { name: 'Registrar' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Registrar provento' })
     expect(dialog).not.toHaveTextContent(/Proventos do período\.|Use quando a instituição/)
 
     const date = within(dialog).getByLabelText('Data')
@@ -363,9 +328,6 @@ describe('proventos por origem', () => {
       ).toBe(true),
     )
     expect(dialog).not.toHaveTextContent('Já há crédito')
-
-    // A consulta da janela não sobrescreve a lista da aba.
-    expect(within(ledgerTable(region)).getAllByRole('row')).toHaveLength(8)
 
     await user.type(within(dialog).getByLabelText('Valor (BRL)'), '5.00{Enter}')
     await waitFor(() =>
