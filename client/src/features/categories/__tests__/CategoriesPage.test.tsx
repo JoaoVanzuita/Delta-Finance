@@ -121,6 +121,7 @@ describe('categorias', () => {
     ).toBeVisible()
     expect(screen.getByRole('region', { name: 'Transferências' })).toBeInTheDocument()
     expect(screen.queryByText('Personalizada')).not.toBeInTheDocument()
+    expect(despesas.getAllByText('Predefinida')).toHaveLength(1)
 
     const adds = screen.getAllByRole('button', { name: 'Nova categoria' })
     expect(adds).toHaveLength(1)
@@ -153,6 +154,13 @@ describe('categorias', () => {
     expect(
       within(dialog).getByRole('button', { name: 'Confirmar desativação' }),
     ).toBeInTheDocument()
+  })
+
+  it('mantém Nova categoria uma vez quando a busca não encontra nada', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<CategoriesPage />, { route: '/categories' })
+    await user.type(await screen.findByLabelText('Buscar categoria'), 'zzzz')
+    expect(screen.getAllByRole('button', { name: 'Nova categoria' })).toHaveLength(1)
   })
 
   it('categorias predefinidas não abrem edição', async () => {

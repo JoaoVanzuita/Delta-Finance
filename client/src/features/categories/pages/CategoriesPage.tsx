@@ -148,6 +148,13 @@ export function CategoriesPage({ embedded = false }: { readonly embedded?: boole
 
       <TagsSection />
 
+      {categoriesQuery.isSuccess && groups.length === 0 ? (
+        <ListSection
+          title="Categorias"
+          footer={{ add: { label: 'Nova categoria', onClick: () => setCreating(true) } }}
+        />
+      ) : null}
+
       {groups.map((group, index) => (
         <ListSection
           key={group.kind}
@@ -216,7 +223,8 @@ function CategoryRow({
     <ListRow
       icon={<visual.icon className={visual.textClass} />}
       title={category.name}
-      subtitle={category.active ? undefined : 'Inativa'}
+      subtitle={category.predefined ? 'Predefinida' : category.active ? undefined : 'Inativa'}
+      chevron={!category.predefined}
       muted={!category.active}
       onClick={category.predefined ? undefined : () => onEdit(category)}
     />
