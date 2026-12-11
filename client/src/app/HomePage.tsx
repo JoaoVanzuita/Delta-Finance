@@ -80,8 +80,8 @@ export function HomePage() {
                   <module.icon className="size-5" />
                 </span>
                 <div className="space-y-1">
-                  <h3 className="text-body-sm font-semibold text-ink">{module.title}</h3>
-                  <p className="text-caption text-ink-muted">{module.description}</p>
+                  <h3 className="text-copy font-semibold text-ink">{module.title}</h3>
+                  <p className="text-secondary text-ink-muted">{module.description}</p>
                 </div>
               </Card>
             </li>
@@ -92,7 +92,7 @@ export function HomePage() {
       <Card variant="muted" className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="flex items-center gap-3">
           <ShieldCheck aria-hidden="true" className="size-5 shrink-0 text-income" />
-          <p className="text-body-sm text-ink">
+          <p className="text-copy text-ink">
             Instalação self-hosted. Nenhum dado é enviado a serviços de terceiros pela interface.
           </p>
         </div>

@@ -53,7 +53,8 @@
   `app/dev-routes.tsx` **somente quando `import.meta.env.DEV`**; não existe no
   build de produção (cai no 404).
 - **Propósito:** galeria dos componentes de `components/ui/v2` nos temas claro e
-  escuro, com a chave "Ocultar valores". Sem dados reais.
+  escuro, com a chave "Ocultar valores". Sem dados reais. Inclui `Stat`,
+  `CompositionBar`, `AmountInput` e `PageFrame`.
 - **Referência:** [ADR-0029](adr/0029-design-system-v2-e-regra-de-cor.md).
 
 ## Telas públicas
@@ -64,7 +65,7 @@
 - **Propósito:** página de apresentação; título/tagline, links "Entrar"
   (`/login`) e "Criar conta" (`/register`), seção "Módulos disponíveis" e link
   "Abrir dashboard" (`/dashboard`). Estática, sem dados.
-- **Componentes:** apenas `Link` e ícone `Check` (lucide-react).
+- **Componentes:** `Link`, ícone `Check` (lucide-react) e `Card` (v1, ainda em uso).
 - **Funcionalidades:** nenhuma diretamente; porta de entrada.
 
 ### Login (`/login`)

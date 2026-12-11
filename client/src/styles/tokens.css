@@ -13,7 +13,7 @@
  * A camada `@theme inline` publica as variáveis para o Tailwind 4. Os valores
  * "crus" ficam em `--df-*` e são trocados por tema, sem reconstruir o CSS.
  *
- * Aliases de compatibilidade (`expense`, `warning`, `--text-body`, `--text-metric-*` ...)
+ * Aliases de compatibilidade (`expense`, `warning`, `--text-body` ...)
  * mantêm as telas atuais de pé até a feature 035.
  */
 @font-face {
@@ -161,21 +161,8 @@
   --text-section-title--line-height: 1.4;
   --text-body: 1rem;
   --text-body--line-height: 1.55;
-  --text-body-sm: 0.875rem;
-  --text-body-sm--line-height: 1.5;
-  --text-caption: 0.75rem;
-  --text-caption--line-height: 1.5;
   --text-overline: 0.6875rem;
   --text-overline--line-height: 1.2;
-  /* Inter é mais larga que a fonte do sistema: teto de 3rem evita estourar cartões a 200% de zoom. */
-  --text-metric-xl: clamp(2rem, 4vw, 3rem);
-  --text-metric-xl--line-height: 1.05;
-  --text-metric-lg: 1.75rem;
-  --text-metric-lg--line-height: 1.15;
-  --text-metric-md: 1.375rem;
-  --text-metric-md--line-height: 1.2;
-  --text-metric-sm: 1.125rem;
-  --text-metric-sm--line-height: 1.3;
 }
 
 :root {
@@ -490,7 +477,7 @@
     background-color: var(--df-primary);
     color: var(--df-on-primary);
     padding: var(--space-2) var(--space-4);
-    font-size: var(--text-body-sm);
+    font-size: var(--text-copy);
     font-weight: 600;
     transition: top var(--motion-fast) var(--ease-standard);
   }

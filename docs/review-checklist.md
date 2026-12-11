@@ -40,6 +40,16 @@ testes automatizados e o `verify`.
 - [ ] `npm run typecheck`, `npm run lint`, `npm run test` e `npm run build`
       passam.
 
+## UI — princípios (auditoria 2026-12-10, seção 3)
+
+- [ ] Todo número tem rótulo visível (micro-rótulo, 11 a 13 px); ícone não substitui rótulo.
+- [ ] Cada linha tem um alvo: tocar na linha faz uma coisa; a segunda ação fica dentro do que abriu.
+- [ ] Overlay é só o `Sheet` (folha no celular, painel de até `85dvh` no desktop); lista longa é seção de página.
+- [ ] "Adicionar" é a linha de rodapé do `ListSection` (`+` e rótulo); "editar" é a própria linha ou o botão "Editar".
+- [ ] Texto explicativo só existe quando muda uma decisão; erro e estado vazio dizem o fato em uma linha.
+- [ ] Cor tem papel: verde é entrada, vermelho é estouro ou atraso, âmbar é "precisa de você"; a cor de categoria só identifica partes de um todo.
+- [ ] A página usa uma das duas larguras: `narrow` (48rem) ou `wide` (72rem) para Início e Patrimônio.
+
 ## Performance
 
 - [ ] Novas leituras quentes têm orçamento de query coberto por

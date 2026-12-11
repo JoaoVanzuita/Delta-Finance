@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 
 import {
+  AmountInput,
   AttentionList,
   AttentionRow,
   digitsToDecimal,
@@ -24,9 +25,11 @@ import {
   MonthHeader,
   CompositionBar,
   NumericKeypad,
+  PageFrame,
   SegmentedControl,
   Sheet,
   Sparkbars,
+  Stat,
   Switch,
   SyncPill,
   TONE_CLASSES,
@@ -120,6 +123,7 @@ function ThemePanel({
   const [tab, setTab] = useState('dez')
   const [counts, setCounts] = useState(true)
   const [digits, setDigits] = useState('4290')
+  const [amount, setAmount] = useState('')
   const [sheetOpen, setSheetOpen] = useState(false)
   const sheetTrigger = useRef<HTMLButtonElement>(null)
 
@@ -333,6 +337,32 @@ function ThemePanel({
                 <Money value="199.9" currency="USD" />
               </p>
             </div>
+          </Block>
+
+          <Block title="Stat">
+            <dl className="flex flex-wrap gap-6">
+              <Stat label="Entradas" value={<Money value="16200" bare />} tone="income" />
+              <Stat label="Saídas" value={<Money value="9572.10" bare />} />
+              <Stat label="Saldo" value={<Money value="6627.90" bare />} align="end" />
+            </dl>
+          </Block>
+
+          <Block title="AmountInput">
+            <AmountInput
+              digits={amount}
+              onChange={setAmount}
+              tone="danger"
+              label="Valor da despesa"
+            />
+          </Block>
+
+          <Block title="PageFrame">
+            <PageFrame width="narrow" className="rounded-control bg-surface p-3 text-secondary">
+              Narrow · 48rem
+            </PageFrame>
+            <PageFrame width="wide" className="rounded-control bg-surface p-3 text-secondary">
+              Wide · 72rem
+            </PageFrame>
           </Block>
 
           <Block title="SegmentedControl">

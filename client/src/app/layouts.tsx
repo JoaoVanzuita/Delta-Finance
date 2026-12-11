@@ -21,7 +21,7 @@ import { ProtectedRoute } from './ProtectedRoute'
 /** Sessão carregando: evita piscar a Home pública para quem já está autenticado. */
 function SessionLoading({ label }: { label: string }) {
   return (
-    <div role="status" aria-live="polite" className="py-10 text-body-sm text-ink-muted">
+    <div role="status" aria-live="polite" className="py-10 text-copy text-ink-muted">
       {label}
     </div>
   )

@@ -22,7 +22,7 @@ export function RouteError() {
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6">
       <Alert variant="danger" title="Não foi possível abrir esta tela">
         <p>{detail}</p>
-        {requestId ? <p className="text-caption">Código de suporte: {requestId}</p> : null}
+        {requestId ? <p className="text-secondary">Código de suporte: {requestId}</p> : null}
       </Alert>
       <div className="flex flex-wrap gap-2">
         <Button type="button" onClick={() => window.location.reload()}>

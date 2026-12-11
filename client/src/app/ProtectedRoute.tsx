@@ -24,7 +24,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="mx-auto max-w-md py-10 text-body-sm text-ink-muted"
+        className="mx-auto max-w-md py-10 text-copy text-ink-muted"
       >
         Carregando sua sessão…
       </div>
@@ -45,7 +45,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
               : 'Ocorreu uma falha temporária. Tente novamente.'}
           </p>
           {error instanceof ApiError && error.requestId ? (
-            <p className="text-caption">Código de suporte: {error.requestId}</p>
+            <p className="text-secondary">Código de suporte: {error.requestId}</p>
           ) : null}
         </Alert>
         {!forbidden ? <Button onClick={() => void refetch()}>Tentar novamente</Button> : null}
