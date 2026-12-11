@@ -16,7 +16,7 @@ import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
-import { Drawer } from '@/components/ui/drawer'
+import { Sheet } from '@/components/ui/v2/Sheet'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ListRow, ListSection, MonthHeader, Money } from '@/components/ui/v2'
@@ -782,12 +782,12 @@ export function CardDetailPage() {
         />
       ) : null}
 
-      <Drawer
+      <Sheet
         open={settingsOpen}
         onClose={() => setSettings(false)}
         title="Ajustes do cartão"
         description="Nome de exibição, limite e ciclo."
-        width="md"
+        size="md"
       >
         <div className="space-y-4">
           {account.origin === 'IMPORTED' ? (
@@ -809,7 +809,7 @@ export function CardDetailPage() {
           ) : null}
           <CardCycleSettings accountId={accountId} profile={profile} currency={currency} />
         </div>
-      </Drawer>
+      </Sheet>
     </div>
   )
 }

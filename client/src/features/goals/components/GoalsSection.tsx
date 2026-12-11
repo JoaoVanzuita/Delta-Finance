@@ -10,7 +10,7 @@ import { queryKeys } from '@/lib/query-keys'
 import { MoneyText, ValueVisibilityProvider } from '@/features/dashboard/visibility'
 
 import { Alert } from '@/components/ui/alert'
-import { Drawer } from '@/components/ui/drawer'
+import { Sheet } from '@/components/ui/v2/Sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { GoalRing } from '@/components/ui/v2'
 
@@ -108,11 +108,11 @@ function Goals() {
         </ul>
       ) : null}
 
-      <Drawer
+      <Sheet
         open={form !== null}
         onClose={() => setForm(null)}
         title={form === 'new' || form === null ? 'Nova meta' : 'Editar meta'}
-        width="lg"
+        size="lg"
         busy={save.isPending}
       >
         {formError ? (
@@ -130,7 +130,7 @@ function Goals() {
             onCancel={() => setForm(null)}
           />
         ) : null}
-      </Drawer>
+      </Sheet>
 
       <GoalDetailDrawer
         key={`${detail?.id ?? 'none'}-${detail?.status ?? ''}-${detail?.percentage ?? ''}`}

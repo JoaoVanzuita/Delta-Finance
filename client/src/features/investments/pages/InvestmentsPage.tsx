@@ -10,7 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
-import { Drawer } from '@/components/ui/drawer'
+import { Sheet } from '@/components/ui/v2/Sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { HeroFigure, ListRow, ListSection, MonthHeader, Money } from '@/components/ui/v2'
 import { ValueVisibilityProvider } from '@/features/dashboard/visibility'
@@ -189,7 +189,7 @@ function InvestmentsContent() {
         onChanged={invalidate}
       />
 
-      <Drawer
+      <Sheet
         open={incomeOpen}
         onClose={() => {
           setIncomeOpen(false)
@@ -202,7 +202,7 @@ function InvestmentsContent() {
               ? 'Registrar provento manual'
               : 'Editar provento manual'
         }
-        width="lg"
+        size="lg"
       >
         {incomeForm ? (
           <InvestmentIncomeForm
@@ -232,7 +232,7 @@ function InvestmentsContent() {
             Carregando proventos…
           </p>
         )}
-      </Drawer>
+      </Sheet>
     </div>
   )
 }

@@ -114,7 +114,12 @@ export function OverlayPanel({
           ) : null}
         </header>
 
-        <div className={cn('min-h-0 flex-1 overflow-y-auto px-5 py-4', bodyClassName)}>
+        <div
+          className={cn(
+            'min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 py-4',
+            bodyClassName,
+          )}
+        >
           {children}
         </div>
 

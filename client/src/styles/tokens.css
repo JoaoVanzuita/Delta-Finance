@@ -118,6 +118,10 @@
   --radius-card: 16px;
   --radius-panel: 20px;
   --radius-sheet: 20px;
+  --sheet-max-h: 85dvh;
+  --sheet-w-sm: 24rem;
+  --sheet-w-md: 32rem;
+  --sheet-w-lg: 44rem;
   --radius-pill: 999px;
 
   --shadow-card: var(--df-shadow-card);
@@ -446,7 +450,7 @@
     border-bottom: 1px solid var(--df-line);
   }
 
-  /* Folha: sobe do rodapé no celular e entra pela direita no desktop. */
+  /* Folha: sobe do rodapé no celular e aparece centralizada no desktop. */
   .sheet-panel {
     animation: sheet-up var(--motion-base) var(--ease-standard);
   }
@@ -524,6 +528,6 @@
 
 @keyframes sheet-in {
   from {
-    transform: translateX(100%);
+    transform: translateY(1rem);
   }
 }

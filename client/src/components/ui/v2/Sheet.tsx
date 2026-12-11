@@ -11,16 +11,23 @@ export interface SheetProps {
   readonly children: ReactNode
   readonly footer?: ReactNode
   readonly dismissible?: boolean
+  readonly size?: 'sm' | 'md' | 'lg'
   readonly busy?: boolean
   readonly initialFocusRef?: RefObject<HTMLElement | null>
   readonly className?: string
   readonly bodyClassName?: string
 }
 
+const sizes = {
+  sm: 'lg:max-w-[var(--sheet-w-sm)]',
+  md: 'lg:max-w-[var(--sheet-w-md)]',
+  lg: 'lg:max-w-[var(--sheet-w-lg)]',
+} as const
+
 /**
  * Folha do design system v2: sobe do rodapé no celular (cantos de cima arredondados,
- * alça) e vira painel lateral à direita a partir de 1024 px. Mesma base acessível de
- * `Dialog` e `Drawer`: portal, fundo inerte, foco preso, Escape e retorno de foco.
+ * alça) e vira painel centralizado a partir de 1024 px. Mesma base acessível de
+ * `Dialog`: portal, fundo inerte, foco preso, Escape e retorno de foco.
  */
 export function Sheet({
   open,
@@ -29,6 +36,7 @@ export function Sheet({
   description,
   children,
   footer,
+  size = 'md',
   dismissible = true,
   busy = false,
   initialFocusRef,
@@ -45,9 +53,10 @@ export function Sheet({
       dismissible={dismissible}
       busy={busy}
       initialFocusRef={initialFocusRef}
-      portalClassName="flex items-end justify-center lg:items-stretch lg:justify-end"
+      portalClassName="flex items-end justify-center lg:items-center lg:justify-center"
       panelClassName={cn(
-        'sheet-panel max-h-[92dvh] w-full rounded-t-sheet lg:max-h-none lg:h-full lg:max-w-[22.5rem] lg:rounded-none lg:rounded-l-sheet',
+        'sheet-panel max-h-[92dvh] w-full rounded-t-sheet lg:max-h-[var(--sheet-max-h)] lg:rounded-panel',
+        sizes[size],
         className,
       )}
       bodyClassName={bodyClassName}

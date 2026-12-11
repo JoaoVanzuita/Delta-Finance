@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Drawer } from '@/components/ui/drawer'
+import { Sheet } from '@/components/ui/v2/Sheet'
 import { ApiError } from '@/lib/api/problem'
 import { invalidateGoalViews } from '@/lib/invalidation'
 import { formatPercent } from '@/lib/format'
@@ -91,9 +91,9 @@ export function GoalDetailDrawer({
 
   if (!current) {
     return (
-      <Drawer open={open} onClose={onClose} title="Detalhes da meta">
+      <Sheet open={open} onClose={onClose} title="Detalhes da meta">
         {null}
-      </Drawer>
+      </Sheet>
     )
   }
 
@@ -105,11 +105,11 @@ export function GoalDetailDrawer({
   const series = progressQuery.data
 
   return (
-    <Drawer
+    <Sheet
       open={open}
       onClose={onClose}
       title={current.name}
-      width="lg"
+      size="lg"
       busy={busy}
       bodyClassName="space-y-5"
       footer={
@@ -341,7 +341,7 @@ export function GoalDetailDrawer({
           </Button>
         )}
       </section>
-    </Drawer>
+    </Sheet>
   )
 }
 

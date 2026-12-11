@@ -6,7 +6,7 @@ import { normalizeMoneyInput } from '@/lib/format'
 
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Drawer } from '@/components/ui/drawer'
+import { Sheet } from '@/components/ui/v2/Sheet'
 import { Input } from '@/components/ui/input'
 
 import { isPastMonth } from './limit-scope'
@@ -240,12 +240,12 @@ export function BudgetLimitEditor({
   const selectId = `${baseId}-target`
 
   return (
-    <Drawer
+    <Sheet
       open={open}
       onClose={onClose}
       title={effectiveGroup?.limit != null ? 'Editar limite' : 'Definir limite'}
       description={`Mês ${month}`}
-      width="sm"
+      size="sm"
       busy={pending}
       initialFocusRef={inputRef}
     >
@@ -336,6 +336,6 @@ export function BudgetLimitEditor({
           </Button>
         </div>
       </form>
-    </Drawer>
+    </Sheet>
   )
 }

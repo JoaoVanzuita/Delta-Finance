@@ -7,7 +7,7 @@ import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Drawer } from '@/components/ui/drawer'
+import { Sheet } from '@/components/ui/v2/Sheet'
 import { SectionHeader } from '@/components/ui/page-header'
 import { ApiError } from '@/lib/api/problem'
 import { plural } from '@/lib/format'
@@ -318,12 +318,12 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
         ) : null}
       </Card>
 
-      <Drawer
+      <Sheet
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
         title="Histórico de sincronizações"
 
-        width="lg"
+        size="lg"
       >
         {runs.length === 0 ? (
           <p className="text-body-sm text-ink-muted">Nenhuma execução registrada.</p>
@@ -407,7 +407,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
             Não foi possível carregar o histórico.
           </Alert>
         ) : null}
-      </Drawer>
+      </Sheet>
     </section>
   )
 }

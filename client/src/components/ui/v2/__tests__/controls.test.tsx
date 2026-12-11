@@ -291,14 +291,38 @@ describe('Sheet', () => {
       </Sheet>,
     )
     const dialog = screen.getByRole('dialog', { name: 'Detalhe' })
-    expect(dialog.parentElement).toHaveClass('items-end', 'lg:items-stretch', 'lg:justify-end')
+    expect(dialog.parentElement).toHaveClass('items-end', 'lg:items-center', 'lg:justify-center')
     expect(dialog).toHaveClass(
       'rounded-t-sheet',
-      'lg:rounded-l-sheet',
-      'lg:max-w-[22.5rem]',
+      'lg:rounded-panel',
+      'lg:max-w-[var(--sheet-w-md)]',
+      'lg:max-h-[var(--sheet-max-h)]',
       'sheet-panel',
     )
+    expect(dialog).not.toHaveClass('lg:h-full')
     expect(dialog.querySelector('span[aria-hidden="true"]')).toHaveClass('lg:hidden')
+  })
+
+  it('size="lg" usa a largura grande e altura do conteúdo', () => {
+    renderV2(
+      <Sheet open onClose={() => {}} title="Grande" size="lg">
+        conteúdo
+      </Sheet>,
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Grande' })
+    expect(dialog).toHaveClass('lg:max-w-[var(--sheet-w-lg)]', 'lg:max-h-[var(--sheet-max-h)]')
+    expect(dialog).not.toHaveClass('lg:h-full')
+  })
+
+  it('só o corpo rola; o rodapé fica fora dele', () => {
+    renderV2(
+      <Sheet open onClose={() => {}} title="Longo" footer={<button type="button">Salvar</button>}>
+        <p>corpo</p>
+      </Sheet>,
+    )
+    const body = screen.getByText('corpo').parentElement as HTMLElement
+    expect(body).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto', 'overflow-x-hidden')
+    expect(body).not.toContainElement(screen.getByRole('button', { name: 'Salvar' }))
   })
 
   it('mostra o rodapé e não fecha ao clicar no fundo quando não é dispensável', async () => {

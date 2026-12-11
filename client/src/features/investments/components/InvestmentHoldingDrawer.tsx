@@ -1,4 +1,4 @@
-import { Drawer } from '@/components/ui/drawer'
+import { Sheet } from '@/components/ui/v2/Sheet'
 import { Badge } from '@/components/ui/badge'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import type { InvestmentHolding } from '@/lib/api/finance'
@@ -19,11 +19,11 @@ export function InvestmentHoldingDrawer({
   readonly onChanged: () => void
 }) {
   return (
-    <Drawer
+    <Sheet
       open={open}
       onClose={onClose}
       title={holding?.name ?? 'Detalhes da posição'}
-      width="lg"
+      size="lg"
       bodyClassName="space-y-5"
     >
       {holding ? (
@@ -151,7 +151,7 @@ export function InvestmentHoldingDrawer({
           <HoldingSettingsForm holding={holding} onChanged={onChanged} />
         </>
       ) : null}
-    </Drawer>
+    </Sheet>
   )
 }
 
