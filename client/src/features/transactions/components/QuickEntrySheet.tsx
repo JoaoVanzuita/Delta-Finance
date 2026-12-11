@@ -308,6 +308,7 @@ export function QuickEntrySheet({ userId, onClose, onCreated }: QuickEntrySheetP
             <ListRow
               title="Mais opções"
               chevron
+              expanded={more}
               onClick={() => setMore((open) => !open)}
               ariaLabel="Mais opções"
             />

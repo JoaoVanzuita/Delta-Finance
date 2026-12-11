@@ -28,6 +28,8 @@ export interface ListRowProps {
   readonly muted?: boolean
   /** Mostra o chevron à direita (navegação). */
   readonly chevron?: boolean
+  /** Estado de expansão anunciado (`aria-expanded`) na linha-botão. */
+  readonly expanded?: boolean
   /** Nome acessível completo quando o texto visível não basta. */
   readonly ariaLabel?: string
   readonly className?: string
@@ -51,6 +53,7 @@ export function ListRow({
   selected,
   muted,
   chevron,
+  expanded,
   ariaLabel,
   className,
 }: ListRowProps) {
@@ -154,6 +157,7 @@ export function ListRow({
         <button
           type="button"
           aria-label={ariaLabel}
+          aria-expanded={expanded}
           aria-pressed={selected === undefined ? undefined : selected}
           className={base}
           onClick={handleClick}

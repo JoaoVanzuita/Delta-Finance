@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Home, Receipt } from 'lucide-react'
@@ -131,6 +132,25 @@ describe('ListRow', () => {
       { hidden: true },
     )
     expect(container.textContent).not.toMatch(/15\.200/)
+  })
+})
+
+describe('ListRow expanded', () => {
+  it('anuncia aria-expanded e alterna ao clicar', async () => {
+    const user = userEvent.setup()
+    function Toggle() {
+      const [open, setOpen] = useState(false)
+      return (
+        <ul>
+          <ListRow title="Mais opções" expanded={open} onClick={() => setOpen((v) => !v)} />
+        </ul>
+      )
+    }
+    renderV2(<Toggle />)
+    const row = screen.getByRole('button', { name: 'Mais opções' })
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    await user.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'true')
   })
 })
 

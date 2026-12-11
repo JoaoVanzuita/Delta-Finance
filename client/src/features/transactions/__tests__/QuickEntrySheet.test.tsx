@@ -153,6 +153,8 @@ describe('lançamento rápido', () => {
     const field = screen.getByLabelText('Valor')
     await user.type(field, '4290')
     expect(field).toHaveValue('42,90')
+    await user.type(field, '{Backspace}')
+    expect(field).toHaveValue('4,29')
   })
 
   it('com toque mostra o teclado numérico', async () => {
