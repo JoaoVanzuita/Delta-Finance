@@ -1,3 +1,5 @@
+import type { Ref } from 'react'
+
 import { cn } from '@/lib/cn'
 
 import { digitsToDecimal } from './keypad-digits'
@@ -9,6 +11,8 @@ export interface AmountInputProps {
   readonly onChange: (digits: string) => void
   readonly tone: MoneyTone
   readonly label: string
+  /** Para o foco inicial de uma Sheet; sem `autoFocus`, que roubaria o retorno de foco. */
+  readonly inputRef?: Ref<HTMLInputElement>
 }
 
 const TONES: Record<MoneyTone, string> = {
@@ -21,7 +25,7 @@ const TONES: Record<MoneyTone, string> = {
 const MAX_DIGITS = 12
 
 /** Valor digitado no desktop: guarda os mesmos dígitos do teclado e formata como `42,90`. */
-export function AmountInput({ digits, onChange, tone, label }: AmountInputProps) {
+export function AmountInput({ digits, onChange, tone, label, inputRef }: AmountInputProps) {
   const display = digits ? digitsToDecimal(digits).replace('.', ',') : ''
 
   return (
@@ -29,7 +33,7 @@ export function AmountInput({ digits, onChange, tone, label }: AmountInputProps)
       type="text"
       inputMode="decimal"
       autoComplete="off"
-      autoFocus
+      ref={inputRef}
       aria-label={label}
       placeholder="0,00"
       value={display}

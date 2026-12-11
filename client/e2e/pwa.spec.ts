@@ -117,8 +117,8 @@ test('registra o worker, mantém lista fechada e não cacheia API nem consultas'
   await page.getByRole('button', { name: 'Novo', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Novo lançamento' })
   await dialog.getByLabel('Conta', { exact: true }).selectOption('acc-cash')
-  for (const key of ['1', '2', '5', '0'])
-    await dialog.getByRole('button', { name: key, exact: true }).click()
+  // Com mouse o valor é digitado; o teclado numérico só aparece em tela de toque.
+  await dialog.getByRole('textbox', { name: 'Valor', exact: true }).fill('12,50')
   await dialog.getByRole('button', { name: 'Registrar', exact: true }).click()
   await expect(page.getByText('Lançamento registrado.')).toBeVisible()
 

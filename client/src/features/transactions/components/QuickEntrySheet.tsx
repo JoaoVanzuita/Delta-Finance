@@ -70,6 +70,7 @@ export function QuickEntrySheet({ userId, onClose, onCreated }: QuickEntrySheetP
   const [error, setError] = useState<string | null>(null)
   const [fieldError, setFieldError] = useState<string | null>(null)
   const accountApplied = useRef(false)
+  const amountRef = useRef<HTMLInputElement>(null)
   const touch = useMediaQuery('(pointer: coarse)', false)
 
   const accountsQuery = useQuery({ queryKey: queryKeys.accounts, queryFn: accountsApi.accounts })
@@ -170,6 +171,7 @@ export function QuickEntrySheet({ userId, onClose, onCreated }: QuickEntrySheetP
       onClose={onClose}
       title="Novo lançamento"
       size="sm"
+      initialFocusRef={amountRef}
       busy={submission.pending}
       dismissible={!submission.pending}
       footer={
@@ -213,7 +215,13 @@ export function QuickEntrySheet({ userId, onClose, onCreated }: QuickEntrySheetP
             <NumericKeypad value={digits} onChange={changeDigits} className="px-0" />
           </>
         ) : (
-          <AmountInput digits={digits} onChange={changeDigits} tone={tone} label="Valor" />
+          <AmountInput
+            digits={digits}
+            onChange={changeDigits}
+            tone={tone}
+            label="Valor"
+            inputRef={amountRef}
+          />
         )}
 
         {loadError ? (

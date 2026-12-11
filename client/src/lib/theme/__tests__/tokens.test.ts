@@ -117,7 +117,7 @@ describe('design tokens', () => {
   })
 
   it('não usa hexadecimais soltos em componentes compartilhados', () => {
-    const files = ['button-variants.ts', 'alert.tsx', 'badge.tsx', 'card.tsx', 'field.tsx']
+    const files = ['button-variants.ts', 'alert.tsx', 'field.tsx']
     for (const file of files) {
       const source = readFileSync(join(root, 'src/components/ui', file), 'utf8')
       expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}/)

@@ -38,7 +38,7 @@ test('patrimônio mostra o líquido, os cartões como passivo e deixa a moeda n�
   await expect(page.getByRole('region', { name: 'Cartões' }).getByText('Cartão Alfa')).toBeVisible()
   // Moeda não consolidada não vira linha nem entra no total.
   await expect(page.getByText('Conta Dólar')).toHaveCount(0)
-  await expect(page.getByText(/Total parcial/)).toBeVisible()
+  await expect(page.getByText(/Total parcial/)).toHaveCount(0)
 })
 
 test('investimentos preservam valor atual, proventos e resultados distintos', async ({ page }) => {
@@ -58,8 +58,8 @@ test('investimentos preservam valor atual, proventos e resultados distintos', as
 
   await page.getByRole('button', { name: /Últimos 12 meses/ }).click()
   await expect(page.getByText('R$ 12,50').first()).toBeVisible()
-  const income = page.getByRole('region', { name: 'Proventos', exact: true })
-  await expect(income.getByRole('heading', { name: 'Por ativo' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Proventos · 12 meses' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Por ativo' })).toBeVisible()
 })
 
 test('cartões e faturas mantêm status, saldo devedor e origem', async ({ page }) => {
@@ -92,15 +92,8 @@ test('conta manual percorre lista, detalhe, movimentos e reserva por teclado', a
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 1, name: 'Conta Corrente' })).toBeVisible()
 
-  const movementsTab = page.getByRole('tab', { name: 'Movimentações' })
-  await movementsTab.focus()
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('tabpanel', { name: 'Movimentações' })).toBeVisible()
-
-  const overviewTab = page.getByRole('tab', { name: 'Visão geral' })
-  await overviewTab.focus()
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('region', { name: 'Saldos reservados' })).toBeVisible()
+  // Sem abas: movimentos e referência do saldo ficam na mesma página.
+  await expect(page.getByRole('heading', { name: 'Últimos lançamentos' })).toBeVisible()
   await expect(page.getByText('Data de referência')).toBeVisible()
 })
 
@@ -261,9 +254,15 @@ test('total por categoria, Dashboard, Orçamento e composição consultam a mesm
 
   await page.getByRole('link', { name: 'Planejar' }).click()
   await expect(page.getByText(/R\$\s*880,50/).first()).toBeVisible()
-  // O total do Orçamento leva à mesma lista (sem diálogo de composição): mesma competência e categoria.
+  // O editor de limite da categoria leva à mesma lista: mesma competência e categoria.
+  await page
+    .getByRole('button', { name: /Alimentação/ })
+    .first()
+    .click()
   await expect(
-    page.getByRole('link', { name: /^Ver lançamentos de Alimentação/ }).first(),
+    page
+      .getByRole('dialog', { name: 'Editar limite' })
+      .getByRole('link', { name: 'Ver lançamentos' }),
   ).toHaveAttribute('href', /\/transactions\?month=2026-10&categoryId=cat-alimentacao$/)
 })
 
