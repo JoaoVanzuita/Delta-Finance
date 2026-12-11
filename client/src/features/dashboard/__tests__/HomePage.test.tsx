@@ -95,7 +95,11 @@ function jsonResponse(body: unknown, status = 200): Response {
   })
 }
 
-function stubApi(summary: unknown = SUMMARY, categories: unknown = CATEGORIES) {
+function stubApi(
+  summary: unknown = SUMMARY,
+  categories: unknown = CATEGORIES,
+  budget: unknown = null,
+) {
   const mock = vi.fn((url: string) => {
     if (url.includes('/dashboard/summary')) return jsonResponse(summary)
     if (url.includes('/dashboard/categories')) return jsonResponse(categories)
@@ -103,7 +107,8 @@ function stubApi(summary: unknown = SUMMARY, categories: unknown = CATEGORIES) {
     if (url.includes('/cards/overview')) return jsonResponse(CARDS)
     if (url.includes('/sync/status')) return jsonResponse(SYNC)
     if (url.includes('/accounts')) return jsonResponse(ACCOUNTS)
-    if (url.includes('/budgets/months')) return jsonResponse({}, 404)
+    if (url.includes('/budgets/months'))
+      return budget ? jsonResponse(budget) : jsonResponse({}, 404)
     return jsonResponse({}, 404)
   })
   vi.stubGlobal('fetch', mock)
@@ -165,6 +170,31 @@ describe('Início v2', () => {
       expect(screen.queryByText(removed)).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: removed })).not.toBeInTheDocument()
     }
+  })
+
+  it('mostra a composição dos gastos e o percentual do total em cada linha', async () => {
+    stubApi()
+    renderWithProviders(<HomePage />, { route: '/dashboard?month=2026-12' })
+
+    expect(await screen.findByRole('img', { name: /Gastos por categoria/ })).toBeInTheDocument()
+    const row = screen.getByRole('link', { name: /Moradia/ })
+    expect(row).toHaveTextContent('42 % dos gastos')
+  })
+
+  it('"Ainda pode gastar" só aparece com menos de 20 % do limite', async () => {
+    const budget = (remaining: string) => ({
+      general: { limit: '3000.00', remaining },
+    })
+    stubApi(SUMMARY, CATEGORIES, budget('1500.00'))
+    const first = renderWithProviders(<HomePage />, { route: '/dashboard?month=2026-12' })
+    await screen.findByText('Sobrou')
+    await screen.findByRole('heading', { level: 2, name: 'Gastos' })
+    expect(screen.queryByText('Ainda pode gastar')).toBeNull()
+    first.unmount()
+
+    stubApi(SUMMARY, CATEGORIES, budget('400.00'))
+    renderWithProviders(<HomePage />, { route: '/dashboard?month=2026-12' })
+    expect(await screen.findByText('Ainda pode gastar')).toBeVisible()
   })
 
   it('regressão: título, resumo, categorias e barras usam o mesmo mês do seletor', async () => {

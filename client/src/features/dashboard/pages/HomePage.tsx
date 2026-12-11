@@ -3,9 +3,10 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 
+import { cn } from '@/lib/cn'
 import { Skeleton } from '@/components/ui/skeleton'
 import { transactionsPath } from '@/lib/transaction-links'
-import { HeroFigure, MonthHeader, Money, Sparkbars } from '@/components/ui/v2'
+import { HeroFigure, MonthHeader, Sparkbars } from '@/components/ui/v2'
 import { PageFrame } from '@/components/ui/v2/PageFrame'
 import type { SparkbarItem } from '@/components/ui/v2'
 import { dashboardApi, type DashboardBucket } from '@/features/dashboard/api'
@@ -179,6 +180,10 @@ function HomeContent() {
   ).length
   const general = budgetQuery.data?.month.general
   const canSpend = general?.limit != null && general.remaining != null ? general.remaining : null
+  const lowBudget =
+    general?.limit != null &&
+    general.remaining != null &&
+    Number(general.remaining) < Number(general.limit) * 0.2
   const attention = hasAttention(summary, connectionActionCount)
   const announcement = hidden
     ? 'Início atualizado. Valores ocultos.'
@@ -201,7 +206,12 @@ function HomeContent() {
         </div>
       ) : (
         <div className="grid gap-5 lg:grid-cols-3">
-          <div className="lg:col-span-2 lg:rounded-panel lg:bg-surface lg:py-4">
+          <div
+            className={cn(
+              attention || lowBudget ? 'lg:col-span-2' : 'lg:col-span-3',
+              'lg:rounded-panel lg:bg-surface lg:py-4',
+            )}
+          >
             <HeroFigure
               caption={expenseUnknown ? 'Resultado' : deficit ? 'Faltou' : 'Sobrou'}
               value={expenseUnknown ? null : negate(summary.periodResult)}
@@ -238,30 +248,16 @@ function HomeContent() {
             />
           </div>
 
-          {attention || canSpend !== null ? (
-            <div className="space-y-3 px-4 lg:px-0">
-              {attention ? (
-                <HomeAttention
-                  summary={summary}
-                  month={month}
-                  connectionActionCount={connectionActionCount}
-                />
-              ) : null}
-              {canSpend !== null ? (
-                <Link
-                  to="/budgets"
-                  className="flex items-baseline justify-between rounded-card bg-surface px-4 py-3.5 text-copy"
-                >
-                  <span className="text-ink-muted">Ainda pode gastar</span>
-                  <span className="font-semibold">
-                    <Money value={canSpend} bare />
-                  </span>
-                </Link>
-              ) : null}
+          {attention || lowBudget ? (
+            <div className="px-4 lg:px-0">
+              <HomeAttention
+                summary={summary}
+                month={month}
+                connectionActionCount={connectionActionCount}
+                remaining={lowBudget ? canSpend : null}
+              />
             </div>
-          ) : (
-            <div className="hidden lg:block" />
-          )}
+          ) : null}
 
           <div className="px-4 lg:col-span-2 lg:px-0">
             <HomeCategories

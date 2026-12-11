@@ -1,9 +1,10 @@
-import { ArrowLeftRight, CreditCard, Link2Off } from 'lucide-react'
+import { ArrowLeftRight, CreditCard, Link2Off, PiggyBank } from 'lucide-react'
 import { Link } from 'react-router'
 
 import {
   AttentionList,
   AttentionRow,
+  CompositionBar,
   ListRow,
   ListSection,
   MeterBar,
@@ -36,10 +37,13 @@ export function HomeAttention({
   summary,
   month,
   connectionActionCount,
+  remaining = null,
 }: {
   readonly summary: DashboardSummary
   readonly month: string
   readonly connectionActionCount: number
+  /** Restante do limite geral, só quando está abaixo de 20 % do limite. */
+  readonly remaining?: string | null
 }) {
   const invoice = summary.nextInvoice
   const toConfirm = summary.toConfirmCount ?? summary.pendingInternalMatches ?? 0
@@ -72,6 +76,11 @@ export function HomeAttention({
           autorização
         </AttentionRow>
       ) : null}
+      {remaining !== null ? (
+        <AttentionRow icon={<PiggyBank />} href="/budgets" value={<Money value={remaining} bare />}>
+          Ainda pode gastar
+        </AttentionRow>
+      ) : null}
     </AttentionList>
   )
 }
@@ -81,7 +90,7 @@ function nameOf(category: DashboardCategory): string {
   return categoryDisplayName(category.categoryName, 'EXPENSE')
 }
 
-/** Top 5 do mês com barra relativa à maior; "Ver todas" abre o Extrato do mês. */
+/** Composição do mês por categoria e as 5 maiores com % do total; "Ver todas" abre o Extrato. */
 export function HomeCategories({
   categories,
   month,
@@ -93,7 +102,9 @@ export function HomeCategories({
 }) {
   const sorted = [...categories].sort((a, b) => Number(b.amount) - Number(a.amount))
   const top = sorted.slice(0, TOP_CATEGORIES)
-  const highest = Number(top[0]?.amount ?? 0)
+  const total = sorted.reduce((sum, category) => sum + Math.max(0, Number(category.amount)), 0)
+  const percentOf = (amount: string) =>
+    total > 0 ? Math.round((Math.max(0, Number(amount)) / total) * 100) : 0
   const UNCATEGORIZED = '00000000-0000-0000-0000-000000000000'
   return (
     <ListSection title="Gastos" action={{ label: 'Ver todas', href: transactionsPath({ month }) }}>
@@ -104,36 +115,46 @@ export function HomeCategories({
             : 'Sem gastos neste mês.'}
         </li>
       ) : (
-        top.map((category) => {
-          const visual = categoryVisual({ id: category.categoryId, name: nameOf(category) })
-          const Icon = visual.icon
-          const uncategorized = category.categoryId === UNCATEGORIZED
-          return (
-            <ListRow
-              key={category.categoryId}
-              href={transactionsPath({
-                month,
-                categoryId:
-                  uncategorized || category.categoryId === CARD_UNDETAILED_CATEGORY_ID
-                    ? undefined
-                    : category.categoryId,
-                uncategorized,
-              })}
-              icon={<Icon />}
-              title={nameOf(category)}
-              value={<Money value={category.amount} bare />}
-              subtitle={
-                <MeterBar
-                  size="sm"
-                  state="ok"
-                  value={Number(category.amount)}
-                  max={highest}
-                  label={`${nameOf(category)} em relação à maior categoria`}
-                />
-              }
+        <>
+          <li className="list-none px-4 pb-1 pt-4">
+            <CompositionBar
+              label="Gastos por categoria"
+              max={TOP_CATEGORIES}
+              parts={sorted.map((category) => ({
+                key: category.categoryId,
+                label: nameOf(category),
+                value: category.amount,
+                color: categoryVisual({ id: category.categoryId, name: nameOf(category) }).colorVar,
+              }))}
             />
-          )
-        })
+          </li>
+          {top.map((category) => {
+            const visual = categoryVisual({ id: category.categoryId, name: nameOf(category) })
+            const Icon = visual.icon
+            const uncategorized = category.categoryId === UNCATEGORIZED
+            return (
+              <ListRow
+                key={category.categoryId}
+                href={transactionsPath({
+                  month,
+                  categoryId:
+                    uncategorized || category.categoryId === CARD_UNDETAILED_CATEGORY_ID
+                      ? undefined
+                      : category.categoryId,
+                  uncategorized,
+                })}
+                icon={
+                  <span style={{ color: visual.colorVar }}>
+                    <Icon />
+                  </span>
+                }
+                title={nameOf(category)}
+                value={<Money value={category.amount} bare />}
+                subtitle={`${percentOf(category.amount)} % dos gastos`}
+              />
+            )
+          })}
+        </>
       )}
     </ListSection>
   )
