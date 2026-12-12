@@ -89,6 +89,28 @@ export function dayTitle(date: string, today: string = todayIsoDate()): string {
   return formatWeekdayDay(date)
 }
 
+/**
+ * Origem → destino de uma transferência interna, ex.: "Nubank → XP". A conta do próprio lançamento
+ * vem de `accountNames`; a outra ponta é a conta pareada, o cofrinho ou uma conta fora do app.
+ * Devolve `null` quando o lançamento não é transferência interna.
+ */
+export function transferRoute(
+  transaction: Transaction,
+  accountNames: ReadonlyMap<string, string>,
+): string | null {
+  const transfer = transaction.transfer
+  if (!transfer) return null
+  const own = accountNames.get(transaction.accountId) ?? 'Conta'
+  const other =
+    transfer.counterpartKind === 'ACCOUNT'
+      ? ((transfer.counterpartAccountId && accountNames.get(transfer.counterpartAccountId)) ??
+        'Outra conta')
+      : transfer.counterpartKind === 'RESERVE'
+        ? 'Cofrinho'
+        : 'Outra conta'
+  return transfer.direction === 'OUT' ? `${own} → ${other}` : `${other} → ${own}`
+}
+
 /** Pode ser movimento entre as contas do titular (chave "Conta nos gastos", Q2). */
 export function canBeOwnTransfer(transaction: Transaction): boolean {
   return (

@@ -11,8 +11,8 @@ describe('nome de categoria no dashboard', () => {
   it('diferencia categorias bidirecionais pelo sentido do gráfico', () => {
     expect(categoryDisplayName('Outros', 'EXPENSE')).toBe('Outros gastos')
     expect(categoryDisplayName('Outros', 'INCOME')).toBe('Outras receitas')
-    expect(categoryDisplayName('Pix e transferências', 'EXPENSE')).toBe('Pix e transferências')
-    expect(categoryDisplayName('Pix e transferências', 'INCOME')).toBe('Outras receitas')
+    expect(categoryDisplayName('Transferências', 'EXPENSE')).toBe('Transferências')
+    expect(categoryDisplayName('Transferências', 'INCOME')).toBe('Outras receitas')
     expect(categoryDisplayName('Sem categoria', 'EXPENSE')).toBe('Sem categoria (despesas)')
     expect(categoryDisplayName('Sem categoria', 'INCOME')).toBe('Sem categoria (receitas)')
   })

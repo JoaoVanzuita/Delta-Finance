@@ -143,7 +143,7 @@ class LeanCategoriesMigrationIT extends PostgresTestBase {
     assertThat(view("Investimentos").kind()).isEqualTo("TRANSFER");
     assertThat(view("Rendimentos").kind()).isEqualTo("INCOME");
     // R8: Pix e transferências é despesa.
-    assertThat(view("Pix e transferências").kind()).isEqualTo("EXPENSE");
+    assertThat(view("Transferências").kind()).isEqualTo("EXPENSE");
     // R2: o crédito sem escolha do titular volta à categoria do provedor; o escolhido fica.
     assertThat(categoryOf("Devolução mercado")).isEqualTo(id("alimentacao"));
     assertThat(categorySource("Devolução mercado")).isEqualTo("PROVIDER");

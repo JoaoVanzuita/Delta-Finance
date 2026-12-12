@@ -57,7 +57,9 @@ public class InternalMatchTransactionAdapter implements TransactionMatchingPort 
               match.getId(),
               match.getInvoiceId(),
               actions(match),
-              options);
+              options,
+              match.getDebitTransactionId(),
+              match.getCreditTransactionId());
       matching.put(match.getDebitTransactionId(), view);
       if (match.getCreditTransactionId() != null) {
         matching.putIfAbsent(match.getCreditTransactionId(), view);

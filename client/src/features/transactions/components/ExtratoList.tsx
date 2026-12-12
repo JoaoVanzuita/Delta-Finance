@@ -1,12 +1,13 @@
 import { useState } from 'react'
 
-import { Check, ChevronDown, ChevronUp, Circle, CreditCard } from 'lucide-react'
+import { ArrowLeftRight, Check, ChevronDown, ChevronUp, Circle, CreditCard } from 'lucide-react'
 
 import { ListRow, ListSection, Money } from '@/components/ui/v2'
 import { categoryVisual } from '@/features/categories/visuals'
 import {
   dayTitle,
   invoiceGroupTitle,
+  transferRoute,
   type ExtratoSection,
   type InvoiceGroup,
 } from '@/features/transactions/extrato'
@@ -60,8 +61,9 @@ export function ExtratoList({
       name: categoryName,
     }).icon
     const ignored = Boolean(transaction.excludedFromAnalysis)
+    const route = transferRoute(transaction, accountNames)
     const subtitle = [
-      accountNames.get(transaction.accountId) ?? 'Conta',
+      route ?? accountNames.get(transaction.accountId) ?? 'Conta',
       transaction.status === 'PENDING' ? 'Pendente' : null,
       ignored ? 'Não conta' : null,
     ]
@@ -71,15 +73,29 @@ export function ExtratoList({
     return (
       <ListRow
         key={transaction.id}
-        icon={selecting ? isSelected(transaction.id) ? <Check /> : <Circle /> : <Icon />}
+        icon={
+          selecting ? (
+            isSelected(transaction.id) ? (
+              <Check />
+            ) : (
+              <Circle />
+            )
+          ) : route ? (
+            <ArrowLeftRight />
+          ) : (
+            <Icon />
+          )
+        }
         tone={
           selecting
             ? isSelected(transaction.id)
               ? 'blue'
               : 'neutral'
-            : income
-              ? 'green'
-              : 'neutral'
+            : route
+              ? 'sky'
+              : income
+                ? 'green'
+                : 'neutral'
         }
         title={transaction.description || 'Sem descrição'}
         subtitle={subtitle}
@@ -87,8 +103,8 @@ export function ExtratoList({
           <Money
             value={transaction.amount}
             currency={transaction.currency}
-            tone={ignored ? 'muted' : income ? 'income' : 'ink'}
-            signDisplay={income ? 'always' : 'auto'}
+            tone={ignored || route ? 'muted' : income ? 'income' : 'ink'}
+            signDisplay={income && !route ? 'always' : 'auto'}
           />
         }
         muted={ignored}

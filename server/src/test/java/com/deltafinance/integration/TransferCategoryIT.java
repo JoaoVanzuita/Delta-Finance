@@ -187,8 +187,8 @@ class TransferCategoryIT extends PostgresTestBase {
   @Test
   void transferenciasInternasFicamForaMasTransferenciasExternasSeguemADirecao() throws Exception {
     JsonNode categories = categories();
-    assertThat(categoryKind(categories, "Transferências")).isEqualTo("TRANSFER");
-    assertThat(categoryKind(categories, "Pix e transferências")).isEqualTo("EXPENSE");
+    assertThat(categoryKind(categories, "Transferências internas")).isEqualTo("TRANSFER");
+    assertThat(categoryKind(categories, "Transferências")).isEqualTo("EXPENSE");
     assertThat(categoryKind(categories, "Investimentos")).isEqualTo("TRANSFER");
     assertThat(categoryKind(categories, "Rendimentos")).isEqualTo("INCOME");
     assertThat(categoryKind(categories, "Aplicações")).isNull();
@@ -215,7 +215,7 @@ class TransferCategoryIT extends PostgresTestBase {
     JsonNode incomeCategories = incomeCategories();
     assertThat(categoryNames(incomeCategories))
         .contains("Salário", "Outros")
-        .doesNotContain("Pix e transferências", "Alimentação", "Compras");
+        .doesNotContain("Transferências", "Alimentação", "Compras");
   }
 
   @Test
@@ -236,14 +236,14 @@ class TransferCategoryIT extends PostgresTestBase {
     syncJobService.processNext("worker", "own-investment-transfer");
 
     JsonNode transaction = transactionByDescription("Transferência recebida da conta investimento");
-    assertThat(transaction.path("categoryName").asString()).isEqualTo("Transferências");
+    assertThat(transaction.path("categoryName").asString()).isEqualTo("Transferências internas");
     assertThat(transaction.path("providerCategory").asString()).isEqualTo("Transfers");
     assertThat(summary().path("income").asString()).isEqualTo("3175.00");
     assertThat(entries().path("items")).hasSize(5);
 
     // Base legada: a categoria pode ter ficado como externa antes da correção. A descrição
     // continua sendo evidência suficiente para o relatório não contar o crédito como receita.
-    UUID externalTransferId = categoryId(categories(), "Pix e transferências");
+    UUID externalTransferId = categoryId(categories(), "Transferências");
     UUID transactionId = UUID.fromString(transaction.path("id").asString());
     jdbcTemplate.update(
         "update transaction set category_id = ? where id = ?", externalTransferId, transactionId);

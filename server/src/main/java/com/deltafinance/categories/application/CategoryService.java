@@ -49,10 +49,13 @@ public class CategoryService {
           new Predefined("salario", "Salário", CategoryKind.INCOME),
           new Predefined("rendimentos", "Rendimentos", CategoryKind.INCOME),
           new Predefined("investimentos", "Investimentos", CategoryKind.TRANSFER),
-          new Predefined("transferencias", "Transferências", CategoryKind.TRANSFER),
+          new Predefined(
+              CategoryTaxonomy.TRANSFERENCIAS,
+              CategoryTaxonomy.TRANSFERENCIAS_INTERNAS_NAME,
+              CategoryKind.TRANSFER),
           new Predefined(
               CategoryTaxonomy.TRANSFERENCIAS_EXTERNAS,
-              CategoryTaxonomy.PIX_TRANSFERENCIAS_NAME,
+              CategoryTaxonomy.TRANSFERENCIAS_EXTERNAS_NAME,
               CategoryKind.EXPENSE),
           new Predefined("outros", "Outros", CategoryKind.OTHER));
 

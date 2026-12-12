@@ -2895,6 +2895,19 @@ export interface components {
             invoiceDueDate?: string | null;
             /** @description Vínculo revisável e ações permitidas, calculados no servidor. */
             matching?: components["schemas"]["TransactionMatching"] | null;
+            /** @description Presente quando o lançamento é movimento entre contas do titular, corretora ou cofrinho. Sempre derivado na leitura; nada é persistido. */
+            transfer?: components["schemas"]["TransactionTransfer"] | null;
+        };
+        TransactionTransfer: {
+            /** @enum {string} */
+            direction: "OUT" | "IN";
+            /**
+             * @description ACCOUNT (conta conectada), RESERVE (cofrinho) ou UNCONNECTED (conta do titular fora do app).
+             * @enum {string}
+             */
+            counterpartKind: "ACCOUNT" | "RESERVE" | "UNCONNECTED";
+            /** Format: uuid */
+            counterpartAccountId?: string | null;
         };
         TransactionMatching: {
             /** @enum {string} */

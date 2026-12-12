@@ -18,13 +18,16 @@ public final class CategoryTaxonomy {
   public static final String SALARIO = "salario";
   public static final String TRANSFERENCIAS = "transferencias";
 
+  public static final String TRANSFERENCIAS_INTERNAS_NAME = "Transferências internas";
+
   /**
-   * "Pix e transferências" (R8). A chave histórica {@code transferencias_externas} é mantida como
-   * identificador estável; só o nome de exibição e o tipo (despesa) mudaram.
+   * Transferências com terceiros (Pix, TED, boleto), exibidas como "Transferências". A chave
+   * histórica {@code transferencias_externas} é o identificador estável; o movimento entre contas
+   * do próprio titular fica em {@link #TRANSFERENCIAS} ("Transferências internas").
    */
   public static final String TRANSFERENCIAS_EXTERNAS = "transferencias_externas";
 
-  public static final String PIX_TRANSFERENCIAS_NAME = "Pix e transferências";
+  public static final String TRANSFERENCIAS_EXTERNAS_NAME = "Transferências";
   public static final String INVESTIMENTOS = "investimentos";
 
   /**
@@ -75,8 +78,10 @@ public final class CategoryTaxonomy {
           Map.entry("aplicacoes", INVESTIMENTOS),
           Map.entry("aplicações", INVESTIMENTOS),
           Map.entry("resgates", INVESTIMENTOS),
-          Map.entry("transferencias", "transferencias"),
-          Map.entry("transferências", "transferencias"),
+          Map.entry("transferencias internas", "transferencias"),
+          Map.entry("transferências internas", "transferencias"),
+          Map.entry("transferencias", TRANSFERENCIAS_EXTERNAS),
+          Map.entry("transferências", TRANSFERENCIAS_EXTERNAS),
           Map.entry("outros", OUTROS),
 
           // Rótulos conhecidos do provedor.
@@ -225,9 +230,21 @@ public final class CategoryTaxonomy {
         || normalized.contains("minhas contas")
         || normalized.contains("conta propria")
         || normalized.contains("entre contas")
-        || normalized.contains("cofrinho")
+        || isReserveMovementDescription(description)
         || normalized.contains("recebida da conta digital")
         || normalized.contains("enviada para a conta digital");
+  }
+
+  /**
+   * Reconhece reserva/retirada de cofrinho: a linha real ("... cofrinho") ou o espelho sem nome que
+   * o provedor emite ("Dinheiro reservado"/"Dinheiro retirado"). É dinheiro do titular que muda de
+   * bolso, nunca receita nem despesa.
+   */
+  public static boolean isReserveMovementDescription(String description) {
+    String normalized = normalizeDescription(description);
+    return normalized.contains("cofrinho")
+        || normalized.equals("dinheiro reservado")
+        || normalized.equals("dinheiro retirado");
   }
 
   /**

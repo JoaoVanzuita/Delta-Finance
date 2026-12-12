@@ -10,9 +10,9 @@ import { addDecimals } from '@/lib/format'
 /**
  * Lente "Outras receitas" (pendência da F28): o gráfico de receitas soma o Pix recebido em
  * "Outras receitas", mas o filtro por categoria não. Com a categoria "Outros" e entradas
- * (`type=CREDIT`), o Extrato soma também "Pix e transferências".
+ * (`type=CREDIT`), o Extrato soma também "Transferências" (Pix/TED com terceiros).
  */
-export const PIX_CATEGORY_NAME = 'Pix e transferências'
+export const PIX_CATEGORY_NAME = 'Transferências'
 const OTHER_CATEGORY_NAME = 'Outros'
 
 export function otherIncomeExtraCategoryIds(

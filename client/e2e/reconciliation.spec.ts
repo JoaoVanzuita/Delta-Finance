@@ -11,7 +11,7 @@ const TRANSACTION = {
   id: 'tx-out',
   accountId: 'acc-a',
   categoryId: 'cat-1',
-  categoryName: 'Transferências',
+  categoryName: 'Transferências internas',
   source: 'IMPORTED',
   type: 'DEBIT',
   status: 'POSTED',

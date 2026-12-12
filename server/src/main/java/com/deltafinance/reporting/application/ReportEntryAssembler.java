@@ -262,7 +262,7 @@ class ReportEntryAssembler {
       } else if (amount.signum() > 0) {
         // Entrada em cartão é crédito/estorno: reduz despesa e nunca vira receita. Na conta
         // bancária, o crédito numa categoria de despesa (reembolso, devolução) abate essa
-        // categoria, como no cartão (R2). "Pix e transferências" é a exceção: o Pix recebido é
+        // categoria, como no cartão (R2). "Transferências" (externas) é a exceção: o Pix recebido é
         // dinheiro de terceiros, não devolução, e segue como receita (R8).
         direction =
             creditCardAccounts.contains(transaction.accountId())
@@ -1268,7 +1268,7 @@ class ReportEntryAssembler {
     if (categoryId == null || resolved.categoryKinds().get(categoryId) != CategoryKind.EXPENSE) {
       return false;
     }
-    return !CategoryTaxonomy.PIX_TRANSFERENCIAS_NAME.equals(
+    return !CategoryTaxonomy.TRANSFERENCIAS_EXTERNAS_NAME.equals(
         resolved.categoryNames().get(categoryId));
   }
 

@@ -6676,6 +6676,36 @@ components:
             - $ref: "#/components/schemas/TransactionMatching"
             - type: "null"
           description: Vínculo revisável e ações permitidas, calculados no servidor.
+        transfer:
+          oneOf:
+            - $ref: "#/components/schemas/TransactionTransfer"
+            - type: "null"
+          description: >-
+            Presente quando o lançamento é movimento entre contas do titular, corretora ou
+            cofrinho. Sempre derivado na leitura; nada é persistido.
+    TransactionTransfer:
+      type: object
+      required:
+        - direction
+        - counterpartKind
+      properties:
+        direction:
+          type: string
+          enum:
+            - OUT
+            - IN
+        counterpartKind:
+          type: string
+          description: ACCOUNT (conta conectada), RESERVE (cofrinho) ou UNCONNECTED (conta do titular fora do app).
+          enum:
+            - ACCOUNT
+            - RESERVE
+            - UNCONNECTED
+        counterpartAccountId:
+          type:
+            - string
+            - "null"
+          format: uuid
     TransactionMatching:
       type: object
       required:

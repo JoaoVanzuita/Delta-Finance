@@ -1,5 +1,6 @@
 package com.deltafinance.transactions.application;
 
+import com.deltafinance.categories.application.CategoryTaxonomy;
 import com.deltafinance.categories.domain.Category;
 import com.deltafinance.categories.domain.CategoryRepository;
 import com.deltafinance.categories.tags.application.TagService;
@@ -18,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
@@ -69,16 +71,21 @@ public class TransactionViewAssembler {
     Map<UUID, List<TagView>> tags =
         tagService.tagsByTransaction(
             userId, transactions.stream().map(Transaction::getId).toList());
+    Set<UUID> internalCategories = loadInternalCategoryIds(userId, transactions);
+    Map<UUID, UUID> legAccounts = loadLegAccounts(userId, matching.values());
     return transactions.stream()
         .map(
             transaction ->
-                toView(
-                    transaction,
-                    categoryNames,
-                    dueDates,
-                    matching.get(transaction.getId()),
-                    tags,
-                    false))
+                withTransfer(
+                    toView(
+                        transaction,
+                        categoryNames,
+                        dueDates,
+                        matching.get(transaction.getId()),
+                        tags,
+                        false),
+                    internalCategories,
+                    legAccounts))
         .toList();
   }
 
@@ -100,15 +107,108 @@ public class TransactionViewAssembler {
   public TransactionView assembleOne(Transaction transaction) {
     Map<UUID, String> names = loadCategoryNames(transaction.getUserId(), List.of(transaction));
     Map<UUID, LocalDate> dueDates = loadDueDates(transaction.getUserId(), List.of(transaction));
-    return toView(
-        transaction,
-        names,
-        dueDates,
-        matchingService
-            .matchingFor(transaction.getUserId(), List.of(transaction.getId()))
-            .get(transaction.getId()),
-        tagService.tagsByTransaction(transaction.getUserId(), List.of(transaction.getId())),
-        true);
+    Map<UUID, TransactionMatchingView> matching =
+        matchingService.matchingFor(transaction.getUserId(), List.of(transaction.getId()));
+    return withTransfer(
+        toView(
+            transaction,
+            names,
+            dueDates,
+            matching.get(transaction.getId()),
+            tagService.tagsByTransaction(transaction.getUserId(), List.of(transaction.getId())),
+            true),
+        loadInternalCategoryIds(transaction.getUserId(), List.of(transaction)),
+        loadLegAccounts(transaction.getUserId(), matching.values()));
+  }
+
+  /** Categorias "Transferências internas" entre as usadas pela página. */
+  private Set<UUID> loadInternalCategoryIds(UUID userId, List<Transaction> transactions) {
+    Collection<UUID> categoryIds =
+        transactions.stream()
+            .map(Transaction::getCategoryId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
+    if (categoryIds.isEmpty()) {
+      return Set.of();
+    }
+    return categoryRepository.findByUserIdAndIdIn(userId, categoryIds).stream()
+        .filter(category -> CategoryTaxonomy.TRANSFERENCIAS.equals(category.getPredefinedKey()))
+        .map(Category::getId)
+        .collect(Collectors.toSet());
+  }
+
+  /** Conta de cada perna dos pares confirmados, em uma consulta. */
+  private Map<UUID, UUID> loadLegAccounts(
+      UUID userId, Collection<TransactionMatchingView> matchings) {
+    Set<UUID> ids =
+        matchings.stream()
+            .filter(TransactionViewAssembler::isConfirmedTransfer)
+            .flatMap(
+                view ->
+                    java.util.stream.Stream.of(
+                        view.debitTransactionId(), view.creditTransactionId()))
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+    if (ids.isEmpty()) {
+      return Map.of();
+    }
+    return transactionRepository.findByUserIdAndIdIn(userId, ids).stream()
+        .collect(Collectors.toMap(Transaction::getId, Transaction::getAccountId));
+  }
+
+  private static boolean isConfirmedTransfer(TransactionMatchingView view) {
+    return view != null
+        && "TRANSFER".equals(view.kind())
+        && view.actions() != null
+        && !view.actions().contains("CONFIRM");
+  }
+
+  private static TransactionView withTransfer(
+      TransactionView view, Set<UUID> internalCategories, Map<UUID, UUID> legAccounts) {
+    TransferInfo transfer = transferInfo(view, internalCategories, legAccounts);
+    return transfer == null ? view : view.withTransfer(transfer);
+  }
+
+  /**
+   * Movimento entre contas do titular, corretora ou cofrinho. Pagamento de fatura fica de fora: já
+   * tem agrupamento e rótulo próprios.
+   */
+  public static TransferInfo transferInfo(
+      TransactionView view, Set<UUID> internalCategories, Map<UUID, UUID> legAccounts) {
+    if (view.invoiceId() != null
+        || (view.matching() != null && "CARD_PAYMENT".equals(view.matching().kind()))
+        || CardPaymentDescription.looksLikePayment(view.description())) {
+      return null;
+    }
+    BigDecimal amount = view.amount() == null ? BigDecimal.ZERO : new BigDecimal(view.amount());
+    String direction = amount.signum() < 0 ? "OUT" : "IN";
+    TransactionMatchingView matching = view.matching();
+    if (isConfirmedTransfer(matching)) {
+      UUID otherLeg =
+          view.id().equals(matching.debitTransactionId())
+              ? matching.creditTransactionId()
+              : matching.debitTransactionId();
+      UUID counterpartAccount = otherLeg == null ? null : legAccounts.get(otherLeg);
+      if (counterpartAccount != null) {
+        return new TransferInfo(direction, "ACCOUNT", counterpartAccount);
+      }
+    }
+    boolean userCategory =
+        "USER_OVERRIDE".equals(view.categorySource()) || "USER_RULE".equals(view.categorySource());
+    boolean internal =
+        "TRANSFER".equals(view.type())
+            || (view.categoryId() != null && internalCategories.contains(view.categoryId()))
+            || (!userCategory
+                && CategoryTaxonomy.isInternalTransferDescription(view.description()));
+    if (!internal) {
+      return null;
+    }
+    String kind =
+        CategoryTaxonomy.isReserveMovementDescription(view.description())
+            ? "RESERVE"
+            : "UNCONNECTED";
+    return new TransferInfo(direction, kind, null);
   }
 
   private String loadCategoryName(UUID userId, UUID categoryId) {
@@ -288,7 +388,8 @@ public class TransactionViewAssembler {
         transaction.getInvoiceId() == null ? null : dueDates.get(transaction.getInvoiceId()),
         transaction.isExcludedFromAnalysis(),
         matching,
-        tags.getOrDefault(id, List.of()));
+        tags.getOrDefault(id, List.of()),
+        null);
   }
 
   /** Apenas os últimos 4 caracteres; o ID integral nunca sai da API. */

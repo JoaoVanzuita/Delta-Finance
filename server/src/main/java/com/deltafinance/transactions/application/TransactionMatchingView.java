@@ -1,5 +1,6 @@
 package com.deltafinance.transactions.application;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -16,11 +17,14 @@ public record TransactionMatchingView(
     UUID matchId,
     UUID invoiceId,
     List<String> actions,
-    List<ReviewOption> reviewOptions) {
+    List<ReviewOption> reviewOptions,
+    @JsonIgnore UUID debitTransactionId,
+    @JsonIgnore UUID creditTransactionId) {
 
   public static TransactionMatchingView simple(
       String kind, String origin, UUID matchId, UUID invoiceId, List<String> actions) {
-    return new TransactionMatchingView(kind, origin, matchId, invoiceId, actions, List.of());
+    return new TransactionMatchingView(
+        kind, origin, matchId, invoiceId, actions, List.of(), null, null);
   }
 
   /** Uma contraparte possível: lançamento real ou fatura fechada. */

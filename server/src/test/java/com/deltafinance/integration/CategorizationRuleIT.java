@@ -206,7 +206,7 @@ class CategorizationRuleIT extends PostgresTestBase {
     connect();
 
     JsonNode transfer = transactionByDescription("Same person transfer");
-    assertThat(transfer.path("categoryName").asString()).isEqualTo("Transferências");
+    assertThat(transfer.path("categoryName").asString()).isEqualTo("Transferências internas");
     assertThat(transfer.path("categorySource").asString()).isEqualTo("PROVIDER");
   }
 

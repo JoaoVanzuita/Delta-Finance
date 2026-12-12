@@ -31,7 +31,7 @@ const CATEGORIES = {
     },
     {
       id: 'cat-transfer',
-      name: 'Transferências',
+      name: 'Transferências internas',
       kind: 'TRANSFER',
       predefined: true,
       active: true,
@@ -119,7 +119,7 @@ describe('categorias', () => {
     expect(
       within(screen.getByRole('region', { name: 'Receitas' })).getByText('Salário'),
     ).toBeVisible()
-    expect(screen.getByRole('region', { name: 'Transferências' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Movimentos internos' })).toBeInTheDocument()
     expect(screen.queryByText('Personalizada')).not.toBeInTheDocument()
     expect(despesas.getAllByText('Predefinida')).toHaveLength(1)
 

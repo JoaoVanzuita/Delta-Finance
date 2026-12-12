@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildExtratoSections, dayTitle, invoiceGroupTitle } from '@/features/transactions/extrato'
+import {
+  buildExtratoSections,
+  dayTitle,
+  invoiceGroupTitle,
+  transferRoute,
+} from '@/features/transactions/extrato'
 import type { Transaction } from '@/lib/api/finance'
 
 function tx(partial: Partial<Transaction>): Transaction {
@@ -18,6 +23,42 @@ function tx(partial: Partial<Transaction>): Transaction {
     ...partial,
   } as Transaction
 }
+
+describe('transferRoute', () => {
+  const names = new Map([
+    ['nu', 'Nubank'],
+    ['xp', 'XP'],
+  ])
+
+  it('mostra origem → destino conforme a direção', () => {
+    const out = tx({
+      accountId: 'nu',
+      transfer: { direction: 'OUT', counterpartKind: 'ACCOUNT', counterpartAccountId: 'xp' },
+    })
+    const incoming = tx({
+      accountId: 'xp',
+      transfer: { direction: 'IN', counterpartKind: 'ACCOUNT', counterpartAccountId: 'nu' },
+    })
+    expect(transferRoute(out, names)).toBe('Nubank → XP')
+    expect(transferRoute(incoming, names)).toBe('Nubank → XP')
+  })
+
+  it('nomeia cofrinho e conta fora do app, e ignora lançamentos comuns', () => {
+    expect(
+      transferRoute(
+        tx({ accountId: 'nu', transfer: { direction: 'IN', counterpartKind: 'RESERVE' } }),
+        names,
+      ),
+    ).toBe('Cofrinho → Nubank')
+    expect(
+      transferRoute(
+        tx({ accountId: 'nu', transfer: { direction: 'OUT', counterpartKind: 'UNCONNECTED' } }),
+        names,
+      ),
+    ).toBe('Nubank → Outra conta')
+    expect(transferRoute(tx({ accountId: 'nu' }), names)).toBeNull()
+  })
+})
 
 describe('extrato', () => {
   it('nomeia o dia como Hoje, Ontem ou "seg, 14 out"', () => {

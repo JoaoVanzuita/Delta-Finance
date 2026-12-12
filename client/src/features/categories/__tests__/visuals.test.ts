@@ -16,6 +16,8 @@ describe('identidade visual de categorias', () => {
     expect(categoryVisual({ id: 'g', name: 'Resgates' }).slot).toBe(10)
     expect(categoryVisual({ id: 't', name: 'Transferências externas' }).slot).toBe(11)
     expect(categoryVisual({ id: 'p', name: 'Pix e transferências' }).slot).toBe(11)
+    expect(categoryVisual({ id: 'i', name: 'Transferências internas' }).slot).toBe(11)
+    expect(categoryVisual({ id: 't', name: 'Transferências' }).slot).toBe(11)
   })
 
   it('é determinística para categorias personalizadas', () => {

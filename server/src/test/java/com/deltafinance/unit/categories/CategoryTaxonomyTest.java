@@ -26,6 +26,36 @@ class CategoryTaxonomyTest {
   }
 
   @Test
+  void separaTransferenciasInternasDasExternas() {
+    assertThat(CategoryTaxonomy.canonicalKey("Transferências internas"))
+        .isEqualTo(CategoryTaxonomy.TRANSFERENCIAS);
+    assertThat(CategoryTaxonomy.canonicalKey("Transferências"))
+        .isEqualTo(CategoryTaxonomy.TRANSFERENCIAS_EXTERNAS);
+  }
+
+  @Test
+  void espelhoDeCofrinhoSemContrapartidaEhTransferenciaInterna() {
+    assertThat(CategoryTaxonomy.isInternalTransferDescription("Dinheiro retirado")).isTrue();
+    assertThat(CategoryTaxonomy.isInternalTransferDescription("Dinheiro reservado")).isTrue();
+    assertThat(CategoryTaxonomy.isInternalTransferDescription("Resgate Cofrinho")).isTrue();
+    assertThat(CategoryTaxonomy.isInternalTransferDescription("Dinheiro retirado do caixa"))
+        .isFalse();
+    assertThat(CategoryTaxonomy.isReserveMovementDescription("Pix João")).isFalse();
+  }
+
+  @Test
+  void pixParaPessoaENomeNoCreditoNaoSaoTransferenciaInternaPorDescricao() {
+    assertThat(
+            CategoryTaxonomy.isInternalTransferDescription("Pix enviado Carine de Oliveira Groff"))
+        .isFalse();
+    assertThat(
+            CategoryTaxonomy.isInternalTransferDescription(
+                "CRED.TRANSF.CONTAS INTERCREDIS - REM.: CARINE DE OLIVEIRA GROFF|@Transferência"
+                    + " Pix|@Carine de Oliveira Groff|@***.892.820-**|@"))
+        .isFalse();
+  }
+
+  @Test
   void trataNomesDesconhecidosComoOutros() {
     assertThat(CategoryTaxonomy.canonicalKey("Mercado do bairro"))
         .isEqualTo(CategoryTaxonomy.OUTROS);

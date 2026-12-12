@@ -38,7 +38,7 @@ const GROUP_ORDER: readonly Kind[] = ['EXPENSE', 'INCOME', 'TRANSFER', 'OTHER']
 const GROUP_LABELS: Record<Kind, string> = {
   EXPENSE: 'Despesas',
   INCOME: 'Receitas',
-  TRANSFER: 'Transferências',
+  TRANSFER: 'Movimentos internos',
   OTHER: 'Outras',
 }
 

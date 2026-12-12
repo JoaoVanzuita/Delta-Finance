@@ -177,7 +177,7 @@ public class LeanCategoriesMigrationService {
         rename(
             userId,
             CategoryTaxonomy.TRANSFERENCIAS_EXTERNAS,
-            CategoryTaxonomy.PIX_TRANSFERENCIAS_NAME,
+            CategoryTaxonomy.TRANSFERENCIAS_EXTERNAS_NAME,
             CategoryKind.EXPENSE,
             dryRun);
     renamed += rename[0];

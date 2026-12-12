@@ -25,10 +25,12 @@ class ReportCategoryAggregator {
         }
         UUID key =
             entry.categoryId() == null ? ReportQueryResolver.UNCATEGORIZED_ID : entry.categoryId();
-        // Pix recebido (R8): "Pix e transferências" é categoria de despesa, mas a entrada é receita
+        // Pix recebido (R8): "Transferências" (externas) é categoria de despesa, mas a entrada é
+        // receita
         // de terceiros e aparece como "Outras receitas". Demais créditos em categoria de despesa
         // já chegam como abatimento (R2) e não passam por aqui.
-        if (CategoryTaxonomy.PIX_TRANSFERENCIAS_NAME.equals(resolved.categoryNames().get(key))) {
+        if (CategoryTaxonomy.TRANSFERENCIAS_EXTERNAS_NAME.equals(
+            resolved.categoryNames().get(key))) {
           key =
               resolved.outrosCategoryId() == null
                   ? ReportQueryResolver.UNCATEGORIZED_ID

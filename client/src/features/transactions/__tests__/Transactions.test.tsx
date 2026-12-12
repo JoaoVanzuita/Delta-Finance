@@ -176,7 +176,7 @@ function stubApi(handler: Handler = () => undefined) {
         items: [
           { id: 'cat-1', name: 'Casa', kind: 'EXPENSE', active: true },
           { id: 'cat-outros', name: 'Outros', kind: 'INCOME', active: true },
-          { id: 'cat-pix', name: 'Pix e transferências', kind: 'EXPENSE', active: true },
+          { id: 'cat-pix', name: 'Transferências', kind: 'EXPENSE', active: true },
         ],
       })
     }
