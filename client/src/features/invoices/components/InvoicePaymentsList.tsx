@@ -149,14 +149,14 @@ export function InvoicePaymentsList({
           <button
             type="button"
             onClick={onRegister}
-            className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-surface-muted"
+            className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-4 text-copy font-semibold text-ink transition-colors hover:bg-surface-muted"
           >
             Registrar pagamento
           </button>
         ) : null}
       </div>
       {payments.length === 0 ? (
-        <p className="rounded-card bg-surface p-4 text-sm text-ink-muted">
+        <p className="rounded-card bg-surface p-4 text-copy text-ink-muted">
           Nenhum pagamento registrado.
         </p>
       ) : (
@@ -168,7 +168,7 @@ export function InvoicePaymentsList({
               tabIndex={-1}
               aria-current={highlightPaymentId === payment.id ? true : undefined}
               className={[
-                'flex items-start justify-between gap-2 p-4 text-sm outline-none',
+                'flex items-start justify-between gap-2 p-4 text-copy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
                 highlightPaymentId === payment.id
                   ? 'bg-surface-muted ring-2 ring-inset ring-focus'
                   : '',
@@ -180,26 +180,26 @@ export function InvoicePaymentsList({
                   {PAYMENT_STATUS_LABELS[payment.status] ?? payment.status} ·{' '}
                   {payment.source === 'IMPORTED' ? 'Importado' : 'Manual'}
                 </span>
-                <span className="mt-0.5 block text-xs text-ink-muted">
+                <span className="mt-0.5 block text-secondary text-ink-muted">
                   Conta debitada: {paymentAccountLabel(payment, accounts, cardAccountId)}
                 </span>
                 {paymentRefs.get(payment.id) ? (
-                  <span className="mt-0.5 block text-xs text-ink-muted">
+                  <span className="mt-0.5 block text-secondary text-ink-muted">
                     {paymentRefs.get(payment.id)}
                   </span>
                 ) : null}
                 {possiblePaymentIds.has(payment.id) ? (
-                  <span className="mt-1 inline-flex rounded-pill border border-warning/40 bg-warning-soft px-2 py-0.5 text-xs text-ink">
+                  <span className="mt-1 inline-flex rounded-pill border border-warning/40 bg-warning-soft px-2 py-0.5 text-secondary text-ink">
                     Possível duplicidade
                   </span>
                 ) : null}
                 {decidedPaymentStatus.get(payment.id) === 'SAME_PAYMENT' ? (
-                  <span className="mt-1 inline-flex rounded-pill border border-income/30 bg-income/5 px-2 py-0.5 text-xs text-ink">
+                  <span className="mt-1 inline-flex rounded-pill border border-income/30 bg-income/5 px-2 py-0.5 text-secondary text-ink">
                     Mesma liquidação confirmada
                   </span>
                 ) : null}
                 {decidedPaymentStatus.get(payment.id) === 'DISTINCT_PAYMENTS' ? (
-                  <span className="mt-1 inline-flex rounded-pill bg-surface-muted px-2 py-0.5 text-xs text-ink">
+                  <span className="mt-1 inline-flex rounded-pill bg-surface-muted px-2 py-0.5 text-secondary text-ink">
                     Mantido separado
                   </span>
                 ) : null}
@@ -216,10 +216,10 @@ export function InvoicePaymentsList({
           className="space-y-3 rounded-card border border-warning/40 bg-warning/5 p-4"
         >
           <div>
-            <h3 id="duplicate-payments-heading" className="text-sm font-semibold text-ink">
+            <h3 id="duplicate-payments-heading" className="text-copy font-semibold text-ink">
               Possível duplicidade
             </h3>
-            <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+            <p className="mt-1 text-secondary leading-relaxed text-ink-muted">
               Há um registro manual e um importado com o mesmo valor e data. A sinalização não
               altera os totais; confirme somente se os dois descrevem a mesma liquidação.
             </p>
@@ -230,10 +230,10 @@ export function InvoicePaymentsList({
                 key={`${pair.manualPaymentId}-${pair.importedPaymentId}`}
                 className="rounded-control bg-surface p-3"
               >
-                <p className="text-sm font-medium text-ink">
+                <p className="text-copy font-medium text-ink">
                   {formatDate(pair.paidOn)} · {formatMoney(pair.amount, currency)}
                 </p>
-                <dl className="mt-2 grid gap-1 text-xs text-ink-muted sm:grid-cols-2">
+                <dl className="mt-2 grid gap-1 text-secondary text-ink-muted sm:grid-cols-2">
                   <div>
                     <dt className="font-medium text-ink">Registro manual</dt>
                     <dd>
@@ -268,7 +268,7 @@ export function InvoicePaymentsList({
                     aria-describedby={`payment-row-${pair.manualPaymentId} payment-row-${pair.importedPaymentId}`}
                     aria-label={`Confirmar mesmo pagamento${pairReference(pair, paymentRefs)}`}
                     onClick={() => onDecidePair(pair, 'SAME_PAYMENT')}
-                    className="inline-flex min-h-11 items-center justify-center rounded-card bg-primary px-3 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60"
+                    className="inline-flex min-h-11 items-center justify-center rounded-card bg-primary px-3 text-secondary font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60"
                   >
                     Confirmar mesmo pagamento
                   </button>
@@ -278,7 +278,7 @@ export function InvoicePaymentsList({
                     aria-describedby={`payment-row-${pair.manualPaymentId} payment-row-${pair.importedPaymentId}`}
                     aria-label={`Manter separados${pairReference(pair, paymentRefs)}`}
                     onClick={() => onDecidePair(pair, 'DISTINCT_PAYMENTS')}
-                    className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-3 text-xs font-semibold text-ink hover:bg-surface-muted disabled:opacity-60"
+                    className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-3 text-secondary font-semibold text-ink hover:bg-surface-muted disabled:opacity-60"
                   >
                     Manter separados
                   </button>
@@ -287,7 +287,7 @@ export function InvoicePaymentsList({
             ))}
           </ul>
           {decideError ? (
-            <p role="alert" className="text-xs text-danger">
+            <p role="alert" className="text-secondary text-danger">
               {decideError instanceof ApiError
                 ? decideError.message
                 : 'Não foi possível registrar a decisão. O par permanece para revisão.'}
@@ -298,14 +298,14 @@ export function InvoicePaymentsList({
 
       {decidedPairs.length > 0 ? (
         <section aria-labelledby="decided-pairs-heading" className="space-y-2">
-          <h3 id="decided-pairs-heading" className="text-sm font-semibold text-ink">
+          <h3 id="decided-pairs-heading" className="text-copy font-semibold text-ink">
             Decisões sobre pagamentos
           </h3>
           <ul className="space-y-2">
             {decidedPairs.map((pair) => (
               <li
                 key={pair.id ?? `${pair.manualPaymentId}-${pair.importedPaymentId}`}
-                className="rounded-card bg-surface-muted p-3 text-xs text-ink-muted"
+                className="rounded-card bg-surface-muted p-3 text-secondary text-ink-muted"
               >
                 {pair.status === 'SAME_PAYMENT'
                   ? 'Mesma liquidação confirmada'

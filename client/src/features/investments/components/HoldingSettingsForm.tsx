@@ -3,10 +3,14 @@ import {
   type InvestmentAssetClassInput,
   type InvestmentHolding,
 } from '@/lib/api/finance'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import { useMutation } from '@tanstack/react-query'
 
+import { Button } from '@/components/ui/button'
+import { Field } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { ApiError } from '@/lib/api/problem'
 import { normalizeMoneyInput } from '@/lib/format'
 
@@ -23,6 +27,7 @@ function messageFrom(caught: unknown, fallback: string): string {
 
 /** Ajustes do usuário sobre uma posição importada: custo e classificação. */
 export function HoldingSettingsForm({ holding, onChanged }: HoldingSettingsFormProps) {
+  const baseId = useId()
   const [costBasis, setCostBasis] = useState(holding.manualCostBasis ?? '')
   const [assetClass, setAssetClass] = useState(holding.userAssetClass ?? '')
   const [message, setMessage] = useState<string | null>(null)
@@ -64,22 +69,20 @@ export function HoldingSettingsForm({ holding, onChanged }: HoldingSettingsFormP
   return (
     <div className="mt-3 space-y-3 rounded-card border border-line bg-surface p-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-xs font-medium text-ink-muted">
-          Custo informado (BRL)
-          <input
+        <Field id={`${baseId}-cost`} label="Custo informado (BRL)">
+          <Input
+            id={`${baseId}-cost`}
             value={costBasis}
             onChange={(event) => setCostBasis(event.target.value)}
             inputMode="decimal"
             placeholder={holding.amountOriginal ?? 'Ex.: 1000.00'}
-            className="min-h-11 rounded-card border border-line bg-surface px-3 text-sm text-ink"
           />
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-ink-muted">
-          Classificação
-          <select
+        </Field>
+        <Field id={`${baseId}-class`} label="Classificação">
+          <Select
+            id={`${baseId}-class`}
             value={assetClass}
             onChange={(event) => setAssetClass(event.target.value)}
-            className="min-h-11 rounded-card border border-line bg-surface px-3 text-sm text-ink"
           >
             <option value="">Automática (instituição/código)</option>
             {Object.entries(ASSET_CLASS_LABELS).map(([value, label]) => (
@@ -87,38 +90,38 @@ export function HoldingSettingsForm({ holding, onChanged }: HoldingSettingsFormP
                 {label}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
       </div>
-      <p className="text-xs leading-relaxed text-ink-muted">
+      <p className="text-secondary leading-relaxed text-ink-muted">
         O custo informado não altera o valor da instituição. Deixe vazio para voltar ao custo
         original, quando existir. A classificação vazia volta à regra automática.
       </p>
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           disabled={costMutation.isPending}
           onClick={() => costMutation.mutate()}
-          className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-muted disabled:opacity-60"
         >
           Salvar custo
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
           disabled={classMutation.isPending}
           onClick={() => classMutation.mutate()}
-          className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-muted disabled:opacity-60"
         >
           Salvar classificação
-        </button>
+        </Button>
       </div>
       {message ? (
-        <p role="status" aria-live="polite" className="text-sm text-income">
+        <p role="status" aria-live="polite" className="text-copy text-income">
           {message}
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-copy text-danger">
           {error}
         </p>
       ) : null}

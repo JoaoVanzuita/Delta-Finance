@@ -21,9 +21,9 @@ export function PreferencesPage() {
     <PageFrame width="narrow" className="space-y-6">
       <PageHeader title="Aparência" />
 
-      <ListSection title="Tema">
+      <ListSection label="Aparência">
         <ListRow
-          title="Modo de exibição"
+          title="Tema"
           subtitle="Preferência salva neste navegador."
           value={
             <SegmentedControl

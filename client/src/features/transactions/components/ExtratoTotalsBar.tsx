@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
+import { Skeleton } from '@/components/ui/skeleton'
 import { Money, Stat } from '@/components/ui/v2'
 import { fetchExtratoSummary } from '@/features/transactions/extrato-query'
 import { ApiError } from '@/lib/api/problem'
@@ -37,10 +38,10 @@ export function ExtratoTotalsBar({
   return (
     <section
       aria-label="Totais do mês"
-      className="sticky top-0 z-10 -mx-4 border-b border-divider bg-canvas px-4 py-1.5"
+      className="sticky top-0 z-10 -mx-4 border-b border-divider bg-canvas px-4 py-2"
     >
       {summary ? (
-        <dl className="grid grid-cols-3 gap-2 text-secondary font-medium">
+        <dl className="grid grid-cols-3 gap-2 text-copy font-semibold sm:text-title">
           <Stat
             label="Entradas"
             value={<Money value={summary.income} tone="income" />}
@@ -69,10 +70,12 @@ export function ExtratoTotalsBar({
           )}
         </p>
       ) : (
-        <p role="status" className="text-secondary text-ink-muted">
+        <div role="status" className="grid grid-cols-3 gap-2">
           <span className="sr-only">Somando…</span>
-          &nbsp;
-        </p>
+          <Skeleton className="h-12" />
+          <Skeleton className="h-12" />
+          <Skeleton className="h-12" />
+        </div>
       )}
       {partial ? (
         <p className="pt-1 text-secondary text-ink-muted">

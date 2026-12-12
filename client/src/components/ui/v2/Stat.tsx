@@ -37,7 +37,7 @@ export function Stat({ label, value, tone = 'ink', align = 'start', href, classN
         className,
       )}
     >
-      <dt className="text-micro text-ink-muted">
+      <dt className="text-secondary font-normal text-ink-muted">
         {href ? (
           <Link
             to={href}

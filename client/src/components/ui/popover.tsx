@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 
 import { cn } from '@/lib/cn'
@@ -40,6 +40,29 @@ export function Popover({
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  // Ajustes de colisão com a viewport, medidos ao abrir.
+  const [shiftX, setShiftX] = useState(0)
+  const [flipped, setFlipped] = useState(false)
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const panel = panelRef.current
+    if (!panel) return
+    const rect = panel.getBoundingClientRect()
+    const margin = 8
+    const width = window.innerWidth
+    const height = window.innerHeight
+    // Já medido com o deslocamento atual: corrige só o que ainda estoura.
+    if (rect.right > width - margin) setShiftX(width - margin - rect.right)
+    else if (rect.left < margin) setShiftX(margin - rect.left)
+    const triggerRect = rootRef.current?.getBoundingClientRect()
+    if (triggerRect) {
+      const below = placement === 'bottom'
+      const overflows = below ? rect.bottom > height - margin : rect.top < margin
+      const roomOpposite = below ? triggerRect.top : height - triggerRect.bottom
+      if (overflows && roomOpposite > rect.height) setFlipped(true)
+    }
+  }, [open, placement])
 
   useEffect(() => {
     if (!open) {
@@ -74,7 +97,12 @@ export function Popover({
       {trigger({
         open,
         id,
-        toggle: () => setOpen((current) => !current),
+        toggle: () => {
+          // Cada abertura mede de novo, sem herdar o ajuste da anterior.
+          setShiftX(0)
+          setFlipped(false)
+          setOpen((current) => !current)
+        },
         triggerRef,
       })}
       {open ? (
@@ -87,8 +115,9 @@ export function Popover({
             'absolute z-40 min-w-56 rounded-card border border-line',
             'bg-surface-raised p-3 shadow-[var(--shadow-overlay)]',
             align === 'end' ? 'right-0' : 'left-0',
-            placement === 'top' ? 'bottom-full mb-2' : 'top-full mt-2',
+            (placement === 'top') !== flipped ? 'bottom-full mb-2' : 'top-full mt-2',
           )}
+          style={shiftX ? { transform: `translateX(${shiftX}px)` } : undefined}
         >
           {typeof children === 'function' ? children({ close: () => setOpen(false) }) : children}
         </div>

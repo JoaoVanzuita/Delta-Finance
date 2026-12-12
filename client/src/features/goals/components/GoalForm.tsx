@@ -3,6 +3,9 @@ import { useId, useState, type FormEvent } from 'react'
 
 import { useQuery } from '@tanstack/react-query'
 
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { normalizeMoneyInput, parseMoneyInput } from '@/lib/format'
 import { queryKeys } from '@/lib/query-keys'
 
@@ -123,49 +126,49 @@ export function GoalForm({ initial, pending, submitLabel, onSubmit, onCancel }: 
       <p className="overline text-ink-muted">Informações da meta</p>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm" htmlFor={`${baseId}-name`}>
+        <label className="block text-copy" htmlFor={`${baseId}-name`}>
           <span className="font-medium text-ink">Nome da meta</span>
-          <input
+          <Input
             id={`${baseId}-name`}
             type="text"
             autoFocus
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={120}
-            className="mt-1 block w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink"
+            className="mt-1"
           />
         </label>
 
-        <label className="block text-sm" htmlFor={`${baseId}-target`}>
+        <label className="block text-copy" htmlFor={`${baseId}-target`}>
           <span className="font-medium text-ink">Valor-alvo</span>
-          <input
+          <Input
             id={`${baseId}-target`}
             type="text"
             inputMode="decimal"
             value={targetAmount}
             onChange={(event) => setTargetAmount(event.target.value)}
-            className="mt-1 block w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink"
+            className="mt-1"
           />
         </label>
 
-        <label className="block text-sm" htmlFor={`${baseId}-date`}>
+        <label className="block text-copy" htmlFor={`${baseId}-date`}>
           <span className="font-medium text-ink">Data-alvo</span>
-          <input
+          <Input
             id={`${baseId}-date`}
             type="date"
             value={targetDate}
             onChange={(event) => setTargetDate(event.target.value)}
-            className="mt-1 block w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink"
+            className="mt-1"
           />
         </label>
 
-        <label className="block text-sm" htmlFor={`${baseId}-source`}>
+        <label className="block text-copy" htmlFor={`${baseId}-source`}>
           <span className="font-medium text-ink">Fonte</span>
-          <select
+          <Select
             id={`${baseId}-source`}
             value={source}
             onChange={(event) => setSource(event.target.value)}
-            className="mt-1 block w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink"
+            className="mt-1"
           >
             <option value="MANUAL">Valor manual</option>
             {knownSourceMissing ? (
@@ -189,20 +192,20 @@ export function GoalForm({ initial, pending, submitLabel, onSubmit, onCancel }: 
                 ))}
               </optgroup>
             ) : null}
-          </select>
+          </Select>
         </label>
       </div>
 
       {sourceType === 'MANUAL' ? (
-        <label className="block text-sm" htmlFor={`${baseId}-manual`}>
+        <label className="block text-copy" htmlFor={`${baseId}-manual`}>
           <span className="font-medium text-ink">Quantia manual</span>
-          <input
+          <Input
             id={`${baseId}-manual`}
             type="text"
             inputMode="decimal"
             value={manualAmount}
             onChange={(event) => setManualAmount(event.target.value)}
-            className="mt-1 block w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink"
+            className="mt-1"
           />
           <span className="mt-1 block text-secondary text-ink-muted">
             Informe quanto já foi guardado. Zero é um valor válido.
@@ -216,27 +219,19 @@ export function GoalForm({ initial, pending, submitLabel, onSubmit, onCancel }: 
       </p>
 
       {error ? (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-copy text-danger">
           {error}
         </p>
       ) : null}
 
       <div className="flex flex-wrap gap-2">
-        <button
-          type="submit"
-          disabled={pending}
-          className="inline-flex min-h-11 items-center justify-center rounded-card bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
-        >
-          {pending ? 'Salvando…' : submitLabel}
-        </button>
+        <Button type="submit" loading={pending} loadingLabel="Salvando…">
+          {submitLabel}
+        </Button>
         {onCancel ? (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-surface-muted"
-          >
+          <Button type="button" variant="secondary" onClick={onCancel}>
             Cancelar
-          </button>
+          </Button>
         ) : null}
       </div>
     </form>

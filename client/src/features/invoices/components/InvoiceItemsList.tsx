@@ -96,7 +96,7 @@ function ItemMovement({
 
   return (
     <>
-      <p className="mt-1 text-xs text-ink-muted">
+      <p className="mt-1 text-secondary text-ink-muted">
         {movementKindLabel(item, transaction)} · {effectLabel(item)} · {formatDate(item.occurredOn)}
         {item.totalInstallments
           ? ` · parcela ${item.installmentNumber}/${item.totalInstallments}`
@@ -105,11 +105,15 @@ function ItemMovement({
       {transaction ? (
         <OriginalPurchase transaction={transaction} transactionsById={transactionsById} />
       ) : lookupSource && sourceQuery.isLoading ? (
-        <p className="mt-1 text-xs text-ink-muted">Transação de origem: carregando vínculo…</p>
+        <p className="mt-1 text-secondary text-ink-muted">
+          Transação de origem: carregando vínculo…
+        </p>
       ) : sourceNotFound ? (
-        <p className="mt-1 text-xs text-ink-muted">Transação de origem: vínculo não disponível</p>
+        <p className="mt-1 text-secondary text-ink-muted">
+          Transação de origem: vínculo não disponível
+        </p>
       ) : sourceFailed ? (
-        <p className="mt-1 text-xs text-ink-muted">
+        <p className="mt-1 text-secondary text-ink-muted">
           Transação de origem: não foi possível ler o vínculo; consulte em Transações
         </p>
       ) : null}
@@ -143,18 +147,20 @@ function OriginalPurchase({
     return null
   }
   if (!relatedId) {
-    return <p className="mt-1 text-xs text-ink-muted">Compra original: vínculo não disponível</p>
+    return (
+      <p className="mt-1 text-secondary text-ink-muted">Compra original: vínculo não disponível</p>
+    )
   }
   if (cached) {
-    return <p className="mt-1 text-xs text-ink-muted">{originalPurchaseText(cached)}</p>
+    return <p className="mt-1 text-secondary text-ink-muted">{originalPurchaseText(cached)}</p>
   }
   if (query.isLoading) {
-    return <p className="mt-1 text-xs text-ink-muted">Carregando compra original…</p>
+    return <p className="mt-1 text-secondary text-ink-muted">Carregando compra original…</p>
   }
   if (query.isError) {
     const notFound = query.error instanceof ApiError && query.error.status === 404
     return (
-      <p className="mt-1 text-xs text-ink-muted">
+      <p className="mt-1 text-secondary text-ink-muted">
         {notFound
           ? 'Compra original: vínculo não disponível'
           : 'Compra original: não foi possível ler o vínculo; consulte em Transações'}
@@ -162,9 +168,11 @@ function OriginalPurchase({
     )
   }
   if (!query.data) {
-    return <p className="mt-1 text-xs text-ink-muted">Compra original: vínculo não disponível</p>
+    return (
+      <p className="mt-1 text-secondary text-ink-muted">Compra original: vínculo não disponível</p>
+    )
   }
-  return <p className="mt-1 text-xs text-ink-muted">{originalPurchaseText(query.data)}</p>
+  return <p className="mt-1 text-secondary text-ink-muted">{originalPurchaseText(query.data)}</p>
 }
 
 /**
@@ -211,7 +219,7 @@ export function InvoiceItemsList({
           <button
             type="button"
             onClick={onAdd}
-            className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-surface-muted"
+            className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-4 text-copy font-semibold text-ink transition-colors hover:bg-surface-muted"
           >
             Adicionar item
           </button>
@@ -219,7 +227,7 @@ export function InvoiceItemsList({
       </div>
 
       {items.length === 0 ? (
-        <p className="rounded-card bg-surface p-4 text-sm text-ink-muted">
+        <p className="rounded-card bg-surface p-4 text-copy text-ink-muted">
           {officialOnly
             ? 'O detalhamento por compras não foi importado para esta fatura.'
             : 'Nenhum item nesta fatura.'}
@@ -233,17 +241,17 @@ export function InvoiceItemsList({
               tabIndex={-1}
               aria-current={highlightItemId === item.id ? true : undefined}
               className={[
-                'space-y-2 p-4 outline-none',
+                'space-y-2 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
                 highlightItemId === item.id ? 'bg-surface-muted ring-2 ring-inset ring-focus' : '',
               ].join(' ')}
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-ink">
+                  <p className="truncate text-copy font-medium text-ink">
                     {item.description ?? 'Sem descrição'}
                   </p>
                   <ItemMovement item={item} transactionsById={transactionsById} />
-                  <div className="mt-1 flex flex-wrap gap-2 text-xs">
+                  <div className="mt-1 flex flex-wrap gap-2 text-secondary">
                     <span className="rounded-card bg-surface-muted px-2 py-0.5 text-ink">
                       {item.source === 'IMPORTED' ? 'Importado' : 'Manual'}
                     </span>
@@ -269,7 +277,7 @@ export function InvoiceItemsList({
                     <button
                       type="button"
                       onClick={() => onEdit(item)}
-                      className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-3 text-xs font-medium text-ink hover:bg-surface-muted"
+                      className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-3 text-secondary font-medium text-ink hover:bg-surface-muted"
                     >
                       Editar
                     </button>
@@ -277,7 +285,7 @@ export function InvoiceItemsList({
                       type="button"
                       onClick={() => onRemove(item)}
                       disabled={removePending}
-                      className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-3 text-xs font-medium text-ink hover:bg-surface-muted disabled:opacity-60"
+                      className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-3 text-secondary font-medium text-ink hover:bg-surface-muted disabled:opacity-60"
                     >
                       Remover
                     </button>
@@ -289,7 +297,7 @@ export function InvoiceItemsList({
                     onClick={() =>
                       setHistoryItemId((current) => (current === item.id ? null : item.id))
                     }
-                    className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-3 text-xs font-medium text-ink hover:bg-surface-muted"
+                    className="inline-flex min-h-11 items-center justify-center rounded-card bg-surface px-3 text-secondary font-medium text-ink hover:bg-surface-muted"
                   >
                     Histórico ({item.correctionCount ?? 0})
                   </button>
@@ -305,7 +313,7 @@ export function InvoiceItemsList({
       {removeError ? (
         <p
           role="alert"
-          className="rounded-card border border-expense/30 bg-expense/5 p-3 text-sm text-ink"
+          className="rounded-card border border-expense/30 bg-expense/5 p-3 text-copy text-ink"
         >
           {removeError instanceof ApiError
             ? removeError.message

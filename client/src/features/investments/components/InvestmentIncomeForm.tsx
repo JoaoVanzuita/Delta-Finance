@@ -9,6 +9,10 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 
+import { Button } from '@/components/ui/button'
+import { Field } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { ApiError } from '@/lib/api/problem'
 import { formatMoney, normalizeMoneyInput, todayIsoDate } from '@/lib/format'
 import { queryKeys } from '@/lib/query-keys'
@@ -133,7 +137,7 @@ export function InvestmentIncomeForm({
 
   if (targets.length === 0) {
     return (
-      <p className="rounded-card border border-line bg-surface-muted p-3 text-sm text-ink-muted">
+      <p className="rounded-card border border-line bg-surface-muted p-3 text-copy text-ink-muted">
         Nenhuma posição importada disponível para receber provento. Atualize a instituição primeiro.
       </p>
     )
@@ -149,28 +153,23 @@ export function InvestmentIncomeForm({
     >
       {!embedded ? (
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <h3 id={`${baseId}-title`} className="text-sm font-semibold text-ink">
+          <h3 id={`${baseId}-title`} className="text-copy font-semibold text-ink">
             {initial ? 'Editar provento manual' : 'Registrar provento manual'}
           </h3>
           {initial && onCancel ? (
-            <button
-              type="button"
-              onClick={onCancel}
-              className="inline-flex min-h-11 items-center rounded-card border border-line bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-muted"
-            >
+            <Button variant="secondary" size="sm" onClick={onCancel}>
               Cancelar edição
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-xs font-medium text-ink-muted sm:col-span-2">
-          Posição
-          <select
+        <Field id={`${baseId}-target`} label="Posição" className="sm:col-span-2">
+          <Select
+            id={`${baseId}-target`}
             value={targetKey}
             onChange={(event) => setTargetKey(event.target.value)}
-            className="min-h-11 rounded-card border border-line bg-surface px-3 text-sm text-ink"
             required
           >
             <option value="">Selecione</option>
@@ -179,60 +178,56 @@ export function InvestmentIncomeForm({
                 {target.label}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-ink-muted">
-          Tipo
-          <select
+          </Select>
+        </Field>
+        <Field id={`${baseId}-type`} label="Tipo">
+          <Select
+            id={`${baseId}-type`}
             value={incomeType}
             onChange={(event) => setIncomeType(event.target.value)}
-            className="min-h-11 rounded-card border border-line bg-surface px-3 text-sm text-ink"
           >
             {INCOME_TYPES.map((type) => (
               <option key={type.value} value={type.value}>
                 {type.label}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-ink-muted">
-          Data
-          <input
+          </Select>
+        </Field>
+        <Field id={`${baseId}-date`} label="Data">
+          <Input
+            id={`${baseId}-date`}
             type="date"
             value={incomeDate}
             max={today()}
             onChange={(event) => setIncomeDate(event.target.value)}
-            className="min-h-11 rounded-card border border-line bg-surface px-3 text-sm text-ink"
             required
           />
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-ink-muted">
-          Valor (BRL)
-          <input
+        </Field>
+        <Field id={`${baseId}-amount`} label="Valor (BRL)">
+          <Input
+            id={`${baseId}-amount`}
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
             inputMode="decimal"
             placeholder="Ex.: 12.50"
-            className="min-h-11 rounded-card border border-line bg-surface px-3 text-sm text-ink"
             required
           />
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-ink-muted">
-          Descrição (opcional)
-          <input
+        </Field>
+        <Field id={`${baseId}-description`} label="Descrição (opcional)">
+          <Input
+            id={`${baseId}-description`}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             maxLength={500}
-            className="min-h-11 rounded-card border border-line bg-surface px-3 text-sm text-ink"
           />
-        </label>
+        </Field>
       </div>
 
       <div
         role="status"
         className={
           credit?.transactionId
-            ? 'rounded-card border border-warning/40 bg-warning-soft p-3 text-sm text-ink'
+            ? 'rounded-card border border-warning/40 bg-warning-soft p-3 text-copy text-ink'
             : 'sr-only'
         }
       >
@@ -252,25 +247,17 @@ export function InvestmentIncomeForm({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <button
-          type="submit"
-          disabled={save.isPending}
-          className="inline-flex min-h-11 items-center justify-center rounded-card bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60"
-        >
+        <Button type="submit" disabled={save.isPending}>
           {initial ? 'Salvar provento' : 'Registrar provento'}
-        </button>
+        </Button>
         {embedded && onCancel ? (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="inline-flex min-h-11 items-center justify-center rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-surface-muted"
-          >
+          <Button variant="secondary" onClick={onCancel}>
             Cancelar
-          </button>
+          </Button>
         ) : null}
       </div>
       {error ? (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-copy text-danger">
           {error}
         </p>
       ) : null}

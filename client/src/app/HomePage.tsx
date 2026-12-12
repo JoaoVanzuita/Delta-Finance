@@ -45,7 +45,6 @@ export function HomePage() {
         <p className="overline text-ink-muted">Controle financeiro pessoal</p>
         <div className="max-w-2xl space-y-3">
           <h1 className="text-display font-bold tracking-tight text-ink">Delta Finance</h1>
-          <div aria-hidden="true" className="period-thread w-24" />
           <p className="text-body text-ink-muted">
             Um painel privado para acompanhar quanto você tem, quanto entrou, quanto saiu e o que
             precisa de atenção.

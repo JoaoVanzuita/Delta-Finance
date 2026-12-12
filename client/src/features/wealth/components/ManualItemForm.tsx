@@ -1,5 +1,10 @@
 import { useId, useState, type FormEvent } from 'react'
 
+import { Button } from '@/components/ui/button'
+import { Field } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import { normalizeMoneyInput, parseMoneyInput } from '@/lib/format'
 
 import type { WealthManualItem, WealthManualItemInput } from '@/lib/api/finance'
@@ -76,102 +81,82 @@ export function ManualItemForm({
   return (
     <form noValidate onSubmit={handleSubmit} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm" htmlFor={`${baseId}-kind`}>
-          <span className="font-medium text-ink">Natureza</span>
-          <select
+        <Field id={`${baseId}-kind`} label="Natureza">
+          <Select
             id={`${baseId}-kind`}
             value={kind}
             onChange={(event) => setKind(event.target.value as Kind)}
-            className="mt-1 block w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink"
           >
             <option value="ASSET">Ativo</option>
             <option value="LIABILITY">Passivo</option>
-          </select>
-        </label>
+          </Select>
+        </Field>
 
-        <label className="block text-sm" htmlFor={`${baseId}-type`}>
-          <span className="font-medium text-ink">Tipo do item</span>
-          <input
+        <Field id={`${baseId}-type`} label="Tipo do item">
+          <Input
             id={`${baseId}-type`}
             type="text"
             value={type}
             onChange={(event) => setType(event.target.value)}
             maxLength={60}
             placeholder="Ex.: IMOVEL, VEICULO, EMPRESTIMO"
-            className="mt-1 block w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink"
           />
-        </label>
+        </Field>
 
-        <label className="block text-sm" htmlFor={`${baseId}-description`}>
-          <span className="font-medium text-ink">Descrição</span>
-          <input
+        <Field id={`${baseId}-description`} label="Descrição">
+          <Input
             id={`${baseId}-description`}
             type="text"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             maxLength={200}
-            className="mt-1 block w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink"
           />
-        </label>
+        </Field>
 
-        <label className="block text-sm" htmlFor={`${baseId}-value`}>
-          <span className="font-medium text-ink">Valor de referência</span>
-          <input
+        <Field id={`${baseId}-value`} label="Valor de referência">
+          <Input
             id={`${baseId}-value`}
             type="text"
             inputMode="decimal"
             value={referenceValue}
             onChange={(event) => setReferenceValue(event.target.value)}
-            className="mt-1 block w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink"
           />
-        </label>
+        </Field>
 
-        <label className="block text-sm" htmlFor={`${baseId}-date`}>
-          <span className="font-medium text-ink">Data de referência</span>
-          <input
+        <Field id={`${baseId}-date`} label="Data de referência">
+          <Input
             id={`${baseId}-date`}
             type="date"
             value={referenceDate}
             onChange={(event) => setReferenceDate(event.target.value)}
-            className="mt-1 block w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink"
           />
-        </label>
+        </Field>
       </div>
 
-      <label className="block text-sm" htmlFor={`${baseId}-notes`}>
-        <span className="font-medium text-ink">Observações</span>
-        <textarea
+      <Field id={`${baseId}-notes`} label="Observações">
+        <Textarea
           id={`${baseId}-notes`}
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
           maxLength={2000}
           rows={2}
-          className="mt-1 block w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink"
         />
-      </label>
+      </Field>
 
       {error ? (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-copy text-danger">
           {error}
         </p>
       ) : null}
 
       <div className="flex flex-wrap gap-2">
-        <button
-          type="submit"
-          disabled={pending}
-          className="inline-flex min-h-11 items-center justify-center rounded-card bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
-        >
-          {pending ? 'Salvando…' : submitLabel}
-        </button>
+        <Button type="submit" disabled={pending} loading={pending} loadingLabel="Salvando…">
+          {submitLabel}
+        </Button>
         {onCancel ? (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-surface-muted"
-          >
+          <Button type="button" variant="secondary" onClick={onCancel}>
             Cancelar
-          </button>
+          </Button>
         ) : null}
       </div>
     </form>

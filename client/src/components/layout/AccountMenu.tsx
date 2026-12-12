@@ -71,7 +71,7 @@ export function AccountMenu({
             <p className="truncate text-copy font-semibold text-ink">{username ?? 'Sua conta'}</p>
             <p className="text-secondary text-ink-muted">Titular do Delta Finance</p>
           </div>
-          <div className="border-y border-line py-2">
+          <div className="py-2">
             <ThemeChoice />
             <Switch
               className="mt-2"

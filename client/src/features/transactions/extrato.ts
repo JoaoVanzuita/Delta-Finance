@@ -120,6 +120,17 @@ export function canBeOwnTransfer(transaction: Transaction): boolean {
   )
 }
 
+/** "3 compras"; "N+ compras" quando ainda há páginas a carregar. */
+export function invoiceCountLabel(count: number, partial: boolean): string {
+  return partial ? `${count}+ compras` : count === 1 ? '1 compra' : `${count} compras`
+}
+
+/** "Fatura Nubank · vence 15/12": a parte que identifica a fatura, sem a contagem. */
+export function invoiceGroupHeading(accountName: string, dueDate: string): string {
+  const [, month, day] = dueDate.split('-')
+  return `Fatura ${accountName} · vence ${day}/${month}`
+}
+
 /** "Fatura Nubank · vence 15/12 · 3 compras"; "N+" quando ainda há páginas a carregar. */
 export function invoiceGroupTitle(
   accountName: string,
@@ -127,7 +138,5 @@ export function invoiceGroupTitle(
   count: number,
   partial: boolean,
 ): string {
-  const [, month, day] = dueDate.split('-')
-  const label = partial ? `${count}+ compras` : count === 1 ? '1 compra' : `${count} compras`
-  return `Fatura ${accountName} · vence ${day}/${month} · ${label}`
+  return `${invoiceGroupHeading(accountName, dueDate)} · ${invoiceCountLabel(count, partial)}`
 }

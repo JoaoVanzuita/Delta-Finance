@@ -2,6 +2,9 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
 import { ApiError } from '@/lib/api/problem'
 
+import { Button } from './ui/button'
+import { Input } from './ui/input'
+
 interface DisplayNameEditorProps {
   readonly currentName: string | null
   readonly originalName?: string | null
@@ -113,10 +116,10 @@ export function DisplayNameEditor({
         onSubmit={submit}
         className="w-full space-y-2 rounded-card border border-line bg-surface-muted p-3 sm:min-w-80"
       >
-        <label htmlFor={fieldId} className="block text-sm font-medium text-ink">
+        <label htmlFor={fieldId} className="block text-copy font-medium text-ink">
           Nome de exibição
         </label>
-        <input
+        <Input
           ref={inputRef}
           id={fieldId}
           type="text"
@@ -132,32 +135,22 @@ export function DisplayNameEditor({
               cancelEditing()
             }
           }}
-          className="block w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink disabled:opacity-60"
         />
-        <p id={hintId} className="text-xs leading-relaxed text-ink-muted">
+        <p id={hintId} className="text-secondary leading-relaxed text-ink-muted">
           Este nome vale só neste sistema; o nome original do Pluggy continua salvo.
         </p>
         {error ? (
-          <p id={errorId} role="alert" className="text-xs text-danger">
+          <p id={errorId} role="alert" className="text-secondary text-danger">
             {error}
           </p>
         ) : null}
         <div className="flex flex-wrap gap-2">
-          <button
-            type="submit"
-            disabled={busy}
-            className="inline-flex min-h-11 items-center justify-center rounded-card bg-primary px-3 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
-          >
+          <Button type="submit" variant="primary" disabled={busy}>
             {busy ? 'Salvando…' : 'Salvar'}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={cancelEditing}
-            className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-surface-muted disabled:opacity-60"
-          >
+          </Button>
+          <Button type="button" variant="secondary" disabled={busy} onClick={cancelEditing}>
             Cancelar
-          </button>
+          </Button>
         </div>
       </form>
     )
@@ -166,34 +159,34 @@ export function DisplayNameEditor({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <button
+        <Button
           ref={renameButtonRef}
           type="button"
+          variant="secondary"
           disabled={disabled || busy}
           onClick={openEditor}
-          className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-surface-muted disabled:opacity-60"
         >
           Renomear
-        </button>
+        </Button>
         {customized && originalName && onReset ? (
-          <button
+          <Button
             type="button"
+            variant="secondary"
             disabled={disabled || busy}
             onClick={resetName}
             title={originalName ? `Restaurar "${originalName}"` : undefined}
-            className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-surface-muted disabled:opacity-60"
           >
             {busy ? 'Restaurando…' : 'Restaurar nome original do Pluggy'}
-          </button>
+          </Button>
         ) : null}
       </div>
       {message ? (
-        <p role="status" className="text-xs text-income">
+        <p role="status" className="text-secondary text-income">
           {message}
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="text-secondary text-danger">
           {error}
         </p>
       ) : null}

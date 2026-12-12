@@ -46,11 +46,11 @@ export function Disclosure({
         aria-expanded={open}
         aria-controls={regionId}
         onClick={() => onOpenChange(!open)}
-        className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm font-medium text-ink hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info"
+        className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-copy font-medium text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
       >
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
           <span>{title}</span>
-          {hint ? <span className="text-xs font-normal text-ink-muted">{hint}</span> : null}
+          {hint ? <span className="text-secondary font-normal text-ink-muted">{hint}</span> : null}
         </span>
         <ChevronDown
           aria-hidden="true"
@@ -65,9 +65,9 @@ export function Disclosure({
         role="group"
         aria-label={title}
         hidden={!open}
-        className="border-t border-line px-3 py-3 text-sm text-ink"
+        className="border-t border-line px-3 py-3 text-copy text-ink"
       >
-        {hasContent ? children : <p className="text-xs text-ink-muted">{emptyMessage}</p>}
+        {hasContent ? children : <p className="text-secondary text-ink-muted">{emptyMessage}</p>}
       </div>
     </div>
   )

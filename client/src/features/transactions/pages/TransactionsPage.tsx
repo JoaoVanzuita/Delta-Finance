@@ -428,8 +428,8 @@ export function TransactionsPage() {
           aria-label="Selecionar"
           className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-2 text-copy font-medium text-primary"
         >
-          <ListChecks aria-hidden="true" className="size-5 lg:hidden" />
-          <span className="hidden lg:inline">Selecionar</span>
+          <ListChecks aria-hidden="true" className="size-5" />
+          <span>Selecionar</span>
         </button>
       ) : null}
     </>
@@ -663,7 +663,7 @@ function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }
       onClick={onRemove}
       aria-label={`Remover filtro ${label}`}
       className={cn(
-        'inline-flex min-h-11 items-center gap-1 rounded-pill bg-track py-1 pr-3 pl-3 text-secondary font-medium text-ink',
+        'relative inline-flex min-h-9 items-center gap-1 rounded-pill bg-track py-1 pr-3 pl-3 after:absolute after:-inset-y-1 after:inset-x-0 after:content-[""] text-secondary font-medium text-ink',
         'hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
       )}
     >

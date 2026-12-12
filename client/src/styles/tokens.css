@@ -447,16 +447,6 @@
     font-feature-settings: 'tnum' 1;
   }
 
-  /* Fio do período: codifica tempo/cobertura em painéis de resumo. */
-  .period-thread {
-    border-bottom: 1px solid color-mix(in srgb, var(--df-primary) 42%, var(--df-line));
-  }
-
-  /* Compatibilidade com o cabeçalho antigo do razão. */
-  .ledger-rule {
-    border-bottom: 1px solid var(--df-line);
-  }
-
   /* Folha: sobe do rodapé no celular e aparece centralizada no desktop. */
   .sheet-panel {
     animation: sheet-up var(--motion-base) var(--ease-standard);
@@ -512,6 +502,10 @@
     transform: translateY(-0.15rem) rotate(45deg);
     transition: transform var(--motion-fast) var(--ease-standard);
     opacity: 0.6;
+  }
+  /* Quem já desenha o próprio ícone (ex.: ChevronDown, em qualquer nível) não recebe a seta global. */
+  summary:has(svg)::after {
+    content: none;
   }
   details[open] > summary::after {
     transform: translateY(0.05rem) rotate(-135deg);

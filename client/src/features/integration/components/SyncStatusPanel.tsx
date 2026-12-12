@@ -229,7 +229,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
           <Alert variant="danger" title="Última sincronização falhou" className="mt-4">
             {errorMessage(integration.lastErrorCode)}
             <details className="mt-2">
-              <summary className="cursor-pointer text-secondary font-medium text-ink-muted">
+              <summary className="cursor-pointer min-h-11 py-2 inline-flex items-center text-secondary font-medium text-ink-muted">
                 Detalhes técnicos
               </summary>
               <p className="mt-1 text-secondary text-ink-muted">
@@ -302,7 +302,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
                   ) : null}
                   {run.errorCode ? (
                     <details className="mt-1">
-                      <summary className="cursor-pointer text-secondary text-ink-muted">
+                      <summary className="cursor-pointer min-h-11 py-2 inline-flex items-center text-secondary text-ink-muted">
                         Detalhes técnicos
                       </summary>
                       <p className="mt-1 text-secondary text-ink-muted">
@@ -349,7 +349,7 @@ export function SyncStatusPanel({ connections, integrationConfigured }: SyncStat
                   <p className="mt-1 text-copy text-ink-muted">{errorMessage(run.errorCode)}</p>
                 ) : null}
                 <details className="mt-2">
-                  <summary className="cursor-pointer text-secondary font-medium text-ink-muted">
+                  <summary className="cursor-pointer min-h-11 py-2 inline-flex items-center text-secondary font-medium text-ink-muted">
                     Detalhes técnicos
                   </summary>
                   <dl className="mt-2 grid gap-1 text-secondary text-ink-muted sm:grid-cols-2">

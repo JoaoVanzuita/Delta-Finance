@@ -1,4 +1,4 @@
-import { Palette, Plug, ShieldCheck, Tag, Tags, UserRound, type LucideIcon } from 'lucide-react'
+import { Landmark, Palette, ShieldCheck, Tag, Tags, UserRound, type LucideIcon } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router'
 
 import { cn } from '@/lib/cn'
@@ -10,7 +10,7 @@ interface SettingsDestination {
 }
 
 const DESTINATIONS: readonly SettingsDestination[] = [
-  { to: '/settings/integration', label: 'Instituições', icon: Plug },
+  { to: '/settings/integration', label: 'Instituições', icon: Landmark },
   { to: '/categories', label: 'Categorias e regras', icon: Tags },
   { to: '/categories#tags', label: 'Tags', icon: Tag },
   { to: '/settings/preferences', label: 'Aparência', icon: Palette },
@@ -37,7 +37,7 @@ export function SettingsNav() {
 
   return (
     <nav aria-label="Áreas das configurações" className="border-b border-line">
-      <ul className="-mb-px flex gap-1 overflow-x-auto">
+      <ul className="-mb-px flex flex-wrap gap-x-1">
         {DESTINATIONS.map((destination) => (
           <li key={destination.to} className="shrink-0">
             <NavLink

@@ -53,7 +53,7 @@ function BottomNavigation({
           aria-label={count > 0 ? `${item.label}, ação necessária: ${count}` : undefined}
           className={cn(
             'flex min-h-14 flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-center',
-            'text-nano font-semibold leading-tight whitespace-nowrap',
+            'text-micro font-semibold leading-tight whitespace-nowrap',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus',
             active ? 'text-primary' : 'text-ink-muted hover:text-ink',
           )}
@@ -61,8 +61,11 @@ function BottomNavigation({
           <span className="relative">
             <item.icon aria-hidden="true" className="size-5" />
             {count > 0 ? (
-              <span className="absolute -top-1.5 -right-2 min-w-4 rounded-pill bg-primary px-1 text-nano font-bold text-on-primary">
-                {count}
+              <span
+                aria-hidden="true"
+                className="numeric absolute -top-2 -right-3 flex h-4 min-w-4 items-center justify-center rounded-pill bg-primary px-1 text-micro leading-none font-bold text-on-primary"
+              >
+                {count > 9 ? '9+' : count}
               </span>
             ) : null}
           </span>
@@ -151,22 +154,32 @@ export function AppShell({ children, actionCounts, sync }: AppShellProps) {
                           'md:justify-center md:px-2 lg:justify-start lg:px-3',
                         )}
                       >
-                        <item.icon
-                          aria-hidden="true"
-                          className={cn(
-                            'size-5 shrink-0',
-                            isNavigationItemActive(item, location.pathname)
-                              ? 'text-primary'
-                              : 'text-ink-muted',
-                          )}
-                        />
+                        <span className="relative shrink-0">
+                          <item.icon
+                            aria-hidden="true"
+                            className={cn(
+                              'size-5',
+                              isNavigationItemActive(item, location.pathname)
+                                ? 'text-primary'
+                                : 'text-ink-muted',
+                            )}
+                          />
+                          {actionCountFor(item, actionCounts) > 0 ? (
+                            <span
+                              aria-hidden="true"
+                              className="absolute -top-0.5 -right-1 size-2.5 rounded-pill bg-primary ring-2 ring-surface lg:hidden"
+                            />
+                          ) : null}
+                        </span>
                         <span className="min-w-0 flex-1 truncate md:sr-only lg:not-sr-only">
                           {item.label}
                         </span>
                         {actionCountFor(item, actionCounts) > 0 ? (
-                          <span className="shrink-0 rounded-pill bg-primary px-2 py-0.5 text-secondary font-semibold text-on-primary md:sr-only lg:not-sr-only">
+                          <span className="numeric h-6 min-w-6 shrink-0 items-center justify-center rounded-pill bg-primary px-2 text-secondary leading-none font-semibold text-on-primary md:sr-only lg:not-sr-only lg:inline-flex">
                             <span className="sr-only">Ação necessária: </span>
-                            {actionCountFor(item, actionCounts)}
+                            {actionCountFor(item, actionCounts) > 99
+                              ? '99+'
+                              : actionCountFor(item, actionCounts)}
                           </span>
                         ) : null}
                       </Link>

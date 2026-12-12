@@ -6,6 +6,8 @@ import { ListRow, ListSection, Money } from '@/components/ui/v2'
 import { categoryVisual } from '@/features/categories/visuals'
 import {
   dayTitle,
+  invoiceCountLabel,
+  invoiceGroupHeading,
   invoiceGroupTitle,
   transferRoute,
   type ExtratoSection,
@@ -125,12 +127,17 @@ export function ExtratoList({
       group.items.length,
       partial,
     )
+    const heading = invoiceGroupHeading(
+      accountNames.get(group.accountId) ?? 'cartão',
+      group.dueDate,
+    )
+    const count = invoiceCountLabel(group.items.length, partial)
     return [
       <ListRow
         key={group.key}
         icon={<CreditCard />}
         tone="violet"
-        title={title}
+        title={heading}
         value={<Money value={group.total} />}
         ariaLabel={`${title}, ${open ? 'recolher' : 'expandir'}`}
         onClick={() => toggleGroup(group.key)}
@@ -139,12 +146,12 @@ export function ExtratoList({
           open ? (
             <span className="inline-flex items-center gap-1">
               <ChevronUp aria-hidden="true" className="size-3.5" />
-              Recolher
+              {count} · Recolher
             </span>
           ) : (
             <span className="inline-flex items-center gap-1">
               <ChevronDown aria-hidden="true" className="size-3.5" />
-              Ver compras
+              {count} · Ver compras
             </span>
           )
         }
