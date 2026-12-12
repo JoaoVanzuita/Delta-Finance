@@ -4410,6 +4410,8 @@ export interface components {
             limitEffectiveFrom?: string | null;
             /** @description Limite geral calculado pela soma das categorias (sem token de escrita). */
             limitDerived?: boolean;
+            /** @description Só no geral derivado: gasto apenas das categorias com limite. É a base de remaining, percentage e band; spent continua sendo o gasto do mês todo. */
+            limitedSpent?: string | null;
         };
         BudgetQuality: {
             /** @enum {string} */

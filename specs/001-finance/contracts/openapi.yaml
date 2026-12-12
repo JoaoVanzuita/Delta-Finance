@@ -10019,6 +10019,11 @@ components:
         limitDerived:
           type: boolean
           description: Limite geral calculado pela soma das categorias (sem token de escrita).
+        limitedSpent:
+          type: [string, "null"]
+          description: >-
+            Só no geral derivado: gasto apenas das categorias com limite. É a base de remaining,
+            percentage e band; spent continua sendo o gasto do mês todo.
     BudgetQuality:
       type: object
       required:

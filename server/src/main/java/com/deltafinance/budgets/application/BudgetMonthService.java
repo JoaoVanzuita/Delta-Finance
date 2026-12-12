@@ -86,6 +86,17 @@ public class BudgetMonthService {
     BudgetQualityView quality = quality(userId, projection);
     BigDecimal generalSpent = quality.coverage().equals("UNKNOWN") ? null : projection.total();
 
+    // Geral derivado (R16): o limite é a soma das categorias com limite, então só o gasto delas
+    // pode ser comparado; o gasto do mês todo continua em `spent`.
+    BigDecimal limitedSpent = null;
+    if (timeline.generalIsDerived() && generalSpent != null) {
+      limitedSpent = BigDecimal.ZERO;
+      for (UUID id : limitsByCategory.keySet()) {
+        limitedSpent =
+            limitedSpent.add(projection.totalsByCategory().getOrDefault(id, BigDecimal.ZERO));
+      }
+    }
+
     BudgetGroupView general =
         group(
             "GENERAL",
@@ -96,6 +107,7 @@ public class BudgetMonthService {
             timeline.generalIsDerived() ? timeline : null,
             month,
             generalSpent,
+            limitedSpent,
             projection,
             quality,
             countExclusions(projection, null));
@@ -107,10 +119,15 @@ public class BudgetMonthService {
         categoryIds.add(id);
       }
     }
+    // Exclusões (transferências, aportes, entradas, pagamentos de fatura) só trazem a categoria se
+    // ela for de despesa: Rendimentos, "Entre minhas contas" e Investimentos não são gasto e não
+    // têm lugar numa lista de gastos. O detalhe de exclusões continua mostrando esses lançamentos.
     for (SpendingExclusion exclusion : projection.exclusions()) {
-      if (exclusion.allocatedCategoryId() != null
-          && !UNCATEGORIZED.equals(exclusion.allocatedCategoryId())) {
-        categoryIds.add(exclusion.allocatedCategoryId());
+      UUID allocated = exclusion.allocatedCategoryId();
+      if (allocated != null
+          && !UNCATEGORIZED.equals(allocated)
+          && isExpenseCategory(categories.get(allocated))) {
+        categoryIds.add(allocated);
       }
     }
     List<UUID> sorted = new ArrayList<>(categoryIds);
@@ -125,10 +142,7 @@ public class BudgetMonthService {
             String.CASE_INSENSITIVE_ORDER));
     for (UUID id : sorted) {
       CategoryView category = categories.get(id);
-      boolean eligible =
-          category != null
-              && category.active()
-              && CategoryKind.valueOf(category.kind()) == CategoryKind.EXPENSE;
+      boolean eligible = isExpenseCategory(category);
       BigDecimal spent = projection.totalsByCategory().getOrDefault(id, BigDecimal.ZERO);
       if (quality.coverage().equals("UNKNOWN")) {
         spent = null;
@@ -147,14 +161,14 @@ public class BudgetMonthService {
               null,
               month,
               spent,
+              null,
               projection,
               quality,
               countExclusions(projection, id)));
     }
-    boolean hasUncategorized =
-        projection.totalsByCategory().containsKey(UNCATEGORIZED)
-            || projection.exclusions().stream()
-                .anyMatch(exclusion -> UNCATEGORIZED.equals(exclusion.allocatedCategoryId()));
+    // "Sem categoria" só aparece com gasto de fato; pagamentos de fatura e outras exclusões sem
+    // categoria não criam a linha.
+    boolean hasUncategorized = projection.totalsByCategory().containsKey(UNCATEGORIZED);
     if (hasUncategorized) {
       BigDecimal spent =
           quality.coverage().equals("UNKNOWN")
@@ -170,6 +184,7 @@ public class BudgetMonthService {
               null,
               month,
               spent,
+              null,
               projection,
               quality,
               countExclusions(projection, UNCATEGORIZED)));
@@ -196,6 +211,7 @@ public class BudgetMonthService {
       BudgetLimitTimeline derivedTimeline,
       YearMonth month,
       BigDecimal spent,
+      BigDecimal limitedSpent,
       SpendingProjection projection,
       BudgetQualityView quality,
       int excludedCount) {
@@ -232,8 +248,9 @@ public class BudgetMonthService {
               limit.getId(),
               limit.logicalVersion());
     }
+    BigDecimal compared = derivedTimeline != null ? limitedSpent : spent;
     BudgetProgress progress =
-        limitAmount != null && spent != null ? BudgetProgress.of(limitAmount, spent) : null;
+        limitAmount != null && compared != null ? BudgetProgress.of(limitAmount, compared) : null;
     Integer exclusions = quality.coverage().equals("UNKNOWN") ? null : excludedCount;
     return new BudgetGroupView(
         scope,
@@ -251,7 +268,14 @@ public class BudgetMonthService {
         progress == null || progress.band() == null ? null : progress.band().name(),
         exclusions,
         effectiveFrom,
-        derivedTimeline != null);
+        derivedTimeline != null,
+        limitedSpent == null ? null : Money.plain(limitedSpent));
+  }
+
+  private static boolean isExpenseCategory(CategoryView category) {
+    return category != null
+        && category.active()
+        && CategoryKind.valueOf(category.kind()) == CategoryKind.EXPENSE;
   }
 
   private int countExclusions(SpendingProjection projection, UUID categoryId) {

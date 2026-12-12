@@ -88,6 +88,45 @@ class BudgetHistoryIT extends PostgresTestBase {
   }
 
   @Test
+  void geralDerivadoComparaSoOGastoDasCategoriasComLimite() throws Exception {
+    String otherCategory = createCategory(alice, "Lazer sem limite");
+    createTransaction(
+        alice, accountId, "500.00", "Compra lazer", "2026-11-04", otherCategory, null);
+
+    JsonNode general = month(alice, "2026-11").path("general");
+    // O gasto do mês todo segue em `spent`; a comparação com o limite usa só Alimentação.
+    assertThat(general.path("spent").asString()).isEqualTo("640.00");
+    assertThat(general.path("limitedSpent").asString()).isEqualTo("140.00");
+    assertThat(general.path("limit").asString()).isEqualTo("200.00");
+    assertThat(general.path("remaining").asString()).isEqualTo("60.00");
+    assertThat(general.path("percentage").asString()).isEqualTo("70");
+  }
+
+  @Test
+  void categoriasQueNaoSaoDespesaNaoEntramNaListaDeGastos() throws Exception {
+    String incomeCategory = createCategory(alice, "Bônus avulso", "INCOME");
+    Map<String, Object> credit = new LinkedHashMap<>();
+    credit.put("accountId", accountId);
+    credit.put("type", "CREDIT");
+    credit.put("amount", "300.00");
+    credit.put("description", "Bônus");
+    credit.put("postedOn", "2026-11-05");
+    credit.put("categoryId", incomeCategory);
+    alice.post("/api/v1/transactions", credit).andExpect(status().isCreated());
+
+    JsonNode november = month(alice, "2026-11");
+    // A entrada é uma exclusão do gasto (conta no geral), mas a categoria de receita não vira
+    // linha.
+    assertThat(november.path("general").path("excludedCount").asInt()).isPositive();
+    assertThat(hasCategory(november, incomeCategory)).isFalse();
+    // Sem gasto sem categoria, a linha "Sem categoria" também não aparece.
+    for (JsonNode group : november.path("categories")) {
+      assertThat(group.path("scope").asString()).isNotEqualTo("UNCATEGORIZED");
+    }
+    assertThat(category(november, foodCategory).path("spent").asString()).isEqualTo("140.00");
+  }
+
+  @Test
   void geralAvulsoSoSemLimitesPorCategoria() throws Exception {
     alice
         .putWithHeader(
@@ -199,6 +238,15 @@ class BudgetHistoryIT extends PostgresTestBase {
             .getContentAsString());
   }
 
+  private boolean hasCategory(JsonNode month, String categoryId) {
+    for (JsonNode item : month.path("categories")) {
+      if (categoryId.equals(item.path("categoryId").asString())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private JsonNode category(JsonNode month, String categoryId) {
     for (JsonNode item : month.path("categories")) {
       if (categoryId.equals(item.path("categoryId").asString())) {
@@ -226,8 +274,12 @@ class BudgetHistoryIT extends PostgresTestBase {
   }
 
   private String createCategory(AuthTestClient client, String name) throws Exception {
+    return createCategory(client, name, "EXPENSE");
+  }
+
+  private String createCategory(AuthTestClient client, String name, String kind) throws Exception {
     return json(client
-            .post("/api/v1/categories", Map.of("name", name, "kind", "EXPENSE"))
+            .post("/api/v1/categories", Map.of("name", name, "kind", kind))
             .andExpect(status().isCreated())
             .andReturn()
             .getResponse()

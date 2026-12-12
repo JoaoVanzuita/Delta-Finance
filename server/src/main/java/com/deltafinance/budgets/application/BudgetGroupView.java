@@ -17,4 +17,9 @@ public record BudgetGroupView(
     String band,
     Integer excludedCount,
     String limitEffectiveFrom,
-    boolean limitDerived) {}
+    boolean limitDerived,
+    /**
+     * Só no geral derivado das categorias: gasto apenas das categorias com limite, base de {@code
+     * remaining}, {@code percentage} e {@code band}. {@code spent} segue sendo o gasto do mês todo.
+     */
+    String limitedSpent) {}

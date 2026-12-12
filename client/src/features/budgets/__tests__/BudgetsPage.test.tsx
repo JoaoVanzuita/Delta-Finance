@@ -172,20 +172,58 @@ describe('BudgetsPage (Planejar)', () => {
         revision: 'rev-1',
       })
       renderWithProviders(<BudgetsPage />, { route: '/budgets?month=2026-11' })
-      expect(await screen.findByText(/R\$\s*1\.800 de R\$\s*3\.000/)).toHaveTextContent(
-        'R$ 1.800 de R$ 3.000 · R$ 100 por dia',
-      )
+      const hero = await screen.findByRole('region', { name: 'Orçamento do mês' })
+      expect(hero).toHaveTextContent('Gasto no mês')
+      expect(hero).toHaveTextContent(/1\.800,00/)
+      expect(hero).toHaveTextContent('Limite')
+      expect(hero).toHaveTextContent(/3\.000,00/)
+      expect(hero).toHaveTextContent('Ainda pode gastar')
+      expect(hero).toHaveTextContent(/1\.200,00/)
+      expect(hero).toHaveTextContent('R$ 100 por dia')
       expect(screen.getByRole('button', { name: 'Editar limite' })).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }
   })
 
+  it('com limite derivado das categorias compara só o gasto delas e mostra o total à parte', async () => {
+    const base = month()
+    vi.spyOn(budgetsApi, 'month').mockResolvedValue({
+      month: {
+        ...base,
+        general: {
+          ...base.general,
+          spent: '2000.00',
+          limitedSpent: '140.00',
+          limit: '500.00',
+          remaining: '360.00',
+          percentage: '28',
+          limitDerived: true,
+          limitWriteToken: null,
+        },
+      },
+      revision: 'rev-1',
+    })
+    renderWithProviders(<BudgetsPage />, { route: '/budgets?month=2026-11' })
+    const hero = await screen.findByRole('region', { name: 'Orçamento do mês' })
+    // Em destaque, o gasto do mês todo; o limite e o saldo vêm da comparação só das categorias com limite.
+    expect(hero).toHaveTextContent('Gasto no mês')
+    expect(hero).toHaveTextContent(/2\.000,00/)
+    expect(hero).toHaveTextContent('Limite')
+    expect(hero).toHaveTextContent(/500,00/)
+    expect(hero).toHaveTextContent('R$ 140 de R$ 500 nas categorias com limite')
+    expect(hero).toHaveTextContent('Ainda pode gastar')
+    expect(hero).toHaveTextContent(/360,00/)
+    expect(screen.queryByText('Acima do limite')).not.toBeInTheDocument()
+  })
+
   it('em outro mês mostra só gasto e limite, sem ritmo', async () => {
     vi.spyOn(budgetsApi, 'month').mockResolvedValue({ month: month(), revision: 'rev-1' })
     renderWithProviders(<BudgetsPage />, { route: '/budgets?month=2026-11' })
-    const line = await screen.findByText(/R\$\s*140 de R\$\s*250/)
-    expect(line).not.toHaveTextContent('por dia')
+    const hero = await screen.findByRole('region', { name: 'Orçamento do mês' })
+    expect(hero).toHaveTextContent(/140,00/)
+    expect(hero).toHaveTextContent(/250,00/)
+    expect(hero).not.toHaveTextContent('por dia')
   })
 
   it('edita o limite no editor da folha', async () => {

@@ -21,7 +21,7 @@ import { ValueVisibilityProvider } from '@/features/dashboard/visibility'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { HeroFigure, ListSection, MeterBar, MonthHeader } from '@/components/ui/v2'
+import { HeroFigure, ListSection, MeterBar, MonthHeader, Money, Stat } from '@/components/ui/v2'
 import { PageFrame } from '@/components/ui/v2/PageFrame'
 
 import { BudgetLimitEditor } from '../components/BudgetLimitEditor'
@@ -138,7 +138,10 @@ function PlanningContent() {
   const generalDerived = general?.limitDerived === true
   const noAccounts = data?.quality.coverage === 'UNKNOWN' && data.quality.reason === 'NO_ACCOUNTS'
 
-  const spent = general?.spent == null ? null : Number(general.spent)
+  // Geral derivado das categorias: só o gasto delas entra na comparação com o limite.
+  const limitedSpent = generalDerived && general?.limitedSpent != null ? general.limitedSpent : null
+  const spentText = limitedSpent ?? general?.spent
+  const spent = spentText == null ? null : Number(spentText)
   const limit = general?.limit == null ? null : Number(general.limit)
   const remaining = spent != null && limit != null ? limit - spent : null
   const over = remaining != null && remaining < 0
@@ -206,7 +209,9 @@ function PlanningContent() {
         <Alert variant="info">
           <p className="font-semibold text-ink">Dados parciais</p>
           <details className="mt-1">
-            <summary className="cursor-pointer text-action">Detalhes</summary>
+            <summary className="cursor-pointer text-action min-h-11 py-2 inline-flex items-center">
+              Detalhes
+            </summary>
             <ul className="mt-1 space-y-1">
               {data.quality.sources.map((source, index) => (
                 <li key={`${source.label}-${index}`}>
@@ -224,15 +229,9 @@ function PlanningContent() {
 
       {data && general ? (
         <section aria-label="Orçamento do mês">
-          <HeroFigure
-            caption={
-              limit == null ? 'Gasto no mês' : over ? 'Acima do limite' : 'Ainda pode gastar'
-            }
-            value={limit == null ? general.spent : String(Math.abs(remaining ?? 0).toFixed(2))}
-            tone={over ? 'danger' : 'ink'}
-          >
+          <HeroFigure caption="Gasto no mês" value={general.spent} tone={over ? 'danger' : 'ink'}>
             {limit != null && spent != null ? (
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-3">
                   <MeterBar
                     value={spent}
@@ -251,12 +250,41 @@ function PlanningContent() {
                     </Button>
                   )}
                 </div>
-                <p className="numeric text-secondary text-ink-muted">
-                  {text(general.spent)} de {text(general.limit)}
-                  {left != null && remaining != null && remaining > 0
-                    ? ` · ${text(perDay(remaining, left))} por dia`
-                    : ''}
-                </p>
+                <dl className="grid grid-cols-2 gap-4">
+                  <Stat
+                    label="Limite"
+                    value={
+                      <span className="text-copy font-medium">
+                        <Money value={general.limit} />
+                      </span>
+                    }
+                  />
+                  <Stat
+                    label={over ? 'Acima do limite' : 'Ainda pode gastar'}
+                    align="end"
+                    value={
+                      <span className="text-copy font-medium">
+                        <Money
+                          value={Math.abs(remaining ?? 0).toFixed(2)}
+                          tone={over ? 'danger' : 'ink'}
+                        />
+                      </span>
+                    }
+                  />
+                </dl>
+                {generalDerived || (left != null && remaining != null && remaining > 0) ? (
+                  <p className="numeric text-secondary text-ink-muted">
+                    {generalDerived
+                      ? `${text(spentText)} de ${text(general.limit)} nas categorias com limite`
+                      : null}
+                    {generalDerived && left != null && remaining != null && remaining > 0
+                      ? ' · '
+                      : null}
+                    {left != null && remaining != null && remaining > 0
+                      ? `${text(perDay(remaining, left))} por dia`
+                      : null}
+                  </p>
+                ) : null}
               </div>
             ) : null}
             {limit == null && rows.every((group) => group.limit == null) ? (
