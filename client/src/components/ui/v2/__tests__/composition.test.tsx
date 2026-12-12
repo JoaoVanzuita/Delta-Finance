@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { CompositionBar, composition } from '..'
+import { CompositionBar, CompositionDonut, composition } from '..'
 import { clearV2Storage, renderV2 } from './helpers'
 
 afterEach(clearV2Storage)
@@ -63,5 +63,34 @@ describe('CompositionBar', () => {
       (el) => el.style.width,
     )
     expect(widths.join()).not.toContain('NaN')
+  })
+})
+
+describe('CompositionDonut', () => {
+  it('agrupa o excedente em Outros e desenha uma fatia por parte', () => {
+    const { container } = renderV2(<CompositionDonut label="Gastos" parts={PARTS} max={5} />)
+    expect(container.querySelectorAll('[data-segment]')).toHaveLength(5)
+    expect(container.querySelectorAll('dl > div')).toHaveLength(5)
+    expect(screen.getByRole('img').getAttribute('aria-label')).toContain('Outros')
+  })
+
+  it('sem legenda não repete a lista que já vem abaixo', () => {
+    const { container } = renderV2(<CompositionDonut label="Gastos" parts={PARTS} legend={false} />)
+    expect(container.querySelector('dl')).toBeNull()
+    expect(screen.getByRole('img')).toBeInTheDocument()
+  })
+
+  it('oculta valores no nome acessível', () => {
+    renderV2(<CompositionDonut label="Gastos" parts={PARTS} />, { hidden: true })
+    expect(screen.getByRole('img').getAttribute('aria-label')).not.toMatch(/R\$|\d{3}/)
+  })
+
+  it('nunca produz comprimento NaN', () => {
+    const zero = PARTS.map((p) => ({ ...p, value: '0' }))
+    const { container } = renderV2(<CompositionDonut label="Zero" parts={zero} />)
+    const dashes = [...container.querySelectorAll('[data-segment]')].map((el) =>
+      el.getAttribute('stroke-dasharray'),
+    )
+    expect(dashes.join()).not.toContain('NaN')
   })
 })

@@ -12,6 +12,8 @@ export interface CompositionPart {
   readonly value: string
   /** Sempre `var(--df-…)`. */
   readonly color: string
+  /** Quando presente, a linha da legenda do `CompositionDonut` vira link (ex.: Extrato da categoria). */
+  readonly href?: string
 }
 
 export interface CompositionBarProps {
@@ -25,7 +27,7 @@ export interface CompositionBarProps {
 
 const OTHERS_COLOR = 'var(--df-category-neutral)'
 
-function groupParts(parts: readonly CompositionPart[], max?: number): CompositionPart[] {
+export function groupParts(parts: readonly CompositionPart[], max?: number): CompositionPart[] {
   if (max === undefined || max < 2 || parts.length <= max) return [...parts]
   const head = parts.slice(0, max - 1)
   const rest = parts.slice(max - 1)

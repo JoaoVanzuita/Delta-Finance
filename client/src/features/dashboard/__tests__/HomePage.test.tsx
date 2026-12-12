@@ -172,20 +172,18 @@ describe('Início v2', () => {
     }
   })
 
-  it('mostra a composição dos gastos e o percentual do total em cada linha', async () => {
+  it('mostra o donut dos gastos com a legenda ao lado e o percentual em cada categoria', async () => {
     stubApi()
     renderWithProviders(<HomePage />, { route: '/dashboard?month=2026-12' })
 
-    const bar = await screen.findByRole('img', { name: /Gastos por categoria/ })
-    // 5 linhas + "Outros" (a sexta categoria); sem legenda duplicada.
-    expect(bar.querySelectorAll('[data-segment]')).toHaveLength(6)
-    expect(bar.querySelector('[data-segment="others"]')).not.toBeNull()
-    expect(bar.parentElement!.querySelector('dl')).toBeNull()
-    const row = screen.getByRole('link', { name: /Moradia/ })
-    expect(row).toHaveTextContent('42% dos gastos')
-    const icon = row.querySelector('svg')!
-    expect(icon.getAttribute('style')).toContain('--df-category')
-    expect(icon.parentElement!.className).toContain('[&>svg]:size-4')
+    const donut = await screen.findByRole('img', { name: /Gastos por categoria/ })
+    // 5 categorias + "Outros" (a sexta); a legenda fica ao lado do anel.
+    expect(donut.querySelectorAll('[data-segment]')).toHaveLength(6)
+    expect(donut.querySelector('[data-segment="others"]')).not.toBeNull()
+    expect(donut.parentElement!.parentElement!.querySelector('dl')).not.toBeNull()
+    const link = screen.getByRole('link', { name: /Moradia/ })
+    expect(link.closest('div')).toHaveTextContent('42%')
+    expect(screen.getByText('Outros').closest('a')).toBeNull()
   })
 
   it('"Ainda pode gastar" só aparece com menos de 20 % do limite', async () => {
@@ -202,6 +200,33 @@ describe('Início v2', () => {
     stubApi(SUMMARY, CATEGORIES, budget('400.00'))
     renderWithProviders(<HomePage />, { route: '/dashboard?month=2026-12' })
     expect(await screen.findByText('Ainda pode gastar')).toBeVisible()
+  })
+
+  it('acima do limite mostra "Acima do limite" com o excedente positivo, sem sinal negativo', async () => {
+    stubApi(SUMMARY, CATEGORIES, { general: { limit: '3000.00', remaining: '-250.00' } })
+    renderWithProviders(<HomePage />, { route: '/dashboard?month=2026-12' })
+    const row = (await screen.findByText('Acima do limite')).closest('a')!
+    expect(row).toHaveTextContent(/250/)
+    expect(row).not.toHaveTextContent('-')
+    expect(screen.queryByText('Ainda pode gastar')).toBeNull()
+  })
+
+  it('no celular mostra a barra de composição e a lista de categorias, sem donut', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    stubApi()
+    renderWithProviders(<HomePage />, { route: '/dashboard?month=2026-12' })
+
+    const bar = await screen.findByRole('img', { name: /Gastos por categoria/ })
+    expect(bar.querySelector('circle')).toBeNull()
+    expect(bar.querySelectorAll('[data-segment]')).toHaveLength(6)
+    const row = screen.getByRole('link', { name: /Moradia/ })
+    expect(row).toHaveTextContent('42% dos gastos')
+    expect(row).toHaveAttribute('href', '/transactions?month=2026-12&categoryId=c1')
   })
 
   it('regressão: título, resumo, categorias e barras usam o mesmo mês do seletor', async () => {

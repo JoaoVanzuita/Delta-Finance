@@ -24,6 +24,7 @@ import {
   Money,
   MonthHeader,
   CompositionBar,
+  CompositionDonut,
   NumericKeypad,
   PageFrame,
   SegmentedControl,
@@ -224,6 +225,25 @@ function ThemePanel({
             { key: 'e', label: 'Saúde', value: '200', color: 'var(--df-category-5)' },
           ]}
         />
+
+        <section aria-label="Experimento: donut de gastos" className="space-y-2">
+          <h2 className="text-secondary text-ink-muted">
+            Experimento: donut de gastos (5 categorias)
+          </h2>
+          <div className="rounded-card bg-surface p-5">
+            <CompositionDonut
+              label="Gastos por categoria"
+              caption="Gastos"
+              parts={[
+                { key: 'a', label: 'Moradia', value: '2400', color: 'var(--df-category-1)' },
+                { key: 'b', label: 'Alimentação', value: '1200', color: 'var(--df-category-2)' },
+                { key: 'c', label: 'Transporte', value: '600', color: 'var(--df-category-3)' },
+                { key: 'd', label: 'Lazer', value: '300', color: 'var(--df-category-4)' },
+                { key: 'e', label: 'Saúde', value: '200', color: 'var(--df-category-5)' },
+              ]}
+            />
+          </div>
+        </section>
 
         <AttentionList label="Precisa de você">
           <AttentionRow icon={<CreditCard />} value={<Money value="310" bare />} onClick={() => {}}>
