@@ -16,3 +16,8 @@
 
 - Mudou o nome de exibição de duas categorias; o texto "Pix e transferências" só sobrevive como apelido reconhecido na taxonomia.
 - Bancos de dados antigos mantêm os nomes antigos até serem recriados (decisão do titular: zerar e reimportar).
+
+## Revisão (12/12/2026)
+
+- **Nome da interna.** `transferencias` passa a se chamar **Entre minhas contas**, para não ser confundida com **Transferências** (Pix/TED com terceiros, despesa). A chave e o tipo não mudam. Diferente da decisão original, bancos que já tinham a categoria a recebem renomeada na próxima leitura (`CategoryService.syncPredefinedName`), sem migração em lote; se o nome novo já existir como categoria do titular, o nome antigo é mantido. O nome antigo continua reconhecido na taxonomia e na identidade visual.
+- **Planejar.** A lista "Por categoria" só traz categorias de despesa. Exclusões do gasto (entradas, transferências próprias, aportes, pagamentos de fatura) deixam de criar linhas de Rendimentos, Entre minhas contas, Investimentos ou Sem categoria.

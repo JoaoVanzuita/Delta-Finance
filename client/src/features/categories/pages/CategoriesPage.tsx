@@ -1,9 +1,9 @@
 import { categoriesApi, tagsApi, type Category, type Tag } from '@/lib/api/finance'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Search, Tags } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -52,17 +52,29 @@ export function CategoriesPage({ embedded = false }: { readonly embedded?: boole
     queryKey: queryKeys.categories,
     queryFn: categoriesApi.categories,
   })
+  const location = useLocation()
+  // `/categories#tags` abre na seção de Tags (a troca de hash não rola sozinha no roteador).
+  useEffect(() => {
+    if (!location.hash || categoriesQuery.isLoading) return
+    document.getElementById(location.hash.slice(1))?.scrollIntoView?.({ block: 'start' })
+  }, [location.hash, categoriesQuery.isLoading])
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<Category | null>(null)
   const [deactivating, setDeactivating] = useState<Category | null>(null)
+  const [showInactive, setShowInactive] = useState(false)
 
   const categories = useMemo(() => categoriesQuery.data?.items ?? [], [categoriesQuery.data])
+  const inactiveCount = useMemo(
+    () => categories.filter((category) => !category.active).length,
+    [categories],
+  )
   const visible = useMemo(() => {
+    const base = showInactive ? categories : categories.filter((category) => category.active)
     const term = search.trim().toLocaleLowerCase('pt-BR')
-    if (!term) return categories
-    return categories.filter((category) => category.name.toLocaleLowerCase('pt-BR').includes(term))
-  }, [categories, search])
+    if (!term) return base
+    return base.filter((category) => category.name.toLocaleLowerCase('pt-BR').includes(term))
+  }, [categories, search, showInactive])
 
   const groups = GROUP_ORDER.map((kind) => ({
     kind,
@@ -170,6 +182,18 @@ export function CategoriesPage({ embedded = false }: { readonly embedded?: boole
           ))}
         </ListSection>
       ))}
+
+      {inactiveCount > 0 ? (
+        <button
+          type="button"
+          className="text-primary text-copy min-h-11 font-semibold"
+          onClick={() => setShowInactive((value) => !value)}
+        >
+          {showInactive
+            ? 'Ocultar categorias inativas'
+            : `Mostrar categorias inativas (${inactiveCount})`}
+        </button>
+      ) : null}
 
       {creating ? (
         <CategoryFormDialog

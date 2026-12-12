@@ -18,12 +18,12 @@ public final class CategoryTaxonomy {
   public static final String SALARIO = "salario";
   public static final String TRANSFERENCIAS = "transferencias";
 
-  public static final String TRANSFERENCIAS_INTERNAS_NAME = "Transferências internas";
+  public static final String TRANSFERENCIAS_INTERNAS_NAME = "Entre minhas contas";
 
   /**
    * Transferências com terceiros (Pix, TED, boleto), exibidas como "Transferências". A chave
    * histórica {@code transferencias_externas} é o identificador estável; o movimento entre contas
-   * do próprio titular fica em {@link #TRANSFERENCIAS} ("Transferências internas").
+   * do próprio titular fica em {@link #TRANSFERENCIAS} ("Entre minhas contas").
    */
   public static final String TRANSFERENCIAS_EXTERNAS = "transferencias_externas";
 
@@ -78,6 +78,7 @@ public final class CategoryTaxonomy {
           Map.entry("aplicacoes", INVESTIMENTOS),
           Map.entry("aplicações", INVESTIMENTOS),
           Map.entry("resgates", INVESTIMENTOS),
+          Map.entry("entre minhas contas", "transferencias"),
           Map.entry("transferencias internas", "transferencias"),
           Map.entry("transferências internas", "transferencias"),
           Map.entry("transferencias", TRANSFERENCIAS_EXTERNAS),

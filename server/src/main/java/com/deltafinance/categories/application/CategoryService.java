@@ -13,9 +13,12 @@ import com.deltafinance.shared.crypto.IndexHmacService;
 import com.deltafinance.shared.errors.ConflictException;
 import com.deltafinance.shared.errors.ValidationException;
 import java.text.Normalizer;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -328,12 +331,42 @@ public class CategoryService {
     }
   }
 
+  /**
+   * Predefinidas cujo nome de exibição mudou ("Transferências internas" virou "Entre minhas
+   * contas"). Bancos que já tinham a categoria recebem o nome novo na próxima leitura; a chave e o
+   * tipo não mudam. Só estas chaves são sincronizadas: as demais mantêm o nome que o titular já
+   * tem.
+   */
+  private static final Set<String> RENAMED_PREDEFINED = Set.of(CategoryTaxonomy.TRANSFERENCIAS);
+
+  private void syncPredefinedName(UUID userId, Category category, String name, byte[] hash) {
+    if (Arrays.equals(hash, category.getNormalizedNameHash())) {
+      return;
+    }
+    boolean taken =
+        categoryRepository
+            .findByUserIdAndNormalizedNameHash(userId, hash)
+            .filter(other -> !other.getId().equals(category.getId()))
+            .isPresent();
+    if (taken) {
+      // Já existe outra categoria com o nome novo: mantém o nome antigo em vez de duplicar.
+      return;
+    }
+    category.rename(encrypt(userId, category.getId(), name), hash);
+    categoryRepository.save(category);
+  }
+
   private void ensurePredefined(UUID userId) {
     for (Predefined predefined : PREDEFINED) {
-      if (categoryRepository.findByUserIdAndPredefinedKey(userId, predefined.key()).isPresent()) {
+      byte[] hash = hmacService.hmac("category", normalize(predefined.name()));
+      Optional<Category> existing =
+          categoryRepository.findByUserIdAndPredefinedKey(userId, predefined.key());
+      if (existing.isPresent()) {
+        if (RENAMED_PREDEFINED.contains(predefined.key())) {
+          syncPredefinedName(userId, existing.get(), predefined.name(), hash);
+        }
         continue;
       }
-      byte[] hash = hmacService.hmac("category", normalize(predefined.name()));
       UUID id = UUID.randomUUID();
       try {
         categoryRepository.save(

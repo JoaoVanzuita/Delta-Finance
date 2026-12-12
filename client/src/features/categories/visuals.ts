@@ -116,7 +116,7 @@ const SLOTS: readonly SlotDefinition[] = [
     colorVar: 'var(--df-category-10)',
   },
   {
-    name: 'Transferências internas',
+    name: 'Entre minhas contas',
     icon: ArrowLeftRight,
     dotClass: 'bg-category-11',
     textClass: 'text-category-11',
@@ -177,6 +177,8 @@ const KNOWN_NAMES = new Map<string, number>([
   // transferências, mas é categoria de despesa; o Pix recebido aparece como receita.
   // "Transferências" (Pix/TED com terceiros) mantém a cor das internas.
   ['transferencias', 11],
+  // Nome anterior de "Entre minhas contas", ainda presente em bancos que não foram recriados.
+  ['transferencias internas', 11],
   ['pix e transferencias', 11],
   ['transferencias externas', 11],
 ])

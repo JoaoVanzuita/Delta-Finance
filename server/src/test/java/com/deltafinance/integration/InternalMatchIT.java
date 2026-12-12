@@ -959,7 +959,7 @@ class InternalMatchIT extends PostgresTestBase {
     importar("card-alice", "tx-t2-cred", "Pagamento recebido", "-28.60", "2026-12-01", "POSTED");
     sync();
 
-    assertThat(categoriasDosPares()).containsOnly("Transferências internas");
+    assertThat(categoriasDosPares()).containsOnly("Entre minhas contas");
     JsonNode matches = internalMatches("CONFIRMED").path("items");
     assertThat(matches).hasSize(1);
     assertThat(matches.get(0).path("kind").asString()).isEqualTo("CARD_PAYMENT");

@@ -187,7 +187,7 @@ class TransferCategoryIT extends PostgresTestBase {
   @Test
   void transferenciasInternasFicamForaMasTransferenciasExternasSeguemADirecao() throws Exception {
     JsonNode categories = categories();
-    assertThat(categoryKind(categories, "Transferências internas")).isEqualTo("TRANSFER");
+    assertThat(categoryKind(categories, "Entre minhas contas")).isEqualTo("TRANSFER");
     assertThat(categoryKind(categories, "Transferências")).isEqualTo("EXPENSE");
     assertThat(categoryKind(categories, "Investimentos")).isEqualTo("TRANSFER");
     assertThat(categoryKind(categories, "Rendimentos")).isEqualTo("INCOME");
@@ -236,7 +236,7 @@ class TransferCategoryIT extends PostgresTestBase {
     syncJobService.processNext("worker", "own-investment-transfer");
 
     JsonNode transaction = transactionByDescription("Transferência recebida da conta investimento");
-    assertThat(transaction.path("categoryName").asString()).isEqualTo("Transferências internas");
+    assertThat(transaction.path("categoryName").asString()).isEqualTo("Entre minhas contas");
     assertThat(transaction.path("providerCategory").asString()).isEqualTo("Transfers");
     assertThat(summary().path("income").asString()).isEqualTo("3175.00");
     assertThat(entries().path("items")).hasSize(5);

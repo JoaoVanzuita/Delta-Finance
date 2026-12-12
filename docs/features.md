@@ -372,9 +372,9 @@ Classificação financeira predefinida e personalizada por usuário.
 - **CRUD** (`/api/v1/categories`): listar, criar, editar (`PATCH`) e desativar
   (`DELETE ?reassignTo=`).
 - 14 categorias predefinidas (Moradia, Alimentação, Transporte, Saúde, Educação,
-  Lazer, Compras, Serviços, Salário, Rendimentos, Investimentos, Transferências internas,
+  Lazer, Compras, Serviços, Salário, Rendimentos, Investimentos, Entre minhas contas,
   Transferências, Outros); nomes cifrados, unicidade por HMAC normalizado.
-  Só duas não são gasto nem receita: `Transferências internas` (movimento interno) e
+  Só duas não são gasto nem receita: `Entre minhas contas` (movimento interno) e
   `Investimentos` (movimento patrimonial), ambas `kind=TRANSFER`
   ([ADR-0026](adr/0026-taxonomia-enxuta-de-categorias.md)).
 - **Taxonomia de importação** (`CategoryTaxonomy`): rótulos conhecidos do provedor

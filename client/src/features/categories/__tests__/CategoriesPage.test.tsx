@@ -36,6 +36,13 @@ const CATEGORIES = {
       predefined: true,
       active: true,
     },
+    {
+      id: 'cat-resgates',
+      name: 'Resgates',
+      kind: 'INCOME',
+      predefined: false,
+      active: false,
+    },
   ],
 }
 
@@ -131,6 +138,22 @@ describe('categorias', () => {
       'href',
       '/categories/rules',
     )
+  })
+
+  it('esconde categorias inativas por padrão e as mostra pelo botão', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<CategoriesPage />, { route: '/categories' })
+
+    expect(await screen.findByText('Moradia')).toBeInTheDocument()
+    expect(screen.queryByText('Resgates')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar categorias inativas (1)' }))
+    const receitas = within(screen.getByRole('region', { name: 'Receitas' }))
+    expect(receitas.getByText('Resgates')).toBeInTheDocument()
+    expect(receitas.getByText('Inativa')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Ocultar categorias inativas' }))
+    expect(screen.queryByText('Resgates')).not.toBeInTheDocument()
   })
 
   it('busca localmente e desativa pelo diálogo de edição', async () => {

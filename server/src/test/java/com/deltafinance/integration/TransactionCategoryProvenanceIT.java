@@ -287,7 +287,7 @@ class TransactionCategoryProvenanceIT extends PostgresTestBase {
 
     String transferId = transactionIdByDescription("Same person transfer");
     JsonNode transfer = detail(transferId);
-    assertThat(transfer.path("categoryName").asString()).isEqualTo("Transferências internas");
+    assertThat(transfer.path("categoryName").asString()).isEqualTo("Entre minhas contas");
     String outros = categoryIdByName("Outros");
     String expense = createCategory("Despesa indevida");
 
@@ -303,8 +303,7 @@ class TransactionCategoryProvenanceIT extends PostgresTestBase {
         .patch("/api/v1/transactions/" + transferId, Map.of("categoryId", expense))
         .andExpect(status().isUnprocessableEntity())
         .andExpect(jsonPath("$.code").value("CATEGORY_NATURE_CONFLICT"));
-    assertThat(detail(transferId).path("categoryName").asString())
-        .isEqualTo("Transferências internas");
+    assertThat(detail(transferId).path("categoryName").asString()).isEqualTo("Entre minhas contas");
 
     JsonNode preview =
         json(
