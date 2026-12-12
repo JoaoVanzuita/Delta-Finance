@@ -70,7 +70,8 @@ class BillInvoiceResolver {
 
   /**
    * Fatura da Bill aplicável à transação, ou vazio quando o ciclo local deve decidir. Faturas pagas
-   * não são reescritas: o chamador cai no ciclo aberto seguinte.
+   * não são reescritas por compras: o chamador cai no ciclo aberto seguinte. Para pagamentos a
+   * fatura é devolvida mesmo paga, e o chamador decide se ela ainda espera o registro.
    */
   Optional<Invoice> invoiceFor(
       UUID userId, UUID cardAccountId, Transaction transaction, boolean cardPayment) {
@@ -93,7 +94,9 @@ class BillInvoiceResolver {
       return Optional.empty();
     }
     Invoice invoice = invoiceForBill(userId, cardAccountId, target, bills);
-    return invoice.getStatus() == InvoiceStatus.PAID ? Optional.empty() : Optional.of(invoice);
+    return !cardPayment && invoice.getStatus() == InvoiceStatus.PAID
+        ? Optional.empty()
+        : Optional.of(invoice);
   }
 
   private ProviderBill target(List<ProviderBill> bills, Transaction transaction, boolean payment) {

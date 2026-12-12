@@ -248,6 +248,64 @@ class ProviderBillIT extends PostgresTestBase {
   }
 
   @Test
+  void centavoDeArredondamentoDaBillNaoViraCreditoNoCicloSeguinte() throws Exception {
+    String card = "acc-providerbill-cent";
+    PLUGGY.addAccount(
+        ITEM,
+        new AccountFixture(
+            card,
+            "CREDIT",
+            "CREDIT_CARD",
+            "Cartão centavo",
+            "0.00",
+            Map.of(
+                "balanceCloseDate", "2026-10-05",
+                "balanceDueDate", "2026-10-15",
+                "creditLimit", "2000.00")));
+    // A Bill (e o pagamento) ficam um centavo abaixo da soma das compras.
+    PLUGGY.addBill(
+        card, new BillFixture("cent-2026-09", "2026-09-05", "2026-09-15", "455.75", "45.00"));
+    PLUGGY.addBill(
+        card, new BillFixture("cent-2026-10", "2026-10-05", "2026-10-15", "0.00", "0.00"));
+    PLUGGY.addBillPayment(
+        card,
+        "cent-2026-10",
+        new BillPaymentFixture("cent-payment", "2026-09-10", "455.75", "PIX", "FULL_PAYMENT"));
+    PLUGGY.addTransaction(
+        card,
+        new TransactionFixture(
+            "tx-cent-purchase",
+            card,
+            "Compra fechada",
+            "455.76",
+            "2026-09-03",
+            "POSTED",
+            "Groceries"));
+    PLUGGY.setCreditCardMetadata("tx-cent-purchase", Map.of("billForecastDate", "2026-09"));
+    PLUGGY.addTransaction(
+        card,
+        new TransactionFixture(
+            "tx-cent-next", card, "Compra aberta", "50.00", "2026-09-20", "POSTED", "Groceries"));
+    PLUGGY.setCreditCardMetadata("tx-cent-next", Map.of("billForecastDate", "2026-10"));
+    sync("cent-1");
+    sync("cent-2");
+
+    String centCardId = null;
+    for (JsonNode account : accounts().path("items")) {
+      if ("Cartão centavo".equals(account.path("alias").asString())) {
+        centCardId = account.path("id").asString();
+      }
+    }
+    JsonNode closed = invoiceForCycle(centCardId, "2026-08-06");
+    assertThat(closed.path("status").asString()).isEqualTo("PAID");
+    assertThat(closed.path("outstanding").asString()).isEqualTo("0.00");
+    JsonNode next = invoiceForCycle(centCardId, "2026-09-06");
+    assertThat(next.path("appliedCredit").asString()).isEqualTo("0.00");
+    assertThat(next.path("outstanding").asString()).isEqualTo("50.00");
+    assertThat(cardCreditBalance(centCardId)).isEqualTo("0.00");
+  }
+
+  @Test
   void pagamentoOficialDaBillSeguinteQuitaFaturaSemPagamentoLocal() throws Exception {
     JsonNode invoice = invoiceForCycle(officialCardId, "2026-07-06");
     assertThat(invoice.path("total").asString()).isEqualTo("50.00");
@@ -261,6 +319,42 @@ class ProviderBillIT extends PostgresTestBase {
     assertThat(invoice.path("providerBill").path("paymentsDifference").asString())
         .isEqualTo("-50.00");
     assertThat(invoice.path("providerBill").path("reconciled").asBoolean()).isFalse();
+  }
+
+  @Test
+  void billComPagamentosEEncargosImpossiveisSoConsideraOsComprovados() throws Exception {
+    // Limite 2000: uma Bill de 300 não recebe 15 mil em pagamentos nem cobra 9 mil de encargos.
+    PLUGGY.addTransaction(
+        "acc-providerbill-partial",
+        new TransactionFixture(
+            "tx-partial-payment",
+            "acc-providerbill-partial",
+            "Pagamento recebido",
+            "-100.00",
+            "2026-09-10",
+            "POSTED",
+            "Credit card payment"));
+    for (int index = 1; index <= 3; index++) {
+      PLUGGY.addBillPayment(
+          "acc-providerbill-partial",
+          "partial-2026-10",
+          new BillPaymentFixture(
+              "phantom-" + index, "2026-09-1" + index, "5000.00", "BANK_SLIP", "FULL_PAYMENT"));
+    }
+    PLUGGY.setBillFinanceCharges(
+        "acc-providerbill-partial",
+        "partial-2026-10",
+        List.of(new PluggyStub.BillFinanceChargeFixture("phantom-charge", "OTHER", "9000.00")));
+    alice
+        .post("/api/v1/connections/" + firstConnectionId() + "/sync", null)
+        .andExpect(status().isAccepted());
+    syncJobService.processNext("worker", "providerbill-phantom");
+
+    JsonNode bill = invoiceForCycle(partialCardId, "2026-08-06").path("providerBill");
+    assertThat(bill.path("payments")).hasSize(1);
+    assertThat(bill.path("payments").get(0).path("amount").asString()).isEqualTo("100.00");
+    assertThat(bill.path("paymentsTotal").asString()).isEqualTo("100.00");
+    assertThat(bill.path("financeCharges").asString()).isEqualTo("0.00");
   }
 
   @Test

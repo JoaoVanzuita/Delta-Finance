@@ -13,6 +13,10 @@ import com.deltafinance.shared.crypto.EncryptedValueReader;
 import com.deltafinance.shared.errors.NotFoundException;
 import com.deltafinance.shared.money.Money;
 import com.deltafinance.shared.time.Clock;
+import com.deltafinance.transactions.domain.Transaction;
+import com.deltafinance.transactions.domain.TransactionRepository;
+import com.deltafinance.transactions.domain.TransactionStatus;
+import com.deltafinance.transactions.domain.TransactionType;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -51,6 +55,8 @@ public class ProviderBillService {
   private final FinancialAccountRepository accountRepository;
   private final EncryptedValueReader encryptedValueReader;
   private final Clock clock;
+  private final TransactionRepository transactionRepository;
+  private final ProviderPaymentPlausibility plausibility;
 
   public ProviderBillService(
       ProviderBillRepository billRepository,
@@ -58,7 +64,11 @@ public class ProviderBillService {
       InvoicePaymentRecognitionService paymentRecognitionService,
       FinancialAccountRepository accountRepository,
       EncryptedValueReader encryptedValueReader,
-      Clock clock) {
+      Clock clock,
+      TransactionRepository transactionRepository,
+      ProviderPaymentPlausibility plausibility) {
+    this.transactionRepository = transactionRepository;
+    this.plausibility = plausibility;
     this.billRepository = billRepository;
     this.paymentRepository = paymentRepository;
     this.paymentRecognitionService = paymentRecognitionService;
@@ -260,10 +270,18 @@ public class ProviderBillService {
   private Map<UUID, Attribution> attributions(UUID userId, List<ProviderBill> bills) {
     Map<UUID, List<ProviderBillPayment>> paymentsByBill = new HashMap<>();
     Map<UUID, ProviderBillPayment> paymentById = new HashMap<>();
+    BigDecimal limit =
+        bills.isEmpty()
+            ? null
+            : plausibility.creditLimit(userId, bills.getFirst().getCardAccountId()).orElse(null);
+    BigDecimal previousTotal = ZERO;
     for (ProviderBill bill : bills) {
       List<ProviderBillPayment> payments =
           paymentRepository.findByUserIdAndProviderBillIdOrderByPaymentDateAscCreatedAtAsc(
               userId, bill.getId());
+      BigDecimal total = decryptBill(bill, "total", bill.getTotalEnc());
+      payments = plausiblePayments(bill, payments, limit, total.add(previousTotal));
+      previousTotal = total;
       paymentsByBill.put(bill.getId(), payments);
       for (ProviderBillPayment payment : payments) {
         paymentById.put(payment.getId(), payment);
@@ -279,8 +297,7 @@ public class ProviderBillService {
                         bill.getDueDate(),
                         bill.getCurrency(),
                         decryptBill(bill, "total", bill.getTotalEnc()),
-                        decryptBill(
-                            bill, "finance_charges_total", bill.getFinanceChargesTotalEnc())))
+                        plausibleCharges(bill, limit)))
             .toList();
     Map<UUID, List<ProviderBillAttribution.Payment>> inputPayments = new HashMap<>();
     for (ProviderBill bill : bills) {
@@ -335,6 +352,61 @@ public class ProviderBillService {
       attributions.put(bill.getId(), new Attribution(bill, result, evidence));
     }
     return attributions;
+  }
+
+  /**
+   * O provedor pode encher uma Bill de pagamentos que não existem. Quando a soma passa do que o
+   * cartão comporta, só valem os que têm um lançamento correspondente nos registros.
+   */
+  private List<ProviderBillPayment> plausiblePayments(
+      ProviderBill bill, List<ProviderBillPayment> payments, BigDecimal limit, BigDecimal charged) {
+    BigDecimal sum = payments.stream().map(this::decryptPayment).reduce(ZERO, BigDecimal::add);
+    if (limit == null
+        || !ProviderPaymentPlausibility.impossiblePayments(payments.size(), sum, limit, charged)) {
+      return payments;
+    }
+    List<Transaction> credits =
+        new ArrayList<>(
+            transactionRepository
+                .findByUserIdAndAccountIdOrderByPostedOnDescIdDesc(
+                    bill.getUserId(), bill.getCardAccountId())
+                .stream()
+                .filter(
+                    transaction ->
+                        transaction.getType() != TransactionType.DEBIT
+                            && transaction.getStatus() != TransactionStatus.SOURCE_REMOVED)
+                .toList());
+    List<ProviderBillPayment> backed = new ArrayList<>();
+    for (ProviderBillPayment payment : payments) {
+      BigDecimal amount = decryptPayment(payment);
+      for (int index = 0; index < credits.size(); index++) {
+        Transaction credit = credits.get(index);
+        if (credit.getPostedOn().equals(payment.getPaymentDate())
+            && encryptedValueReader
+                    .readMoney(
+                        credit.getUserId(),
+                        "transaction",
+                        "amount_effective",
+                        credit.getId(),
+                        credit.getAmountEffectiveEnc())
+                    .abs()
+                    .compareTo(amount)
+                == 0) {
+          // Cada lançamento comprova um único pagamento.
+          credits.remove(index);
+          backed.add(payment);
+          break;
+        }
+      }
+    }
+    return backed;
+  }
+
+  /** Nenhum encargo de um ciclo passa do próprio limite; acima disso o dado é descartado. */
+  private BigDecimal plausibleCharges(ProviderBill bill, BigDecimal limit) {
+    BigDecimal charges =
+        decryptBill(bill, "finance_charges_total", bill.getFinanceChargesTotalEnc());
+    return limit != null && charges.compareTo(limit) > 0 ? ZERO : charges;
   }
 
   private static boolean consecutive(ProviderBill current, ProviderBill next) {

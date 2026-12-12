@@ -120,11 +120,37 @@ public class InternalMatchService {
     this.clock = clock;
   }
 
+  /** Sugestão sobre um lançamento que saiu dos registros não tem o que revisar. */
+  private List<InternalMatch> withoutRemovedLegs(UUID userId, List<InternalMatch> matches) {
+    Set<UUID> legs = new HashSet<>();
+    for (InternalMatch match : matches) {
+      legs.add(match.getDebitTransactionId());
+      if (match.getCreditTransactionId() != null) {
+        legs.add(match.getCreditTransactionId());
+      }
+    }
+    Set<UUID> removed = new HashSet<>();
+    for (Transaction transaction : transactionRepository.findByUserIdAndIdIn(userId, legs)) {
+      if (transaction.getStatus() == TransactionStatus.SOURCE_REMOVED) {
+        removed.add(transaction.getId());
+      }
+    }
+    return matches.stream()
+        .filter(
+            match ->
+                !removed.contains(match.getDebitTransactionId())
+                    && !removed.contains(match.getCreditTransactionId()))
+        .toList();
+  }
+
   public CursorPage<InternalMatchView> list(
       UUID userId, String statusValue, int limit, String cursor) {
     InternalMatchStatus status = parseStatus(statusValue);
     List<InternalMatch> all =
         matchRepository.findByUserIdAndStatusOrderByScoreDescCreatedAtAsc(userId, status);
+    if (status == InternalMatchStatus.PENDING) {
+      all = withoutRemovedLegs(userId, all);
+    }
     int pageSize = Math.min(100, Math.max(1, limit));
     int start = indexAfterCursor(all, cursor);
     int end = Math.min(all.size(), start + pageSize);
@@ -584,6 +610,7 @@ public class InternalMatchService {
                 Math.abs(ChronoUnit.DAYS.between(debit.getPostedOn(), target.dueDate()))));
       }
     }
+    preferCardPaymentEvidence(edges, transactions, accounts);
     // O crédito importado e o total fechado descrevem o mesmo pagamento: o crédito prevalece.
     Set<UUID> debitsWithCredit =
         edges.stream()
@@ -754,7 +781,9 @@ public class InternalMatchService {
         }
         PairEvaluation evaluation =
             evaluatePair(debit, credit, debitAccount, creditAccount, debitAmount, creditAmount);
-        if (evaluation == null) {
+        if (evaluation == null
+            || (evaluation.kind() == InternalMatchKind.CARD_PAYMENT
+                && isReserveMovement(effectiveDescription(debit)))) {
           continue;
         }
         int nameScore =
@@ -1258,6 +1287,116 @@ public class InternalMatchService {
     return Base64.getUrlEncoder()
         .withoutPadding()
         .encodeToString((match.getScore() + "|" + match.getId()).getBytes(StandardCharsets.UTF_8));
+  }
+
+  /**
+   * Desfaz empates de pagamento de cartão antes da regra de unicidade.
+   *
+   * <p>Na cadeia "Pix para a conta → pagamento de fatura → crédito no cartão", o Pix e o "Pagamento
+   * de fatura" têm o mesmo valor e data; sem desempate nenhum par é exato. Prevalece a única aresta
+   * com mais evidência: mesma conexão (mesma instituição) e descrição de pagamento de fatura.
+   * Movimentos de cofrinho nunca pagam cartão.
+   */
+  private void preferCardPaymentEvidence(
+      List<Edge> edges, List<Transaction> transactions, Map<UUID, FinancialAccount> accounts) {
+    Map<UUID, Transaction> byId = new HashMap<>();
+    for (Transaction transaction : transactions) {
+      byId.put(transaction.getId(), transaction);
+    }
+    Map<UUID, String> descriptions = new HashMap<>();
+    java.util.function.Function<UUID, String> description =
+        id ->
+            descriptions.computeIfAbsent(
+                id,
+                key -> {
+                  Transaction transaction = byId.get(key);
+                  return transaction == null ? "" : effectiveDescription(transaction);
+                });
+    edges.removeIf(
+        edge ->
+            edge.kind() == InternalMatchKind.CARD_PAYMENT
+                && isReserveMovement(description.apply(edge.debitId())));
+    java.util.function.ToIntFunction<Edge> evidence =
+        edge -> {
+          if (edge.creditId() == null) {
+            return 0;
+          }
+          Transaction debit = byId.get(edge.debitId());
+          Transaction credit = byId.get(edge.creditId());
+          if (debit == null || credit == null) {
+            return 0;
+          }
+          FinancialAccount debitAccount = accounts.get(debit.getAccountId());
+          FinancialAccount creditAccount = accounts.get(credit.getAccountId());
+          int score = 0;
+          if (debitAccount != null
+              && creditAccount != null
+              && debitAccount.getConnectionId() != null
+              && debitAccount.getConnectionId().equals(creditAccount.getConnectionId())) {
+            score += 2;
+          }
+          if (edge.kind() == InternalMatchKind.CARD_PAYMENT
+              && com.deltafinance.transactions.application.CardPaymentDescription
+                  .looksLikeBillPayment(description.apply(edge.debitId()))) {
+            score += 1;
+          }
+          return score;
+        };
+    keepStrongest(
+        edges,
+        edge -> edge.kind() == InternalMatchKind.CARD_PAYMENT ? edge.creditId() : null,
+        evidence);
+    keepStrongest(edges, Edge::debitId, evidence);
+  }
+
+  /** Num grupo com várias arestas, mantém só a de maior evidência quando ela é única e positiva. */
+  private static void keepStrongest(
+      List<Edge> edges,
+      java.util.function.Function<Edge, UUID> key,
+      java.util.function.ToIntFunction<Edge> evidence) {
+    Map<UUID, List<Edge>> groups = new HashMap<>();
+    for (Edge edge : edges) {
+      UUID group = key.apply(edge);
+      if (group != null) {
+        groups.computeIfAbsent(group, ignored -> new ArrayList<>()).add(edge);
+      }
+    }
+    Set<Edge> discarded = new HashSet<>();
+    for (List<Edge> group : groups.values()) {
+      if (group.size() < 2) {
+        continue;
+      }
+      int best = group.stream().mapToInt(evidence).max().orElse(0);
+      List<Edge> strongest =
+          group.stream().filter(edge -> evidence.applyAsInt(edge) == best).toList();
+      if (best > 0 && strongest.size() == 1) {
+        group.stream().filter(edge -> edge != strongest.get(0)).forEach(discarded::add);
+      }
+    }
+    edges.removeAll(discarded);
+  }
+
+  private String effectiveDescription(Transaction transaction) {
+    return encryptedValueReader
+        .tryRead(
+            transaction.getUserId(),
+            "transaction",
+            "description_effective",
+            transaction.getId(),
+            transaction.getDescriptionEffectiveEnc())
+        .orElse("");
+  }
+
+  /** Reserva/retirada de cofrinho: movimento interno da própria conta, não pagamento de cartão. */
+  static boolean isReserveMovement(String description) {
+    String normalized =
+        java.text.Normalizer.normalize(
+                description == null ? "" : description, java.text.Normalizer.Form.NFD)
+            .replaceAll("\\p{M}", "")
+            .toLowerCase(java.util.Locale.ROOT)
+            .trim();
+    return normalized.startsWith("dinheiro reservado")
+        || normalized.startsWith("dinheiro retirado");
   }
 
   private record Edge(

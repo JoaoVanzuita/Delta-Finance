@@ -248,13 +248,16 @@ public class InvoiceGenerationService {
   }
 
   /**
-   * Compra pendente de cartão já compõe a fatura (R3, Q4); a efetivação mantém o mesmo item. Só
-   * débitos: créditos e pagamentos pendentes esperam a efetivação.
+   * Compra pendente de cartão já compõe a fatura (R3, Q4); a efetivação mantém o mesmo item. O
+   * estorno pendente também abate, como na fatura do banco. Pagamentos pendentes seguem as próprias
+   * regras de elegibilidade e não passam por aqui.
    */
   static boolean countsOnInvoice(Transaction transaction) {
     return isEffective(transaction)
         || (transaction.getStatus() == TransactionStatus.PENDING
-            && transaction.getType() == TransactionType.DEBIT
+            && (transaction.getType() == TransactionType.DEBIT
+                || transaction.getType() == TransactionType.REFUND
+                || transaction.getType() == TransactionType.CHARGEBACK)
             && transaction.getReconciliationState() != ReconciliationState.SOURCE_REMOVED);
   }
 

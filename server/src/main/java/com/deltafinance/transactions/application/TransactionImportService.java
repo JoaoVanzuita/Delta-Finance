@@ -68,7 +68,9 @@ public class TransactionImportService {
 
   private static final String TABLE = "transaction";
   private static final String SOURCE = "PLUGGY";
-  private static final int MONTHS_INITIAL = 12;
+
+  /** Meses de histórico pedidos na primeira importação. */
+  public static final int MONTHS_INITIAL = 12;
 
   /**
    * Categorias do provedor que representam movimentação entre contas do próprio titular.
@@ -262,12 +264,21 @@ public class TransactionImportService {
       // A taxonomia tem poucas chaves distintas; resolver uma vez por lote evita 16 consultas por
       // linha importada.
       Map<String, UUID> categoryCache = new HashMap<>();
-      // Espelhos de cofrinho por último, para que a linha real do mesmo lote já exista.
+      // Espelhos de cofrinho por último, para que a linha real do mesmo lote já exista. No cartão,
+      // créditos (pagamentos e estornos) vêm depois das compras e em ordem de data: a fatura que
+      // um pagamento quita depende do saldo das compras e dos pagamentos anteriores.
+      boolean card = account.getType() == AccountType.CREDIT;
       List<PluggyModels.PluggyTransaction> ordered =
           page.items().stream()
               .sorted(
-                  java.util.Comparator.comparing(
-                      item -> ImportTransactionRules.isReserveMirror(item.description())))
+                  java.util.Comparator.<PluggyModels.PluggyTransaction, Boolean>comparing(
+                          item -> ImportTransactionRules.isReserveMirror(item.description()))
+                      .thenComparing(
+                          (PluggyModels.PluggyTransaction item) -> card && isCardCredit(item))
+                      .thenComparing(
+                          (PluggyModels.PluggyTransaction item) ->
+                              card && isCardCredit(item) ? item.date() : null,
+                          java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())))
               .toList();
       for (PluggyModels.PluggyTransaction imported : ordered) {
         cancellationRegistry.checkpoint();
@@ -441,6 +452,9 @@ public class TransactionImportService {
           transactionRepository
               .findFirstByUserIdAndAccountIdAndFingerprint(userId, account.getId(), fingerprint)
               .orElse(null);
+    }
+    if (transaction != null && transaction.isProviderPhantom()) {
+      return Outcome.SKIPPED;
     }
     if (transaction == null
         && status == TransactionStatus.PENDING
@@ -912,6 +926,11 @@ public class TransactionImportService {
                   && ImportTransactionRules.normalize(other).startsWith(prefix)
                   && new BigDecimal(value).add(amount).signum() == 0;
             });
+  }
+
+  /** No cartão, o provedor envia compras positivas e pagamentos/estornos negativos. */
+  private static boolean isCardCredit(PluggyModels.PluggyTransaction item) {
+    return item.amount() != null && item.amount().signum() < 0;
   }
 
   private boolean hasEffectivePaymentDuplicate(

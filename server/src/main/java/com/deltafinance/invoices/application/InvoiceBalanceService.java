@@ -49,6 +49,7 @@ public class InvoiceBalanceService {
   private final CryptoService cryptoService;
   private final EncryptedValueReader encryptedValueReader;
   private final Clock clock;
+  private final CardHistoryCoverage historyCoverage;
 
   public InvoiceBalanceService(
       InvoiceRepository invoiceRepository,
@@ -58,7 +59,9 @@ public class InvoiceBalanceService {
       ProviderBillService providerBillService,
       CryptoService cryptoService,
       EncryptedValueReader encryptedValueReader,
-      Clock clock) {
+      Clock clock,
+      CardHistoryCoverage historyCoverage) {
+    this.historyCoverage = historyCoverage;
     this.invoiceRepository = invoiceRepository;
     this.itemRepository = itemRepository;
     this.paymentRecognitionService = paymentRecognitionService;
@@ -89,6 +92,7 @@ public class InvoiceBalanceService {
             .thenComparing(Invoice::getId));
     BigDecimal creditPool = ZERO;
     LocalDate today = clock.today();
+    LocalDate historyStart = historyCoverage.start(userId, cardAccountId).orElse(null);
     Map<UUID, ProviderBillService.InvoiceSettlement> settlements =
         providerBillService.settlementsByInvoice(userId, cardAccountId, invoices);
 
@@ -110,7 +114,14 @@ public class InvoiceBalanceService {
       BigDecimal effectiveTotal = effectiveTotal(totals.total(), providerTotal);
       InvoiceStatus status;
 
-      CreditStep credit = applyCredit(invoice, totals, payments, effectiveTotal, creditPool);
+      CreditStep credit =
+          applyCredit(
+              invoice,
+              totals,
+              payments,
+              effectiveTotal,
+              creditPool,
+              incompleteCycle(invoice, historyStart));
       creditPool = credit.creditPool();
       BigDecimal applied = credit.applied();
       if (invoice.getStatus() == InvoiceStatus.PAID) {
@@ -157,6 +168,7 @@ public class InvoiceBalanceService {
     Map<UUID, ProviderBillService.InvoiceSettlement> settlements =
         providerBillService.settlementsByInvoice(userId, cardAccountId, invoices);
     BigDecimal creditPool = ZERO;
+    LocalDate historyStart = historyCoverage.start(userId, cardAccountId).orElse(null);
 
     for (Invoice invoice : invoices) {
       if (invoice.getId().equals(targetInvoiceId)) {
@@ -175,9 +187,21 @@ public class InvoiceBalanceService {
       BigDecimal effectiveTotal = effectiveTotal(totals.total(), providerTotal);
       // Mesmo passo do recálculo: o crédito consumido por esta fatura sai do pool antes de chegar
       // à fatura alvo, sem confiar no valor de crédito aplicado persistido.
-      creditPool = applyCredit(invoice, totals, payments, effectiveTotal, creditPool).creditPool();
+      creditPool =
+          applyCredit(
+                  invoice,
+                  totals,
+                  payments,
+                  effectiveTotal,
+                  creditPool,
+                  incompleteCycle(invoice, historyStart))
+              .creditPool();
     }
     return creditPool.max(ZERO);
+  }
+
+  private static boolean incompleteCycle(Invoice invoice, LocalDate historyStart) {
+    return historyStart != null && invoice.getCycleStart().isBefore(historyStart);
   }
 
   /** Diferença de arredondamento prevalece o total oficial; senão, a maior obrigação conhecida. */
@@ -193,41 +217,49 @@ public class InvoiceBalanceService {
   /**
    * Passo único de apuração de crédito por ciclo, compartilhado pelo recálculo e pela leitura de
    * crédito disponível. Fatura paga normaliza o crédito aplicado por total menos pagamentos; fatura
-   * aberta consome o pool até o total. O excedente de redução e de pagamento volta ao pool.
+   * aberta consome o pool até o total. O excedente de redução e de pagamento volta ao pool, salvo o
+   * de pagamento em ciclo anterior ao histórico importado: faltam compras, não sobra dinheiro.
    */
   private CreditStep applyCredit(
       Invoice invoice,
       Totals totals,
       BigDecimal payments,
       BigDecimal effectiveTotal,
-      BigDecimal creditPool) {
-    BigDecimal applied;
-    BigDecimal nextPool;
-    if (invoice.getStatus() == InvoiceStatus.PAID) {
-      applied = totals.total().subtract(payments).max(ZERO).min(totals.total());
-      nextPool = creditPool.subtract(applied.min(creditPool));
-    } else {
-      applied = creditPool.min(totals.total()).max(ZERO);
-      nextPool = creditPool.subtract(applied);
+      BigDecimal creditPool,
+      boolean incompleteCycle) {
+    BigDecimal applied =
+        invoice.getStatus() == InvoiceStatus.PAID
+            ? totals.total().subtract(payments).max(ZERO).min(totals.total())
+            : creditPool.min(totals.total()).max(ZERO);
+    // Só o que saiu do pool conta na sobra de pagamento: o ajuste de arredondamento da fatura
+    // paga não é crédito e, contado de novo, viraria um centavo para o ciclo seguinte.
+    BigDecimal consumed = applied.min(creditPool).max(ZERO);
+    BigDecimal nextPool = creditPool.subtract(consumed).add(totals.overflow());
+    if (!incompleteCycle) {
+      nextPool = nextPool.add(excessPayment(effectiveTotal, consumed, payments));
     }
-    nextPool = nextPool.add(totals.overflow());
-    nextPool = nextPool.add(excessPayment(effectiveTotal, applied, payments));
     return new CreditStep(applied, nextPool);
   }
 
-  @Transactional
-  /** Saldo a quitar calculado na hora: durante a sincronização os totais gravados atrasam. */
+  /**
+   * Saldo ainda sem pagamento registrado, calculado na hora: durante a sincronização os totais
+   * gravados atrasam. Fatura dada como paga só pela evidência do banco continua aceitando o
+   * pagamento que a quitou; a coberta por crédito, não.
+   */
   boolean hasOutstanding(UUID userId, Invoice invoice) {
-    if (invoice.getStatus() == InvoiceStatus.PAID) {
-      return false;
-    }
+    BigDecimal covered =
+        invoice.getStatus() == InvoiceStatus.PAID
+            ? decryptInvoice(invoice, "applied_credit")
+            : ZERO;
     List<InvoiceItem> items =
         itemRepository.findByUserIdAndInvoiceIdAndRemovedAtIsNullOrderByOccurredOnAscCreatedAtAsc(
             userId, invoice.getId());
-    BigDecimal open = totals(items).total().subtract(paymentsTotal(userId, invoice.getId()));
+    BigDecimal open =
+        totals(items).total().subtract(covered).subtract(paymentsTotal(userId, invoice.getId()));
     return open.compareTo(CENT_TOLERANCE) > 0;
   }
 
+  @Transactional
   public void recalculateInvoice(UUID userId, UUID invoiceId) {
     Invoice invoice =
         invoiceRepository.findByIdAndUserId(invoiceId, userId).orElseThrow(NotFoundException::new);

@@ -592,6 +592,21 @@ public class Transaction extends BaseEntity {
     this.reconciliationState = ReconciliationState.SOURCE_REMOVED;
   }
 
+  private static final String PROVIDER_PHANTOM_MARK = "providerPhantom";
+
+  /**
+   * Descarta um lançamento que o provedor inventou: sai dos totais e das listas e, ao contrário de
+   * uma ausência na origem, não volta quando o provedor o reenvia.
+   */
+  public void discardAsProviderPhantom() {
+    markSourceRemoved();
+    markEdited(PROVIDER_PHANTOM_MARK);
+  }
+
+  public boolean isProviderPhantom() {
+    return hasEdited(PROVIDER_PHANTOM_MARK);
+  }
+
   /** Restaura uma transação que reapareceu na origem, mantendo a mesma linha e o histórico. */
   public void restoreFromSource(TransactionStatus restoredStatus) {
     this.status = Objects.requireNonNull(restoredStatus, "restoredStatus");

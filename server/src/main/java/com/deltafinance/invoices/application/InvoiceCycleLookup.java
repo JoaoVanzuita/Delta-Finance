@@ -58,7 +58,9 @@ class InvoiceCycleLookup {
     // Cartão importado com Bills: a fatura do vencimento é a Bill (ADR-0027), sem ciclo inferido.
     Invoice fromBill =
         billResolver.invoiceFor(userId, cardAccountId, transaction, cardPayment).orElse(null);
-    if (fromBill != null) {
+    if (fromBill != null
+        && (fromBill.getStatus() != InvoiceStatus.PAID
+            || balanceService.hasOutstanding(userId, fromBill))) {
       return fromBill;
     }
     LocalDate billMonth = transaction.getProviderBillMonth();

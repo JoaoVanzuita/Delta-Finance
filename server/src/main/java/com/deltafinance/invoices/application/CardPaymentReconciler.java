@@ -22,9 +22,12 @@ import com.deltafinance.transactions.domain.TransactionRepository;
 import com.deltafinance.transactions.domain.TransactionStatus;
 import java.math.BigDecimal;
 import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -145,6 +148,55 @@ class CardPaymentReconciler {
     transaction.setInvoiceId(invoice.getId());
     transactionRepository.save(transaction);
     return true;
+  }
+
+  /**
+   * Um pagamento não quita um ciclo que começou depois dele. Os importados que ficaram assim voltam
+   * para a fatura que a regra atual indica. Registro manual e par já decidido pelo titular ficam.
+   */
+  void relocateFuturePayments(UUID userId, UUID cardAccountId) {
+    CardProfile profile = cardCycleService.profileFor(userId, cardAccountId).orElse(null);
+    if (profile == null) {
+      return;
+    }
+    List<InvoicePayment> misplaced = new ArrayList<>();
+    for (Invoice invoice :
+        invoiceRepository.findByUserIdAndCardAccountIdOrderByCycleStartDesc(
+            userId, cardAccountId)) {
+      for (InvoicePayment payment :
+          paymentRepository.findByUserIdAndInvoiceIdOrderByPaidOnAscCreatedAtAsc(
+              userId, invoice.getId())) {
+        if (payment.getSource() == InvoicePaymentSource.IMPORTED
+            && payment.getStatus() == InvoicePaymentStatus.CONFIRMED
+            && payment.getSourceTransactionId() != null
+            && payment.getPaidOn().isBefore(invoice.getCycleStart())
+            && pairDecisionRepository.findActiveByPayment(userId, payment.getId()).isEmpty()) {
+          misplaced.add(payment);
+        }
+      }
+    }
+    // Em ordem cronológica: cada um precisa ver o que os anteriores já quitaram.
+    misplaced.sort(Comparator.comparing(InvoicePayment::getPaidOn));
+    Set<UUID> transferCategoryIds = paymentClassifier.transferCategoryIds(userId);
+    for (InvoicePayment payment : misplaced) {
+      Transaction source =
+          transactionRepository
+              .findByIdAndUserId(payment.getSourceTransactionId(), userId)
+              .orElse(null);
+      if (source == null) {
+        continue;
+      }
+      Invoice target =
+          invoiceLookup.invoiceForTransaction(
+              userId, cardAccountId, source, profile, transferCategoryIds);
+      if (target == null || target.getCycleStart().isAfter(payment.getPaidOn())) {
+        continue;
+      }
+      payment.reassignInvoice(target.getId());
+      paymentRepository.save(payment);
+      source.setInvoiceId(target.getId());
+      transactionRepository.save(source);
+    }
   }
 
   void backfillPaymentDedupKeys(UUID userId, UUID cardAccountId) {

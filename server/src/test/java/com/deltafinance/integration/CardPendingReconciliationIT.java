@@ -8,6 +8,8 @@ import com.deltafinance.integrations.infrastructure.PluggyRateLimiter;
 import com.deltafinance.support.AuthTestClient;
 import com.deltafinance.support.PluggyStub;
 import com.deltafinance.support.PluggyStub.AccountFixture;
+import com.deltafinance.support.PluggyStub.BillFixture;
+import com.deltafinance.support.PluggyStub.BillPaymentFixture;
 import com.deltafinance.support.PluggyStub.TransactionFixture;
 import com.deltafinance.support.PostgresTestBase;
 import java.time.LocalDate;
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -48,6 +51,7 @@ class CardPendingReconciliationIT extends PostgresTestBase {
   @Autowired private JsonMapper jsonMapper;
   @Autowired private PluggyRateLimiter rateLimiter;
   @Autowired private SyncJobService syncJobService;
+  @Autowired private JdbcTemplate jdbcTemplate;
 
   private AuthTestClient alice;
   private String cardId;
@@ -233,6 +237,278 @@ class CardPendingReconciliationIT extends PostgresTestBase {
       applied = applied.add(new java.math.BigDecimal(invoice.path("appliedCredit").asString()));
     }
     assertThat(applied).isEqualByComparingTo("50.00");
+  }
+
+  @Test
+  void pagamentoListadoAntesDasComprasQuitaFaturaAnterior() throws Exception {
+    nubankProfile();
+    // O provedor lista o pagamento antes da compra: a alocação não pode depender dessa ordem.
+    purchase("tx-atual", "20.00", "2026-04-25");
+    payment("tx-pag", "PAGAMENTO-BOLETO BANCARIO", "-90.00", "2026-04-20", "PENDING");
+    purchase("tx-compra", "90.00", "2026-04-01");
+    sync();
+
+    assertThat(invoiceFor("2026-04-12").path("status").asString()).isEqualTo("PAID");
+    assertThat(invoiceFor("2026-05-12").path("paymentsTotal").asString()).isEqualTo("0.00");
+  }
+
+  @Test
+  void pixDeOutraContaNaoEmpataComPagamentoDeFatura() throws Exception {
+    nubankProfile();
+    PLUGGY.addAccount(
+        ITEM, new AccountFixture("acc-pix", "BANK", "CHECKING_ACCOUNT", "Pix", "1000.00", null));
+    purchase("tx-compra", "165.00", "2026-03-20");
+    // Cadeia real: Pix para a conta, pagamento de fatura e crédito no cartão, todos de 165,00.
+    PLUGGY.addTransaction(
+        "acc-pix",
+        new TransactionFixture(
+            "tx-pix", "acc-pix", "Pix enviado Titular", "-165.00", "2026-03-28", "POSTED", null));
+    pairedPayment("p1", "165.00", "2026-03-28");
+    sync();
+
+    assertThat(invoiceFor("2026-04-12").path("status").asString()).isEqualTo("PAID");
+    assertThat(
+            cardTransaction("Pagamento recebido", "2026-03-28")
+                .path("excludedFromAnalysis")
+                .asBoolean())
+        .isFalse();
+  }
+
+  @Test
+  void reservaDeCofrinhoNaoPagaCartao() throws Exception {
+    nubankProfile();
+    PLUGGY.addAccount(
+        ITEM, new AccountFixture("acc-mp", "BANK", "CHECKING_ACCOUNT", "Mp", "9000.00", null));
+    purchase("tx-compra", "50.00", "2026-11-03");
+    PLUGGY.addTransaction(
+        "acc-mp",
+        new TransactionFixture(
+            "tx-reserva",
+            "acc-mp",
+            "Dinheiro reservado Cofrinho Viagem",
+            "-5000.00",
+            "2026-11-18",
+            "POSTED",
+            null));
+    payment("tx-falso", "Pagamento recebido", "-5000.00", "2026-11-18", "POSTED");
+    sync();
+
+    assertThat(invoiceFor("2026-11-12").path("paymentsTotal").asString()).isEqualTo("0.00");
+    assertThat(
+            cardTransaction("Pagamento recebido", "2026-11-18")
+                .path("excludedFromAnalysis")
+                .asBoolean())
+        .isTrue();
+  }
+
+  @Test
+  void rajadaImpossivelDePagamentosSemDebitoSaiDosLancamentos() throws Exception {
+    nubankProfile();
+    purchase("tx-compra", "50.00", "2026-11-03");
+    // Limite 2000: três créditos sem débito que somam mais que o dobro do que o cartão comporta.
+    phantomBurst();
+    // Pagamentos legítimos: par com a conta, boleto sem par no mesmo mês e um antigo sem extrato.
+    payment("tx-boleto", "PAGAMENTO-BOLETO BANCARIO", "-50.00", "2026-11-10", "POSTED");
+    PLUGGY.addTransaction(
+        "acc-cc",
+        new TransactionFixture(
+            "deb-boleto", "acc-cc", "Pagamento de fatura", "-50.00", "2026-11-10", "POSTED", null));
+    payment("tx-sem-par", "PAGAMENTO-BOLETO BANCARIO", "-20.00", "2026-11-11", "POSTED");
+    payment("tx-antigo", "Pagamento recebido", "-90.00", "2026-04-20", "POSTED");
+    sync();
+    sync();
+
+    assertThat(cardAmounts("Pagamento recebido")).containsExactly("90.00");
+    assertThat(cardAmounts("PAGAMENTO-BOLETO BANCARIO"))
+        .containsExactlyInAnyOrder("50.00", "20.00");
+    assertThat(invoiceFor("2026-11-12").path("paymentsTotal").asString()).isEqualTo("50.00");
+  }
+
+  @Test
+  void pagamentosSemDebitoDentroDoQueOCartaoComportaContinuamVisiveis() throws Exception {
+    nubankProfile();
+    payment("tx-a", "Pagamento recebido", "-500.00", "2026-11-18", "POSTED");
+    payment("tx-b", "Pagamento recebido", "-600.00", "2026-11-19", "POSTED");
+    payment("tx-c", "Pagamento recebido", "-700.00", "2026-11-20", "POSTED");
+    sync();
+
+    assertThat(cardAmounts("Pagamento recebido"))
+        .containsExactlyInAnyOrder("500.00", "600.00", "700.00");
+  }
+
+  @Test
+  void pagamentoEditadoPeloTitularNaoSaiDosLancamentos() throws Exception {
+    nubankProfile();
+    payment("tx-editado", "Pagamento recebido", "-900.00", "2026-11-17", "POSTED");
+    sync();
+    alice
+        .patch(
+            "/api/v1/transactions/"
+                + cardTransaction("Pagamento recebido", "2026-11-17").path("id").asString(),
+            Map.of("notes", "conferido no banco"))
+        .andExpect(status().isOk());
+
+    phantomBurst();
+    sync();
+
+    assertThat(cardAmounts("Pagamento recebido")).containsExactly("900.00");
+  }
+
+  @Test
+  void sugestaoDeParComPagamentoDescartadoNaoApareceParaRevisao() throws Exception {
+    nubankProfile();
+    payment("tx-fantasma-0", "Pagamento recebido", "-104.57", "2026-11-18", "POSTED");
+    PLUGGY.addTransaction(
+        "acc-cc",
+        new TransactionFixture(
+            "deb-0", "acc-cc", "Pagamento", "-104.80", "2026-11-17", "POSTED", null));
+    sync();
+    assertThat(get("/api/v1/internal-matches?status=PENDING").path("items")).hasSize(1);
+
+    phantomBurst();
+    sync();
+
+    assertThat(get("/api/v1/internal-matches?status=PENDING").path("items")).isEmpty();
+  }
+
+  @Test
+  void estornoPendenteAbateDaFaturaSemContarDuasVezesAoEfetivar() throws Exception {
+    nubankProfile();
+    purchase("tx-compra", "100.00", "2026-11-20");
+    refund("tx-estorno", "-30.00", "2026-11-21", "PENDING");
+    sync();
+
+    assertThat(invoiceFor("2026-12-12").path("total").asString()).isEqualTo("70.00");
+
+    PLUGGY.removeTransaction(CARD, "tx-estorno");
+    refund("tx-estorno-efetivado", "-30.00", "2026-11-21", "POSTED");
+    sync();
+
+    assertThat(invoiceFor("2026-12-12").path("total").asString()).isEqualTo("70.00");
+  }
+
+  @Test
+  void estornoPendenteJaImportadoSemItemEntraNaFaturaNaProximaSincronizacao() throws Exception {
+    nubankProfile();
+    purchase("tx-compra", "100.00", "2026-11-20");
+    refund("tx-estorno", "-30.00", "2026-11-21", "PENDING");
+    sync();
+    // Estado gravado antes da correção: o estorno existe como lançamento, mas não compõe a fatura.
+    jdbcTemplate.update("delete from invoice_item where kind = 'REFUND'");
+    jdbcTemplate.update("update transaction set invoice_id = null where type = 'REFUND'");
+    // O provedor não precisa reenviar a linha para a fatura se acertar.
+    PLUGGY.setTransactions(CARD, java.util.List.of());
+    sync();
+
+    assertThat(invoiceFor("2026-12-12").path("total").asString()).isEqualTo("70.00");
+  }
+
+  @Test
+  void pagamentoConfirmadoDepoisDaQuitacaoOficialFicaNaFaturaQuitada() throws Exception {
+    nubankProfile();
+    officiallyPaidBill();
+    sync();
+
+    assertThat(invoiceFor("2026-09-12").path("paymentsTotal").asString()).isEqualTo("50.00");
+    assertThat(payments("2026-09-12")).isEqualTo(1);
+    assertThat(payments("2026-12-12")).isZero();
+    assertThat(creditBalance()).isEqualTo("0.00");
+  }
+
+  @Test
+  void pagamentoGravadoEmCicloFuturoVoltaParaAFaturaQuitada() throws Exception {
+    nubankProfile();
+    officiallyPaidBill();
+    sync();
+    // Estado gravado antes da correção: o pagamento ficou num ciclo que nem existia na data dele.
+    jdbcTemplate.update(
+        "update invoice_payment set invoice_id = "
+            + "(select id from invoice where closing_date = date '2026-12-12')");
+    sync();
+
+    assertThat(payments("2026-09-12")).isEqualTo(1);
+    assertThat(payments("2026-12-12")).isZero();
+    assertThat(invoiceFor("2026-12-12").path("paymentsTotal").asString()).isEqualTo("0.00");
+    assertThat(cardTransaction("Pagamento recebido", "2026-09-15").path("invoiceId").asString())
+        .isEqualTo(invoiceFor("2026-09-12").path("id").asString());
+  }
+
+  @Test
+  void sobraEmCicloAnteriorAoHistoricoImportadoNaoViraCredito() throws Exception {
+    // O histórico começa há 12 meses: o ciclo que abre antes disso está incompleto.
+    LocalDate windowStart = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).minusMonths(12);
+    int closingDay = Math.min(28, windowStart.plusDays(10).getDayOfMonth());
+    PLUGGY.addAccount(
+        ITEM, new AccountFixture("acc-cc", "BANK", "CHECKING_ACCOUNT", "Conta", "1000.00", null));
+    alice
+        .put("/api/v1/cards/" + cardId + "/profile", Map.of("closingDay", closingDay, "dueDay", 5))
+        .andExpect(status().isOk());
+    purchase("tx-primeira", "100.00", windowStart.plusDays(2).toString());
+    pairedPayment("p-primeira", "150.00", windowStart.plusDays(14).toString());
+    // Já num ciclo coberto pelo histórico, a sobra continua sendo crédito.
+    purchase("tx-depois", "100.00", windowStart.plusMonths(4).plusDays(2).toString());
+    pairedPayment("p-depois", "130.00", windowStart.plusMonths(4).plusDays(14).toString());
+    sync();
+
+    java.math.BigDecimal applied = java.math.BigDecimal.ZERO;
+    for (JsonNode invoice : invoices().path("items")) {
+      applied = applied.add(new java.math.BigDecimal(invoice.path("appliedCredit").asString()));
+    }
+    applied = applied.add(new java.math.BigDecimal(creditBalance()));
+    assertThat(applied).isEqualByComparingTo("30.00");
+  }
+
+  /** Bill de 50 que o banco já informa como paga, com o par do pagamento ainda por confirmar. */
+  private void officiallyPaidBill() {
+    PLUGGY.addBill(CARD, new BillFixture("bill-09", "2026-09-12", "2026-09-19", "50.00", "5.00"));
+    PLUGGY.addBillPayment(
+        CARD,
+        "bill-09",
+        new BillPaymentFixture("bill-09-pago", "2026-09-15", "50.00", "PIX", "FULL_PAYMENT"));
+    purchase("tx-setembro", "50.00", "2026-09-01");
+    PLUGGY.setCreditCardMetadata("tx-setembro", Map.of("billForecastDate", "2026-09"));
+    purchase("tx-novembro", "10.00", "2026-11-20");
+    pairedPayment("p-set", "50.00", "2026-09-15");
+    PLUGGY.setCreditCardMetadata("p-set", Map.of("billForecastDate", "2026-10"));
+  }
+
+  private int payments(String closingDate) throws Exception {
+    return get("/api/v1/invoices/" + invoiceFor(closingDate).path("id").asString())
+        .path("payments")
+        .size();
+  }
+
+  private void refund(String id, String amount, String date, String status) {
+    PLUGGY.addTransaction(
+        CARD, new TransactionFixture(id, CARD, "Estorno de compra", amount, date, status, null));
+  }
+
+  private void phantomBurst() {
+    payment("tx-fantasma-1", "Pagamento recebido", "-3000.00", "2026-11-18", "POSTED");
+    payment("tx-fantasma-2", "Pagamento recebido", "-2500.55", "2026-11-18", "POSTED");
+    payment("tx-fantasma-3", "Pagamento recebido", "-0.02", "2026-11-18", "POSTED");
+  }
+
+  private java.util.List<String> cardAmounts(String description) throws Exception {
+    java.util.List<String> amounts = new java.util.ArrayList<>();
+    JsonNode items = get("/api/v1/transactions?limit=100&accountId=" + cardId).path("items");
+    for (JsonNode transaction : items) {
+      if (description.equals(transaction.path("description").asString())) {
+        amounts.add(transaction.path("amount").asString());
+      }
+    }
+    return amounts;
+  }
+
+  private JsonNode cardTransaction(String description, String postedOn) throws Exception {
+    JsonNode items = get("/api/v1/transactions?limit=100&accountId=" + cardId).path("items");
+    for (JsonNode transaction : items) {
+      if (description.equals(transaction.path("description").asString())
+          && postedOn.equals(transaction.path("postedOn").asString())) {
+        return transaction;
+      }
+    }
+    throw new AssertionError("Transação não encontrada: " + description + " " + postedOn);
   }
 
   private void nubankProfile() throws Exception {
