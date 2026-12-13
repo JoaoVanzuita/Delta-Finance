@@ -116,7 +116,7 @@ class CardPaymentReconciler {
         changed = true;
       }
       if (existing.getStatus() == InvoicePaymentStatus.REVERSED
-          && eligibility.isEligible(userId, transaction)) {
+          && canConfirm(userId, transaction)) {
         existing.confirm();
         paymentRepository.save(existing);
         changed = true;
@@ -129,15 +129,15 @@ class CardPaymentReconciler {
       return changed;
     }
 
-    InvoicePayment duplicate = findDuplicatePayment(userId, cardAccountId, dedupKey, transaction);
+    if (!canConfirm(userId, transaction)) {
+      return changed;
+    }
+    InvoicePayment duplicate = findDuplicatePayment(userId, dedupKey, transaction);
     if (duplicate != null) {
       changed |= adoptDuplicate(userId, transaction, duplicate);
       return changed;
     }
 
-    if (!eligibility.isEligible(userId, transaction)) {
-      return changed;
-    }
     Invoice invoice =
         invoiceLookup.invoiceForTransaction(
             userId, cardAccountId, transaction, profile, transferCategoryIds);
@@ -238,6 +238,22 @@ class CardPaymentReconciler {
             .toLowerCase(Locale.ROOT)
             .trim()
             .replaceAll("\\s+", " ");
+    // Dois débitos confirmados distintos nunca representam a mesma quitação.
+    String identity =
+        eligibility
+            .confirmedDebit(userId, transaction)
+            .map(id -> "debit:" + id)
+            .orElseGet(
+                () -> {
+                  String provider = transaction.getProviderId();
+                  if (provider != null && !provider.isBlank()) {
+                    return "provider:" + provider;
+                  }
+                  if (transaction.getStatus() == TransactionStatus.PENDING) {
+                    return "pending:" + transaction.getId();
+                  }
+                  return normalized;
+                });
     String value =
         transaction.getAccountId()
             + "|"
@@ -245,51 +261,29 @@ class CardPaymentReconciler {
             + "|"
             + transaction.getPostedOn()
             + "|"
-            + normalized;
+            + identity;
     return hmacService.externalIdHash("invoice-payment-dedup", value);
   }
 
   private InvoicePayment findDuplicatePayment(
-      UUID userId, UUID cardAccountId, byte[] dedupKey, Transaction transaction) {
+      UUID userId, byte[] dedupKey, Transaction transaction) {
     Optional<InvoicePayment> direct = paymentRepository.findByUserIdAndDedupKey(userId, dedupKey);
     if (direct.isPresent()) {
       return direct.get();
     }
-    Set<String> assigned = new HashSet<>();
-    BigDecimal amount = decryptAmount(userId, transaction);
-    boolean paymentDescription = paymentClassifier.isPaymentDescription(transaction);
-    for (Invoice invoice :
-        invoiceRepository.findByUserIdAndCardAccountIdOrderByCycleStartDesc(
-            userId, cardAccountId)) {
-      for (InvoicePayment candidate :
-          paymentRepository.findByUserIdAndInvoiceIdOrderByPaidOnAscCreatedAtAsc(
-              userId, invoice.getId())) {
-        Transaction source = null;
-        if (candidate.getSourceTransactionId() != null) {
-          source =
-              transactionRepository
-                  .findByIdAndUserId(candidate.getSourceTransactionId(), userId)
-                  .orElse(null);
-        }
-        if (candidate.getDedupKey() == null && source != null) {
-          byte[] key = paymentDedupKey(userId, source);
-          String hex = HexFormat.of().formatHex(key);
-          if (!assigned.add(hex)) {
-            continue;
-          }
-          if (Arrays.equals(key, dedupKey)) {
-            candidate.applyDedupKey(key);
-            paymentRepository.save(candidate);
-            return candidate;
-          }
-        }
-        if (paymentDescription
-            && candidate.getStatus() == InvoicePaymentStatus.CONFIRMED
-            && candidate.getPaidOn().equals(transaction.getPostedOn())
-            && (source != null && paymentClassifier.isPaymentDescription(source))
-            && decryptPayment(candidate).compareTo(amount) == 0) {
-          return candidate;
-        }
+    // Pagamentos legados podem ainda ter a chave baseada na descrição.
+    for (Transaction source :
+        transactionRepository.findByUserIdAndAccountIdAndPostedOn(
+            userId, transaction.getAccountId(), transaction.getPostedOn())) {
+      if (source.getId().equals(transaction.getId())) {
+        continue;
+      }
+      InvoicePayment candidate =
+          paymentRepository.findByUserIdAndSourceTransactionId(userId, source.getId()).orElse(null);
+      if (candidate != null && Arrays.equals(paymentDedupKey(userId, source), dedupKey)) {
+        candidate.applyDedupKey(dedupKey);
+        paymentRepository.save(candidate);
+        return candidate;
       }
     }
     return null;
@@ -380,7 +374,12 @@ class CardPaymentReconciler {
     for (Transaction candidate :
         transactionRepository.findByUserIdAndAccountIdAndPostedOn(
             userId, removed.getAccountId(), removed.getPostedOn())) {
-      if (candidate.getId().equals(removed.getId()) || !isEffective(candidate)) {
+      if (candidate.getId().equals(removed.getId())
+          || !isEffective(candidate)
+          || !eligibility.isEligible(userId, candidate)
+          || paymentRepository
+              .findByUserIdAndSourceTransactionId(userId, candidate.getId())
+              .isPresent()) {
         continue;
       }
       if (Arrays.equals(paymentDedupKey(userId, candidate), key)) {
@@ -444,17 +443,6 @@ class CardPaymentReconciler {
         .abs();
   }
 
-  private BigDecimal decryptPayment(InvoicePayment payment) {
-    return encryptedValueReader
-        .readMoney(
-            payment.getUserId(),
-            "invoice_payment",
-            "amount",
-            payment.getId(),
-            payment.getAmountEnc())
-        .abs();
-  }
-
   private String decryptDescription(UUID userId, Transaction transaction) {
     // A chave ainda diferencia cartão, valor e data; descrição ilegível não deve quebrar o fluxo.
     return encryptedValueReader
@@ -465,6 +453,10 @@ class CardPaymentReconciler {
             transaction.getId(),
             transaction.getDescriptionEffectiveEnc())
         .orElse("");
+  }
+
+  boolean canConfirm(UUID userId, Transaction transaction) {
+    return eligibility.isEligible(userId, transaction);
   }
 
   /** Origem que sustenta um pagamento: efetivada, ou pendente que já é elegível. */

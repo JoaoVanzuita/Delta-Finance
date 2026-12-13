@@ -994,6 +994,65 @@ class InvoiceIT extends PostgresTestBase {
   }
 
   @Test
+  void pagamentosIguaisComIdentificadoresBancariosDistintosSomam() throws Exception {
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-compra-par", "acc-card", "Compra", "200.00", "2026-10-24", "POSTED", null));
+    for (String id : List.of("tx-par-a", "tx-par-b")) {
+      PLUGGY.addTransaction(
+          "acc-card",
+          new TransactionFixture(
+              id,
+              "acc-card",
+              "Pagamento recebido",
+              "-100.00",
+              "2026-10-25",
+              "POSTED",
+              "Credit card payment"));
+      PLUGGY.setProviderId(id, "banco-" + id);
+    }
+    sync();
+    sync();
+    assertThat(invoiceForCycle("2026-10-06").path("paymentsTotal").asString()).isEqualTo("200.00");
+  }
+
+  @Test
+  void trocaDeDescricaoPreservaPagamentoMasViaInelegivelNaoOReativa() throws Exception {
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            "tx-compra-vias", "acc-card", "Compra", "100.00", "2026-10-24", "POSTED", null));
+    adicionarViaDePagamento("tx-original", "Pagamento recebido");
+    sync();
+    assertThat(invoiceForCycle("2026-10-06").path("paymentsTotal").asString()).isEqualTo("100.00");
+
+    PLUGGY.removeTransaction("acc-card", "tx-original");
+    adicionarViaDePagamento("tx-alternativa", "PAGAMENTO-BOLETO BANCARIO");
+    sync();
+    JsonNode invoice = invoiceForCycle("2026-10-06");
+    assertThat(invoice.path("paymentsTotal").asString()).isEqualTo("100.00");
+    assertThat(invoiceDetail(invoice.path("id").asString()).path("payments")).hasSize(1);
+
+    PLUGGY.removeTransaction("acc-card", "tx-alternativa");
+    sync();
+    assertThat(invoiceForCycle("2026-10-06").path("paymentsTotal").asString()).isEqualTo("0.00");
+
+    org.mockito.Mockito.doReturn(false).when(cardPaymentEligibility).isEligible(any(), any());
+    adicionarViaDePagamento("tx-sem-par", "Pagamento recebido");
+    sync();
+    assertThat(invoiceForCycle("2026-10-06").path("paymentsTotal").asString()).isEqualTo("0.00");
+  }
+
+  private void adicionarViaDePagamento(String id, String descricao) {
+    PLUGGY.addTransaction(
+        "acc-card",
+        new TransactionFixture(
+            id, "acc-card", descricao, "-100.00", "2026-10-25", "POSTED", "Credit card payment"));
+    PLUGGY.setProviderId(id, "banco-mesma-operacao");
+  }
+
+  @Test
   void duplicataPendingPostedNaoDuplicaPagamento() throws Exception {
     PLUGGY.addTransaction(
         "acc-card",

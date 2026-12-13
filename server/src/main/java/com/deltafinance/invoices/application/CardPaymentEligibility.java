@@ -7,6 +7,7 @@ import com.deltafinance.shared.time.Clock;
 import com.deltafinance.transactions.domain.Transaction;
 import com.deltafinance.transactions.domain.TransactionStatus;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -34,13 +35,19 @@ public class CardPaymentEligibility {
             .isBefore(clock.today().minusDays(PENDING_PAYMENT_GRACE_DAYS))) {
       return true;
     }
+    return confirmedDebit(userId, cardPayment).isPresent();
+  }
+
+  Optional<UUID> confirmedDebit(UUID userId, Transaction cardPayment) {
     return matchRepository
         .findByUserIdAndStatusAndLegIn(
             userId, InternalMatchStatus.CONFIRMED, List.of(cardPayment.getId()))
         .stream()
-        .anyMatch(
+        .filter(
             match ->
                 match.getKind() == InternalMatchKind.CARD_PAYMENT
-                    && cardPayment.getId().equals(match.getCreditTransactionId()));
+                    && cardPayment.getId().equals(match.getCreditTransactionId()))
+        .map(match -> match.getDebitTransactionId())
+        .findFirst();
   }
 }

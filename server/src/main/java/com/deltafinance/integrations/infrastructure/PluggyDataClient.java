@@ -391,6 +391,7 @@ public class PluggyDataClient {
   public PluggyModels.PluggyTransactionPage listTransactions(
       String apiKey, String accountId, LocalDate from, String after) {
     List<PluggyModels.PluggyTransaction> transactions = new ArrayList<>();
+    boolean missingId = false;
     String cursor = after;
     String next = null;
     for (int page = 0; page < MAX_PAGES; page++) {
@@ -419,6 +420,7 @@ public class PluggyDataClient {
       for (JsonNode node : results) {
         String externalId = node.path("id").asString(null);
         if (externalId == null || externalId.isBlank()) {
+          missingId = true;
           continue;
         }
         JsonNode cardMetadata = node.path("creditCardMetadata");
@@ -450,7 +452,7 @@ public class PluggyDataClient {
       }
     }
     return new PluggyModels.PluggyTransactionPage(
-        transactions, next, next == null || next.isBlank());
+        transactions, next, !missingId && (next == null || next.isBlank()));
   }
 
   private static boolean isValidNextQuery(String rawQuery) {

@@ -35,6 +35,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -260,7 +261,7 @@ public class TransactionImportService {
       int updated = 0;
       int skipped = 0;
       int failed = 0;
-      Set<byte[]> seenHashes = new HashSet<>();
+      Set<String> seenHashes = new HashSet<>();
       // A taxonomia tem poucas chaves distintas; resolver uma vez por lote evita 16 consultas por
       // linha importada.
       Map<String, UUID> categoryCache = new HashMap<>();
@@ -287,7 +288,8 @@ public class TransactionImportService {
           skipped++;
           continue;
         }
-        seenHashes.add(hmacService.externalIdHash(SOURCE, imported.externalId()));
+        seenHashes.add(
+            HexFormat.of().formatHex(hmacService.externalIdHash(SOURCE, imported.externalId())));
         Outcome outcome =
             transactionTemplate.execute(
                 status ->
@@ -342,14 +344,7 @@ public class TransactionImportService {
   private int linkPendingRefunds(UUID userId, FinancialAccount account) {
     int linked = 0;
     for (Transaction refund :
-        transactionRepository.findByUserIdAndAccountIdOrderByPostedOnDescIdDesc(
-            userId, account.getId())) {
-      if (refund.getSource() != TransactionSource.IMPORTED
-          || (refund.getType() != TransactionType.REFUND
-              && refund.getType() != TransactionType.CHARGEBACK)
-          || refund.getRelatedTransactionId() != null) {
-        continue;
-      }
+        transactionRepository.findUnlinkedImportedRefunds(userId, account.getId())) {
       Transaction original = refundMatcher.findOriginalFor(refund).orElse(null);
       if (original == null) {
         continue;
@@ -372,7 +367,7 @@ public class TransactionImportService {
   }
 
   private int markMissingAsSourceRemoved(
-      UUID userId, FinancialAccount account, LocalDate from, Set<byte[]> seenHashes) {
+      UUID userId, FinancialAccount account, LocalDate from, Set<String> seenHashes) {
     int removed = 0;
     for (Transaction candidate :
         transactionRepository.findByUserIdAndAccountIdOrderByPostedOnDescIdDesc(
@@ -385,9 +380,7 @@ public class TransactionImportService {
         continue;
       }
       boolean seen =
-          seenHashes.stream()
-              .anyMatch(
-                  hash -> hmacService.matches(hash, candidate.getExternalTransactionIdHash()));
+          seenHashes.contains(HexFormat.of().formatHex(candidate.getExternalTransactionIdHash()));
       if (!seen) {
         candidate.markSourceRemoved();
         transactionRepository.save(candidate);
@@ -461,14 +454,16 @@ public class TransactionImportService {
         && account.getType() == AccountType.CREDIT
         && type == TransactionType.REFUND
         && ImportTransactionRules.looksLikeCardPayment(description)
-        && hasEffectivePaymentDuplicate(userId, account.getId(), postedOn, type, amount)) {
+        && hasEffectivePaymentDuplicate(
+            userId, account.getId(), postedOn, type, amount, imported.providerId())) {
       // O provedor pode manter a via PENDING da instituição e a via POSTED sintética do mesmo
       // pagamento. A via efetiva já representa o evento; não crie uma segunda linha.
       return Outcome.SKIPPED;
     }
 
     if (ImportTransactionRules.isReserveMirror(description)
-        && hasReserveCounterpart(userId, account.getId(), postedOn, amount, description)) {
+        && hasReserveCounterpart(
+            userId, account.getId(), postedOn, amount, description, status, effectiveCurrency)) {
       if (transaction != null
           && transaction.getReconciliationState() != ReconciliationState.SOURCE_REMOVED) {
         transaction.markSourceRemoved();
@@ -893,20 +888,26 @@ public class TransactionImportService {
         account.getExternalAccountIdEnc());
   }
 
-  /**
-   * Procura a via efetiva do mesmo pagamento de cartão (mesma conta, data, tipo e valor).
-   *
-   * <p>Restrito a descrições de pagamento para não confundir duas compras legítimas idênticas no
-   * mesmo dia.
-   */
   private boolean hasReserveCounterpart(
-      UUID userId, UUID accountId, LocalDate postedOn, BigDecimal amount, String description) {
+      UUID userId,
+      UUID accountId,
+      LocalDate postedOn,
+      BigDecimal amount,
+      String description,
+      TransactionStatus status,
+      String currency) {
     String prefix = ImportTransactionRules.normalize(description) + " cofrinho";
     return transactionRepository
         .findByUserIdAndAccountIdAndPostedOn(userId, accountId, postedOn)
         .stream()
         .filter(
             candidate -> candidate.getReconciliationState() != ReconciliationState.SOURCE_REMOVED)
+        .filter(candidate -> currency.equals(candidate.getCurrency()))
+        .filter(
+            candidate ->
+                candidate.getStatus() == status
+                    || (status == TransactionStatus.POSTED
+                        && candidate.getStatus() == TransactionStatus.RECONCILED))
         .anyMatch(
             candidate -> {
               String other =
@@ -933,13 +934,27 @@ public class TransactionImportService {
     return item.amount() != null && item.amount().signum() < 0;
   }
 
+  /**
+   * Procura a via efetiva do mesmo pagamento de cartão (mesma conta, data, tipo e valor).
+   *
+   * <p>Restrito a descrições de pagamento para não confundir duas compras legítimas idênticas no
+   * mesmo dia.
+   */
   private boolean hasEffectivePaymentDuplicate(
-      UUID userId, UUID accountId, LocalDate postedOn, TransactionType type, BigDecimal amount) {
+      UUID userId,
+      UUID accountId,
+      LocalDate postedOn,
+      TransactionType type,
+      BigDecimal amount,
+      String providerId) {
     for (Transaction candidate :
         transactionRepository.findByUserIdAndAccountIdAndPostedOn(userId, accountId, postedOn)) {
       if ((candidate.getStatus() != TransactionStatus.POSTED
               && candidate.getStatus() != TransactionStatus.RECONCILED)
-          || candidate.getType() != type) {
+          || candidate.getType() != type
+          || (providerId != null
+              && !providerId.isBlank()
+              && !providerId.equals(candidate.getProviderId()))) {
         continue;
       }
       BigDecimal candidateAmount =

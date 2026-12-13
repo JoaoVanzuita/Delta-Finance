@@ -98,6 +98,36 @@ class ImportIntegrityIT extends PostgresTestBase {
   }
 
   @Test
+  void reservaEfetivaNaoSomeComContrapartidaPendenteOuEmOutraMoeda() throws Exception {
+    addItem("item-mp", "acc-mp", "BANK", "Conta MP", "1000.00");
+    reserve("tx-mirror", "5000.00", "Dinheiro reservado");
+    PLUGGY.addTransaction(
+        "acc-mp",
+        new TransactionFixture(
+            "tx-pendente",
+            "acc-mp",
+            "Dinheiro reservado Cofrinho A",
+            "-5000.00",
+            "2026-10-20",
+            "PENDING",
+            null));
+    PLUGGY.addTransaction(
+        "acc-mp",
+        new TransactionFixture(
+            "tx-usd",
+            "acc-mp",
+            "Dinheiro reservado Cofrinho B",
+            "-5000.00",
+            "2026-10-20",
+            "POSTED",
+            null,
+            "USD",
+            null));
+    connect("item-mp");
+    assertThat(transactionsMatching("Dinheiro reservado")).isEqualTo(1);
+  }
+
+  @Test
   void espelhoEmSyncPosteriorEDescartado() throws Exception {
     addItem("item-mp", "acc-mp", "BANK", "Conta MP", "1000.00");
     reserve("tx-real", "-5000.00", "Dinheiro reservado Cofrinho Vai Brasil");

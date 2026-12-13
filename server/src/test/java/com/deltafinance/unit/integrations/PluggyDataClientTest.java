@@ -101,6 +101,22 @@ class PluggyDataClientTest {
   }
 
   @Test
+  void linhaSemIdImpedeRemocaoPorAusencia() {
+    server.enqueue(
+        new MockResponse()
+            .setHeader("Content-Type", "application/json")
+            .setBody(
+                """
+            {"results":[{"id":"tx-1"},{"id":" "},{}],"next":null}
+            """));
+    var page = client.listTransactions("api-key", "acc-1", LocalDate.of(2026, 10, 1), null);
+    assertThat(page.items())
+        .extracting(PluggyModels.PluggyTransaction::externalId)
+        .containsExactly("tx-1");
+    assertThat(page.complete()).isFalse();
+  }
+
+  @Test
   void cursorInvalidoInterrompeComoLeituraInconclusiva() {
     server.enqueue(
         new MockResponse()

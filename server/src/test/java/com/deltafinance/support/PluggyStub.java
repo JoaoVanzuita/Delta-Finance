@@ -132,6 +132,7 @@ public final class PluggyStub {
       new ConcurrentHashMap<>();
   private final Map<String, List<BillFinanceChargeFixture>> billFinanceChargesByBill =
       new ConcurrentHashMap<>();
+  private final Map<String, String> providerIds = new ConcurrentHashMap<>();
   private final Map<String, Map<String, Object>> installmentMetadataByTransaction =
       new ConcurrentHashMap<>();
   private final Map<String, Map<String, Object>> creditCardMetadataByTransaction =
@@ -209,6 +210,7 @@ public final class PluggyStub {
     transactionsByAccount.clear();
     billsByAccount.clear();
     billPaymentsByBill.clear();
+    providerIds.clear();
     installmentMetadataByTransaction.clear();
     creditCardMetadataByTransaction.clear();
     investmentsByItem.clear();
@@ -351,6 +353,10 @@ public final class PluggyStub {
 
   public void setReservedBalances(String accountId, List<Map<String, Object>> balances) {
     reservedBalancesByAccount.put(accountId, new CopyOnWriteArrayList<>(balances));
+  }
+
+  public void setProviderId(String externalId, String providerId) {
+    providerIds.put(externalId, providerId);
   }
 
   public void addTransaction(String accountId, TransactionFixture transaction) {
@@ -821,6 +827,7 @@ public final class PluggyStub {
       for (TransactionFixture transaction : transactions) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("id", transaction.externalId());
+        body.put("providerId", providerIds.get(transaction.externalId()));
         body.put("accountId", transaction.accountId());
         body.put("description", transaction.description());
         body.put("amount", transaction.amount());

@@ -31,6 +31,17 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
 
   List<Transaction> findByUserIdAndAccountIdOrderByPostedOnDescIdDesc(UUID userId, UUID accountId);
 
+  @Query(
+      """
+      select t from Transaction t
+      where t.userId = :userId and t.accountId = :accountId
+        and t.source = IMPORTED and t.type in (REFUND, CHARGEBACK)
+        and t.relatedTransactionId is null and t.reconciliationState <> SOURCE_REMOVED
+        and t.status <> SOURCE_REMOVED
+      order by t.postedOn desc, t.id desc
+      """)
+  List<Transaction> findUnlinkedImportedRefunds(UUID userId, UUID accountId);
+
   List<Transaction> findByUserIdAndAccountIdAndPostedOn(
       UUID userId, UUID accountId, LocalDate postedOn);
 
