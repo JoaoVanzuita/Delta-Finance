@@ -250,7 +250,12 @@ test('total por categoria, Dashboard, Orçamento e composição consultam a mesm
   await expect(page.getByRole('region', { name: 'Totais do mês' })).toContainText(/R\$\s*880,50/)
   await page.getByRole('link', { name: 'Início' }).click()
   // O Início mostra o mesmo total da categoria que a lista de Transações.
-  await expect(page.getByRole('link', { name: /Alimentação/ }).first()).toContainText(/880,50/)
+  await expect(
+    page
+      .locator('dl > div')
+      .filter({ has: page.getByRole('link', { name: /Alimentação/ }) })
+      .first(),
+  ).toContainText(/880,50/)
 
   await page.getByRole('link', { name: 'Planejar' }).click()
   await expect(page.getByText(/R\$\s*880,50/).first()).toBeVisible()
