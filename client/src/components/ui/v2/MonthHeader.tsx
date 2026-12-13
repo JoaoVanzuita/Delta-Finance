@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 import { MonthPickerDialog } from '@/components/ui/month-picker-dialog'
@@ -34,6 +34,13 @@ const navButton =
  * Cabeçalho de mês: ‹ Mês ›. Tocar no nome abre o seletor de mês e ano; no celular,
  * arrastar o cabeçalho para os lados troca o mês.
  */
+/**
+ * As páginas refazem o cabeçalho ao trocar de mês (carregando → carregado), o que
+ * desmonta o gatilho e perde o foco. Ao fechar o seletor marcamos o retorno; o
+ * cabeçalho que montar em seguida (ou o atual) recebe o foco.
+ */
+let restoreFocusUntil = 0
+
 export function MonthHeader({
   month,
   onChange,
@@ -43,11 +50,17 @@ export function MonthHeader({
 }: MonthHeaderProps) {
   const [open, setOpen] = useState(false)
   const startX = useRef<number | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const label = formatCivilMonth(month)
   // O mês inicial já está no título; só mudanças são anunciadas.
   const [initialMonth] = useState(month)
   const [changed, setChanged] = useState(false)
   if (!changed && month !== initialMonth) setChanged(true)
+  useEffect(() => {
+    if (Date.now() < restoreFocusUntil && document.activeElement === document.body) {
+      triggerRef.current?.focus({ preventScroll: true })
+    }
+  })
   const canPrev = month > FIRST_MONTH
   const canNext = month < LAST_MONTH
 
@@ -84,6 +97,7 @@ export function MonthHeader({
         </button>
         <Title className="m-0 min-w-[var(--min-w-month)] text-center text-title font-semibold">
           <button
+            ref={triggerRef}
             type="button"
             aria-haspopup="dialog"
             aria-label={`Escolher mês, ${label}`}
@@ -108,7 +122,15 @@ export function MonthHeader({
       </div>
       {trailing ? <div className="ml-auto flex items-center gap-2">{trailing}</div> : null}
       {open ? (
-        <MonthPickerDialog open month={month} onClose={() => setOpen(false)} onConfirm={onChange} />
+        <MonthPickerDialog
+          open
+          month={month}
+          onClose={() => {
+            restoreFocusUntil = Date.now() + 1500
+            setOpen(false)
+          }}
+          onConfirm={onChange}
+        />
       ) : null}
     </header>
   )
