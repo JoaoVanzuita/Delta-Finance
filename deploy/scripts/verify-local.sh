@@ -4,6 +4,7 @@
 #
 # Uso:
 #   ./deploy/scripts/verify-local.sh --quick
+#   ./deploy/scripts/verify-local.sh --security
 #   ./deploy/scripts/verify-local.sh --full
 #
 # O modo --quick é usado em branches comuns. O modo --full é usado pelo
@@ -27,13 +28,13 @@ docker_ready() { have docker && docker info >/dev/null 2>&1; }
 trap 'printf "\n[verify-local] Falhou na etapa anterior.\n" >&2' ERR
 
 case "${MODE}" in
-  --quick | --full) ;;
+  --quick | --security | --full) ;;
   -h | --help)
-    printf 'Uso: %s [--quick|--full]\n' "$0"
+    printf 'Uso: %s [--quick|--security|--full]\n' "$0"
     exit 0
     ;;
   *)
-    die "modo inválido: ${MODE}. Use --quick ou --full."
+    die "modo inválido: ${MODE}. Use --quick, --security ou --full."
     ;;
 esac
 
@@ -167,14 +168,14 @@ run_e2e() {
 run_trivy_filesystem() {
   step "Trivy filesystem (vulnerabilidades, segredos e misconfigurações)"
   docker run --rm \
-    -v "${ROOT_DIR}:/repo" \
+    -v "${ROOT_DIR}:/repo:ro" \
     -w /repo \
     -v "${TRIVY_CACHE_VOLUME}:/root/.cache/trivy" \
     "${TRIVY_IMAGE}" fs \
     --scanners vuln,secret,misconfig \
     --severity HIGH,CRITICAL \
     --ignore-unfixed \
-    --exit-code 1 \
+    --exit-code 10 \
     --skip-dirs .git \
     --skip-dirs backups \
     --skip-dirs client/dist \
@@ -189,26 +190,49 @@ run_trivy_filesystem() {
     .
 }
 
-run_trivy_images() {
-  step "Build da imagem do backend"
-  docker build --pull -t delta-finance-dev/server:prepush "${ROOT_DIR}/server"
+run_trivy_image() {
+  local image="$1"
+  shift
+  step "Build de ${image}"
+  # Atualiza o sistema operacional sem descartar o cache de compilação.
+  docker buildx build --pull --no-cache-filter runtime --load -t "${image}" "$@" || return 20
 
-  step "Build da imagem do frontend"
-  docker build --pull -t delta-finance-dev/client:prepush \
-    -f "${ROOT_DIR}/client/Dockerfile" "${ROOT_DIR}"
+  step "Trivy image ${image}"
+  docker run --rm \
+    -v /var/run/docker.sock:/var/run/docker.sock \
+    -v "${TRIVY_CACHE_VOLUME}:/root/.cache/trivy" \
+    "${TRIVY_IMAGE}" image \
+    --severity HIGH,CRITICAL \
+    --ignore-unfixed \
+    --exit-code 10 \
+    "${image}"
+}
 
-  local image
-  for image in delta-finance-dev/server:prepush delta-finance-dev/client:prepush; do
-    step "Trivy image ${image}"
-    docker run --rm \
-      -v /var/run/docker.sock:/var/run/docker.sock \
-      -v "${TRIVY_CACHE_VOLUME}:/root/.cache/trivy" \
-      "${TRIVY_IMAGE}" image \
-      --severity HIGH,CRITICAL \
-      --ignore-unfixed \
-      --exit-code 1 \
-      "${image}"
+run_security() {
+  docker_ready || die "Docker indisponível para o Trivy."
+  docker buildx version >/dev/null || die "Docker Buildx é necessário para atualizar o estágio runtime."
+
+  local target result status failed=0
+  local -a summary=()
+  for target in filesystem backend frontend; do
+    result=0
+    case "${target}" in
+      filesystem) run_trivy_filesystem || result=$? ;;
+      backend) run_trivy_image delta-finance-dev/server:prepush "${ROOT_DIR}/server" || result=$? ;;
+      frontend) run_trivy_image delta-finance-dev/client:prepush -f "${ROOT_DIR}/client/Dockerfile" "${ROOT_DIR}" || result=$? ;;
+    esac
+    case "${result}" in
+      0) status="OK" ;;
+      10) status="Achados HIGH ou CRITICAL" ;;
+      20) status="Falha no build, imagem não escaneada" ;;
+      *) status="Erro ao executar o Trivy (código ${result})" ;;
+    esac
+    summary+=("${target} — ${status}")
+    if (( result != 0 )); then failed=1; fi
   done
+  step "Resumo do Trivy"
+  printf '  %s\n' "${summary[@]}"
+  return "${failed}"
 }
 
 run_quick() {
@@ -232,13 +256,14 @@ run_full() {
   run_backend
   run_frontend
   run_e2e
-  run_trivy_filesystem
-  run_trivy_images
+  run_security
 }
 
 printf '[verify-local] modo %s\n' "${MODE#--}"
 if [[ "${MODE}" == "--full" ]]; then
   run_full
+elif [[ "${MODE}" == "--security" ]]; then
+  run_security
 else
   run_quick
 fi

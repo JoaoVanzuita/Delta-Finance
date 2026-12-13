@@ -25,7 +25,8 @@ FROM caddy:2.11.7-builder-alpine@sha256:95a5e7e2692b5eb9545aadc5b90a39f6f509bee5
 RUN apk add --no-cache git
 WORKDIR /src
 RUN git clone --depth 1 --branch v2.11.7 https://github.com/caddyserver/caddy.git . \
-    && go get golang.org/x/net@v0.60.0 github.com/go-jose/go-jose/v4@v4.1.6 \
+    && go get golang.org/x/net@v0.62.0 github.com/klauspost/compress@v1.20.2 \
+        github.com/go-jose/go-jose/v4@v4.1.6 \
     && go mod tidy \
     && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/caddy ./cmd/caddy
 

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 /**
  * E2E de metas com fonte exclusiva.
@@ -246,6 +246,14 @@ async function installStub(page: Page): Promise<State> {
   return state
 }
 
+async function closeGoalDetail(detail: Locator) {
+  // O status pode mudar antes do fim da gravação. Enquanto isso, o painel ignora Escape.
+  await expect(detail).toBeVisible()
+  await expect(detail).not.toHaveAttribute('aria-busy', 'true')
+  await detail.press('Escape')
+  await expect(detail).toBeHidden()
+}
+
 test('cria metas manual e de conta, mostra evolução e estados sem mover dinheiro', async ({
   page,
 }) => {
@@ -264,7 +272,7 @@ test('cria metas manual e de conta, mostra evolução e estados sem mover dinhei
   await expect(detail.getByText('10/2026', { exact: true })).toBeVisible()
   await expect(detail.getByText('Sem observação').first()).toBeVisible()
   await expect(detail.getByText('11/2026', { exact: true })).toBeVisible()
-  await page.keyboard.press('Escape')
+  await closeGoalDetail(detail)
 
   await page.getByRole('button', { name: 'Nova meta' }).click()
   let form = page.getByRole('dialog', { name: 'Nova meta' })
@@ -288,7 +296,7 @@ test('cria metas manual e de conta, mostra evolução e estados sem mover dinhei
   detail = page.getByRole('dialog', { name: 'Meta alterada' })
   await detail.getByRole('button', { name: 'Entendi a alteração' }).click()
   await expect(detail.getByText('Em andamento')).toBeVisible()
-  await page.keyboard.press('Escape')
+  await closeGoalDetail(detail)
 
   const converted = page.getByRole('button', { name: 'Meta convertida, abrir detalhes' })
   await converted.click()
@@ -296,7 +304,7 @@ test('cria metas manual e de conta, mostra evolução e estados sem mover dinhei
   await expect(detail.getByText(/acompanhava o patrimônio líquido/)).toBeVisible()
   await detail.getByRole('button', { name: 'Entendi', exact: true }).click()
   await expect(detail.getByText(/acompanhava o patrimônio líquido/)).toHaveCount(0)
-  await page.keyboard.press('Escape')
+  await closeGoalDetail(detail)
 
   await card.click()
   detail = page.getByRole('dialog', { name: 'Reserva de emergência' })

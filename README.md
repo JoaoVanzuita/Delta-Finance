@@ -312,6 +312,19 @@ ou tags `v*`, roda os gates completos:
 - actionlint nos workflows;
 - Trivy filesystem e imagens do backend/frontend.
 
+Para executar somente o Trivy e os builds necessários, use:
+
+```bash
+./deploy/scripts/verify-local.sh --security
+```
+
+Os modos `--security` e `--full` usam Docker Buildx com `--no-cache-filter runtime`
+para atualizar os pacotes de sistema das duas imagens e preservar o cache de
+compilação. O resumo do Trivy reúne os resultados do repositório e das duas
+imagens. Se um build falhar, o script ignora a imagem antiga e continua com os
+demais alvos. Achados HIGH ou CRITICAL com correção disponível e erros de
+execução fazem a etapa falhar ao final.
+
 Para forçar o pacote completo em outra branch:
 
 ```bash

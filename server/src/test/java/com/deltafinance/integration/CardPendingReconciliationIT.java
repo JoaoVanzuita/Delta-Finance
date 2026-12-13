@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.deltafinance.connections.application.SyncJobService;
 import com.deltafinance.integrations.infrastructure.PluggyRateLimiter;
+import com.deltafinance.shared.time.Clock;
 import com.deltafinance.support.AuthTestClient;
 import com.deltafinance.support.PluggyStub;
 import com.deltafinance.support.PluggyStub.AccountFixture;
@@ -12,13 +13,19 @@ import com.deltafinance.support.PluggyStub.BillFixture;
 import com.deltafinance.support.PluggyStub.BillPaymentFixture;
 import com.deltafinance.support.PluggyStub.TransactionFixture;
 import com.deltafinance.support.PostgresTestBase;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -28,7 +35,20 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Reconcilição diária de compras de cartão antigas que mudam de PENDING para POSTED. */
 @AutoConfigureMockMvc
+@Import(CardPendingReconciliationIT.FixedClock.class)
 class CardPendingReconciliationIT extends PostgresTestBase {
+
+  // As duas sincronizações dos estornos devem ocorrer antes do fechamento de 12/12.
+  @TestConfiguration
+  static class FixedClock {
+    @Bean
+    @Primary
+    Clock fixedClock() {
+      return Clock.fixed(Instant.parse("2026-12-01T12:00:00Z"), ZoneId.of("America/Sao_Paulo"));
+    }
+  }
+
+  @Autowired private Clock clock;
 
   private static final PluggyStub PLUGGY = new PluggyStub();
   private static final String ALICE = "alice.pendingcard";
@@ -154,7 +174,7 @@ class CardPendingReconciliationIT extends PostgresTestBase {
 
   @Test
   void pendenteHaMaisDe5DiasQuitaSemPar() throws Exception {
-    LocalDate paidOn = LocalDate.now().minusDays(30);
+    LocalDate paidOn = clock.today().minusDays(30);
     purchase("tx-compra", "372.66", paidOn.minusMonths(1).toString());
     payment("tx-pag", "PAGAMENTO-BOLETO BANCARIO", "-372.66", paidOn.toString(), "PENDING");
     sync();
@@ -164,7 +184,7 @@ class CardPendingReconciliationIT extends PostgresTestBase {
 
   @Test
   void pendenteRecenteSemParNaoQuita() throws Exception {
-    LocalDate paidOn = LocalDate.now().minusDays(3);
+    LocalDate paidOn = clock.today().minusDays(3);
     purchase("tx-compra", "372.66", paidOn.minusMonths(1).toString());
     payment("tx-pag", "PAGAMENTO-BOLETO BANCARIO", "-372.66", paidOn.toString(), "PENDING");
     sync();
@@ -174,7 +194,7 @@ class CardPendingReconciliationIT extends PostgresTestBase {
 
   @Test
   void pendenteQueViraPostadoNaoDuplicaPagamento() throws Exception {
-    LocalDate paidOn = LocalDate.now().minusDays(30);
+    LocalDate paidOn = clock.today().minusDays(30);
     purchase("tx-compra", "372.66", paidOn.minusMonths(1).toString());
     payment("tx-pag", "PAGAMENTO-BOLETO BANCARIO", "-372.66", paidOn.toString(), "PENDING");
     sync();
@@ -436,7 +456,7 @@ class CardPendingReconciliationIT extends PostgresTestBase {
   @Test
   void sobraEmCicloAnteriorAoHistoricoImportadoNaoViraCredito() throws Exception {
     // O histórico começa há 12 meses: o ciclo que abre antes disso está incompleto.
-    LocalDate windowStart = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).minusMonths(12);
+    LocalDate windowStart = clock.today().minusMonths(12);
     int closingDay = Math.min(28, windowStart.plusDays(10).getDayOfMonth());
     PLUGGY.addAccount(
         ITEM, new AccountFixture("acc-cc", "BANK", "CHECKING_ACCOUNT", "Conta", "1000.00", null));
